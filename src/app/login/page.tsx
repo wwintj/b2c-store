@@ -1,13 +1,19 @@
 import Link from "next/link";
+import { unstable_noStore as noStore } from "next/cache";
 import zhMessages from "../../../messages/zh.json";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LoginForm } from "@/components/login-form";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export default async function LoginPage({
   searchParams
 }: {
   searchParams: Promise<{ callbackUrl?: string; message?: string }>;
 }) {
+  noStore();
+
   const { callbackUrl, message } = await searchParams;
   const t = zhMessages.auth;
   const passwordChanged = message === "password_changed";
