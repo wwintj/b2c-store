@@ -54,6 +54,15 @@ function normalizeNavigationItems(raw: string | null) {
   }
 }
 
+function normalizeProductsPerPage(value: FormDataEntryValue | null) {
+  const parsed = Number(String(value ?? "").trim());
+  if (!Number.isInteger(parsed)) {
+    return defaultSiteSettings.productsPerPage;
+  }
+
+  return Math.min(60, Math.max(3, parsed));
+}
+
 export async function updateSiteSettings(formData: FormData) {
   await requireSuperAdmin("/admin/settings");
 
@@ -68,6 +77,7 @@ export async function updateSiteSettings(formData: FormData) {
       ? String(formData.get("headerNavigationItems"))
       : null
   );
+  const productsPerPage = normalizeProductsPerPage(formData.get("productsPerPage"));
 
   await prisma.$transaction([
     prisma.systemSetting.upsert({
@@ -110,6 +120,20 @@ export async function updateSiteSettings(formData: FormData) {
         key: "header_navigation_items",
         value: headerNavigationItems,
         description: "Frontend header navigation items."
+      }
+    }),
+    prisma.systemSetting.upsert({
+      where: {
+        key: "products_per_page"
+      },
+      update: {
+        value: productsPerPage,
+        description: "Number of products shown per page on the storefront product list."
+      },
+      create: {
+        key: "products_per_page",
+        value: productsPerPage,
+        description: "Number of products shown per page on the storefront product list."
       }
     })
   ]);

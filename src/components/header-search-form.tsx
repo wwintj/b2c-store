@@ -19,7 +19,7 @@ export function HeaderSearchForm({ placeholder }: { placeholder: string }) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex min-w-0 items-center gap-2"
+      className="flex min-w-0 items-center gap-2 lg:w-[380px]"
     >
       <input
         value={query}

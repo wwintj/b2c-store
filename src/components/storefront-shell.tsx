@@ -27,7 +27,7 @@ export async function StorefrontShell({
   return (
     <div className="min-h-screen">
       <header className="border-b bg-background">
-        <div className="container grid min-h-16 gap-3 py-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(260px,0.8fr)_auto] lg:items-center">
+        <div className="container grid min-h-16 gap-3 py-3 lg:grid-cols-[minmax(0,1fr)_380px_auto] lg:items-center">
           <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2">
             <Link href="/" className="shrink-0 text-lg font-semibold">
               {settings.frontendSiteName}
@@ -40,7 +40,7 @@ export async function StorefrontShell({
               ))}
             </nav>
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 lg:w-[380px]">
             <HeaderSearchForm placeholder={searchPlaceholder} />
           </div>
           <div className="flex shrink-0 items-center gap-2 lg:justify-end">

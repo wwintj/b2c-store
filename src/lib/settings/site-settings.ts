@@ -51,16 +51,32 @@ export const defaultHeaderNavigationItems: HeaderNavigationItem[] = [
 export const defaultSiteSettings = {
   frontendSiteName: "B2C Store",
   adminSiteName: "B2C后台",
-  headerNavigationItems: defaultHeaderNavigationItems
+  headerNavigationItems: defaultHeaderNavigationItems,
+  productsPerPage: 9
 };
 
 type SiteSettingKey =
   | "frontend_site_name"
   | "admin_site_name"
-  | "header_navigation_items";
+  | "header_navigation_items"
+  | "products_per_page";
 
 function readJsonString(value: unknown) {
   return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function readJsonNumber(value: unknown) {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) ? parsed : null;
+}
+
+function normalizeProductsPerPage(value: unknown) {
+  const parsed = readJsonNumber(value);
+  if (!parsed) {
+    return defaultSiteSettings.productsPerPage;
+  }
+
+  return Math.min(60, Math.max(3, parsed));
 }
 
 function normalizeNavigationItems(value: Prisma.JsonValue | undefined) {
@@ -113,12 +129,17 @@ export async function getSiteSettings() {
   noStore();
 
   try {
-    const [frontendSiteName, adminSiteName, headerNavigation] = await Promise.all([
+    const [frontendSiteName, adminSiteName, headerNavigation, productsPerPage] = await Promise.all([
       getSettingValue("frontend_site_name"),
       getSettingValue("admin_site_name"),
       prisma.systemSetting.findUnique({
         where: {
           key: "header_navigation_items"
+        }
+      }),
+      prisma.systemSetting.findUnique({
+        where: {
+          key: "products_per_page"
         }
       })
     ]);
@@ -126,7 +147,8 @@ export async function getSiteSettings() {
     return {
       frontendSiteName: frontendSiteName ?? defaultSiteSettings.frontendSiteName,
       adminSiteName: adminSiteName ?? defaultSiteSettings.adminSiteName,
-      headerNavigationItems: normalizeNavigationItems(headerNavigation?.value)
+      headerNavigationItems: normalizeNavigationItems(headerNavigation?.value),
+      productsPerPage: normalizeProductsPerPage(productsPerPage?.value)
     };
   } catch {
     return defaultSiteSettings;

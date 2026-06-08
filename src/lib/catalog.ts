@@ -93,6 +93,115 @@ export async function getActiveProducts(limit = 50) {
     });
 }
 
+export async function getActiveCategories() {
+  noStore();
+
+  const categories = await prisma.category.findMany({
+    where: {
+      isActive: true
+    },
+    include: {
+      translations: true
+    },
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }]
+  });
+
+  return categories.map((category) => {
+    const translation = readTranslation(category.translations);
+
+    return {
+      id: category.id,
+      slug: category.slug,
+      name: translation?.name ?? category.slug
+    };
+  });
+}
+
+export async function getProductList({
+  categorySlug,
+  page,
+  perPage
+}: {
+  categorySlug?: string;
+  page: number;
+  perPage: number;
+}) {
+  noStore();
+
+  const category = categorySlug
+    ? await prisma.category.findFirst({
+        where: {
+          slug: categorySlug,
+          isActive: true
+        },
+        select: {
+          id: true,
+          slug: true
+        }
+      })
+    : null;
+  const where = {
+    status: "ACTIVE" as const,
+    ...(categorySlug ? { categoryId: category?.id ?? "__missing__" } : {})
+  };
+  const rows = await prisma.product.findMany({
+    where,
+    include: {
+      translations: true,
+      images: {
+        orderBy: {
+          sortOrder: "asc"
+        },
+        take: 1
+      },
+      category: {
+        include: {
+          translations: true
+        }
+      }
+    },
+    orderBy: {
+      createdAt: "desc"
+    }
+  });
+
+  const sortedProducts = rows
+    .map((product) => {
+      const translation = readTranslation(product.translations);
+      const categoryTranslation = product.category
+        ? readTranslation(product.category.translations)
+        : null;
+
+      return {
+        id: product.id,
+        slug: product.slug,
+        title: translation?.name ?? product.slug,
+        shortDescription: translation?.shortDescription ?? "",
+        type: product.type,
+        price: formatPrice(product.basePriceCents, product.currency),
+        categoryName: categoryTranslation?.name ?? "",
+        imageUrl: product.images[0]?.url ?? "",
+        sortOrder: readSortOrder(product.metadata),
+        createdAt: product.createdAt
+      };
+    })
+    .sort((left, right) => {
+      if (left.sortOrder !== right.sortOrder) {
+        return left.sortOrder - right.sortOrder;
+      }
+
+      return right.createdAt.getTime() - left.createdAt.getTime();
+    });
+  const products = sortedProducts.slice((page - 1) * perPage, page * perPage);
+
+  return {
+    products,
+    total: sortedProducts.length,
+    totalPages: Math.max(1, Math.ceil(sortedProducts.length / perPage)),
+    categoryFound: !categorySlug || Boolean(category)
+  };
+}
+
 export async function getActiveProductBySlug(slug: string) {
   noStore();
 
@@ -136,6 +245,14 @@ export async function getActiveProductBySlug(slug: string) {
     categoryName: categoryTranslation?.name ?? "",
     imageUrl: product.images[0]?.url ?? "",
     images: product.images,
+    media: Array.isArray((product.metadata as { media?: unknown[] } | null)?.media)
+      ? ((product.metadata as { media: unknown[] }).media as Array<{
+          id: string;
+          kind: string;
+          fileName: string;
+          url: string;
+        }>)
+      : [],
     currency: product.currency,
     basePriceCents: product.basePriceCents
   };

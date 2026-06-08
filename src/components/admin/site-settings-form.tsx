@@ -8,11 +8,13 @@ import type { HeaderNavigationItem } from "@/lib/settings/site-settings";
 export function SiteSettingsForm({
   frontendSiteName,
   adminSiteName,
-  headerNavigationItems
+  headerNavigationItems,
+  productsPerPage
 }: {
   frontendSiteName: string;
   adminSiteName: string;
   headerNavigationItems: HeaderNavigationItem[];
+  productsPerPage: number;
 }) {
   const [items, setItems] = useState(headerNavigationItems);
   const [status, setStatus] = useState<"idle" | "saved" | "error">("idle");
@@ -73,6 +75,18 @@ export function SiteSettingsForm({
             defaultValue={adminSiteName}
             className="h-10 w-full rounded-md border bg-background px-3"
           />
+        </label>
+        <label className="block space-y-2 text-sm">
+          <span className="font-medium">产品列表每页显示数量</span>
+          <input
+            name="productsPerPage"
+            type="number"
+            min="3"
+            max="60"
+            defaultValue={productsPerPage}
+            className="h-10 w-full rounded-md border bg-background px-3"
+          />
+          <span className="text-xs text-muted-foreground">允许范围：3 - 60，默认 9。</span>
         </label>
       </section>
 

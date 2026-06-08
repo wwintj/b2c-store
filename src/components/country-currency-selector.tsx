@@ -1,53 +1,82 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const options = [
   {
     key: "us",
     flag: "/flags/us.svg",
-    country: "美国",
-    currency: "USD$"
+    country: "United States",
+    currency: "USD"
   },
   {
     key: "cn",
     flag: "/flags/cn.svg",
     country: "中国",
-    currency: "CNY¥"
+    currency: "CNY"
   },
   {
     key: "es",
     flag: "/flags/es.svg",
-    country: "西班牙",
-    currency: "EUR€"
+    country: "España",
+    currency: "EUR"
   },
   {
     key: "fr",
     flag: "/flags/fr.svg",
-    country: "法国",
-    currency: "EUR€"
+    country: "France",
+    currency: "EUR"
   },
   {
     key: "ru",
     flag: "/flags/ru.svg",
-    country: "俄罗斯",
-    currency: "RUB₽"
+    country: "Россия",
+    currency: "RUB"
   },
   {
     key: "sa",
     flag: "/flags/sa.svg",
-    country: "沙特",
-    currency: "SAR ر.س"
+    country: "السعودية",
+    currency: "SAR"
   }
 ];
 
 export function CountryCurrencySelector() {
   const [selected, setSelected] = useState(options[0]);
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handlePointerDown(event: MouseEvent) {
+      if (!containerRef.current?.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
 
   return (
-    <details className="relative">
-      <summary className="flex h-9 cursor-pointer list-none items-center gap-2 rounded-md border px-2 text-sm marker:hidden">
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        className="flex h-9 items-center gap-2 rounded-md border px-2 text-sm"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+      >
         <Image
           src={selected.flag}
           alt=""
@@ -56,27 +85,32 @@ export function CountryCurrencySelector() {
           className="h-4 w-6 rounded-sm object-cover"
         />
         <span className="whitespace-nowrap">{selected.currency}</span>
-      </summary>
-      <div className="absolute right-0 z-20 mt-2 w-56 rounded-md border bg-background p-1 shadow-lg">
-        {options.map((option) => (
-          <button
-            key={option.key}
-            type="button"
-            className="flex w-full items-center gap-2 rounded-sm px-2 py-2 text-left text-sm hover:bg-muted"
-            onClick={() => setSelected(option)}
-          >
-            <Image
-              src={option.flag}
-              alt=""
-              width={24}
-              height={16}
-              className="h-4 w-6 rounded-sm object-cover"
-            />
-            <span className="flex-1">{option.country}</span>
-            <span className="text-muted-foreground">{option.currency}</span>
-          </button>
-        ))}
-      </div>
-    </details>
+      </button>
+      {open ? (
+        <div className="absolute right-0 z-20 mt-2 w-60 rounded-md border bg-background p-1 shadow-lg">
+          {options.map((option) => (
+            <button
+              key={option.key}
+              type="button"
+              className="flex w-full items-center gap-2 rounded-sm px-2 py-2 text-left text-sm hover:bg-muted"
+              onClick={() => {
+                setSelected(option);
+                setOpen(false);
+              }}
+            >
+              <Image
+                src={option.flag}
+                alt=""
+                width={24}
+                height={16}
+                className="h-4 w-6 rounded-sm object-cover"
+              />
+              <span className="flex-1">{option.country}</span>
+              <span className="text-muted-foreground">{option.currency}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
   );
 }

@@ -1,5 +1,8 @@
 "use server";
 
+import { randomUUID } from "crypto";
+import { mkdir, unlink, writeFile } from "fs/promises";
+import path from "path";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -20,8 +23,166 @@ function parsePriceCents(value: FormDataEntryValue | null) {
   return BigInt(Math.max(0, Math.round((Number.isFinite(amount) ? amount : 0) * 100)));
 }
 
+type ProductMetadata = {
+  sortOrder?: number;
+  seo?: {
+    title?: string;
+    description?: string;
+    focusKeyword?: string;
+    tags?: string[];
+  };
+  media?: Array<{
+    id: string;
+    kind: "video" | "attachment";
+    fileName: string;
+    url: string;
+    contentType: string;
+    size: number;
+  }>;
+};
+
+const imageTypes = new Map([
+  ["jpg", "image/jpeg"],
+  ["jpeg", "image/jpeg"],
+  ["png", "image/png"],
+  ["webp", "image/webp"],
+  ["svg", "image/svg+xml"]
+]);
+const videoTypes = new Map([
+  ["mp4", "video/mp4"],
+  ["webm", "video/webm"]
+]);
+const attachmentTypes = new Map([
+  ["pdf", "application/pdf"],
+  ["doc", "application/msword"],
+  ["docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
+  ["xls", "application/vnd.ms-excel"],
+  ["xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
+  ["zip", "application/zip"]
+]);
+const forbiddenExtensions = new Set(["php", "js", "sh", "exe", "bat", "py", "sql"]);
+
 function redirectWithError(path: string, error: string) {
   redirect(`${path}?error=${encodeURIComponent(error)}`);
+}
+
+function parseMetadata(value: unknown): ProductMetadata {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return {};
+  }
+
+  const metadata = value as ProductMetadata;
+  return {
+    sortOrder: metadata.sortOrder,
+    seo: metadata.seo,
+    media: Array.isArray(metadata.media) ? metadata.media : []
+  };
+}
+
+function parseTags(value: string) {
+  return value
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function getExtension(fileName: string) {
+  const extension = path.extname(fileName).slice(1).toLowerCase();
+  return extension.replace(/[^a-z0-9]/g, "");
+}
+
+function assertAllowedFile(file: File, allowed: Map<string, string>, maxSize: number) {
+  const extension = getExtension(file.name);
+  if (!extension || forbiddenExtensions.has(extension)) {
+    throw new Error("unsupported_file_type");
+  }
+
+  const expectedType = allowed.get(extension);
+  if (!expectedType || (file.type && file.type !== expectedType)) {
+    throw new Error("unsupported_file_type");
+  }
+
+  if (file.size > maxSize) {
+    throw new Error("file_too_large");
+  }
+
+  return extension;
+}
+
+function getUploadBaseDir() {
+  return process.env.UPLOAD_BASE_DIR || "/var/lib/b2c-store";
+}
+
+function getPublicUploadPath(url: string) {
+  if (!url.startsWith("/uploads/products/")) {
+    return null;
+  }
+
+  const uploadBaseDir = path.resolve(getUploadBaseDir());
+  const relativePath = url.replace(/^\/uploads\/products\//, "");
+  const targetPath = path.resolve(uploadBaseDir, "uploads", "products", relativePath);
+
+  if (!targetPath.startsWith(path.resolve(uploadBaseDir, "uploads", "products"))) {
+    return null;
+  }
+
+  return targetPath;
+}
+
+async function deletePublicUpload(url: string) {
+  const targetPath = getPublicUploadPath(url);
+  if (!targetPath) {
+    return;
+  }
+
+  try {
+    await unlink(targetPath);
+  } catch {
+    // Missing files should not block database cleanup.
+  }
+}
+
+async function saveUpload(file: File, kind: "images" | "videos" | "attachments") {
+  const maxSize = kind === "images" ? 10 * 1024 * 1024 : 100 * 1024 * 1024;
+  const allowed = kind === "images" ? imageTypes : kind === "videos" ? videoTypes : attachmentTypes;
+  const extension = assertAllowedFile(file, allowed, maxSize);
+  const uploadBaseDir = getUploadBaseDir();
+  const relativeDir = path.join("uploads", "products", kind);
+  const targetDir = path.join(uploadBaseDir, relativeDir);
+  const safeName = `${Date.now()}-${randomUUID()}.${extension}`;
+  const targetPath = path.join(targetDir, safeName);
+
+  const bytes = Buffer.from(await file.arrayBuffer());
+  if (extension === "svg") {
+    const svgText = bytes.toString("utf8").toLowerCase();
+    if (
+      svgText.includes("<script") ||
+      svgText.includes("javascript:") ||
+      /\son[a-z]+\s*=/.test(svgText)
+    ) {
+      throw new Error("unsupported_file_type");
+    }
+  }
+
+  await mkdir(targetDir, { recursive: true });
+  await writeFile(targetPath, bytes);
+
+  return {
+    id: randomUUID(),
+    fileName: file.name.replace(/[^\w.\- ]/g, "_"),
+    url: `/${relativeDir.replace(/\\/g, "/")}/${safeName}`,
+    contentType: file.type,
+    size: file.size
+  };
+}
+
+async function maybeSaveUpload(formData: FormData, key: string, kind: "images" | "videos" | "attachments") {
+  const file = formData.get(key);
+  if (!(file instanceof File) || !file.name || file.size === 0) {
+    return null;
+  }
+
+  return saveUpload(file, kind);
 }
 
 export async function saveCategory(formData: FormData) {
@@ -155,13 +316,61 @@ export async function saveProduct(formData: FormData) {
   const status = text(formData.get("status"));
   const imageUrl = text(formData.get("imageUrl"));
   const sortOrder = parseSortOrder(formData.get("sortOrder"));
+  const seoTitle = text(formData.get("seoTitle"));
+  const seoDescription = text(formData.get("seoDescription"));
+  const seoFocusKeyword = text(formData.get("seoFocusKeyword"));
+  const seoTags = parseTags(text(formData.get("seoTags")));
 
   if (!title || !slug || !["PHYSICAL", "DIGITAL", "SERVICE"].includes(type)) {
     redirectWithError("/admin/products", "missing_required_fields");
   }
 
   try {
+    const deletedImageUrls: string[] = [];
+    const [uploadedImage, uploadedVideo, uploadedAttachment] = await Promise.all([
+      maybeSaveUpload(formData, "imageFile", "images"),
+      maybeSaveUpload(formData, "videoFile", "videos"),
+      maybeSaveUpload(formData, "attachmentFile", "attachments")
+    ]);
+
     await prisma.$transaction(async (tx) => {
+      const existing = id
+        ? await tx.product.findUnique({
+            where: { id },
+            select: { metadata: true }
+          })
+        : null;
+      const existingMetadata = parseMetadata(existing?.metadata);
+      const media = [
+        ...(existingMetadata.media ?? []),
+        ...(uploadedVideo
+          ? [
+              {
+                ...uploadedVideo,
+                kind: "video" as const
+              }
+            ]
+          : []),
+        ...(uploadedAttachment
+          ? [
+              {
+                ...uploadedAttachment,
+                kind: "attachment" as const
+              }
+            ]
+          : [])
+      ];
+      const metadata: ProductMetadata = {
+        ...existingMetadata,
+        sortOrder,
+        seo: {
+          title: seoTitle,
+          description: seoDescription,
+          focusKeyword: seoFocusKeyword,
+          tags: seoTags
+        },
+        media
+      };
       const product = id
         ? await tx.product.update({
             where: { id },
@@ -172,9 +381,7 @@ export async function saveProduct(formData: FormData) {
               status: status === "ACTIVE" || status === "ARCHIVED" ? status : "DRAFT",
               basePriceCents,
               currency,
-              metadata: {
-                sortOrder
-              }
+              metadata: metadata as Prisma.InputJsonValue
             }
           })
         : await tx.product.create({
@@ -185,9 +392,7 @@ export async function saveProduct(formData: FormData) {
               status: status === "ACTIVE" || status === "ARCHIVED" ? status : "DRAFT",
               basePriceCents,
               currency,
-              metadata: {
-                sortOrder
-              }
+              metadata: metadata as Prisma.InputJsonValue
             }
           });
 
@@ -212,26 +417,39 @@ export async function saveProduct(formData: FormData) {
         }
       });
 
-      await tx.productImage.deleteMany({
-        where: {
-          productId: product.id
-        }
-      });
-
-      if (imageUrl) {
+      if (imageUrl || uploadedImage) {
+        const existingImages = await tx.productImage.findMany({
+          where: {
+            productId: product.id
+          },
+          select: {
+            url: true
+          }
+        });
+        deletedImageUrls.push(...existingImages.map((image) => image.url));
+        await tx.productImage.deleteMany({
+          where: {
+            productId: product.id
+          }
+        });
         await tx.productImage.create({
           data: {
             productId: product.id,
-            url: imageUrl,
+            url: uploadedImage?.url ?? imageUrl,
             alt: title,
             sortOrder: 0
           }
         });
       }
     });
+
+    await Promise.all(deletedImageUrls.map(deletePublicUpload));
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       redirectWithError("/admin/products", "slug_exists");
+    }
+    if (error instanceof Error && ["unsupported_file_type", "file_too_large"].includes(error.message)) {
+      redirectWithError("/admin/products", error.message);
     }
 
     throw error;
@@ -283,4 +501,66 @@ export async function toggleProductStatus(formData: FormData) {
   revalidatePath("/admin/products");
   revalidatePath("/products");
   redirect("/admin/products");
+}
+
+export async function deleteProductMedia(formData: FormData) {
+  await requireSuperAdmin("/admin/products");
+
+  const productId = text(formData.get("productId"));
+  const mediaId = text(formData.get("mediaId"));
+  const kind = text(formData.get("kind"));
+
+  if (!productId || !mediaId) {
+    redirectWithError("/admin/products", "missing_required_fields");
+  }
+
+  if (kind === "image") {
+    const image = await prisma.productImage.findFirst({
+      where: {
+        id: mediaId,
+        productId
+      },
+      select: {
+        url: true
+      }
+    });
+    if (image) {
+      await prisma.productImage.delete({
+        where: {
+          id: mediaId
+        }
+      });
+      await deletePublicUpload(image.url);
+    }
+  } else {
+    const product = await prisma.product.findUnique({
+      where: {
+        id: productId
+      },
+      select: {
+        metadata: true
+      }
+    });
+    const metadata = parseMetadata(product?.metadata);
+    const mediaItem = (metadata.media ?? []).find((item) => item.id === mediaId);
+    await prisma.product.update({
+      where: {
+        id: productId
+      },
+      data: {
+        metadata: {
+          ...metadata,
+          media: (metadata.media ?? []).filter((item) => item.id !== mediaId)
+        } as Prisma.InputJsonValue
+      }
+    });
+    if (mediaItem) {
+      await deletePublicUpload(mediaItem.url);
+    }
+  }
+
+  revalidatePath("/admin/products");
+  revalidatePath(`/admin/products/${productId}/edit`);
+  revalidatePath("/products");
+  redirect(`/admin/products/${productId}/edit`);
 }

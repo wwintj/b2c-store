@@ -52,6 +52,20 @@ export default async function ProductDetailPage({
             </p>
           )}
           <Button disabled>Add to Cart</Button>
+          {product.media.length ? (
+            <div className="space-y-2 rounded-md border bg-muted/30 p-4">
+              <h2 className="text-sm font-semibold">Media</h2>
+              {product.media.map((item) => (
+                <a
+                  key={item.id}
+                  href={item.url}
+                  className="block break-all text-sm text-primary hover:underline"
+                >
+                  {item.kind === "video" ? "Video" : "Attachment"}: {item.fileName}
+                </a>
+              ))}
+            </div>
+          ) : null}
         </div>
       </section>
     </StorefrontShell>

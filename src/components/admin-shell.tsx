@@ -4,9 +4,16 @@ import { requireSuperAdmin } from "@/lib/auth/guards";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 
 const adminNav = [
-  { href: "/", label: "首页" },
-  { href: "/admin/products", label: "商品" },
-  { href: "/admin/categories", label: "分类" },
+  { href: "/admin", label: "仪表盘" },
+  {
+    href: "/admin/products",
+    label: "产品",
+    children: [
+      { href: "/admin/products", label: "产品列表" },
+      { href: "/admin/products/new", label: "添加新产品" },
+      { href: "/admin/categories", label: "分类" }
+    ]
+  },
   { href: "/admin/settings", label: "首页菜单设置" },
   { href: "/admin/security/login-attempts", label: "登录安全" },
   { href: "/admin/change-password", label: "修改密码" }
@@ -33,13 +40,27 @@ export async function AdminShell({
         <div className="mb-6 text-lg font-semibold">{settings.adminSiteName}</div>
         <nav className="space-y-1 text-sm">
           {adminNav.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="block rounded-md px-3 py-2 text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-              {item.label}
-            </Link>
+            <div key={item.href}>
+              <Link
+                href={item.href}
+                className="block rounded-md px-3 py-2 text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                {item.label}
+              </Link>
+              {item.children ? (
+                <div className="ml-3 border-l pl-3">
+                  {item.children.map((child) => (
+                    <Link
+                      key={child.href}
+                      href={child.href}
+                      className="block rounded-md px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                    >
+                      {child.label}
+                    </Link>
+                  ))}
+                </div>
+              ) : null}
+            </div>
           ))}
         </nav>
       </aside>

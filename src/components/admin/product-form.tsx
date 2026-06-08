@@ -1,0 +1,195 @@
+import { Button } from "@/components/ui/button";
+import { deleteProductMedia, saveProduct } from "@/lib/admin/catalog-actions";
+
+type CategoryOption = {
+  id: string;
+  slug: string;
+  name: string;
+};
+
+type ProductMediaItem = {
+  id: string;
+  kind: "video" | "attachment";
+  fileName: string;
+  url: string;
+};
+
+export type ProductFormValue = {
+  id?: string;
+  title?: string;
+  slug?: string;
+  productType?: string;
+  categoryId?: string;
+  basePrice?: string;
+  currency?: string;
+  shortDescription?: string;
+  description?: string;
+  status?: string;
+  imageUrl?: string;
+  sortOrder?: number;
+  seoTitle?: string;
+  seoDescription?: string;
+  seoFocusKeyword?: string;
+  seoTags?: string;
+  images?: Array<{ id: string; url: string; alt: string | null }>;
+  media?: ProductMediaItem[];
+};
+
+export function ProductForm({
+  product,
+  categories
+}: {
+  product?: ProductFormValue;
+  categories: CategoryOption[];
+}) {
+  return (
+    <div className="space-y-8">
+      <form action={saveProduct} className="space-y-8" encType="multipart/form-data">
+        {product?.id ? <input type="hidden" name="id" value={product.id} /> : null}
+        <section className="rounded-md border bg-card p-5">
+          <h2 className="text-lg font-semibold">产品基础信息</h2>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <label className="space-y-2 text-sm">
+              <span className="font-medium">产品标题</span>
+              <input name="title" defaultValue={product?.title ?? ""} className="h-10 w-full rounded-md border bg-background px-3" required />
+            </label>
+            <label className="space-y-2 text-sm">
+              <span className="font-medium">Permalink / slug</span>
+              <input name="slug" defaultValue={product?.slug ?? ""} className="h-10 w-full rounded-md border bg-background px-3" required />
+            </label>
+            <label className="space-y-2 text-sm">
+              <span className="font-medium">产品类型</span>
+              <select name="productType" defaultValue={product?.productType ?? "PHYSICAL"} className="h-10 w-full rounded-md border bg-background px-3">
+                <option value="PHYSICAL">physical</option>
+                <option value="DIGITAL">digital</option>
+                <option value="SERVICE">service</option>
+              </select>
+            </label>
+            <label className="space-y-2 text-sm">
+              <span className="font-medium">分类</span>
+              <select name="categoryId" defaultValue={product?.categoryId ?? ""} className="h-10 w-full rounded-md border bg-background px-3">
+                <option value="">未分类</option>
+                {categories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name || category.slug}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-2 text-sm">
+              <span className="font-medium">价格</span>
+              <input name="basePrice" type="number" step="0.01" min="0" defaultValue={product?.basePrice ?? "0.00"} className="h-10 w-full rounded-md border bg-background px-3" />
+            </label>
+            <label className="space-y-2 text-sm">
+              <span className="font-medium">货币</span>
+              <input name="currency" defaultValue={product?.currency ?? "USD"} className="h-10 w-full rounded-md border bg-background px-3" />
+            </label>
+            <label className="space-y-2 text-sm">
+              <span className="font-medium">状态</span>
+              <select name="status" defaultValue={product?.status ?? "DRAFT"} className="h-10 w-full rounded-md border bg-background px-3">
+                <option value="DRAFT">draft</option>
+                <option value="ACTIVE">active</option>
+                <option value="ARCHIVED">archived</option>
+              </select>
+            </label>
+            <label className="space-y-2 text-sm">
+              <span className="font-medium">排序 sortOrder</span>
+              <input name="sortOrder" type="number" defaultValue={product?.sortOrder ?? 0} className="h-10 w-full rounded-md border bg-background px-3" />
+            </label>
+            <label className="space-y-2 text-sm md:col-span-2">
+              <span className="font-medium">短描述</span>
+              <textarea name="shortDescription" defaultValue={product?.shortDescription ?? ""} className="min-h-24 w-full rounded-md border bg-background px-3 py-2" />
+            </label>
+            <label className="space-y-2 text-sm md:col-span-2">
+              <span className="font-medium">详情描述</span>
+              <textarea name="description" defaultValue={product?.description ?? ""} className="min-h-40 w-full rounded-md border bg-background px-3 py-2" />
+            </label>
+          </div>
+        </section>
+
+        <section className="rounded-md border bg-card p-5">
+          <h2 className="text-lg font-semibold">SEO 设置</h2>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <label className="space-y-2 text-sm">
+              <span className="font-medium">SEO Title</span>
+              <input name="seoTitle" defaultValue={product?.seoTitle ?? ""} className="h-10 w-full rounded-md border bg-background px-3" />
+            </label>
+            <label className="space-y-2 text-sm">
+              <span className="font-medium">Focus Keyword</span>
+              <input name="seoFocusKeyword" defaultValue={product?.seoFocusKeyword ?? ""} className="h-10 w-full rounded-md border bg-background px-3" />
+            </label>
+            <label className="space-y-2 text-sm md:col-span-2">
+              <span className="font-medium">Meta Description</span>
+              <textarea name="seoDescription" defaultValue={product?.seoDescription ?? ""} className="min-h-24 w-full rounded-md border bg-background px-3 py-2" />
+            </label>
+            <label className="space-y-2 text-sm md:col-span-2">
+              <span className="font-medium">Tags</span>
+              <input name="seoTags" defaultValue={product?.seoTags ?? ""} placeholder="tag1, tag2" className="h-10 w-full rounded-md border bg-background px-3" />
+            </label>
+          </div>
+        </section>
+
+        <section className="rounded-md border bg-card p-5">
+          <h2 className="text-lg font-semibold">媒体</h2>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <label className="space-y-2 text-sm">
+              <span className="font-medium">图片 URL（可选）</span>
+              <input name="imageUrl" defaultValue={product?.imageUrl ?? ""} className="h-10 w-full rounded-md border bg-background px-3" />
+            </label>
+            <label className="space-y-2 text-sm">
+              <span className="font-medium">上传图片（jpg/png/webp/svg，最大 10MB）</span>
+              <input name="imageFile" type="file" accept=".jpg,.jpeg,.png,.webp,.svg,image/jpeg,image/png,image/webp,image/svg+xml" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+            </label>
+            <label className="space-y-2 text-sm">
+              <span className="font-medium">上传视频（mp4/webm，最大 100MB）</span>
+              <input name="videoFile" type="file" accept=".mp4,.webm,video/mp4,video/webm" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+            </label>
+            <label className="space-y-2 text-sm">
+              <span className="font-medium">上传附件（pdf/doc/xls/zip，最大 100MB）</span>
+              <input name="attachmentFile" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.zip,application/pdf" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+            </label>
+          </div>
+          {product?.images?.length || product?.media?.length ? (
+            <div className="mt-5 space-y-3">
+              <h3 className="text-sm font-medium">已上传文件</h3>
+              <div className="space-y-2">
+                {product.images?.map((image) => (
+                  <MediaDeleteRow key={image.id} productId={product.id ?? ""} mediaId={image.id} kind="image" label={`图片：${image.url}`} />
+                ))}
+                {product.media?.map((item) => (
+                  <MediaDeleteRow key={item.id} productId={product.id ?? ""} mediaId={item.id} kind={item.kind} label={`${item.kind === "video" ? "视频" : "附件"}：${item.fileName}`} />
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </section>
+
+        <Button type="submit">保存产品</Button>
+      </form>
+    </div>
+  );
+}
+
+function MediaDeleteRow({
+  productId,
+  mediaId,
+  kind,
+  label
+}: {
+  productId: string;
+  mediaId: string;
+  kind: "image" | "video" | "attachment";
+  label: string;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-muted/30 p-3 text-sm">
+      <span className="break-all">{label}</span>
+      <form action={deleteProductMedia}>
+        <input type="hidden" name="productId" value={productId} />
+        <input type="hidden" name="mediaId" value={mediaId} />
+        <input type="hidden" name="kind" value={kind} />
+        <Button type="submit" variant="outline" size="sm">删除</Button>
+      </form>
+    </div>
+  );
+}
