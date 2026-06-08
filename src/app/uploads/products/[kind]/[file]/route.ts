@@ -35,8 +35,9 @@ function safeUploadPath(kind: string, file: string) {
   const uploadBaseDir = path.resolve(process.env.UPLOAD_BASE_DIR || "/var/lib/b2c-store");
   const productsDir = path.resolve(uploadBaseDir, "uploads", "products");
   const targetPath = path.resolve(productsDir, kind, file);
+  const relativePath = path.relative(productsDir, targetPath);
 
-  if (!targetPath.startsWith(productsDir)) {
+  if (!relativePath || relativePath.startsWith("..") || path.isAbsolute(relativePath)) {
     return null;
   }
 

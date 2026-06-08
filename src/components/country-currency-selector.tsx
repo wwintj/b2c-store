@@ -82,12 +82,12 @@ export function CountryCurrencySelector() {
           alt=""
           width={24}
           height={16}
-          className="h-4 w-6 rounded-sm object-cover"
+          className="block h-4 min-h-4 w-6 min-w-6 rounded-sm object-cover"
         />
         <span className="whitespace-nowrap">{selected.currency}</span>
       </button>
       {open ? (
-        <div className="absolute right-0 z-20 mt-2 w-60 rounded-md border bg-background p-1 shadow-lg">
+        <div className="absolute right-0 z-20 mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-md border bg-background p-1 shadow-lg">
           {options.map((option) => (
             <button
               key={option.key}
@@ -103,7 +103,7 @@ export function CountryCurrencySelector() {
                 alt=""
                 width={24}
                 height={16}
-                className="h-4 w-6 rounded-sm object-cover"
+                className="block h-4 min-h-4 w-6 min-w-6 rounded-sm object-cover"
               />
               <span className="flex-1">{option.country}</span>
               <span className="text-muted-foreground">{option.currency}</span>

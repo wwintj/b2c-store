@@ -9,11 +9,12 @@ const adminNav = [
     href: "/admin/products",
     label: "产品",
     children: [
-      { href: "/admin/products", label: "产品列表" },
+      { href: "/admin/products", label: "全部产品" },
       { href: "/admin/products/new", label: "添加新产品" },
       { href: "/admin/categories", label: "分类" }
     ]
   },
+  { href: "/admin/media", label: "媒体" },
   { href: "/admin/settings", label: "首页菜单设置" },
   { href: "/admin/security/login-attempts", label: "登录安全" },
   { href: "/admin/change-password", label: "修改密码" }
