@@ -1,15 +1,102 @@
 import { unstable_noStore as noStore } from "next/cache";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+
+export type HeaderNavigationItem = {
+  labelZh: string;
+  labelEn: string;
+  href: string;
+  enabled: boolean;
+  sortOrder: number;
+};
+
+export const defaultHeaderNavigationItems: HeaderNavigationItem[] = [
+  {
+    labelZh: "首页",
+    labelEn: "Home",
+    href: "/",
+    enabled: true,
+    sortOrder: 10
+  },
+  {
+    labelZh: "产品",
+    labelEn: "Products",
+    href: "/products",
+    enabled: true,
+    sortOrder: 20
+  },
+  {
+    labelZh: "关于我们",
+    labelEn: "About Us",
+    href: "/about-us",
+    enabled: true,
+    sortOrder: 30
+  },
+  {
+    labelZh: "新闻",
+    labelEn: "Blog",
+    href: "/blog",
+    enabled: true,
+    sortOrder: 40
+  },
+  {
+    labelZh: "联系我们",
+    labelEn: "Contact Us",
+    href: "/contact-us",
+    enabled: true,
+    sortOrder: 50
+  }
+];
 
 export const defaultSiteSettings = {
   frontendSiteName: "B2C Store",
-  adminSiteName: "B2C后台"
+  adminSiteName: "B2C后台",
+  headerNavigationItems: defaultHeaderNavigationItems
 };
 
-type SiteSettingKey = "frontend_site_name" | "admin_site_name";
+type SiteSettingKey =
+  | "frontend_site_name"
+  | "admin_site_name"
+  | "header_navigation_items";
 
 function readJsonString(value: unknown) {
   return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function normalizeNavigationItems(value: Prisma.JsonValue | undefined) {
+  if (!Array.isArray(value)) {
+    return defaultHeaderNavigationItems;
+  }
+
+  const items = value
+    .map((item) => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) {
+        return null;
+      }
+
+      const record = item as Record<string, unknown>;
+      const labelZh = String(record.labelZh ?? "").trim();
+      const labelEn = String(record.labelEn ?? "").trim();
+      const href = String(record.href ?? "").trim();
+
+      if (!labelZh || !labelEn || !href.startsWith("/")) {
+        return null;
+      }
+
+      return {
+        labelZh,
+        labelEn,
+        href,
+        enabled: Boolean(record.enabled),
+        sortOrder: Number.isFinite(Number(record.sortOrder))
+          ? Number(record.sortOrder)
+          : 100
+      };
+    })
+    .filter((item): item is HeaderNavigationItem => Boolean(item))
+    .sort((left, right) => left.sortOrder - right.sortOrder);
+
+  return items.length > 0 ? items : defaultHeaderNavigationItems;
 }
 
 async function getSettingValue(key: SiteSettingKey) {
@@ -26,14 +113,20 @@ export async function getSiteSettings() {
   noStore();
 
   try {
-    const [frontendSiteName, adminSiteName] = await Promise.all([
+    const [frontendSiteName, adminSiteName, headerNavigation] = await Promise.all([
       getSettingValue("frontend_site_name"),
-      getSettingValue("admin_site_name")
+      getSettingValue("admin_site_name"),
+      prisma.systemSetting.findUnique({
+        where: {
+          key: "header_navigation_items"
+        }
+      })
     ]);
 
     return {
       frontendSiteName: frontendSiteName ?? defaultSiteSettings.frontendSiteName,
-      adminSiteName: adminSiteName ?? defaultSiteSettings.adminSiteName
+      adminSiteName: adminSiteName ?? defaultSiteSettings.adminSiteName,
+      headerNavigationItems: normalizeNavigationItems(headerNavigation?.value)
     };
   } catch {
     return defaultSiteSettings;

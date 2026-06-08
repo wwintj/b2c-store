@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 7410 3900">
+  <rect width="7410" height="3900" fill="#b22234"/>
+  <path stroke="#fff" stroke-width="300" d="M0 450h7410M0 1050h7410M0 1650h7410M0 2250h7410M0 2850h7410M0 3450h7410"/>
+  <rect width="2964" height="2100" fill="#3c3b6e"/>
+  <g fill="#fff">
+    <circle cx="247" cy="175" r="60"/><circle cx="741" cy="175" r="60"/><circle cx="1235" cy="175" r="60"/><circle cx="1729" cy="175" r="60"/><circle cx="2223" cy="175" r="60"/><circle cx="2717" cy="175" r="60"/>
+    <circle cx="494" cy="350" r="60"/><circle cx="988" cy="350" r="60"/><circle cx="1482" cy="350" r="60"/><circle cx="1976" cy="350" r="60"/><circle cx="2470" cy="350" r="60"/>
+    <circle cx="247" cy="525" r="60"/><circle cx="741" cy="525" r="60"/><circle cx="1235" cy="525" r="60"/><circle cx="1729" cy="525" r="60"/><circle cx="2223" cy="525" r="60"/><circle cx="2717" cy="525" r="60"/>
+    <circle cx="494" cy="700" r="60"/><circle cx="988" cy="700" r="60"/><circle cx="1482" cy="700" r="60"/><circle cx="1976" cy="700" r="60"/><circle cx="2470" cy="700" r="60"/>
+    <circle cx="247" cy="875" r="60"/><circle cx="741" cy="875" r="60"/><circle cx="1235" cy="875" r="60"/><circle cx="1729" cy="875" r="60"/><circle cx="2223" cy="875" r="60"/><circle cx="2717" cy="875" r="60"/>
+    <circle cx="494" cy="1050" r="60"/><circle cx="988" cy="1050" r="60"/><circle cx="1482" cy="1050" r="60"/><circle cx="1976" cy="1050" r="60"/><circle cx="2470" cy="1050" r="60"/>
+    <circle cx="247" cy="1225" r="60"/><circle cx="741" cy="1225" r="60"/><circle cx="1235" cy="1225" r="60"/><circle cx="1729" cy="1225" r="60"/><circle cx="2223" cy="1225" r="60"/><circle cx="2717" cy="1225" r="60"/>
+    <circle cx="494" cy="1400" r="60"/><circle cx="988" cy="1400" r="60"/><circle cx="1482" cy="1400" r="60"/><circle cx="1976" cy="1400" r="60"/><circle cx="2470" cy="1400" r="60"/>
+    <circle cx="247" cy="1575" r="60"/><circle cx="741" cy="1575" r="60"/><circle cx="1235" cy="1575" r="60"/><circle cx="1729" cy="1575" r="60"/><circle cx="2223" cy="1575" r="60"/><circle cx="2717" cy="1575" r="60"/>
+  </g>
+</svg>

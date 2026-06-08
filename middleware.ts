@@ -34,7 +34,7 @@ export default function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const [, firstSegment] = pathname.split("/");
 
-  if (pathname === "/" || pathname === "/login") {
+  if (pathname === "/" || pathname === "/login" || pathname === "/search") {
     return NextResponse.next();
   }
 

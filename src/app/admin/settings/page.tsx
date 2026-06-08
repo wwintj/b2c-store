@@ -10,6 +10,7 @@ export default async function AdminSettingsPage() {
       <SiteSettingsForm
         frontendSiteName={settings.frontendSiteName}
         adminSiteName={settings.adminSiteName}
+        headerNavigationItems={settings.headerNavigationItems}
       />
     </AdminShell>
   );
