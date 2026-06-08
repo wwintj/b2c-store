@@ -48,6 +48,7 @@
     "loginSubmit": "Sign in",
     "invalidCredentials": "Invalid email or password.",
     "forbidden": "You do not have permission to access the admin area.",
+    "passwordChanged": "Password changed successfully. Please sign in again.",
     "registerTitle": "Register",
     "registerDescription": "Registration and email verification will be implemented in a later phase."
   },

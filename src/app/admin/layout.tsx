@@ -12,5 +12,9 @@ export default async function AdminLayout({
 }) {
   await requireSuperAdmin();
 
-  return <div lang="zh" dir="ltr">{children}</div>;
+  return (
+    <div lang="zh" dir="ltr">
+      {children}
+    </div>
+  );
 }

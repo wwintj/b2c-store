@@ -48,6 +48,7 @@
     "loginSubmit": "Connexion",
     "invalidCredentials": "Email ou mot de passe invalide.",
     "forbidden": "Vous n'avez pas l'autorisation d'acceder a l'admin.",
+    "passwordChanged": "Mot de passe modifie. Veuillez vous reconnecter.",
     "registerTitle": "Inscription",
     "registerDescription": "Inscription et verification email seront implementees plus tard."
   },

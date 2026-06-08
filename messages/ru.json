@@ -48,6 +48,7 @@
     "loginSubmit": "Войти",
     "invalidCredentials": "Неверный email или пароль.",
     "forbidden": "У вас нет доступа к админке.",
+    "passwordChanged": "Пароль изменен. Войдите снова.",
     "registerTitle": "Регистрация",
     "registerDescription": "Регистрация и подтверждение email будут реализованы позже."
   },

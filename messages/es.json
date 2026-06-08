@@ -48,6 +48,7 @@
     "loginSubmit": "Entrar",
     "invalidCredentials": "Email o contrasena invalidos.",
     "forbidden": "No tienes permiso para acceder al admin.",
+    "passwordChanged": "Contrasena actualizada. Inicia sesion de nuevo.",
     "registerTitle": "Registro",
     "registerDescription": "Registro y verificacion por email se implementaran despues."
   },

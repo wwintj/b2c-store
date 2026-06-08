@@ -48,6 +48,7 @@
     "loginSubmit": "登录",
     "invalidCredentials": "邮箱或密码错误。",
     "forbidden": "你没有权限访问后台。",
+    "passwordChanged": "密码修改成功，请重新登录。",
     "registerTitle": "注册",
     "registerDescription": "注册和邮箱验证将在后续阶段实现。"
   },
