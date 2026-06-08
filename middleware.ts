@@ -34,14 +34,14 @@ export default function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const [, firstSegment] = pathname.split("/");
 
-  if (pathname === "/" || pathname === "/login" || pathname === "/search") {
+  if (pathname === "" || pathname === "/" || pathname === "/login" || pathname === "/search") {
     return NextResponse.next();
   }
 
-  if (!isLocale(firstSegment)) {
+  if (pathname !== "/" && !isLocale(firstSegment)) {
     const locale = detectLocale(request);
     const url = request.nextUrl.clone();
-    url.pathname = `/${locale}${pathname === "/" ? "" : pathname}`;
+    url.pathname = `/${locale}${pathname}`;
     return NextResponse.redirect(url);
   }
 

@@ -6,11 +6,12 @@ import { LoginForm } from "@/components/login-form";
 export default async function LoginPage({
   searchParams
 }: {
-  searchParams: Promise<{ message?: string }>;
+  searchParams: Promise<{ callbackUrl?: string; message?: string }>;
 }) {
-  const { message } = await searchParams;
+  const { callbackUrl, message } = await searchParams;
   const t = zhMessages.auth;
   const passwordChanged = message === "password_changed";
+  const isAdminCallback = callbackUrl?.startsWith("/admin") ?? false;
 
   return (
     <div className="min-h-screen bg-background">
@@ -28,12 +29,17 @@ export default async function LoginPage({
         <section className="mx-auto max-w-md py-10">
           <Card>
             <CardHeader>
-              <CardTitle>{t.loginTitle}</CardTitle>
+              <CardTitle>登录您的账户</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <p className="text-sm text-muted-foreground">
-                {t.loginDescription}
+                使用邮箱和密码登录，查看订单、购物车和账户信息。
               </p>
+              {isAdminCallback ? (
+                <p className="rounded-md border bg-muted p-3 text-sm text-muted-foreground">
+                  管理员登录后将返回后台。
+                </p>
+              ) : null}
               {passwordChanged ? (
                 <p className="rounded-md border bg-muted p-3 text-sm text-muted-foreground">
                   {t.passwordChanged}

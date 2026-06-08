@@ -7,7 +7,7 @@ const adminNav = [
   { href: "/", label: "首页" },
   { href: "/admin/products", label: "商品" },
   { href: "/admin/categories", label: "分类" },
-  { href: "/admin/settings", label: "系统设置" },
+  { href: "/admin/settings", label: "首页菜单设置" },
   { href: "/admin/security/login-attempts", label: "登录安全" },
   { href: "/admin/change-password", label: "修改密码" }
 ];

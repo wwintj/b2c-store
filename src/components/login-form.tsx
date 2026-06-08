@@ -20,7 +20,7 @@ export function LoginForm({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") || "/admin";
+  const callbackUrl = searchParams.get("callbackUrl") || "/";
   const forbidden = searchParams.get("error") === "forbidden";
   const [error, setError] = useState(forbidden ? forbiddenLabel : "");
   const [pending, startTransition] = useTransition();
