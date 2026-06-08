@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 import { Button } from "@/components/ui/button";
 import { deleteProductMedia, saveProduct } from "@/lib/admin/catalog-actions";
 
@@ -185,7 +186,14 @@ export function ProductForm({
               <h3 className="text-sm font-medium">已上传文件</h3>
               <div className="space-y-2">
                 {product.images?.map((image) => (
-                  <MediaDeleteRow key={image.id} productId={product.id ?? ""} mediaId={image.id} kind="image" label={`图片：${image.url}`} />
+                  <MediaDeleteRow
+                    key={image.id}
+                    productId={product.id ?? ""}
+                    mediaId={image.id}
+                    kind="image"
+                    label={image.url.split("/").pop() ?? image.url}
+                    previewUrl={image.url}
+                  />
                 ))}
                 {product.media?.map((item) => (
                   <MediaDeleteRow key={item.id} productId={product.id ?? ""} mediaId={item.id} kind={item.kind} label={`${item.kind === "video" ? "视频" : "附件"}：${item.fileName}`} />
@@ -205,16 +213,27 @@ function MediaDeleteRow({
   productId,
   mediaId,
   kind,
-  label
+  label,
+  previewUrl
 }: {
   productId: string;
   mediaId: string;
   kind: "image" | "video" | "attachment";
   label: string;
+  previewUrl?: string;
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-muted/30 p-3 text-sm">
-      <span className="break-all">{label}</span>
+      <div className="flex min-w-0 items-center gap-3">
+        {previewUrl ? (
+          <img
+            src={previewUrl}
+            alt={label}
+            className="h-14 w-14 flex-none rounded-md border bg-background object-contain"
+          />
+        ) : null}
+        <span className="break-all">{label}</span>
+      </div>
       <form action={deleteProductMedia}>
         <input type="hidden" name="productId" value={productId} />
         <input type="hidden" name="mediaId" value={mediaId} />

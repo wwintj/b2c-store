@@ -28,7 +28,7 @@ export default async function ProductDetailPage({
             <img
               src={product.imageUrl}
               alt={product.title}
-              className="aspect-square w-full rounded-md border object-cover"
+              className="aspect-square w-full rounded-md border bg-muted object-contain"
             />
           ) : (
             <div className="aspect-square rounded-md border bg-muted" />
@@ -40,7 +40,7 @@ export default async function ProductDetailPage({
                   key={image.id}
                   src={image.url}
                   alt={image.alt ?? product.title}
-                  className="aspect-square rounded-md border object-cover"
+                  className="aspect-square rounded-md border bg-muted object-contain"
                 />
               ))}
             </div>

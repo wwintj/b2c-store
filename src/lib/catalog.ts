@@ -120,10 +120,12 @@ export async function getActiveCategories() {
 
 export async function getProductList({
   categorySlug,
+  query,
   page,
   perPage
 }: {
   categorySlug?: string;
+  query?: string;
   page: number;
   perPage: number;
 }) {
@@ -141,9 +143,67 @@ export async function getProductList({
         }
       })
     : null;
+  const searchQuery = query?.trim();
+  const searchFilter = searchQuery
+    ? {
+        OR: [
+          {
+            slug: {
+              contains: searchQuery
+            }
+          },
+          {
+            translations: {
+              some: {
+                OR: [
+                  {
+                    name: {
+                      contains: searchQuery
+                    }
+                  },
+                  {
+                    shortDescription: {
+                      contains: searchQuery
+                    }
+                  },
+                  {
+                    description: {
+                      contains: searchQuery
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            category: {
+              is: {
+                OR: [
+                  {
+                    slug: {
+                      contains: searchQuery
+                    }
+                  },
+                  {
+                    translations: {
+                      some: {
+                        name: {
+                          contains: searchQuery
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    : {};
   const where = {
     status: "ACTIVE" as const,
-    ...(categorySlug ? { categoryId: category?.id ?? "__missing__" } : {})
+    ...(categorySlug ? { categoryId: category?.id ?? "__missing__" } : {}),
+    ...searchFilter
   };
   const rows = await prisma.product.findMany({
     where,

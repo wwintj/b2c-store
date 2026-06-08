@@ -9,33 +9,38 @@ import { getSiteSettings } from "@/lib/settings/site-settings";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-function buildPageHref(category: string | undefined, page: number) {
+function buildPageHref(category: string | undefined, query: string | undefined, page: number) {
   const params = new URLSearchParams();
   if (category) {
     params.set("category", category);
+  }
+  if (query) {
+    params.set("q", query);
   }
   if (page > 1) {
     params.set("page", String(page));
   }
 
-  const query = params.toString();
-  return `/products${query ? `?${query}` : ""}`;
+  const queryString = params.toString();
+  return `/products${queryString ? `?${queryString}` : ""}`;
 }
 
 export default async function ProductsPage({
   searchParams
 }: {
-  searchParams: Promise<{ category?: string; page?: string }>;
+  searchParams: Promise<{ category?: string; page?: string; q?: string }>;
 }) {
   const params = await searchParams;
   const page = Math.max(1, Number(params.page) || 1);
   const selectedCategory = params.category?.trim() || undefined;
+  const query = params.q?.trim() || undefined;
   const [settings, categories] = await Promise.all([
     getSiteSettings(),
     getActiveCategories()
   ]);
   const { products, totalPages } = await getProductList({
     categorySlug: selectedCategory,
+    query,
     page,
     perPage: settings.productsPerPage
   });
@@ -63,11 +68,29 @@ export default async function ProductsPage({
                 Categories
               </h2>
             </div>
+            <form action="/products" className="space-y-2 rounded-md border bg-card p-3">
+              {selectedCategory ? <input type="hidden" name="category" value={selectedCategory} /> : null}
+              <label className="space-y-1 text-sm">
+                <span className="font-medium">Search</span>
+                <input
+                  name="q"
+                  defaultValue={query ?? ""}
+                  placeholder="Search products..."
+                  className="h-10 w-full rounded-md border bg-background px-3"
+                />
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <Button type="submit" size="sm">Search</Button>
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/products">Clear</Link>
+                </Button>
+              </div>
+            </form>
             {categories.map((category) => (
               <Link
                 key={category.id}
-                href={`/products?category=${encodeURIComponent(category.slug)}`}
-                className={`block rounded-md px-3 py-2 text-sm ${selectedCategory === category.slug ? "bg-muted font-medium" : "text-muted-foreground hover:bg-muted"}`}
+                href={`/products?category=${encodeURIComponent(category.slug)}${query ? `&q=${encodeURIComponent(query)}` : ""}`}
+                className={`block rounded-md border px-3 py-3 text-sm shadow-sm transition-colors ${selectedCategory === category.slug ? "border-primary bg-primary/10 font-medium text-foreground" : "bg-card text-muted-foreground hover:bg-muted hover:text-foreground"}`}
               >
                 {category.name}
               </Link>
@@ -87,7 +110,7 @@ export default async function ProductsPage({
                       <img
                         src={product.imageUrl}
                         alt={product.title}
-                        className="h-48 w-full object-cover"
+                        className="h-48 w-full bg-muted object-contain"
                       />
                     ) : (
                       <div className="h-48 w-full bg-muted" />
@@ -123,7 +146,7 @@ export default async function ProductsPage({
                     variant={item === page ? "default" : "outline"}
                     size="sm"
                   >
-                    <Link href={buildPageHref(selectedCategory, item)}>{item}</Link>
+                    <Link href={buildPageHref(selectedCategory, query, item)}>{item}</Link>
                   </Button>
                 ))}
               </nav>

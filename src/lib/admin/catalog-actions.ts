@@ -354,6 +354,8 @@ export async function saveProduct(formData: FormData) {
     redirectWithError("/admin/products", "missing_required_fields");
   }
 
+  let savedProductId = id;
+
   try {
     const [uploadedImages, uploadedVideo, uploadedAttachment] = await Promise.all([
       saveImageUploads(formData),
@@ -423,6 +425,7 @@ export async function saveProduct(formData: FormData) {
               metadata: metadata as Prisma.InputJsonValue
             }
           });
+      savedProductId = product.id;
 
       await tx.productTranslation.upsert({
         where: {
@@ -485,8 +488,11 @@ export async function saveProduct(formData: FormData) {
   }
 
   revalidatePath("/admin/products");
+  if (savedProductId) {
+    revalidatePath(`/admin/products/${savedProductId}/edit`);
+  }
   revalidatePath("/products");
-  redirect("/admin/products");
+  redirect(savedProductId ? `/admin/products/${savedProductId}/edit` : "/admin/products");
 }
 
 export async function deleteProduct(formData: FormData) {

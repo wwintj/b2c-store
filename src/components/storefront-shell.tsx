@@ -11,6 +11,13 @@ function getNavigationLabel(locale: Locale, labelZh: string, labelEn: string) {
   return locale === "zh" ? labelZh : labelEn;
 }
 
+const storefrontNavigationHrefs = new Set([
+  "/products",
+  "/about-us",
+  "/blog",
+  "/contact-us"
+]);
+
 export async function StorefrontShell({
   children
 }: {
@@ -21,12 +28,12 @@ export async function StorefrontShell({
   const searchPlaceholder =
     locale === "zh" ? "搜索产品或文章" : "Search products or blog posts";
   const navigationItems = settings.headerNavigationItems
-    .filter((item) => item.enabled)
+    .filter((item) => item.enabled && storefrontNavigationHrefs.has(item.href))
     .sort((left, right) => left.sortOrder - right.sortOrder);
 
   return (
     <div className="min-h-screen">
-      <header className="border-b bg-background">
+      <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
         <div className="container grid min-h-16 gap-3 py-3 lg:grid-cols-[minmax(0,1fr)_380px_auto] lg:items-center">
           <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2">
             <Link href="/" className="shrink-0 text-lg font-semibold">
