@@ -72,6 +72,7 @@ async function seedSuperAdmin() {
     },
     update: {
       name,
+      passwordHash,
       role: "super_admin",
       status: "active"
     },
