@@ -3,6 +3,16 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { ShoppingCart, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { routing, type Locale } from "@/i18n/routing";
+import { getSiteSettings } from "@/lib/settings/site-settings";
+
+const localeLabels: Record<Locale, string> = {
+  zh: "🇨🇳 中文",
+  en: "🇺🇸 EN",
+  es: "🇪🇸 ES",
+  fr: "🇫🇷 FR",
+  ru: "🇷🇺 RU",
+  ar: "🇸🇦 AR"
+};
 
 export async function StorefrontShell({
   children
@@ -11,13 +21,14 @@ export async function StorefrontShell({
 }) {
   const locale = (await getLocale()) as Locale;
   const t = await getTranslations("nav");
+  const settings = await getSiteSettings();
 
   return (
     <div className="min-h-screen">
       <header className="border-b bg-background">
         <div className="container flex h-16 items-center justify-between gap-4">
           <Link href={`/${locale}`} className="text-lg font-semibold">
-            B2C Store
+            {settings.frontendSiteName}
           </Link>
           <nav className="hidden items-center gap-5 text-sm text-muted-foreground md:flex">
             <Link href={`/${locale}/products`}>{t("products")}</Link>
@@ -32,7 +43,7 @@ export async function StorefrontShell({
             >
               {routing.locales.map((item) => (
                 <option key={item} value={item}>
-                  {item.toUpperCase()}
+                  {localeLabels[item]}
                 </option>
               ))}
             </select>

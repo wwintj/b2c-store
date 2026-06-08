@@ -1,0 +1,55 @@
+import Link from "next/link";
+import zhMessages from "../../../messages/zh.json";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { LoginForm } from "@/components/login-form";
+
+export default async function LoginPage({
+  searchParams
+}: {
+  searchParams: Promise<{ message?: string }>;
+}) {
+  const { message } = await searchParams;
+  const t = zhMessages.auth;
+  const passwordChanged = message === "password_changed";
+
+  return (
+    <div className="min-h-screen bg-background">
+      <header className="border-b">
+        <div className="container flex h-16 items-center justify-between">
+          <Link href="/" className="text-lg font-semibold">
+            B2C Store
+          </Link>
+          <Link href="/" className="text-sm text-muted-foreground">
+            返回首页
+          </Link>
+        </div>
+      </header>
+      <main className="container">
+        <section className="mx-auto max-w-md py-10">
+          <Card>
+            <CardHeader>
+              <CardTitle>{t.loginTitle}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                {t.loginDescription}
+              </p>
+              {passwordChanged ? (
+                <p className="rounded-md border bg-muted p-3 text-sm text-muted-foreground">
+                  {t.passwordChanged}
+                </p>
+              ) : null}
+              <LoginForm
+                emailLabel={t.emailLabel}
+                passwordLabel={t.passwordLabel}
+                submitLabel={t.loginSubmit}
+                invalidCredentialsLabel={t.invalidCredentials}
+                forbiddenLabel={t.forbidden}
+              />
+            </CardContent>
+          </Card>
+        </section>
+      </main>
+    </div>
+  );
+}

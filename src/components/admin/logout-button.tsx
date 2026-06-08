@@ -10,7 +10,7 @@ export function LogoutButton() {
       variant="outline"
       size="sm"
       onClick={() => {
-        void signOut({ callbackUrl: "/zh" });
+        void signOut({ callbackUrl: "/" });
       }}
     >
       退出登录

@@ -1,31 +1,36 @@
 import Link from "next/link";
-import { auth } from "@/auth";
 import { LogoutButton } from "@/components/admin/logout-button";
+import { requireSuperAdmin } from "@/lib/auth/guards";
+import { getSiteSettings } from "@/lib/settings/site-settings";
 
 const adminNav = [
-  { href: "/admin", label: "首页" },
+  { href: "/", label: "首页" },
   { href: "/admin/products", label: "商品" },
   { href: "/admin/categories", label: "分类" },
-  { href: "/admin/settings", label: "设置" },
+  { href: "/admin/settings", label: "系统设置" },
+  { href: "/admin/security/login-attempts", label: "登录安全" },
   { href: "/admin/change-password", label: "修改密码" }
 ];
 
 export async function AdminShell({
   title,
   description,
-  children
+  children,
+  callbackUrl = "/admin"
 }: {
   title: string;
   description: string;
   children?: React.ReactNode;
+  callbackUrl?: string;
 }) {
-  const session = await auth();
+  const session = await requireSuperAdmin(callbackUrl);
+  const settings = await getSiteSettings();
   const displayName = session?.user?.name || session?.user?.email || "管理员";
 
   return (
     <div className="min-h-screen bg-background">
       <aside className="fixed inset-y-0 left-0 hidden w-56 border-r bg-card p-4 md:block">
-        <div className="mb-6 text-lg font-semibold">B2C 后台</div>
+        <div className="mb-6 text-lg font-semibold">{settings.adminSiteName}</div>
         <nav className="space-y-1 text-sm">
           {adminNav.map((item) => (
             <Link

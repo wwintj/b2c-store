@@ -34,6 +34,10 @@ export default function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const [, firstSegment] = pathname.split("/");
 
+  if (pathname === "/" || pathname === "/login") {
+    return NextResponse.next();
+  }
+
   if (!isLocale(firstSegment)) {
     const locale = detectLocale(request);
     const url = request.nextUrl.clone();

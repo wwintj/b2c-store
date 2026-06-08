@@ -34,7 +34,7 @@ export function ChangePasswordForm() {
             return;
           }
 
-          await signOut({ callbackUrl: "/zh/login?message=password_changed" });
+          await signOut({ callbackUrl: "/login?message=password_changed" });
         });
       }}
     >

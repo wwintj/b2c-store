@@ -1,43 +1,20 @@
-import { getTranslations } from "next-intl/server";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { LoginForm } from "@/components/login-form";
-import { StorefrontShell } from "@/components/storefront-shell";
+import { redirect } from "next/navigation";
 
 export default async function LoginPage({
   searchParams
 }: {
-  searchParams: Promise<{ message?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const t = await getTranslations("auth");
-  const { message } = await searchParams;
-  const passwordChanged = message === "password_changed";
+  const params = await searchParams;
+  const nextParams = new URLSearchParams();
 
-  return (
-    <StorefrontShell>
-      <section className="mx-auto max-w-md py-10">
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("loginTitle")}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <p className="text-sm text-muted-foreground">
-              {t("loginDescription")}
-            </p>
-            {passwordChanged ? (
-              <p className="rounded-md border bg-muted p-3 text-sm text-muted-foreground">
-                {t("passwordChanged")}
-              </p>
-            ) : null}
-            <LoginForm
-              emailLabel={t("emailLabel")}
-              passwordLabel={t("passwordLabel")}
-              submitLabel={t("loginSubmit")}
-              invalidCredentialsLabel={t("invalidCredentials")}
-              forbiddenLabel={t("forbidden")}
-            />
-          </CardContent>
-        </Card>
-      </section>
-    </StorefrontShell>
-  );
+  for (const [key, value] of Object.entries(params)) {
+    if (Array.isArray(value)) {
+      value.forEach((item) => nextParams.append(key, item));
+    } else if (value) {
+      nextParams.set(key, value);
+    }
+  }
+
+  redirect(`/login${nextParams.size ? `?${nextParams.toString()}` : ""}`);
 }
