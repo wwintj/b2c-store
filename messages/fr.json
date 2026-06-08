@@ -42,7 +42,12 @@
   },
   "auth": {
     "loginTitle": "Connexion",
-    "loginDescription": "La structure Auth.js / NextAuth est reservee. La connexion n'est pas encore implementee.",
+    "loginDescription": "Connectez-vous avec le compte administrateur cree par le seed pour acceder a l'admin.",
+    "emailLabel": "Email",
+    "passwordLabel": "Mot de passe",
+    "loginSubmit": "Connexion",
+    "invalidCredentials": "Email ou mot de passe invalide.",
+    "forbidden": "Vous n'avez pas l'autorisation d'acceder a l'admin.",
     "registerTitle": "Inscription",
     "registerDescription": "Inscription et verification email seront implementees plus tard."
   },

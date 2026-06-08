@@ -65,9 +65,19 @@ Never commit real database passwords.
 pnpm prisma generate
 pnpm prisma migrate dev --name init
 pnpm prisma migrate deploy
+pnpm prisma:seed
 ```
 
 The first-phase schema includes users, auth accounts, email verification tokens, system settings, categories, category translations, products, product translations, product variants, and product images. Money is stored as cents in `BigInt` fields.
+
+For production, apply committed migrations and then seed defaults:
+
+```bash
+pnpm prisma migrate deploy
+pnpm prisma:seed
+```
+
+Seed can be run repeatedly. It upserts default `system_settings` and creates or updates the first `super_admin` only when `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` are configured.
 
 ## Build And Start
 
@@ -107,6 +117,7 @@ Copy `.env.example` to `.env` locally or create protected server environment var
 - Stripe keys and webhook secret
 - PayPal credentials and webhook ID
 - local storage paths under `/var/lib/b2c-store`
+- seed administrator placeholders: `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_ADMIN_NAME`
 
 ## Local File Directories
 

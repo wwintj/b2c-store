@@ -8,8 +8,13 @@ datasource db {
 }
 
 enum UserRole {
-  CUSTOMER
-  ADMIN
+  customer
+  super_admin
+}
+
+enum UserStatus {
+  active
+  disabled
 }
 
 enum ProductType {
@@ -25,17 +30,18 @@ enum ProductStatus {
 }
 
 model User {
-  id            String        @id @default(cuid())
-  email         String        @unique
-  emailVerified DateTime?
-  name          String?
-  image         String?
-  passwordHash  String?
-  role          UserRole      @default(CUSTOMER)
-  locale        String?
-  accounts      AuthAccount[]
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  id              String        @id @default(cuid())
+  email           String        @unique
+  emailVerifiedAt DateTime?
+  name            String?
+  image           String?
+  passwordHash    String?
+  role            UserRole      @default(customer)
+  status          UserStatus    @default(active)
+  locale          String?
+  accounts        AuthAccount[]
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
 
   @@map("users")
 }
@@ -61,11 +67,12 @@ model AuthAccount {
 }
 
 model EmailVerificationToken {
-  id        String   @id @default(cuid())
-  email     String
-  token     String   @unique
-  expiresAt DateTime
-  createdAt DateTime @default(now())
+  id         String    @id @default(cuid())
+  email      String
+  tokenHash  String    @unique @map("token_hash")
+  expiresAt  DateTime  @map("expires_at")
+  consumedAt DateTime? @map("consumed_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
 
   @@index([email])
   @@map("email_verification_tokens")

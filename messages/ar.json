@@ -42,7 +42,12 @@
   },
   "auth": {
     "loginTitle": "تسجيل الدخول",
-    "loginDescription": "تم حجز بنية Auth.js / NextAuth. تسجيل الدخول غير منفذ بعد.",
+    "loginDescription": "سجل الدخول بحساب المدير الذي ينشئه seed للوصول إلى الإدارة.",
+    "emailLabel": "البريد الإلكتروني",
+    "passwordLabel": "كلمة المرور",
+    "loginSubmit": "تسجيل الدخول",
+    "invalidCredentials": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
+    "forbidden": "ليست لديك صلاحية للوصول إلى الإدارة.",
     "registerTitle": "إنشاء حساب",
     "registerDescription": "سيتم تنفيذ التسجيل والتحقق من البريد لاحقا."
   },

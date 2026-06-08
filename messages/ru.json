@@ -42,7 +42,12 @@
   },
   "auth": {
     "loginTitle": "Вход",
-    "loginDescription": "Структура Auth.js / NextAuth зарезервирована. Вход пока не реализован.",
+    "loginDescription": "Войдите с администраторской учетной записью, созданной seed, чтобы открыть админку.",
+    "emailLabel": "Email",
+    "passwordLabel": "Пароль",
+    "loginSubmit": "Войти",
+    "invalidCredentials": "Неверный email или пароль.",
+    "forbidden": "У вас нет доступа к админке.",
     "registerTitle": "Регистрация",
     "registerDescription": "Регистрация и подтверждение email будут реализованы позже."
   },

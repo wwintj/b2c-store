@@ -42,7 +42,12 @@
   },
   "auth": {
     "loginTitle": "Entrar",
-    "loginDescription": "La estructura Auth.js / NextAuth esta reservada. El login aun no esta implementado.",
+    "loginDescription": "Inicia sesion con la cuenta administradora creada por seed para acceder al admin.",
+    "emailLabel": "Email",
+    "passwordLabel": "Contrasena",
+    "loginSubmit": "Entrar",
+    "invalidCredentials": "Email o contrasena invalidos.",
+    "forbidden": "No tienes permiso para acceder al admin.",
     "registerTitle": "Registro",
     "registerDescription": "Registro y verificacion por email se implementaran despues."
   },
