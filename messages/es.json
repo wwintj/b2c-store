@@ -1,0 +1,61 @@
+{
+  "nav": {
+    "products": "Productos",
+    "checkout": "Checkout",
+    "orders": "Pedidos",
+    "cart": "Carrito",
+    "login": "Entrar",
+    "language": "Idioma"
+  },
+  "home": {
+    "eyebrow": "Tienda global de un solo vendedor",
+    "title": "B2C Store",
+    "description": "Base para vender productos fisicos, digitales y servicios a clientes internacionales.",
+    "browseProducts": "Ver productos",
+    "launchStatus": "Fase uno",
+    "statusCatalog": "Catalogo, variantes e imagenes estan reservados en el modelo de datos.",
+    "statusPayments": "Stripe Checkout y PayPal quedan reservados para fases posteriores.",
+    "statusAdmin": "Las rutas de administracion estan preparadas en chino."
+  },
+  "products": {
+    "title": "Productos",
+    "description": "Pagina provisional del catalogo MVP.",
+    "types": {
+      "physical": {
+        "title": "Fisico",
+        "description": "Productos enviables con variantes e imagenes."
+      },
+      "digital": {
+        "title": "Digital",
+        "description": "Archivos privados con rutas protegidas reservadas."
+      },
+      "service": {
+        "title": "Servicio",
+        "description": "Servicios con soporte de checkout planificado."
+      }
+    }
+  },
+  "productDetail": {
+    "placeholder": "Detalle de producto provisional",
+    "description": "Contenido localizado, variantes, medios y compra se implementaran despues.",
+    "addToCart": "Anadir al carrito"
+  },
+  "auth": {
+    "loginTitle": "Entrar",
+    "loginDescription": "La estructura Auth.js / NextAuth esta reservada. El login aun no esta implementado.",
+    "registerTitle": "Registro",
+    "registerDescription": "Registro y verificacion por email se implementaran despues."
+  },
+  "cart": {
+    "title": "Carrito",
+    "description": "El estado del carrito aun no esta implementado."
+  },
+  "checkout": {
+    "title": "Checkout",
+    "description": "Reservado para Stripe Checkout y PayPal."
+  },
+  "orders": {
+    "title": "Pedidos",
+    "description": "El historial de pedidos se implementara despues."
+  }
+}

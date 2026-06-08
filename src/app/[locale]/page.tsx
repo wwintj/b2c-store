@@ -1,0 +1,39 @@
+import { getTranslations } from "next-intl/server";
+import { StorefrontShell } from "@/components/storefront-shell";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+
+export default async function HomePage() {
+  const t = await getTranslations("home");
+
+  return (
+    <StorefrontShell>
+      <section className="grid gap-8 py-12 md:grid-cols-[1.2fr_0.8fr] md:items-center">
+        <div className="space-y-5">
+          <p className="text-sm font-medium uppercase tracking-wide text-primary">
+            {t("eyebrow")}
+          </p>
+          <h1 className="text-4xl font-semibold leading-tight md:text-5xl">
+            {t("title")}
+          </h1>
+          <p className="max-w-2xl text-lg text-muted-foreground">
+            {t("description")}
+          </p>
+          <Button asChild>
+            <a href="./products">{t("browseProducts")}</a>
+          </Button>
+        </div>
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("launchStatus")}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3 text-sm text-muted-foreground">
+            <p>{t("statusCatalog")}</p>
+            <p>{t("statusPayments")}</p>
+            <p>{t("statusAdmin")}</p>
+          </CardContent>
+        </Card>
+      </section>
+    </StorefrontShell>
+  );
+}

@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+.env*.local
+.env.production
+.next
+node_modules
+dist
+coverage
+.vercel
+*.log

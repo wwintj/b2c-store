@@ -1,0 +1,61 @@
+{
+  "nav": {
+    "products": "المنتجات",
+    "checkout": "الدفع",
+    "orders": "الطلبات",
+    "cart": "السلة",
+    "login": "تسجيل الدخول",
+    "language": "اللغة"
+  },
+  "home": {
+    "eyebrow": "متجر عالمي ببائع واحد",
+    "title": "B2C Store",
+    "description": "أساس لبيع المنتجات المادية والرقمية والخدمات للعملاء حول العالم.",
+    "browseProducts": "تصفح المنتجات",
+    "launchStatus": "المرحلة الأولى",
+    "statusCatalog": "تم حجز الكتالوج والمتغيرات والصور في نموذج البيانات.",
+    "statusPayments": "تم حجز Stripe Checkout و PayPal للمراحل القادمة.",
+    "statusAdmin": "تم إنشاء مسارات الإدارة باللغة الصينية."
+  },
+  "products": {
+    "title": "المنتجات",
+    "description": "صفحة مؤقتة لكتالوج MVP.",
+    "types": {
+      "physical": {
+        "title": "مادي",
+        "description": "منتجات قابلة للشحن مع متغيرات وصور."
+      },
+      "digital": {
+        "title": "رقمي",
+        "description": "ملفات خاصة مع مسارات تخزين محمية."
+      },
+      "service": {
+        "title": "خدمة",
+        "description": "منتجات خدمات مع دعم دفع مخطط له."
+      }
+    }
+  },
+  "productDetail": {
+    "placeholder": "صفحة تفاصيل منتج مؤقتة",
+    "description": "سيتم تنفيذ المحتوى المحلي والمتغيرات والوسائط والشراء لاحقا.",
+    "addToCart": "أضف إلى السلة"
+  },
+  "auth": {
+    "loginTitle": "تسجيل الدخول",
+    "loginDescription": "تم حجز بنية Auth.js / NextAuth. تسجيل الدخول غير منفذ بعد.",
+    "registerTitle": "إنشاء حساب",
+    "registerDescription": "سيتم تنفيذ التسجيل والتحقق من البريد لاحقا."
+  },
+  "cart": {
+    "title": "السلة",
+    "description": "حالة السلة غير منفذة بعد."
+  },
+  "checkout": {
+    "title": "الدفع",
+    "description": "مكان محجوز لـ Stripe Checkout و PayPal."
+  },
+  "orders": {
+    "title": "الطلبات",
+    "description": "سيتم تنفيذ سجل الطلبات لاحقا."
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "nav": {
+    "products": "商品",
+    "checkout": "结账",
+    "orders": "订单",
+    "cart": "购物车",
+    "login": "登录",
+    "language": "语言"
+  },
+  "home": {
+    "eyebrow": "单商户全球商城",
+    "title": "B2C Store",
+    "description": "用于向全球消费者销售实物商品、虚拟商品和服务类商品的项目基础骨架。",
+    "browseProducts": "浏览商品",
+    "launchStatus": "第一阶段",
+    "statusCatalog": "数据模型已预留商品、变体和图片。",
+    "statusPayments": "Stripe Checkout 和 PayPal 集成将在后续阶段实现。",
+    "statusAdmin": "后台路由已创建，默认使用中文。"
+  },
+  "products": {
+    "title": "商品",
+    "description": "MVP 商品目录占位页。",
+    "types": {
+      "physical": {
+        "title": "实物商品",
+        "description": "支持发货、变体和图片的商品类型。"
+      },
+      "digital": {
+        "title": "虚拟商品",
+        "description": "已预留受保护的私有文件存储路径。"
+      },
+      "service": {
+        "title": "服务商品",
+        "description": "后续支持服务类商品结账。"
+      }
+    }
+  },
+  "productDetail": {
+    "placeholder": "商品详情占位",
+    "description": "多语言商品内容、变体、媒体和购买动作将在后续阶段实现。",
+    "addToCart": "加入购物车"
+  },
+  "auth": {
+    "loginTitle": "登录",
+    "loginDescription": "已预留 Auth.js / NextAuth 结构，登录流程尚未实现。",
+    "registerTitle": "注册",
+    "registerDescription": "注册和邮箱验证将在后续阶段实现。"
+  },
+  "cart": {
+    "title": "购物车",
+    "description": "购物车状态和明细持久化尚未实现。"
+  },
+  "checkout": {
+    "title": "结账",
+    "description": "已预留 Stripe Checkout 和 PayPal 结账占位。"
+  },
+  "orders": {
+    "title": "订单",
+    "description": "客户订单历史将在结账和订单模型完成后实现。"
+  }
+}

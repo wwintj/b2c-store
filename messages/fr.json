@@ -1,0 +1,61 @@
+{
+  "nav": {
+    "products": "Produits",
+    "checkout": "Paiement",
+    "orders": "Commandes",
+    "cart": "Panier",
+    "login": "Connexion",
+    "language": "Langue"
+  },
+  "home": {
+    "eyebrow": "Boutique mondiale mono-vendeur",
+    "title": "B2C Store",
+    "description": "Une base pour vendre des produits physiques, numeriques et des services dans le monde entier.",
+    "browseProducts": "Voir les produits",
+    "launchStatus": "Phase un",
+    "statusCatalog": "Catalogue, variantes et images sont reserves dans le modele de donnees.",
+    "statusPayments": "Stripe Checkout et PayPal sont reserves pour les prochaines phases.",
+    "statusAdmin": "Les routes admin sont preparees en chinois."
+  },
+  "products": {
+    "title": "Produits",
+    "description": "Page provisoire du catalogue MVP.",
+    "types": {
+      "physical": {
+        "title": "Physique",
+        "description": "Produits expediables avec variantes et images."
+      },
+      "digital": {
+        "title": "Numerique",
+        "description": "Fichiers prives avec chemins proteges reserves."
+      },
+      "service": {
+        "title": "Service",
+        "description": "Produits de service avec paiement prevu."
+      }
+    }
+  },
+  "productDetail": {
+    "placeholder": "Detail produit provisoire",
+    "description": "Contenu localise, variantes, medias et achat seront ajoutes plus tard.",
+    "addToCart": "Ajouter au panier"
+  },
+  "auth": {
+    "loginTitle": "Connexion",
+    "loginDescription": "La structure Auth.js / NextAuth est reservee. La connexion n'est pas encore implementee.",
+    "registerTitle": "Inscription",
+    "registerDescription": "Inscription et verification email seront implementees plus tard."
+  },
+  "cart": {
+    "title": "Panier",
+    "description": "L'etat du panier n'est pas encore implemente."
+  },
+  "checkout": {
+    "title": "Paiement",
+    "description": "Emplacement reserve pour Stripe Checkout et PayPal."
+  },
+  "orders": {
+    "title": "Commandes",
+    "description": "L'historique des commandes sera implemente plus tard."
+  }
+}

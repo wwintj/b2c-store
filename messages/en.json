@@ -1,0 +1,61 @@
+{
+  "nav": {
+    "products": "Products",
+    "checkout": "Checkout",
+    "orders": "Orders",
+    "cart": "Cart",
+    "login": "Login",
+    "language": "Language"
+  },
+  "home": {
+    "eyebrow": "Single-merchant global store",
+    "title": "B2C Store",
+    "description": "A foundation for selling physical products, digital products, and services to customers worldwide.",
+    "browseProducts": "Browse products",
+    "launchStatus": "Phase one",
+    "statusCatalog": "Catalog, variants, and images are reserved in the data model.",
+    "statusPayments": "Stripe Checkout and PayPal integrations are reserved for later stages.",
+    "statusAdmin": "Admin routes are scaffolded in Chinese for internal operations."
+  },
+  "products": {
+    "title": "Products",
+    "description": "Product listing placeholder for the MVP catalog.",
+    "types": {
+      "physical": {
+        "title": "Physical",
+        "description": "Shippable goods with variants and images."
+      },
+      "digital": {
+        "title": "Digital",
+        "description": "Private digital files with protected storage paths reserved."
+      },
+      "service": {
+        "title": "Service",
+        "description": "Service products with checkout support planned."
+      }
+    }
+  },
+  "productDetail": {
+    "placeholder": "Product detail placeholder",
+    "description": "Localized product content, variants, media, and checkout actions will be implemented later.",
+    "addToCart": "Add to cart"
+  },
+  "auth": {
+    "loginTitle": "Login",
+    "loginDescription": "Auth.js / NextAuth structure is reserved. Login flows are not implemented yet.",
+    "registerTitle": "Register",
+    "registerDescription": "Registration and email verification will be implemented in a later phase."
+  },
+  "cart": {
+    "title": "Cart",
+    "description": "Cart state and line item persistence are not implemented yet."
+  },
+  "checkout": {
+    "title": "Checkout",
+    "description": "Stripe Checkout and PayPal checkout placeholders are reserved."
+  },
+  "orders": {
+    "title": "Orders",
+    "description": "Customer order history will be implemented after checkout and order models are added."
+  }
+}
