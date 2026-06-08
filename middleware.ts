@@ -34,7 +34,14 @@ export default function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const [, firstSegment] = pathname.split("/");
 
-  if (pathname === "" || pathname === "/" || pathname === "/login" || pathname === "/search") {
+  if (
+    pathname === "" ||
+    pathname === "/" ||
+    pathname === "/login" ||
+    pathname === "/search" ||
+    pathname === "/products" ||
+    pathname.startsWith("/products/")
+  ) {
     return NextResponse.next();
   }
 

@@ -1,7 +1,144 @@
+import { unstable_noStore as noStore } from "next/cache";
 import { AdminShell } from "@/components/admin-shell";
+import { Button } from "@/components/ui/button";
+import {
+  deleteCategory,
+  saveCategory,
+  toggleCategoryStatus
+} from "@/lib/admin/catalog-actions";
+import { prisma } from "@/lib/prisma";
 
-export default function AdminCategoriesPage() {
+const errorMessages: Record<string, string> = {
+  missing_required_fields: "请填写名称和 slug。",
+  slug_exists: "slug 已存在，请换一个。",
+  category_has_products: "该分类下已有商品，不能删除。"
+};
+
+function categoryName(category: {
+  slug: string;
+  translations: Array<{ name: string; description: string | null; locale: string }>;
+}) {
   return (
-    <AdminShell title="分类管理" description="分类树和多语言分类内容将在后续阶段实现。" />
+    category.translations.find((item) => item.locale === "en") ??
+    category.translations[0]
+  );
+}
+
+export default async function AdminCategoriesPage({
+  searchParams
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  noStore();
+
+  const { error } = await searchParams;
+  const categories = await prisma.category.findMany({
+    include: {
+      translations: true,
+      _count: {
+        select: {
+          products: true
+        }
+      }
+    },
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }]
+  });
+
+  return (
+    <AdminShell title="分类管理" description="管理前台商品分类，可新增、编辑、启用、禁用和删除。">
+      <div className="space-y-8">
+        {error ? (
+          <div className="rounded-md border bg-muted p-3 text-sm text-muted-foreground">
+            {errorMessages[error] ?? "操作失败，请稍后再试。"}
+          </div>
+        ) : null}
+
+        <section className="rounded-md border bg-card p-5">
+          <h2 className="text-lg font-semibold">新增分类</h2>
+          <form action={saveCategory} className="mt-4 grid gap-4 md:grid-cols-2">
+            <input name="name" placeholder="名称" className="h-10 rounded-md border bg-background px-3" required />
+            <input name="slug" placeholder="slug" className="h-10 rounded-md border bg-background px-3" required />
+            <textarea name="description" placeholder="描述" className="min-h-24 rounded-md border bg-background px-3 py-2 md:col-span-2" />
+            <input name="sortOrder" type="number" defaultValue="0" placeholder="排序" className="h-10 rounded-md border bg-background px-3" />
+            <select name="status" defaultValue="active" className="h-10 rounded-md border bg-background px-3">
+              <option value="active">启用</option>
+              <option value="disabled">禁用</option>
+            </select>
+            <div className="md:col-span-2">
+              <Button type="submit">保存</Button>
+            </div>
+          </form>
+        </section>
+
+        <section className="space-y-4">
+          <h2 className="text-lg font-semibold">分类列表</h2>
+          {categories.length === 0 ? (
+            <p className="rounded-md border p-5 text-sm text-muted-foreground">暂无记录</p>
+          ) : (
+            <div className="overflow-x-auto rounded-md border">
+              <table className="min-w-[980px] w-full text-left text-sm">
+                <thead className="bg-muted/50">
+                  <tr>
+                    <th className="px-3 py-2 font-medium">名称</th>
+                    <th className="px-3 py-2 font-medium">slug</th>
+                    <th className="px-3 py-2 font-medium">状态</th>
+                    <th className="px-3 py-2 font-medium">排序</th>
+                    <th className="px-3 py-2 font-medium">创建时间</th>
+                    <th className="px-3 py-2 font-medium">操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {categories.map((category) => {
+                    const translation = categoryName(category);
+
+                    return (
+                      <tr key={category.id} className="border-t align-top">
+                        <td className="px-3 py-3">{translation?.name ?? category.slug}</td>
+                        <td className="px-3 py-3">{category.slug}</td>
+                        <td className="px-3 py-3">{category.isActive ? "启用" : "禁用"}</td>
+                        <td className="px-3 py-3">{category.sortOrder}</td>
+                        <td className="px-3 py-3">{category.createdAt.toLocaleString("zh-CN")}</td>
+                        <td className="space-y-3 px-3 py-3">
+                          <details>
+                            <summary className="cursor-pointer text-primary">编辑分类</summary>
+                            <form action={saveCategory} className="mt-3 grid gap-3 rounded-md bg-muted/30 p-3">
+                              <input type="hidden" name="id" value={category.id} />
+                              <input name="name" defaultValue={translation?.name ?? ""} className="h-9 rounded-md border bg-background px-2" required />
+                              <input name="slug" defaultValue={category.slug} className="h-9 rounded-md border bg-background px-2" required />
+                              <textarea name="description" defaultValue={translation?.description ?? ""} className="min-h-20 rounded-md border bg-background px-2 py-2" />
+                              <input name="sortOrder" type="number" defaultValue={category.sortOrder} className="h-9 rounded-md border bg-background px-2" />
+                              <select name="status" defaultValue={category.isActive ? "active" : "disabled"} className="h-9 rounded-md border bg-background px-2">
+                                <option value="active">启用</option>
+                                <option value="disabled">禁用</option>
+                              </select>
+                              <Button type="submit" size="sm">保存</Button>
+                            </form>
+                          </details>
+                          <div className="flex flex-wrap gap-2">
+                            <form action={toggleCategoryStatus}>
+                              <input type="hidden" name="id" value={category.id} />
+                              <input type="hidden" name="isActive" value={String(!category.isActive)} />
+                              <Button type="submit" variant="outline" size="sm">
+                                {category.isActive ? "禁用" : "启用"}
+                              </Button>
+                            </form>
+                            <form action={deleteCategory}>
+                              <input type="hidden" name="id" value={category.id} />
+                              <Button type="submit" variant="destructive" size="sm" disabled={category._count.products > 0}>
+                                删除
+                              </Button>
+                            </form>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </div>
+    </AdminShell>
   );
 }

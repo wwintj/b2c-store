@@ -1,0 +1,59 @@
+/* eslint-disable @next/next/no-img-element */
+import { notFound } from "next/navigation";
+import { StorefrontShell } from "@/components/storefront-shell";
+import { Button } from "@/components/ui/button";
+import { getActiveProductBySlug } from "@/lib/catalog";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
+export default async function ProductDetailPage({
+  params
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const product = await getActiveProductBySlug(slug);
+
+  if (!product) {
+    notFound();
+  }
+
+  return (
+    <StorefrontShell>
+      <section className="grid gap-8 py-10 md:grid-cols-2">
+        {product.imageUrl ? (
+          <img
+            src={product.imageUrl}
+            alt={product.title}
+            className="aspect-square w-full rounded-md border object-cover"
+          />
+        ) : (
+          <div className="aspect-square rounded-md border bg-muted" />
+        )}
+        <div className="space-y-5">
+          <div>
+            <p className="text-sm uppercase tracking-wide text-muted-foreground">
+              {product.categoryName || product.type.toLowerCase()}
+            </p>
+            <h1 className="mt-2 text-3xl font-semibold">{product.title}</h1>
+          </div>
+          <p className="text-2xl font-semibold">{product.price}</p>
+          {product.shortDescription ? (
+            <p className="text-muted-foreground">{product.shortDescription}</p>
+          ) : null}
+          {product.description ? (
+            <div className="whitespace-pre-line text-sm leading-6 text-muted-foreground">
+              {product.description}
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Product detail content is coming soon.
+            </p>
+          )}
+          <Button disabled>Add to Cart</Button>
+        </div>
+      </section>
+    </StorefrontShell>
+  );
+}

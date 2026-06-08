@@ -87,9 +87,180 @@ async function seedSuperAdmin() {
   });
 }
 
+async function upsertCategory({
+  slug,
+  name,
+  description,
+  sortOrder
+}: {
+  slug: string;
+  name: string;
+  description: string;
+  sortOrder: number;
+}) {
+  const category = await prisma.category.upsert({
+    where: {
+      slug
+    },
+    update: {
+      sortOrder,
+      isActive: true
+    },
+    create: {
+      slug,
+      sortOrder,
+      isActive: true
+    }
+  });
+
+  await prisma.categoryTranslation.upsert({
+    where: {
+      categoryId_locale: {
+        categoryId: category.id,
+        locale: "en"
+      }
+    },
+    update: {
+      name,
+      description
+    },
+    create: {
+      categoryId: category.id,
+      locale: "en",
+      name,
+      description
+    }
+  });
+
+  return category;
+}
+
+async function upsertProduct({
+  slug,
+  title,
+  shortDescription,
+  description,
+  type,
+  categoryId,
+  basePriceCents,
+  sortOrder
+}: {
+  slug: string;
+  title: string;
+  shortDescription: string;
+  description: string;
+  type: "PHYSICAL" | "DIGITAL" | "SERVICE";
+  categoryId: string;
+  basePriceCents: bigint;
+  sortOrder: number;
+}) {
+  const product = await prisma.product.upsert({
+    where: {
+      slug
+    },
+    update: {
+      categoryId,
+      type,
+      status: "ACTIVE",
+      basePriceCents,
+      currency: "USD",
+      metadata: {
+        sortOrder
+      }
+    },
+    create: {
+      categoryId,
+      slug,
+      type,
+      status: "ACTIVE",
+      basePriceCents,
+      currency: "USD",
+      metadata: {
+        sortOrder
+      }
+    }
+  });
+
+  await prisma.productTranslation.upsert({
+    where: {
+      productId_locale: {
+        productId: product.id,
+        locale: "en"
+      }
+    },
+    update: {
+      name: title,
+      shortDescription,
+      description
+    },
+    create: {
+      productId: product.id,
+      locale: "en",
+      name: title,
+      shortDescription,
+      description
+    }
+  });
+
+  return product;
+}
+
+async function seedCatalogSamples() {
+  const physicalCategory = await upsertCategory({
+    slug: "physical-products",
+    name: "Physical Products",
+    description: "Sample category for shippable products.",
+    sortOrder: 10
+  });
+  const digitalCategory = await upsertCategory({
+    slug: "digital-products",
+    name: "Digital Products",
+    description: "Sample category for digital downloads.",
+    sortOrder: 20
+  });
+  const servicesCategory = await upsertCategory({
+    slug: "services",
+    name: "Services",
+    description: "Sample category for service products.",
+    sortOrder: 30
+  });
+
+  await upsertProduct({
+    slug: "sample-physical-product",
+    title: "Sample Physical Product",
+    shortDescription: "A sample shippable product for storefront testing.",
+    description: "This placeholder product demonstrates the product listing and detail page layout.",
+    type: "PHYSICAL",
+    categoryId: physicalCategory.id,
+    basePriceCents: BigInt(1999),
+    sortOrder: 10
+  });
+  await upsertProduct({
+    slug: "sample-digital-download",
+    title: "Sample Digital Download",
+    shortDescription: "A sample digital product for storefront testing.",
+    description: "Digital delivery and protected file access will be implemented in a later phase.",
+    type: "DIGITAL",
+    categoryId: digitalCategory.id,
+    basePriceCents: BigInt(999),
+    sortOrder: 20
+  });
+  await upsertProduct({
+    slug: "sample-consultation-service",
+    title: "Sample Consultation Service",
+    shortDescription: "A sample service product for storefront testing.",
+    description: "Scheduling and service fulfillment are placeholders for a future phase.",
+    type: "SERVICE",
+    categoryId: servicesCategory.id,
+    basePriceCents: BigInt(4900),
+    sortOrder: 30
+  });
+}
+
 async function main() {
   await seedSystemSettings();
   await seedSuperAdmin();
+  await seedCatalogSamples();
 }
 
 main()
