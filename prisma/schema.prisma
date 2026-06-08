@@ -78,6 +78,36 @@ model EmailVerificationToken {
   @@map("email_verification_tokens")
 }
 
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  email     String?
+  ipAddress String   @map("ip_address")
+  userAgent String?  @map("user_agent")
+  success   Boolean
+  reason    String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([email])
+  @@index([ipAddress])
+  @@index([email, ipAddress])
+  @@index([createdAt])
+  @@map("login_attempts")
+}
+
+model LoginLock {
+  id          String   @id @default(cuid())
+  scope       String
+  key         String
+  lockedUntil DateTime @map("locked_until")
+  reason      String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@unique([scope, key])
+  @@index([lockedUntil])
+  @@map("login_locks")
+}
+
 model SystemSetting {
   id          String   @id @default(cuid())
   key         String   @unique

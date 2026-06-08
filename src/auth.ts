@@ -1,6 +1,8 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { verifyEmailPasswordLogin } from "@/lib/auth/users";
+import { assertLoginAllowed, recordLoginFailure, recordLoginSuccess } from "@/lib/auth/login-rate-limit";
+import { getClientIp, getUserAgent } from "@/lib/auth/request-info";
 
 type AuthRole = "customer" | "super_admin";
 type AuthStatus = "active" | "disabled";
@@ -24,18 +26,59 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" }
       },
-      async authorize(credentials) {
-        const email = String(credentials?.email ?? "");
+      async authorize(credentials, request) {
+        const email = String(credentials?.email ?? "").trim().toLowerCase();
         const password = String(credentials?.password ?? "");
+        const ipAddress = getClientIp(request.headers);
+        const userAgent = getUserAgent(request.headers);
 
         if (!email || !password) {
+          if (email) {
+            await recordLoginFailure({
+              email,
+              ipAddress,
+              userAgent,
+              reason: "missing_credentials"
+            });
+          }
+
+          return null;
+        }
+
+        const activeLock = await assertLoginAllowed(email, ipAddress);
+        if (activeLock) {
+          await recordLoginFailure({
+            email,
+            ipAddress,
+            userAgent,
+            reason:
+              activeLock === "ip"
+                ? "locked_ip"
+                : activeLock === "email_ip"
+                  ? "locked_email_ip"
+                  : "locked_email"
+          });
+
           return null;
         }
 
         const user = await verifyEmailPasswordLogin(email, password);
         if (!user) {
+          await recordLoginFailure({
+            email,
+            ipAddress,
+            userAgent,
+            reason: "invalid_credentials"
+          });
+
           return null;
         }
+
+        await recordLoginSuccess({
+          email,
+          ipAddress,
+          userAgent
+        });
 
         return {
           id: user.id,
