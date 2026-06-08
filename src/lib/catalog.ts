@@ -1,4 +1,5 @@
 import { unstable_noStore as noStore } from "next/cache";
+import { stripHtml } from "@/lib/html-sanitize";
 import { prisma } from "@/lib/prisma";
 
 type JsonObject = Record<string, unknown>;
@@ -74,7 +75,7 @@ export async function getActiveProducts(limit = 50) {
         id: product.id,
         slug: product.slug,
         title: translation?.name ?? product.slug,
-        shortDescription: translation?.shortDescription ?? "",
+        shortDescription: stripHtml(translation?.shortDescription ?? ""),
         description: translation?.description ?? "",
         type: product.type,
         price: formatPrice(product.basePriceCents, product.currency),
@@ -176,7 +177,7 @@ export async function getProductList({
         id: product.id,
         slug: product.slug,
         title: translation?.name ?? product.slug,
-        shortDescription: translation?.shortDescription ?? "",
+        shortDescription: stripHtml(translation?.shortDescription ?? ""),
         type: product.type,
         price: formatPrice(product.basePriceCents, product.currency),
         categoryName: categoryTranslation?.name ?? "",

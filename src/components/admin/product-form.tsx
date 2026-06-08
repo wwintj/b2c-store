@@ -14,6 +14,21 @@ type ProductMediaItem = {
   url: string;
 };
 
+const currencyOptions = [
+  "USD",
+  "CNY",
+  "EUR",
+  "GBP",
+  "JPY",
+  "KRW",
+  "RUB",
+  "SAR",
+  "SGD",
+  "HKD",
+  "AUD",
+  "CAD"
+];
+
 export type ProductFormValue = {
   id?: string;
   title?: string;
@@ -58,12 +73,15 @@ export function ProductForm({
               <input name="slug" defaultValue={product?.slug ?? ""} className="h-10 w-full rounded-md border bg-background px-3" required />
             </label>
             <label className="space-y-2 text-sm">
-              <span className="font-medium">产品类型</span>
+              <span className="font-medium">产品形态</span>
               <select name="productType" defaultValue={product?.productType ?? "PHYSICAL"} className="h-10 w-full rounded-md border bg-background px-3">
-                <option value="PHYSICAL">physical</option>
-                <option value="DIGITAL">digital</option>
-                <option value="SERVICE">service</option>
+                <option value="PHYSICAL">实物产品</option>
+                <option value="DIGITAL">数字产品</option>
+                <option value="SERVICE">服务产品</option>
               </select>
+              <span className="block text-xs text-muted-foreground">
+                产品形态用于区分实物、数字产品和服务；商品所属类别请在“分类”中选择。
+              </span>
             </label>
             <label className="space-y-2 text-sm">
               <span className="font-medium">分类</span>
@@ -82,7 +100,13 @@ export function ProductForm({
             </label>
             <label className="space-y-2 text-sm">
               <span className="font-medium">货币</span>
-              <input name="currency" defaultValue={product?.currency ?? "USD"} className="h-10 w-full rounded-md border bg-background px-3" />
+              <select name="currency" defaultValue={product?.currency ?? "USD"} className="h-10 w-full rounded-md border bg-background px-3">
+                {currencyOptions.map((currency) => (
+                  <option key={currency} value={currency}>
+                    {currency}
+                  </option>
+                ))}
+              </select>
             </label>
             <label className="space-y-2 text-sm">
               <span className="font-medium">状态</span>
@@ -99,10 +123,16 @@ export function ProductForm({
             <label className="space-y-2 text-sm md:col-span-2">
               <span className="font-medium">短描述</span>
               <textarea name="shortDescription" defaultValue={product?.shortDescription ?? ""} className="min-h-24 w-full rounded-md border bg-background px-3 py-2" />
+              <span className="block text-xs text-muted-foreground">
+                支持安全 HTML，例如 &lt;p&gt;、&lt;strong&gt;、&lt;ul&gt;、&lt;table&gt;。前台会先过滤危险标签和事件属性。
+              </span>
             </label>
             <label className="space-y-2 text-sm md:col-span-2">
               <span className="font-medium">详情描述</span>
               <textarea name="description" defaultValue={product?.description ?? ""} className="min-h-40 w-full rounded-md border bg-background px-3 py-2" />
+              <span className="block text-xs text-muted-foreground">
+                可输入 HTML 内容；禁止脚本、事件属性和 javascript: 链接。
+              </span>
             </label>
           </div>
         </section>
@@ -134,11 +164,12 @@ export function ProductForm({
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <label className="space-y-2 text-sm">
               <span className="font-medium">图片 URL（可选）</span>
-              <input name="imageUrl" defaultValue={product?.imageUrl ?? ""} className="h-10 w-full rounded-md border bg-background px-3" />
+              <input name="imageUrl" defaultValue="" placeholder={product?.imageUrl ? "已存在图片，留空则不重复添加" : ""} className="h-10 w-full rounded-md border bg-background px-3" />
             </label>
             <label className="space-y-2 text-sm">
               <span className="font-medium">上传图片（jpg/png/webp/svg，最大 10MB）</span>
-              <input name="imageFile" type="file" accept=".jpg,.jpeg,.png,.webp,.svg,image/jpeg,image/png,image/webp,image/svg+xml" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+              <input name="imageFiles" type="file" multiple accept=".jpg,.jpeg,.png,.webp,.svg,image/jpeg,image/png,image/webp,image/svg+xml" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+              <span className="block text-xs text-muted-foreground">可一次选择多张图片。</span>
             </label>
             <label className="space-y-2 text-sm">
               <span className="font-medium">上传视频（mp4/webm，最大 100MB）</span>

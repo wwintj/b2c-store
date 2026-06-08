@@ -1,6 +1,6 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
 
-import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 
 const options = [
@@ -77,12 +77,10 @@ export function CountryCurrencySelector() {
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
       >
-        <Image
+        <img
           src={selected.flag}
           alt=""
-          width={24}
-          height={16}
-          className="block h-4 min-h-4 w-6 min-w-6 rounded-sm object-cover"
+          className="block h-4 min-h-4 w-6 min-w-6 flex-none rounded-sm object-cover"
         />
         <span className="whitespace-nowrap">{selected.currency}</span>
       </button>
@@ -98,12 +96,10 @@ export function CountryCurrencySelector() {
                 setOpen(false);
               }}
             >
-              <Image
+              <img
                 src={option.flag}
                 alt=""
-                width={24}
-                height={16}
-                className="block h-4 min-h-4 w-6 min-w-6 rounded-sm object-cover"
+                className="block h-4 min-h-4 w-6 min-w-6 flex-none rounded-sm object-cover"
               />
               <span className="flex-1">{option.country}</span>
               <span className="text-muted-foreground">{option.currency}</span>

@@ -38,7 +38,9 @@ export async function AdminShell({
   return (
     <div className="min-h-screen bg-background">
       <aside className="fixed inset-y-0 left-0 hidden w-56 border-r bg-card p-4 md:block">
-        <div className="mb-6 text-lg font-semibold">{settings.adminSiteName}</div>
+        <Link href="/" className="mb-6 block text-lg font-semibold hover:text-primary">
+          {settings.adminSiteName}
+        </Link>
         <nav className="space-y-1 text-sm">
           {adminNav.map((item) => (
             <div key={item.href}>

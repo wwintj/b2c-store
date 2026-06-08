@@ -7,6 +7,7 @@ import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireSuperAdmin } from "@/lib/auth/guards";
+import { sanitizeHtml } from "@/lib/html-sanitize";
 import { prisma } from "@/lib/prisma";
 
 function text(value: FormDataEntryValue | null) {
@@ -24,6 +25,7 @@ function parsePriceCents(value: FormDataEntryValue | null) {
 }
 
 type ProductMetadata = {
+  [key: string]: unknown;
   sortOrder?: number;
   seo?: {
     title?: string;
@@ -61,6 +63,20 @@ const attachmentTypes = new Map([
   ["zip", "application/zip"]
 ]);
 const forbiddenExtensions = new Set(["php", "js", "sh", "exe", "bat", "py", "sql"]);
+const allowedCurrencies = new Set([
+  "USD",
+  "CNY",
+  "EUR",
+  "GBP",
+  "JPY",
+  "KRW",
+  "RUB",
+  "SAR",
+  "SGD",
+  "HKD",
+  "AUD",
+  "CAD"
+]);
 
 function redirectWithError(path: string, error: string) {
   redirect(`${path}?error=${encodeURIComponent(error)}`);
@@ -73,6 +89,7 @@ function parseMetadata(value: unknown): ProductMetadata {
 
   const metadata = value as ProductMetadata;
   return {
+    ...metadata,
     sortOrder: metadata.sortOrder,
     seo: metadata.seo,
     media: Array.isArray(metadata.media) ? metadata.media : []
@@ -120,9 +137,11 @@ function getPublicUploadPath(url: string) {
 
   const uploadBaseDir = path.resolve(getUploadBaseDir());
   const relativePath = url.replace(/^\/uploads\/products\//, "");
-  const targetPath = path.resolve(uploadBaseDir, "uploads", "products", relativePath);
+  const productsDir = path.resolve(uploadBaseDir, "uploads", "products");
+  const targetPath = path.resolve(productsDir, relativePath);
+  const resolvedRelativePath = path.relative(productsDir, targetPath);
 
-  if (!targetPath.startsWith(path.resolve(uploadBaseDir, "uploads", "products"))) {
+  if (!resolvedRelativePath || resolvedRelativePath.startsWith("..") || path.isAbsolute(resolvedRelativePath)) {
     return null;
   }
 
@@ -183,6 +202,15 @@ async function maybeSaveUpload(formData: FormData, key: string, kind: "images" |
   }
 
   return saveUpload(file, kind);
+}
+
+async function saveImageUploads(formData: FormData) {
+  const files = [
+    ...formData.getAll("imageFiles"),
+    ...formData.getAll("imageFile")
+  ].filter((file): file is File => file instanceof File && Boolean(file.name) && file.size > 0);
+
+  return Promise.all(files.map((file) => saveUpload(file, "images")));
 }
 
 export async function saveCategory(formData: FormData) {
@@ -310,9 +338,10 @@ export async function saveProduct(formData: FormData) {
   const type = text(formData.get("productType"));
   const categoryId = text(formData.get("categoryId")) || null;
   const basePriceCents = parsePriceCents(formData.get("basePrice"));
-  const currency = text(formData.get("currency")) || "USD";
-  const shortDescription = text(formData.get("shortDescription"));
-  const description = text(formData.get("description"));
+  const currencyInput = text(formData.get("currency")).toUpperCase();
+  const currency = allowedCurrencies.has(currencyInput) ? currencyInput : "USD";
+  const shortDescription = sanitizeHtml(text(formData.get("shortDescription")));
+  const description = sanitizeHtml(text(formData.get("description")));
   const status = text(formData.get("status"));
   const imageUrl = text(formData.get("imageUrl"));
   const sortOrder = parseSortOrder(formData.get("sortOrder"));
@@ -326,9 +355,8 @@ export async function saveProduct(formData: FormData) {
   }
 
   try {
-    const deletedImageUrls: string[] = [];
-    const [uploadedImage, uploadedVideo, uploadedAttachment] = await Promise.all([
-      maybeSaveUpload(formData, "imageFile", "images"),
+    const [uploadedImages, uploadedVideo, uploadedAttachment] = await Promise.all([
+      saveImageUploads(formData),
       maybeSaveUpload(formData, "videoFile", "videos"),
       maybeSaveUpload(formData, "attachmentFile", "attachments")
     ]);
@@ -417,33 +445,34 @@ export async function saveProduct(formData: FormData) {
         }
       });
 
-      if (imageUrl || uploadedImage) {
-        const existingImages = await tx.productImage.findMany({
-          where: {
-            productId: product.id
-          },
-          select: {
-            url: true
-          }
-        });
-        deletedImageUrls.push(...existingImages.map((image) => image.url));
-        await tx.productImage.deleteMany({
-          where: {
-            productId: product.id
-          }
-        });
-        await tx.productImage.create({
-          data: {
+      const existingImageCount = await tx.productImage.count({
+        where: {
+          productId: product.id
+        }
+      });
+      const newImages = [
+        ...(imageUrl
+          ? [
+              {
+                id: randomUUID(),
+                url: imageUrl
+              }
+            ]
+          : []),
+        ...uploadedImages
+      ];
+
+      if (newImages.length) {
+        await tx.productImage.createMany({
+          data: newImages.map((image, index) => ({
             productId: product.id,
-            url: uploadedImage?.url ?? imageUrl,
+            url: image.url,
             alt: title,
-            sortOrder: 0
-          }
+            sortOrder: existingImageCount + index
+          }))
         });
       }
     });
-
-    await Promise.all(deletedImageUrls.map(deletePublicUpload));
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       redirectWithError("/admin/products", "slug_exists");
