@@ -50,20 +50,20 @@ export default async function ProductsPage({
       <section className="space-y-6 py-10">
         <div className="grid gap-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
           <aside className="space-y-4 lg:w-64">
-            <form action="/products" className="rounded-md border bg-card p-3">
+            <form action="/products">
               {selectedCategory ? <input type="hidden" name="category" value={selectedCategory} /> : null}
               <label className="text-sm">
                 <input
                   name="q"
                   defaultValue={query ?? ""}
-                  placeholder="Search products..."
+                  placeholder="搜尋產品..."
                   className="h-10 w-full rounded-md border bg-background px-3"
                 />
               </label>
             </form>
             <div className="overflow-hidden rounded-md border bg-card">
               <h2 className="border-b bg-muted/40 px-3 py-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                Categories
+                分類
               </h2>
               {categories.map((category) => (
                 <Link
@@ -79,39 +79,36 @@ export default async function ProductsPage({
           <div className="min-w-0 space-y-6">
             {products.length === 0 ? (
               <div className="rounded-md border bg-muted/30 p-8 text-sm text-muted-foreground">
-                No products yet.
+                暫無產品。
               </div>
             ) : (
               <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
                 {products.map((product) => (
                   <Card key={product.id} className="flex h-full overflow-hidden">
                     <div className="flex w-full flex-col">
-                    {product.imageUrl ? (
-                      <img
-                        src={product.imageUrl}
-                        alt={product.title}
-                        className="h-48 w-full bg-muted object-contain"
-                      />
-                    ) : (
-                      <div className="h-48 w-full bg-muted" />
-                    )}
-                    <CardContent className="flex flex-1 flex-col space-y-3 p-5">
-                      <div className="flex-1 space-y-1">
-                        <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                          {product.categoryName || product.type.toLowerCase()}
-                        </p>
-                        <h2 className="line-clamp-2 min-h-14 text-lg font-semibold">{product.title}</h2>
-                        <p className="line-clamp-3 min-h-16 text-sm text-muted-foreground">
-                          {product.shortDescription || "Product details are coming soon."}
-                        </p>
-                      </div>
-                      <div className="mt-auto flex items-center justify-between gap-3">
-                        <span className="font-semibold">{product.price}</span>
-                        <Button asChild size="sm">
-                          <Link href={`/products/${product.slug}`}>View Details</Link>
-                        </Button>
-                      </div>
-                    </CardContent>
+                      {product.imageUrl ? (
+                        <img
+                          src={product.imageUrl}
+                          alt={product.title}
+                          className="h-48 w-full bg-muted object-contain"
+                        />
+                      ) : (
+                        <div className="h-48 w-full bg-muted" />
+                      )}
+                      <CardContent className="flex flex-1 flex-col space-y-3 p-5">
+                        <div className="flex-1 space-y-1">
+                          <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                            {product.categoryName || product.type.toLowerCase()}
+                          </p>
+                          <h2 className="line-clamp-2 min-h-14 text-lg font-semibold">{product.title}</h2>
+                        </div>
+                        <div className="mt-auto flex items-center justify-between gap-3">
+                          <span className="font-semibold">{product.price}</span>
+                          <Button asChild size="sm">
+                            <Link href={`/products/${product.slug}`}>查看詳情</Link>
+                          </Button>
+                        </div>
+                      </CardContent>
                     </div>
                   </Card>
                 ))}

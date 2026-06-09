@@ -65,10 +65,10 @@ export function ProductForm({
       <form action={saveProduct} className="space-y-8" encType="multipart/form-data">
         {product?.id ? <input type="hidden" name="id" value={product.id} /> : null}
         <section className="rounded-md border bg-card p-5">
-          <h2 className="text-lg font-semibold">产品基础信息</h2>
+          <h2 className="text-lg font-semibold">產品基礎資訊</h2>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <label className="space-y-2 text-sm">
-              <span className="font-medium">产品标题</span>
+              <span className="font-medium">產品標題</span>
               <input name="title" defaultValue={product?.title ?? ""} className="h-10 w-full rounded-md border bg-background px-3" required />
             </label>
             <label className="space-y-2 text-sm">
@@ -76,20 +76,20 @@ export function ProductForm({
               <input name="slug" defaultValue={product?.slug ?? ""} className="h-10 w-full rounded-md border bg-background px-3" required />
             </label>
             <label className="space-y-2 text-sm">
-              <span className="font-medium">产品形态</span>
+              <span className="font-medium">產品形態</span>
               <select name="productType" defaultValue={product?.productType ?? "PHYSICAL"} className="h-10 w-full rounded-md border bg-background px-3">
-                <option value="PHYSICAL">实物产品</option>
-                <option value="DIGITAL">数字产品</option>
-                <option value="SERVICE">服务产品</option>
+                <option value="PHYSICAL">實體產品</option>
+                <option value="DIGITAL">數位產品</option>
+                <option value="SERVICE">服務產品</option>
               </select>
               <span className="block text-xs text-muted-foreground">
-                产品形态用于区分实物、数字产品和服务；商品所属类别请在“分类”中选择。
+                產品形態用於區分實體、數位產品和服務；商品所屬類別請在「分類」中選擇。
               </span>
             </label>
             <label className="space-y-2 text-sm">
-              <span className="font-medium">分类</span>
+              <span className="font-medium">分類</span>
               <select name="categoryId" defaultValue={product?.categoryId ?? ""} className="h-10 w-full rounded-md border bg-background px-3">
-                <option value="">未分类</option>
+                <option value="">未分類</option>
                 {categories.map((category) => (
                   <option key={category.id} value={category.id}>
                     {category.name || category.slug}
@@ -98,11 +98,11 @@ export function ProductForm({
               </select>
             </label>
             <label className="space-y-2 text-sm">
-              <span className="font-medium">价格</span>
+              <span className="font-medium">價格</span>
               <input name="basePrice" type="number" step="0.01" min="0" defaultValue={product?.basePrice ?? "0.00"} className="h-10 w-full rounded-md border bg-background px-3" />
             </label>
             <label className="space-y-2 text-sm">
-              <span className="font-medium">货币</span>
+              <span className="font-medium">貨幣</span>
               <select name="currency" defaultValue={product?.currency ?? "USD"} className="h-10 w-full rounded-md border bg-background px-3">
                 {currencyOptions.map((currency) => (
                   <option key={currency} value={currency}>
@@ -112,11 +112,11 @@ export function ProductForm({
               </select>
             </label>
             <label className="space-y-2 text-sm">
-              <span className="font-medium">状态</span>
+              <span className="font-medium">狀態</span>
               <select name="status" defaultValue={product?.status ?? "DRAFT"} className="h-10 w-full rounded-md border bg-background px-3">
-                <option value="DRAFT">draft</option>
-                <option value="ACTIVE">active</option>
-                <option value="ARCHIVED">archived</option>
+                <option value="DRAFT">草稿</option>
+                <option value="ACTIVE">上架</option>
+                <option value="ARCHIVED">封存</option>
               </select>
             </label>
             <label className="space-y-2 text-sm">
@@ -127,24 +127,24 @@ export function ProductForm({
               <span className="font-medium">短描述</span>
               <textarea name="shortDescription" defaultValue={product?.shortDescription ?? ""} className="min-h-24 w-full rounded-md border bg-background px-3 py-2" />
               <span className="block text-xs text-muted-foreground">
-                支持安全 HTML，例如段落、表格、图片和 WordPress caption。前台会过滤危险标签和事件属性。
+                支援安全 HTML，例如段落、表格、圖片和 WordPress caption。前台會過濾危險標籤與事件屬性。
               </span>
             </label>
             <label className="space-y-2 text-sm md:col-span-2">
-              <span className="font-medium">详情描述</span>
+              <span className="font-medium">詳情描述</span>
               <textarea name="description" defaultValue={product?.description ?? ""} className="min-h-40 w-full rounded-md border bg-background px-3 py-2" />
               <span className="block text-xs text-muted-foreground">
-                可输入 HTML 内容；禁止脚本、iframe、事件属性和 javascript: 链接。
+                可輸入 HTML 內容；禁止 script、iframe、事件屬性和 javascript: 連結。
               </span>
             </label>
           </div>
         </section>
 
         <section className="rounded-md border bg-card p-5">
-          <h2 className="text-lg font-semibold">SEO 设置</h2>
+          <h2 className="text-lg font-semibold">SEO 設定</h2>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <label className="space-y-2 text-sm">
-              <span className="font-medium">SEO Title</span>
+              <span className="font-medium">SEO 標題</span>
               <input name="seoTitle" defaultValue={product?.seoTitle ?? ""} className="h-10 w-full rounded-md border bg-background px-3" />
             </label>
             <label className="space-y-2 text-sm">
@@ -163,43 +163,43 @@ export function ProductForm({
         </section>
 
         <section className="rounded-md border bg-card p-5">
-          <h2 className="text-lg font-semibold">视频和附件</h2>
+          <h2 className="text-lg font-semibold">影片和附件</h2>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <label className="space-y-2 text-sm">
-              <span className="font-medium">图片 URL（可选）</span>
-              <input name="imageUrl" defaultValue="" placeholder={product?.imageUrl ? "已存在图片，留空则不重复添加" : ""} className="h-10 w-full rounded-md border bg-background px-3" />
+              <span className="font-medium">圖片 URL（可選）</span>
+              <input name="imageUrl" defaultValue="" placeholder={product?.imageUrl ? "已存在圖片，留空則不重複新增" : ""} className="h-10 w-full rounded-md border bg-background px-3" />
             </label>
             <label className="space-y-2 text-sm">
-              <span className="font-medium">上传视频（mp4/webm，最大 100MB）</span>
+              <span className="font-medium">上傳影片（mp4/webm，最大 100MB）</span>
               <input name="videoFile" type="file" accept=".mp4,.webm,video/mp4,video/webm" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
             </label>
             <label className="space-y-2 text-sm">
-              <span className="font-medium">上传附件（pdf/doc/xls/zip，最大 100MB）</span>
+              <span className="font-medium">上傳附件（pdf/doc/xls/zip，最大 100MB）</span>
               <input name="attachmentFile" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.zip,application/pdf" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
             </label>
           </div>
         </section>
 
-        <Button type="submit">保存产品</Button>
+        <Button type="submit">儲存產品</Button>
       </form>
 
       <section className="space-y-4 rounded-md border bg-card p-5">
         <div>
-          <h2 className="text-lg font-semibold">产品图片</h2>
+          <h2 className="text-lg font-semibold">產品圖片</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            新增产品请先保存基础信息，进入编辑页后再逐张上传图片。复制 HTML 后可粘贴到详情描述中插入图片。
+            新增產品請先儲存基礎資訊，進入編輯頁後再逐張上傳圖片。複製 HTML 後可貼到詳情描述中插入圖片。
           </p>
         </div>
         {product?.id ? (
           <ProductImageUploadForm productId={product.id} />
         ) : (
           <p className="rounded-md border bg-muted/30 p-3 text-sm text-muted-foreground">
-            保存产品后可上传图片。
+            儲存產品後可上傳圖片。
           </p>
         )}
         {product?.images?.length || product?.media?.length ? (
           <div className="space-y-3">
-            <h3 className="text-sm font-medium">已上传文件</h3>
+            <h3 className="text-sm font-medium">已上傳檔案</h3>
             <div className="space-y-2">
               {product.images?.map((image) => (
                 <MediaDeleteRow
@@ -218,7 +218,7 @@ export function ProductForm({
                   productId={product.id ?? ""}
                   mediaId={item.id}
                   kind={item.kind}
-                  label={`${item.kind === "video" ? "视频" : "附件"}：${item.fileName}`}
+                  label={`${item.kind === "video" ? "影片" : "附件"}：${item.fileName}`}
                 />
               ))}
             </div>
@@ -278,15 +278,15 @@ function MediaDeleteRow({
       <div className="flex flex-wrap items-center gap-2">
         {previewUrl ? (
           <>
-            <CopyMediaSnippetButton text={previewUrl} label="Copy URL" />
-            <CopyMediaSnippetButton text={htmlSnippet} label="Copy HTML" />
+            <CopyMediaSnippetButton text={previewUrl} label="複製 URL" />
+            <CopyMediaSnippetButton text={htmlSnippet} label="複製 HTML" />
           </>
         ) : null}
         <form action={deleteProductMedia}>
           <input type="hidden" name="productId" value={productId} />
           <input type="hidden" name="mediaId" value={mediaId} />
           <input type="hidden" name="kind" value={kind} />
-          <Button type="submit" variant="outline" size="sm">删除</Button>
+          <Button type="submit" variant="outline" size="sm">刪除</Button>
         </form>
       </div>
     </div>

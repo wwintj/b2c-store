@@ -27,7 +27,7 @@ export default async function LoginPage({
             B2C Store
           </Link>
           <Link href="/" className="text-sm text-muted-foreground">
-            返回首页
+            返回首頁
           </Link>
         </div>
       </header>
@@ -35,15 +35,15 @@ export default async function LoginPage({
         <section className="mx-auto max-w-md py-10">
           <Card>
             <CardHeader>
-              <CardTitle>登录您的账户</CardTitle>
+              <CardTitle>登入您的帳戶</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <p className="text-sm text-muted-foreground">
-                使用邮箱和密码登录，查看订单、购物车和账户信息。
+                使用電子郵件和密碼登入，查看訂單、購物車和帳戶資訊。
               </p>
               {isAdminCallback ? (
                 <p className="rounded-md border bg-muted p-3 text-sm text-muted-foreground">
-                  管理员登录后将返回后台。
+                  管理員登入後將返回後台。
                 </p>
               ) : null}
               {passwordChanged ? (

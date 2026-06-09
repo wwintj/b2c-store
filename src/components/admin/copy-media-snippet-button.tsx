@@ -24,7 +24,7 @@ export function CopyMediaSnippetButton({
 
   return (
     <Button type="button" variant="outline" size="sm" onClick={handleCopy}>
-      {copied ? "Copied" : label}
+      {copied ? "已複製" : label}
     </Button>
   );
 }

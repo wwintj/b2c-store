@@ -63,21 +63,21 @@ export function ProductImageGallery({
 
   return (
     <>
-      <div className="grid gap-3 sm:grid-cols-[80px_minmax(0,1fr)]">
+      <div className="grid items-start gap-3 sm:grid-cols-[80px_minmax(0,1fr)]">
         {images.length > 1 ? (
-          <div className="group flex gap-2 sm:flex-col">
+          <div className="group relative h-full min-h-[320px] self-stretch">
             <button
               type="button"
-              className="hidden h-7 rounded-md border bg-background text-xs opacity-0 transition-opacity disabled:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 disabled:group-hover:opacity-30 disabled:group-focus-within:opacity-30 sm:block"
+              className="absolute left-0 right-0 top-0 z-10 hidden h-8 rounded-md border bg-background/90 text-xs opacity-0 shadow-sm transition-opacity disabled:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 disabled:group-hover:opacity-30 disabled:group-focus-within:opacity-30 sm:block"
               onClick={() => scrollThumbnails("up")}
               disabled={!canScrollUp}
-              aria-label="Scroll thumbnails up"
+              aria-label="向上捲動縮略圖"
             >
               ▲
             </button>
             <div
               ref={thumbnailListRef}
-              className="flex max-h-[440px] gap-2 overflow-x-auto [scrollbar-width:none] sm:flex-col sm:overflow-y-auto sm:overflow-x-hidden [&::-webkit-scrollbar]:hidden"
+              className="flex h-full max-h-[520px] gap-2 overflow-x-auto [scrollbar-width:none] sm:flex-col sm:overflow-y-auto sm:overflow-x-hidden sm:py-9 [&::-webkit-scrollbar]:hidden"
               onScroll={updateScrollState}
             >
               {images.map((image) => {
@@ -103,10 +103,10 @@ export function ProductImageGallery({
             </div>
             <button
               type="button"
-              className="hidden h-7 rounded-md border bg-background text-xs opacity-0 transition-opacity disabled:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 disabled:group-hover:opacity-30 disabled:group-focus-within:opacity-30 sm:block"
+              className="absolute bottom-0 left-0 right-0 z-10 hidden h-8 rounded-md border bg-background/90 text-xs opacity-0 shadow-sm transition-opacity disabled:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 disabled:group-hover:opacity-30 disabled:group-focus-within:opacity-30 sm:block"
               onClick={() => scrollThumbnails("down")}
               disabled={!canScrollDown}
-              aria-label="Scroll thumbnails down"
+              aria-label="向下捲動縮略圖"
             >
               ▼
             </button>
@@ -117,7 +117,7 @@ export function ProductImageGallery({
             type="button"
             className="flex aspect-square min-h-[320px] items-center justify-center rounded-md border bg-muted p-1"
             onClick={() => setIsPreviewOpen(true)}
-            aria-label="Open product image preview"
+            aria-label="開啟產品圖片預覽"
           >
             <img
               src={selectedImage.url}
@@ -127,7 +127,7 @@ export function ProductImageGallery({
           </button>
         ) : (
           <div className="flex aspect-square min-h-[320px] items-center justify-center rounded-md border bg-muted text-sm text-muted-foreground">
-            No image
+            暫無圖片
           </div>
         )}
       </div>
@@ -147,7 +147,7 @@ export function ProductImageGallery({
               setIsPreviewOpen(false);
             }}
           >
-            Close
+            關閉
           </button>
           <img
             src={selectedImage.url}

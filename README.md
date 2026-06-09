@@ -1,6 +1,6 @@
 # B2C Store
 
-B2C Store 是一個單商戶 B2C 獨立商城專案，用於銷售實體商品、數位商品與服務型商品。此專案不是 C2C marketplace，不是多賣家平台，也不使用 Stripe Connect 或多賣家分帳。
+B2C Store 是一個單商戶 B2C 獨立商城專案，用於銷售實體產品、數位商品與服務型產品。此專案不是 C2C marketplace，不是多賣家平台，也不使用 Stripe Connect 或多賣家分帳。
 
 ## 技術棧
 
@@ -18,14 +18,16 @@ B2C Store 是一個單商戶 B2C 獨立商城專案，用於銷售實體商品�
 - Next.js B2C 商城基礎架構
 - 多語系路由基礎：`zh`、`en`、`es`、`fr`、`ru`、`ar`
 - 前台 Header / Footer
-- 前台產品列表頁
+- 前台產品列表、搜尋、分類篩選與分頁
 - 前台產品詳情頁
-- 產品圖片 Gallery、Lightbox、HTML 描述渲染
+- 產品圖片 Gallery、縮略圖 hover / click / focus 切換、大圖 lightbox
+- 產品詳情 HTML 描述渲染，包含表格、圖片與 WordPress caption 基礎處理
 - About Us / Blog / Contact Us 基礎頁面
-- 後台登入與 super_admin guard
+- 後台登入與 `super_admin` guard
+- 後台儀表盤
 - 後台產品管理
 - 後台分類管理
-- 後台媒體庫
+- 後台媒體庫，包含圖片、影片、附件列表與詳情頁
 - 後台首頁 SEO 設定
 - 後台頁腳設定
 - 登入防暴力破解基礎
@@ -42,11 +44,12 @@ B2C Store 是一個單商戶 B2C 獨立商城專案，用於銷售實體商品�
 - 物流
 - 退款
 - 優惠碼
-- 正式文章系統
+- 正式 Blog CRUD / CMS
+- Contact form 真實發送
 - 郵件發送
 - 完整會員中心
 - 完整多幣種價格與匯率系統
-- 正式富文本編輯器
+- 正式富文字編輯器
 
 ## 本地開發
 
@@ -112,7 +115,7 @@ pnpm prisma migrate dev --name your_migration_name
 pnpm prisma migrate deploy
 ```
 
-Seed 可重複執行，會建立或更新基礎設定與 sample catalog 資料。只有在設定 `SEED_ADMIN_EMAIL` 與 `SEED_ADMIN_PASSWORD` 時，才會建立或更新第一個 super_admin。
+Seed 可重複執行，會建立或更新基礎設定與 sample catalog 資料。只有在設定 `SEED_ADMIN_EMAIL` 與 `SEED_ADMIN_PASSWORD` 時，才會建立或更新第一個 `super_admin`。
 
 ## Build 與啟動
 
@@ -145,7 +148,7 @@ VPS 上的正式環境變數應由伺服器安全管理，不要提交到 GitHub
 - `/var/lib/b2c-store/private/digital-files`
 - `/var/lib/b2c-store/temp/uploads`
 
-公開產品媒體只應透過安全 route 或受控代理提供。`private/digital-files` 不應直接暴露。
+公開產品媒體只能透過安全 route 或受控代理提供。`private/digital-files` 不應直接暴露。
 
 ## 安全注意事項
 

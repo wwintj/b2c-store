@@ -6,11 +6,11 @@ import { Button } from "@/components/ui/button";
 import { changeCurrentPassword, type ChangePasswordResult } from "@/lib/auth/change-password";
 
 const errorMessages: Record<NonNullable<ChangePasswordResult["error"]>, string> = {
-  unauthorized: "你没有权限执行此操作。",
-  invalid_current_password: "当前密码不正确。",
-  password_mismatch: "两次输入的新密码不一致。",
-  password_required: "新密码不能为空。",
-  password_unchanged: "新密码不能和当前密码相同。"
+  unauthorized: "您沒有權限執行此操作。",
+  invalid_current_password: "目前密碼不正確。",
+  password_mismatch: "兩次輸入的新密碼不一致。",
+  password_required: "新密碼不能為空。",
+  password_unchanged: "新密碼不能和目前密碼相同。"
 };
 
 export function ChangePasswordForm() {
@@ -39,7 +39,7 @@ export function ChangePasswordForm() {
       }}
     >
       <label className="block space-y-2 text-sm">
-        <span className="font-medium">当前密码</span>
+        <span className="font-medium">目前密碼</span>
         <input
           name="currentPassword"
           type="password"
@@ -49,7 +49,7 @@ export function ChangePasswordForm() {
         />
       </label>
       <label className="block space-y-2 text-sm">
-        <span className="font-medium">新密码</span>
+        <span className="font-medium">新密碼</span>
         <input
           name="newPassword"
           type="password"
@@ -59,7 +59,7 @@ export function ChangePasswordForm() {
         />
       </label>
       <label className="block space-y-2 text-sm">
-        <span className="font-medium">确认新密码</span>
+        <span className="font-medium">確認新密碼</span>
         <input
           name="confirmPassword"
           type="password"
@@ -69,12 +69,12 @@ export function ChangePasswordForm() {
         />
       </label>
       <div className="rounded-md border bg-muted p-3 text-sm text-muted-foreground">
-        <p>建议使用包含大小写字母、数字和特殊符号的复杂密码。</p>
-        <p className="mt-1">请不要使用常见密码或与其他网站相同的密码。</p>
+        <p>建議使用包含大小寫字母、數字和特殊符號的複雜密碼。</p>
+        <p className="mt-1">請不要使用常見密碼或與其他網站相同的密碼。</p>
       </div>
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       <Button type="submit" disabled={pending}>
-        修改密码
+        修改密碼
       </Button>
     </form>
   );

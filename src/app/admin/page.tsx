@@ -23,7 +23,7 @@ function clampPercent(value: number) {
 
 function formatBytes(value: number) {
   if (!Number.isFinite(value)) {
-    return "暂不可用";
+    return "暫不可用";
   }
 
   const units = ["B", "KB", "MB", "GB", "TB"];
@@ -45,17 +45,17 @@ async function getDiskMetric(): Promise<Metric> {
     const usedPercent = Number(parts[4]?.replace("%", ""));
 
     return {
-      label: "磁盘使用率",
-      value: Number.isFinite(usedPercent) ? `${usedPercent}%` : "暂不可用",
+      label: "磁碟使用率",
+      value: Number.isFinite(usedPercent) ? `${usedPercent}%` : "暫不可用",
       percent: clampPercent(usedPercent),
-      note: "通过只读 df -k / 获取"
+      note: "透過只讀 df -k / 取得"
     };
   } catch {
     return {
-      label: "磁盘使用率",
-      value: "暂不可用",
+      label: "磁碟使用率",
+      value: "暫不可用",
       percent: null,
-      note: "当前环境无法读取磁盘信息"
+      note: "目前環境無法讀取磁碟資訊"
     };
   }
 }
@@ -89,19 +89,19 @@ async function getNetworkMetrics(): Promise<Metric[]> {
         label: "入站流量",
         value: formatBytes(totals.rx),
         percent: clampPercent((totals.rx / maxTraffic) * 100),
-        note: "读取 /proc/net/dev 累计接收字节"
+        note: "讀取 /proc/net/dev 累計接收位元組"
       },
       {
         label: "出站流量",
         value: formatBytes(totals.tx),
         percent: clampPercent((totals.tx / maxTraffic) * 100),
-        note: "读取 /proc/net/dev 累计发送字节"
+        note: "讀取 /proc/net/dev 累計傳送位元組"
       }
     ];
   } catch {
     return [
-      { label: "入站流量", value: "暂不可用", percent: null, note: "当前环境无法读取 /proc/net/dev" },
-      { label: "出站流量", value: "暂不可用", percent: null, note: "当前环境无法读取 /proc/net/dev" }
+      { label: "入站流量", value: "暫不可用", percent: null, note: "目前環境無法讀取 /proc/net/dev" },
+      { label: "出站流量", value: "暫不可用", percent: null, note: "目前環境無法讀取 /proc/net/dev" }
     ];
   }
 }
@@ -118,14 +118,14 @@ export default async function AdminHomePage() {
     getNetworkMetrics()
   ]);
   const cards: Metric[] = [
-    { label: "CPU 使用率", value: `${cpuPercent}%`, percent: cpuPercent, note: "按 1 分钟负载估算" },
-    { label: "内存使用率", value: `${memoryUsedPercent}%`, percent: memoryUsedPercent, note: `${formatBytes(totalMemory - freeMemory)} 已用` },
+    { label: "CPU 使用率", value: `${cpuPercent}%`, percent: cpuPercent, note: "依 1 分鐘負載估算" },
+    { label: "記憶體使用率", value: `${memoryUsedPercent}%`, percent: memoryUsedPercent, note: `${formatBytes(totalMemory - freeMemory)} 已使用` },
     diskMetric,
     ...networkMetrics
   ];
 
   return (
-    <AdminShell title="仪表盘" description="后台运行状态概览。流量为系统累计值，非实时速率。">
+    <AdminShell title="儀表盤" description="後台運行狀態概覽。流量為系統累計值，非即時速率。">
       <div className="grid gap-4 md:grid-cols-3">
         {cards.map((item) => (
           <div key={item.label} className="rounded-md border bg-card p-4">

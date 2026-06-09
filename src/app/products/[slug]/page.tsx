@@ -49,7 +49,7 @@ export default async function ProductDetailPage({
   return (
     <StorefrontShell>
       <article className="space-y-10 py-10">
-        <section className="grid gap-8 lg:grid-cols-[minmax(0,720px)_minmax(360px,1fr)]">
+        <section className="grid items-start gap-8 lg:grid-cols-[minmax(0,720px)_minmax(360px,1fr)]">
           <div className="min-w-0">
             <ProductImageGallery images={product.images} title={product.title} />
           </div>
@@ -57,7 +57,7 @@ export default async function ProductDetailPage({
           <div className="min-w-0 space-y-6">
             <nav className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
               <Link href="/" className="hover:text-foreground">
-                Home
+                首頁
               </Link>
               <span>/</span>
               {product.categorySlug ? (
@@ -65,11 +65,11 @@ export default async function ProductDetailPage({
                   href={`/products?category=${encodeURIComponent(product.categorySlug)}`}
                   className="hover:text-foreground"
                 >
-                  {product.categoryName || "Products"}
+                  {product.categoryName || "產品"}
                 </Link>
               ) : (
                 <Link href="/products" className="hover:text-foreground">
-                  Products
+                  產品
                 </Link>
               )}
               <span>/</span>
@@ -90,7 +90,7 @@ export default async function ProductDetailPage({
               />
             ) : (
               <p className="text-sm text-muted-foreground">
-                Product overview content is coming soon.
+                產品概要內容即將補充。
               </p>
             )}
 
@@ -99,17 +99,17 @@ export default async function ProductDetailPage({
                 <p className="text-2xl font-semibold">
                   {formatDetailPrice(product.basePriceCents, product.currency)}
                 </p>
-                <Button disabled>Add to Cart</Button>
+                <Button disabled>加入購物車</Button>
               </div>
               <p className="text-xs text-muted-foreground">
-                Cart is not available yet.
+                購物車功能暫未開放。
               </p>
             </div>
           </div>
         </section>
 
         <section className="space-y-4 border-t pt-8">
-          <h2 className="text-2xl font-semibold">Product Details</h2>
+          <h2 className="text-2xl font-semibold">產品詳情</h2>
           {product.description ? (
             <div
               className={htmlContentClassName}
@@ -117,21 +117,21 @@ export default async function ProductDetailPage({
             />
           ) : (
             <p className="text-sm text-muted-foreground">
-              Product detail content is coming soon.
+              產品詳情內容即將補充。
             </p>
           )}
         </section>
 
         {product.media.length ? (
           <section className="space-y-2 rounded-md border bg-muted/30 p-4">
-            <h2 className="text-sm font-semibold">Media</h2>
+            <h2 className="text-sm font-semibold">媒體</h2>
             {product.media.map((item) => (
               <a
                 key={item.id}
                 href={item.url}
                 className="block break-all text-sm text-primary hover:underline"
               >
-                {item.kind === "video" ? "Video" : "Attachment"}: {item.fileName}
+                {item.kind === "video" ? "影片" : "附件"}：{item.fileName}
               </a>
             ))}
           </section>

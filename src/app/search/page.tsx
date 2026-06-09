@@ -12,18 +12,18 @@ export default async function SearchPage({
     <StorefrontShell>
       <section className="space-y-4 py-10">
         <div>
-          <h1 className="text-3xl font-semibold">Search</h1>
+          <h1 className="text-3xl font-semibold">搜尋</h1>
           <p className="mt-2 text-muted-foreground">
-            Search products or blog posts.
+            搜尋產品或部落格文章。
           </p>
         </div>
         {query ? (
           <p className="text-sm text-muted-foreground">
-            Search keyword: <span className="font-medium text-foreground">{query}</span>
+            搜尋關鍵字：<span className="font-medium text-foreground">{query}</span>
           </p>
         ) : null}
         <div className="rounded-md border bg-muted/30 p-6 text-sm text-muted-foreground">
-          Search is coming soon.
+          搜尋功能即將開放。
         </div>
       </section>
     </StorefrontShell>

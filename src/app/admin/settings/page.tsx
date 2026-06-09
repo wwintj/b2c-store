@@ -6,7 +6,7 @@ export default async function AdminSettingsPage() {
   const settings = await getSiteSettings();
 
   return (
-    <AdminShell title="首页菜单设置" description="管理前台标题、后台标题和首页 Header 导航。">
+    <AdminShell title="首頁選單設定" description="管理前台標題、後台標題、首頁 SEO、頁腳與 Header 導航。">
       <SiteSettingsForm
         frontendSiteName={settings.frontendSiteName}
         adminSiteName={settings.adminSiteName}

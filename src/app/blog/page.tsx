@@ -2,22 +2,22 @@ import type { Metadata } from "next";
 import { StorefrontShell } from "@/components/storefront-shell";
 
 export const metadata: Metadata = {
-  title: "Blog | B2C Store",
-  description: "Updates, guides, and product notes from B2C Store. The formal article system is coming soon."
+  title: "部落格 | B2C Store",
+  description: "B2C Store 的文章、產品筆記與更新內容。正式文章系統尚未實現。"
 };
 
 const placeholderPosts = [
   {
-    title: "Product selection notes",
-    summary: "How we think about practical value, product fit, and long-term usefulness."
+    title: "產品選品筆記",
+    summary: "後續可用於分享產品價值、使用情境與選品標準。"
   },
   {
-    title: "Digital delivery planning",
-    summary: "A preview of future protected digital delivery and customer access workflows."
+    title: "數位商品交付規劃",
+    summary: "未來會逐步完善受保護的數位檔案交付流程。"
   },
   {
-    title: "Service product basics",
-    summary: "How service products can be presented clearly in a single-merchant storefront."
+    title: "服務型產品展示",
+    summary: "服務型產品可用清楚的說明、價格與聯絡流程呈現。"
   }
 ];
 
@@ -26,11 +26,10 @@ export default function BlogPage() {
     <StorefrontShell>
       <main className="space-y-8 py-12">
         <section className="max-w-3xl space-y-3">
-          <p className="text-sm uppercase tracking-wide text-muted-foreground">Blog</p>
-          <h1 className="text-4xl font-semibold">Ideas, guides, and storefront updates.</h1>
+          <p className="text-sm uppercase tracking-wide text-muted-foreground">部落格</p>
+          <h1 className="text-4xl font-semibold">文章與更新內容即將推出。</h1>
           <p className="text-muted-foreground">
-            The formal article system is not implemented yet. This page is a placeholder for
-            future guides, product notes, and company updates.
+            正式 Blog / CMS 尚未實現。本頁目前作為文章首頁佔位，後續可放置產品指南、品牌更新與使用說明。
           </p>
         </section>
 
@@ -44,7 +43,7 @@ export default function BlogPage() {
         </section>
 
         <p className="rounded-md border bg-muted/30 p-4 text-sm text-muted-foreground">
-          More articles are coming soon.
+          更多文章內容即將開放。
         </p>
       </main>
     </StorefrontShell>

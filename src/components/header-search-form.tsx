@@ -33,7 +33,7 @@ export function HeaderSearchForm({
         placeholder={placeholder}
         className="h-9 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm"
       />
-      <Button type="submit" size="icon" variant="outline" aria-label="Search">
+      <Button type="submit" size="icon" variant="outline" aria-label="搜尋">
         <Search className="h-4 w-4" />
       </Button>
     </form>

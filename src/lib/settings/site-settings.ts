@@ -38,29 +38,29 @@ export type FooterSettings = {
 
 export const defaultHeaderNavigationItems: HeaderNavigationItem[] = [
   {
-    labelZh: "产品",
-    labelEn: "Products",
+    labelZh: "產品",
+    labelEn: "產品",
     href: "/products",
     enabled: true,
     sortOrder: 20
   },
   {
-    labelZh: "关于我们",
-    labelEn: "About Us",
+    labelZh: "關於我們",
+    labelEn: "關於我們",
     href: "/about-us",
     enabled: true,
     sortOrder: 30
   },
   {
-    labelZh: "新闻",
-    labelEn: "Blog",
+    labelZh: "部落格",
+    labelEn: "部落格",
     href: "/blog",
     enabled: true,
     sortOrder: 40
   },
   {
-    labelZh: "联系我们",
-    labelEn: "Contact Us",
+    labelZh: "聯絡我們",
+    labelEn: "聯絡我們",
     href: "/contact-us",
     enabled: true,
     sortOrder: 50
@@ -69,25 +69,25 @@ export const defaultHeaderNavigationItems: HeaderNavigationItem[] = [
 
 export const defaultFooterSettings: FooterSettings = {
   companyName: "B2C Store",
-  description: "Products, digital goods, and services for global customers.",
+  description: "提供實體產品、數位商品與服務型產品的單商戶商城。",
   contactEmail: "",
   phone: "",
   address: "",
   copyright: `© ${new Date().getFullYear()} B2C Store. All rights reserved.`,
-  column1Title: "Products",
-  column1Links: [{ label: "Products", href: "/products" }],
-  column2Title: "Company",
+  column1Title: "產品",
+  column1Links: [{ label: "產品", href: "/products" }],
+  column2Title: "公司",
   column2Links: [
-    { label: "About Us", href: "/about-us" },
-    { label: "Blog", href: "/blog" },
-    { label: "Contact Us", href: "/contact-us" }
+    { label: "關於我們", href: "/about-us" },
+    { label: "部落格", href: "/blog" },
+    { label: "聯絡我們", href: "/contact-us" }
   ],
   socialLinks: []
 };
 
 export const defaultSiteSettings = {
   frontendSiteName: "B2C Store",
-  adminSiteName: "B2C后台",
+  adminSiteName: "B2C後台",
   headerNavigationItems: defaultHeaderNavigationItems,
   productsPerPage: 9,
   homeSeoSettings: {

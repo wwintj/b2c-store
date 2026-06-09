@@ -101,7 +101,7 @@ export default async function EditProductPage({
   };
 
   return (
-    <AdminShell title="编辑产品" description="编辑产品基础信息、SEO 设置和媒体文件。">
+    <AdminShell title="編輯產品" description="編輯產品基礎資訊、SEO 設定和媒體檔案。">
       <ProductForm
         product={formValue}
         categories={categories.map((category) => ({

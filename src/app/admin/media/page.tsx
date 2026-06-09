@@ -23,6 +23,21 @@ const detailKinds: Record<string, string> = {
   attachment: "attachments"
 };
 
+function formatDateTime(value: Date) {
+  const parts = new Intl.DateTimeFormat("zh-TW", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false
+  }).formatToParts(value);
+
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}:${get("second")}`;
+}
+
 function mediaPreview(kind: string, url: string, alt: string) {
   if (kind === "image") {
     return (
@@ -90,7 +105,7 @@ export default async function AdminMediaPage({
                     所屬產品：{item.productTitle}
                   </p>
                   <p className="text-muted-foreground">
-                    {item.createdAt.toLocaleDateString("zh-TW")}
+                    上傳時間：{formatDateTime(item.createdAt)}
                   </p>
                   <Button asChild variant="outline" size="sm" className="h-7 w-full text-xs">
                     <Link href={`/admin/media/${detailKinds[item.kind]}/${item.id}`}>查看詳情</Link>

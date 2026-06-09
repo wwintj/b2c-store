@@ -1,10 +1,8 @@
 import Link from "next/link";
-import { getLocale } from "next-intl/server";
 import { ShoppingCart, User } from "lucide-react";
 import { CountryCurrencySelector } from "@/components/country-currency-selector";
 import { HeaderSearchForm } from "@/components/header-search-form";
 import { Button } from "@/components/ui/button";
-import type { Locale } from "@/i18n/routing";
 import { getSiteSettings, type FooterLink } from "@/lib/settings/site-settings";
 
 const storefrontNavigationHrefs = new Set([
@@ -17,9 +15,12 @@ const storefrontNavigationHrefs = new Set([
 const storefrontContainerClassName =
   "mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8";
 
-function getNavigationLabel(locale: Locale, labelZh: string, labelEn: string) {
-  return locale === "zh" ? labelZh : labelEn;
-}
+const navigationLabels: Record<string, string> = {
+  "/products": "產品",
+  "/about-us": "關於我們",
+  "/blog": "部落格",
+  "/contact-us": "聯絡我們"
+};
 
 function isExternalHref(href: string) {
   return href.startsWith("http://") || href.startsWith("https://");
@@ -51,11 +52,8 @@ export async function StorefrontShell({
 }: {
   children: React.ReactNode;
 }) {
-  const locale = (await getLocale()) as Locale;
   const settings = await getSiteSettings();
   const footer = settings.footerSettings;
-  const searchPlaceholder =
-    locale === "zh" ? "搜索产品或文章" : "Search products or blog posts";
   const navigationItems = settings.headerNavigationItems
     .filter((item) => item.enabled && storefrontNavigationHrefs.has(item.href))
     .sort((left, right) => left.sortOrder - right.sortOrder);
@@ -73,7 +71,7 @@ export async function StorefrontShell({
             <nav className="flex max-w-full items-center gap-x-5 overflow-x-auto whitespace-nowrap text-sm text-muted-foreground [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {navigationItems.map((item) => (
                 <Link key={`${item.href}-${item.sortOrder}`} href={item.href}>
-                  {getNavigationLabel(locale, item.labelZh, item.labelEn)}
+                  {navigationLabels[item.href] ?? item.labelZh}
                 </Link>
               ))}
             </nav>
@@ -81,7 +79,7 @@ export async function StorefrontShell({
 
           <div className="col-span-2 min-w-0 lg:col-span-1 lg:w-[420px] lg:min-w-[420px] lg:max-w-[420px]">
             <HeaderSearchForm
-              placeholder={searchPlaceholder}
+              placeholder="搜尋產品或文章"
               className="w-full lg:w-[420px] lg:min-w-[420px] lg:max-w-[420px]"
             />
           </div>
@@ -89,12 +87,12 @@ export async function StorefrontShell({
           <div className="col-start-2 row-start-1 flex w-[216px] min-w-[216px] shrink-0 items-center justify-end gap-2 justify-self-end lg:col-auto lg:row-auto lg:w-[220px] lg:min-w-[220px]">
             <CountryCurrencySelector />
             <Button asChild variant="ghost" size="icon">
-              <Link href="/login" aria-label="Login">
+              <Link href="/login" aria-label="登入">
                 <User className="h-4 w-4" />
               </Link>
             </Button>
             <Button asChild variant="ghost" size="icon">
-              <Link href="/cart" aria-label="Cart">
+              <Link href="/cart" aria-label="購物車">
                 <ShoppingCart className="h-4 w-4" />
               </Link>
             </Button>

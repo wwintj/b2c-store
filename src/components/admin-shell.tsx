@@ -12,7 +12,7 @@ const adminNav = [
     label: "產品",
     children: [
       { href: "/admin/products", label: "全部產品" },
-      { href: "/admin/products/new", label: "添加新產品" },
+      { href: "/admin/products/new", label: "新增產品" },
       { href: "/admin/categories", label: "分類" }
     ]
   },

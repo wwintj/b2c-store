@@ -21,7 +21,7 @@ export default async function NewProductPage() {
   });
 
   return (
-    <AdminShell title="添加新产品" description="创建 physical、digital 或 service 类型的基础产品。">
+    <AdminShell title="新增產品" description="建立實體、數位或服務型產品的基礎資料。">
       <ProductForm
         categories={categories.map((category) => ({
           id: category.id,
