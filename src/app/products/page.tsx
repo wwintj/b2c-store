@@ -50,28 +50,22 @@ export default async function ProductsPage({
       <section className="space-y-6 py-10">
         <div>
           <h1 className="text-3xl font-semibold">Products</h1>
+          <div className="mt-2 text-sm text-muted-foreground">
+            <Link href="/" className="hover:text-foreground">Home</Link>
+            <span className="px-2">/</span>
+            <Link href="/products" className="font-medium text-foreground hover:text-primary">
+              Products
+            </Link>
+          </div>
           <p className="mt-2 text-muted-foreground">
             Browse available products, digital goods, and services.
           </p>
         </div>
         <div className="grid gap-8 lg:grid-cols-[240px_minmax(0,1fr)]">
           <aside className="space-y-4">
-            <div className="rounded-md border bg-muted/30 p-3">
-              <div className="text-sm text-muted-foreground">
-                <Link href="/" className="hover:text-foreground">Home</Link>
-                <span className="px-2">/</span>
-                <Link href="/products" className="font-medium text-foreground hover:text-primary">
-                  Products
-                </Link>
-              </div>
-              <h2 className="mt-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                Categories
-              </h2>
-            </div>
-            <form action="/products" className="space-y-2 rounded-md border bg-card p-3">
+            <form action="/products" className="rounded-md border bg-card p-3">
               {selectedCategory ? <input type="hidden" name="category" value={selectedCategory} /> : null}
-              <label className="space-y-1 text-sm">
-                <span className="font-medium">Search</span>
+              <label className="text-sm">
                 <input
                   name="q"
                   defaultValue={query ?? ""}
@@ -79,22 +73,21 @@ export default async function ProductsPage({
                   className="h-10 w-full rounded-md border bg-background px-3"
                 />
               </label>
-              <div className="flex flex-wrap gap-2">
-                <Button type="submit" size="sm">Search</Button>
-                <Button asChild variant="outline" size="sm">
-                  <Link href="/products">Clear</Link>
-                </Button>
-              </div>
             </form>
-            {categories.map((category) => (
-              <Link
-                key={category.id}
-                href={`/products?category=${encodeURIComponent(category.slug)}${query ? `&q=${encodeURIComponent(query)}` : ""}`}
-                className={`block rounded-md border px-3 py-3 text-sm shadow-sm transition-colors ${selectedCategory === category.slug ? "border-primary bg-primary/10 font-medium text-foreground" : "bg-card text-muted-foreground hover:bg-muted hover:text-foreground"}`}
-              >
-                {category.name}
-              </Link>
-            ))}
+            <div className="overflow-hidden rounded-md border bg-card">
+              <h2 className="border-b bg-muted/40 px-3 py-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                Categories
+              </h2>
+              {categories.map((category) => (
+                <Link
+                  key={category.id}
+                  href={`/products?category=${encodeURIComponent(category.slug)}${query ? `&q=${encodeURIComponent(query)}` : ""}`}
+                  className={`block border-b px-3 py-3 text-sm last:border-b-0 ${selectedCategory === category.slug ? "bg-primary/10 font-medium text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
+                >
+                  {category.name}
+                </Link>
+              ))}
+            </div>
           </aside>
           <div className="space-y-6">
             {products.length === 0 ? (

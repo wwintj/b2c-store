@@ -56,13 +56,13 @@ export default async function ProductDetailPage({
           <p className="text-2xl font-semibold">{product.price}</p>
           {product.shortDescription ? (
             <div
-              className="prose prose-sm max-w-none text-muted-foreground"
+              className="product-html-content prose prose-sm max-w-none overflow-x-auto text-muted-foreground [&_figcaption]:mt-2 [&_figcaption]:text-center [&_figcaption]:text-xs [&_figure]:my-4 [&_img]:mx-auto [&_img]:h-auto [&_img]:max-w-full [&_table]:my-4 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:px-3 [&_td]:py-2 [&_th]:border [&_th]:px-3 [&_th]:py-2"
               dangerouslySetInnerHTML={{ __html: sanitizeHtml(product.shortDescription) }}
             />
           ) : null}
           {product.description ? (
             <div
-              className="prose prose-sm max-w-none text-muted-foreground"
+              className="product-html-content prose prose-sm max-w-none overflow-x-auto text-muted-foreground [&_figcaption]:mt-2 [&_figcaption]:text-center [&_figcaption]:text-xs [&_figure]:my-4 [&_img]:mx-auto [&_img]:h-auto [&_img]:max-w-full [&_table]:my-4 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:px-3 [&_td]:py-2 [&_th]:border [&_th]:px-3 [&_th]:py-2"
               dangerouslySetInnerHTML={{ __html: sanitizeHtml(product.description) }}
             />
           ) : (

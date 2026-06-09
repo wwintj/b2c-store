@@ -78,7 +78,7 @@ const allowedCurrencies = new Set([
   "CAD"
 ]);
 
-function redirectWithError(path: string, error: string) {
+function redirectWithError(path: string, error: string): never {
   redirect(`${path}?error=${encodeURIComponent(error)}`);
 }
 
@@ -202,15 +202,6 @@ async function maybeSaveUpload(formData: FormData, key: string, kind: "images" |
   }
 
   return saveUpload(file, kind);
-}
-
-async function saveImageUploads(formData: FormData) {
-  const files = [
-    ...formData.getAll("imageFiles"),
-    ...formData.getAll("imageFile")
-  ].filter((file): file is File => file instanceof File && Boolean(file.name) && file.size > 0);
-
-  return Promise.all(files.map((file) => saveUpload(file, "images")));
 }
 
 export async function saveCategory(formData: FormData) {
@@ -357,8 +348,7 @@ export async function saveProduct(formData: FormData) {
   let savedProductId = id;
 
   try {
-    const [uploadedImages, uploadedVideo, uploadedAttachment] = await Promise.all([
-      saveImageUploads(formData),
+    const [uploadedVideo, uploadedAttachment] = await Promise.all([
       maybeSaveUpload(formData, "videoFile", "videos"),
       maybeSaveUpload(formData, "attachmentFile", "attachments")
     ]);
@@ -461,8 +451,7 @@ export async function saveProduct(formData: FormData) {
                 url: imageUrl
               }
             ]
-          : []),
-        ...uploadedImages
+          : [])
       ];
 
       if (newImages.length) {
@@ -493,6 +482,64 @@ export async function saveProduct(formData: FormData) {
   }
   revalidatePath("/products");
   redirect(savedProductId ? `/admin/products/${savedProductId}/edit` : "/admin/products");
+}
+
+export async function uploadProductImage(formData: FormData) {
+  const productId = text(formData.get("productId"));
+  await requireSuperAdmin(productId ? `/admin/products/${productId}/edit` : "/admin/products");
+
+  if (!productId) {
+    redirectWithError("/admin/products", "missing_required_fields");
+  }
+
+  const file = formData.get("imageFile");
+  const imageFile = file instanceof File && file.name && file.size > 0 ? file : null;
+  if (!imageFile) {
+    redirectWithError(`/admin/products/${productId}/edit`, "missing_required_fields");
+  }
+
+  try {
+    const uploadedImage = await saveUpload(imageFile, "images");
+    const product = await prisma.product.findUnique({
+      where: {
+        id: productId
+      },
+      select: {
+        translations: true
+      }
+    });
+
+    if (!product) {
+      redirectWithError("/admin/products", "missing_required_fields");
+    }
+
+    const sortOrder = await prisma.productImage.count({
+      where: {
+        productId
+      }
+    });
+    const title = product.translations.find((item) => item.locale === "en")?.name ?? uploadedImage.fileName;
+
+    await prisma.productImage.create({
+      data: {
+        productId,
+        url: uploadedImage.url,
+        alt: title,
+        sortOrder
+      }
+    });
+  } catch (error) {
+    if (error instanceof Error && ["unsupported_file_type", "file_too_large"].includes(error.message)) {
+      redirectWithError(`/admin/products/${productId}/edit`, error.message);
+    }
+
+    throw error;
+  }
+
+  revalidatePath("/admin/products");
+  revalidatePath(`/admin/products/${productId}/edit`);
+  revalidatePath("/products");
+  redirect(`/admin/products/${productId}/edit`);
 }
 
 export async function deleteProduct(formData: FormData) {
@@ -549,6 +596,12 @@ export async function deleteProductMedia(formData: FormData) {
     redirectWithError("/admin/products", "missing_required_fields");
   }
 
+  const editPath = `/admin/products/${productId}/edit`;
+
+  if (!["image", "video", "attachment"].includes(kind)) {
+    redirectWithError(editPath, "unsupported_media_type");
+  }
+
   if (kind === "image") {
     const image = await prisma.productImage.findFirst({
       where: {
@@ -559,14 +612,16 @@ export async function deleteProductMedia(formData: FormData) {
         url: true
       }
     });
-    if (image) {
-      await prisma.productImage.delete({
-        where: {
-          id: mediaId
-        }
-      });
-      await deletePublicUpload(image.url);
+    if (!image) {
+      redirectWithError(editPath, "media_not_found");
     }
+
+    await prisma.productImage.delete({
+      where: {
+        id: mediaId
+      }
+    });
+    await deletePublicUpload(image.url);
   } else {
     const product = await prisma.product.findUnique({
       where: {
@@ -576,6 +631,9 @@ export async function deleteProductMedia(formData: FormData) {
         metadata: true
       }
     });
+    if (!product) {
+      redirectWithError("/admin/products", "missing_required_fields");
+    }
     const metadata = parseMetadata(product?.metadata);
     const mediaItem = (metadata.media ?? []).find((item) => item.id === mediaId);
     await prisma.product.update({

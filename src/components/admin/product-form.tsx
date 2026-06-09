@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
+import { ProductImageUploadForm } from "@/components/admin/product-image-upload-form";
 import { Button } from "@/components/ui/button";
 import { deleteProductMedia, saveProduct } from "@/lib/admin/catalog-actions";
 
@@ -125,14 +126,14 @@ export function ProductForm({
               <span className="font-medium">短描述</span>
               <textarea name="shortDescription" defaultValue={product?.shortDescription ?? ""} className="min-h-24 w-full rounded-md border bg-background px-3 py-2" />
               <span className="block text-xs text-muted-foreground">
-                支持安全 HTML，例如 &lt;p&gt;、&lt;strong&gt;、&lt;ul&gt;、&lt;table&gt;。前台会先过滤危险标签和事件属性。
+                支持安全 HTML，例如段落、表格、图片和 WordPress caption。前台会过滤危险标签和事件属性。
               </span>
             </label>
             <label className="space-y-2 text-sm md:col-span-2">
               <span className="font-medium">详情描述</span>
               <textarea name="description" defaultValue={product?.description ?? ""} className="min-h-40 w-full rounded-md border bg-background px-3 py-2" />
               <span className="block text-xs text-muted-foreground">
-                可输入 HTML 内容；禁止脚本、事件属性和 javascript: 链接。
+                可输入 HTML 内容；禁止脚本、iframe、事件属性和 javascript: 链接。
               </span>
             </label>
           </div>
@@ -161,16 +162,11 @@ export function ProductForm({
         </section>
 
         <section className="rounded-md border bg-card p-5">
-          <h2 className="text-lg font-semibold">媒体</h2>
+          <h2 className="text-lg font-semibold">视频和附件</h2>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <label className="space-y-2 text-sm">
               <span className="font-medium">图片 URL（可选）</span>
               <input name="imageUrl" defaultValue="" placeholder={product?.imageUrl ? "已存在图片，留空则不重复添加" : ""} className="h-10 w-full rounded-md border bg-background px-3" />
-            </label>
-            <label className="space-y-2 text-sm">
-              <span className="font-medium">上传图片（jpg/png/webp/svg，最大 10MB）</span>
-              <input name="imageFiles" type="file" multiple accept=".jpg,.jpeg,.png,.webp,.svg,image/jpeg,image/png,image/webp,image/svg+xml" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
-              <span className="block text-xs text-muted-foreground">可一次选择多张图片。</span>
             </label>
             <label className="space-y-2 text-sm">
               <span className="font-medium">上传视频（mp4/webm，最大 100MB）</span>
@@ -181,30 +177,46 @@ export function ProductForm({
               <input name="attachmentFile" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.zip,application/pdf" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
             </label>
           </div>
-          {product?.images?.length || product?.media?.length ? (
-            <div className="mt-5 space-y-3">
-              <h3 className="text-sm font-medium">已上传文件</h3>
-              <div className="space-y-2">
-                {product.images?.map((image) => (
-                  <MediaDeleteRow
-                    key={image.id}
-                    productId={product.id ?? ""}
-                    mediaId={image.id}
-                    kind="image"
-                    label={image.url.split("/").pop() ?? image.url}
-                    previewUrl={image.url}
-                  />
-                ))}
-                {product.media?.map((item) => (
-                  <MediaDeleteRow key={item.id} productId={product.id ?? ""} mediaId={item.id} kind={item.kind} label={`${item.kind === "video" ? "视频" : "附件"}：${item.fileName}`} />
-                ))}
-              </div>
-            </div>
-          ) : null}
         </section>
 
         <Button type="submit">保存产品</Button>
       </form>
+
+      <section className="space-y-4 rounded-md border bg-card p-5">
+        <div>
+          <h2 className="text-lg font-semibold">产品图片</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            新增产品请先保存基础信息，进入编辑页后再逐张上传图片。
+          </p>
+        </div>
+        {product?.id ? (
+          <ProductImageUploadForm productId={product.id} />
+        ) : (
+          <p className="rounded-md border bg-muted/30 p-3 text-sm text-muted-foreground">
+            保存产品后可上传图片。
+          </p>
+        )}
+        {product?.images?.length || product?.media?.length ? (
+          <div className="space-y-3">
+            <h3 className="text-sm font-medium">已上传文件</h3>
+            <div className="space-y-2">
+              {product.images?.map((image) => (
+                <MediaDeleteRow
+                  key={image.id}
+                  productId={product.id ?? ""}
+                  mediaId={image.id}
+                  kind="image"
+                  label={image.url.split("/").pop() ?? image.url}
+                  previewUrl={image.url}
+                />
+              ))}
+              {product.media?.map((item) => (
+                <MediaDeleteRow key={item.id} productId={product.id ?? ""} mediaId={item.id} kind={item.kind} label={`${item.kind === "video" ? "视频" : "附件"}：${item.fileName}`} />
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </section>
     </div>
   );
 }

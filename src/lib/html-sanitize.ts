@@ -4,11 +4,15 @@ const allowedTags = new Set([
   "blockquote",
   "br",
   "code",
+  "div",
   "em",
+  "figcaption",
+  "figure",
   "h1",
   "h2",
   "h3",
   "h4",
+  "img",
   "li",
   "ol",
   "p",
@@ -18,28 +22,51 @@ const allowedTags = new Set([
   "table",
   "tbody",
   "td",
+  "tfoot",
   "th",
   "thead",
   "tr",
   "ul"
 ]);
 
-const allowedAttributes = new Set(["class", "colspan", "href", "rel", "rowspan", "scope", "target", "title"]);
+const allowedAttributes = new Set([
+  "alt",
+  "class",
+  "colspan",
+  "height",
+  "href",
+  "rel",
+  "rowspan",
+  "scope",
+  "src",
+  "target",
+  "title",
+  "width"
+]);
 
 function isSafeHref(value: string) {
   const trimmedValue = value.trim();
-  if (
-    trimmedValue.startsWith("/") ||
-    trimmedValue.startsWith("#") ||
-    trimmedValue.startsWith("./") ||
-    trimmedValue.startsWith("../")
-  ) {
+  if (trimmedValue.startsWith("/")) {
     return true;
   }
 
   try {
     const url = new URL(trimmedValue);
     return ["http:", "https:", "mailto:", "tel:"].includes(url.protocol);
+  } catch {
+    return false;
+  }
+}
+
+function isSafeImageSrc(value: string) {
+  const trimmedValue = value.trim();
+  if (trimmedValue.startsWith("/")) {
+    return true;
+  }
+
+  try {
+    const url = new URL(trimmedValue);
+    return ["http:", "https:"].includes(url.protocol);
   } catch {
     return false;
   }
@@ -62,6 +89,14 @@ function sanitizeAttributes(tag: string, attributes: string) {
       continue;
     }
 
+    if (name === "src" && (tag !== "img" || !isSafeImageSrc(value))) {
+      continue;
+    }
+
+    if ((name === "alt" || name === "height" || name === "width") && tag !== "img") {
+      continue;
+    }
+
     if ((name === "rel" || name === "target") && tag !== "a") {
       continue;
     }
@@ -79,8 +114,23 @@ function sanitizeAttributes(tag: string, attributes: string) {
   return safeAttributes.length ? ` ${safeAttributes.join(" ")}` : "";
 }
 
+function normalizeWordPressCaptions(input: string) {
+  return input.replace(/\[caption[^\]]*]([\s\S]*?)\[\/caption]/gi, (_match, content: string) => {
+    const imageMatch = content.match(/<img\b[^>]*\/?>/i);
+    if (!imageMatch) {
+      return content.trim();
+    }
+
+    const imageHtml = imageMatch[0];
+    const captionText = content.replace(imageHtml, "").trim();
+    const figcaption = captionText ? `<figcaption>${captionText}</figcaption>` : "";
+
+    return `<figure>${imageHtml}${figcaption}</figure>`;
+  });
+}
+
 export function sanitizeHtml(input: string) {
-  return input
+  return normalizeWordPressCaptions(input)
     .replace(/<!--[\s\S]*?-->/g, "")
     .replace(/<\s*(script|style|iframe|object|embed|form|input|button|meta|link)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, "")
     .replace(/<\s*(script|style|iframe|object|embed|form|input|button|meta|link)[^>]*\/?\s*>/gi, "")
