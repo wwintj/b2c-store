@@ -26,37 +26,35 @@ export default async function ProductDetailPage({
 
   return (
     <StorefrontShell>
-      <article className="space-y-8 py-10">
-        <header className="space-y-3">
-          <nav className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            <Link href="/" className="hover:text-foreground">Home</Link>
-            <span>/</span>
-            {product.categorySlug ? (
-              <Link
-                href={`/products?category=${encodeURIComponent(product.categorySlug)}`}
-                className="hover:text-foreground"
-              >
-                {product.categoryName || "Products"}
-              </Link>
-            ) : (
-              <Link href="/products" className="hover:text-foreground">Products</Link>
-            )}
-            <span>/</span>
-            <span className="text-foreground">{product.title}</span>
-          </nav>
-          <h1 className="text-3xl font-semibold">{product.title}</h1>
-        </header>
-
-        <section className="grid gap-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(260px,0.9fr)_280px]">
+      <article className="space-y-10 py-10">
+        <section className="grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,0.9fr)]">
           <ProductImageGallery images={product.images} title={product.title} />
 
-          <div className="space-y-4">
+          <div className="space-y-6">
+            <nav className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+              <Link href="/" className="hover:text-foreground">Home</Link>
+              <span>/</span>
+              {product.categorySlug ? (
+                <Link
+                  href={`/products?category=${encodeURIComponent(product.categorySlug)}`}
+                  className="hover:text-foreground"
+                >
+                  {product.categoryName || "Products"}
+                </Link>
+              ) : (
+                <Link href="/products" className="hover:text-foreground">Products</Link>
+              )}
+              <span>/</span>
+              <span className="text-foreground">{product.title}</span>
+            </nav>
+
             <div>
               <p className="text-sm uppercase tracking-wide text-muted-foreground">
                 {product.categoryName || product.type.toLowerCase()}
               </p>
-              <h2 className="mt-2 text-lg font-semibold">Product Overview</h2>
+              <h1 className="mt-2 text-3xl font-semibold">{product.title}</h1>
             </div>
+
             {product.shortDescription ? (
               <div
                 className={htmlContentClassName}
@@ -67,22 +65,22 @@ export default async function ProductDetailPage({
                 Product overview content is coming soon.
               </p>
             )}
-          </div>
 
-          <aside className="h-fit space-y-4 rounded-md border bg-card p-5">
-            <div>
-              <p className="text-sm text-muted-foreground">Price</p>
-              <p className="mt-1 text-2xl font-semibold">{product.price}</p>
-              <p className="text-xs text-muted-foreground">{product.currency}</p>
-            </div>
-            <div className="rounded-md bg-muted/40 p-3 text-sm text-muted-foreground">
-              Status: available for preview
-            </div>
-            <Button disabled className="w-full">Add to Cart</Button>
-            <p className="text-xs text-muted-foreground">
-              Cart is not available yet.
-            </p>
-          </aside>
+            <aside className="space-y-4 rounded-md border bg-card p-5">
+              <div>
+                <p className="text-sm text-muted-foreground">Price</p>
+                <p className="mt-1 text-2xl font-semibold">{product.price}</p>
+                <p className="text-xs text-muted-foreground">{product.currency}</p>
+              </div>
+              <div className="rounded-md bg-muted/40 p-3 text-sm text-muted-foreground">
+                Status: available for preview
+              </div>
+              <Button disabled className="w-full">Add to Cart</Button>
+              <p className="text-xs text-muted-foreground">
+                Cart is not available yet.
+              </p>
+            </aside>
+          </div>
         </section>
 
         <section className="space-y-4 border-t pt-8">

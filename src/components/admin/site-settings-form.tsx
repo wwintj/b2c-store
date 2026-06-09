@@ -3,20 +3,31 @@
 import { useMemo, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { updateSiteSettings } from "@/lib/settings/site-settings-actions";
-import type { HeaderNavigationItem, HomeSeoSettings } from "@/lib/settings/site-settings";
+import type {
+  FooterLink,
+  FooterSettings,
+  HeaderNavigationItem,
+  HomeSeoSettings
+} from "@/lib/settings/site-settings";
+
+function linksToLines(links: FooterLink[]) {
+  return links.map((link) => `${link.label}|${link.href}`).join("\n");
+}
 
 export function SiteSettingsForm({
   frontendSiteName,
   adminSiteName,
   headerNavigationItems,
   productsPerPage,
-  homeSeoSettings
+  homeSeoSettings,
+  footerSettings
 }: {
   frontendSiteName: string;
   adminSiteName: string;
   headerNavigationItems: HeaderNavigationItem[];
   productsPerPage: number;
   homeSeoSettings: HomeSeoSettings;
+  footerSettings: FooterSettings;
 }) {
   const [items, setItems] = useState(headerNavigationItems);
   const [status, setStatus] = useState<"idle" | "saved" | "error">("idle");
@@ -44,7 +55,7 @@ export function SiteSettingsForm({
 
   return (
     <form
-      className="space-y-8"
+      className="space-y-5"
       onSubmit={(event) => {
         event.preventDefault();
         setStatus("idle");
@@ -61,83 +72,57 @@ export function SiteSettingsForm({
         });
       }}
     >
-      <section className="max-w-xl space-y-5">
-        <label className="block space-y-2 text-sm">
-          <span className="font-medium">前台网站标题</span>
-          <input
-            name="frontendSiteName"
-            defaultValue={frontendSiteName}
-            className="h-10 w-full rounded-md border bg-background px-3"
-          />
-        </label>
-        <label className="block space-y-2 text-sm">
-          <span className="font-medium">后台系统标题</span>
-          <input
-            name="adminSiteName"
-            defaultValue={adminSiteName}
-            className="h-10 w-full rounded-md border bg-background px-3"
-          />
-        </label>
-        <label className="block space-y-2 text-sm">
-          <span className="font-medium">产品列表每页显示数量</span>
-          <input
-            name="productsPerPage"
-            type="number"
-            min="3"
-            max="60"
-            defaultValue={productsPerPage}
-            className="h-10 w-full rounded-md border bg-background px-3"
-          />
-          <span className="text-xs text-muted-foreground">允许范围：3 - 60，默认 9。</span>
-        </label>
-      </section>
+      <div className="grid gap-5 xl:grid-cols-2">
+        <section className="space-y-4 rounded-md border bg-card p-4">
+          <div>
+            <h2 className="text-lg font-semibold">站点基础设置</h2>
+            <p className="mt-1 text-sm text-muted-foreground">前台和后台显示标题。</p>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <label className="block space-y-2 text-sm">
+              <span className="font-medium">前台网站标题</span>
+              <input
+                name="frontendSiteName"
+                defaultValue={frontendSiteName}
+                className="h-10 w-full rounded-md border bg-background px-3"
+              />
+            </label>
+            <label className="block space-y-2 text-sm">
+              <span className="font-medium">后台系统标题</span>
+              <input
+                name="adminSiteName"
+                defaultValue={adminSiteName}
+                className="h-10 w-full rounded-md border bg-background px-3"
+              />
+            </label>
+          </div>
+        </section>
 
-      <section className="max-w-xl space-y-5 rounded-md border bg-card p-5">
-        <div>
-          <h2 className="text-lg font-semibold">首页 SEO 设置</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            这些字段用于首页 metadata；Permalink 仅保存展示，不改变首页路由。
-          </p>
-        </div>
-        <label className="block space-y-2 text-sm">
-          <span className="font-medium">首页 Focus Keyword</span>
-          <input
-            name="homeSeoFocusKeyword"
-            defaultValue={homeSeoSettings.focusKeyword}
-            className="h-10 w-full rounded-md border bg-background px-3"
-          />
-        </label>
-        <label className="block space-y-2 text-sm">
-          <span className="font-medium">首页 SEO 标题</span>
-          <input
-            name="homeSeoTitle"
-            defaultValue={homeSeoSettings.title}
-            className="h-10 w-full rounded-md border bg-background px-3"
-          />
-        </label>
-        <label className="block space-y-2 text-sm">
-          <span className="font-medium">首页 Permalink</span>
-          <input
-            name="homeSeoPermalink"
-            defaultValue={homeSeoSettings.permalink}
-            className="h-10 w-full rounded-md border bg-background px-3"
-          />
-        </label>
-        <label className="block space-y-2 text-sm">
-          <span className="font-medium">首页 Meta Description</span>
-          <textarea
-            name="homeSeoDescription"
-            defaultValue={homeSeoSettings.description}
-            className="min-h-24 w-full rounded-md border bg-background px-3 py-2"
-          />
-        </label>
-      </section>
+        <section className="space-y-4 rounded-md border bg-card p-4">
+          <div>
+            <h2 className="text-lg font-semibold">产品列表设置</h2>
+            <p className="mt-1 text-sm text-muted-foreground">控制前台产品列表分页数量。</p>
+          </div>
+          <label className="block max-w-xs space-y-2 text-sm">
+            <span className="font-medium">产品列表每页显示数量</span>
+            <input
+              name="productsPerPage"
+              type="number"
+              min="3"
+              max="60"
+              defaultValue={productsPerPage}
+              className="h-10 w-full rounded-md border bg-background px-3"
+            />
+            <span className="text-xs text-muted-foreground">允许范围：3 - 60，默认 9。</span>
+          </label>
+        </section>
+      </div>
 
-      <section className="space-y-4">
+      <section className="space-y-4 rounded-md border bg-card p-4">
         <div>
-          <h2 className="text-lg font-semibold">Header 导航菜单</h2>
+          <h2 className="text-lg font-semibold">首页导航设置</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            管理前台 Header 中显示的导航链接，按 sortOrder 从小到大排序。
+            管理前台 Header 导航链接，按 sortOrder 从小到大排序。
           </p>
         </div>
         <input type="hidden" name="headerNavigationItems" value={serializedItems} />
@@ -241,6 +226,106 @@ export function SiteSettingsForm({
           新增导航
         </Button>
       </section>
+
+      <div className="grid gap-5 xl:grid-cols-2">
+        <section className="space-y-4 rounded-md border bg-card p-4">
+          <div>
+            <h2 className="text-lg font-semibold">首页 SEO 设置</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              这些字段用于首页 metadata；Permalink 仅保存展示，不改变首页路由。
+            </p>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <label className="block space-y-2 text-sm">
+              <span className="font-medium">首页 Focus Keyword</span>
+              <input
+                name="homeSeoFocusKeyword"
+                defaultValue={homeSeoSettings.focusKeyword}
+                className="h-10 w-full rounded-md border bg-background px-3"
+              />
+            </label>
+            <label className="block space-y-2 text-sm">
+              <span className="font-medium">首页 SEO 标题</span>
+              <input
+                name="homeSeoTitle"
+                defaultValue={homeSeoSettings.title}
+                className="h-10 w-full rounded-md border bg-background px-3"
+              />
+            </label>
+            <label className="block space-y-2 text-sm">
+              <span className="font-medium">首页 Permalink</span>
+              <input
+                name="homeSeoPermalink"
+                defaultValue={homeSeoSettings.permalink}
+                className="h-10 w-full rounded-md border bg-background px-3"
+              />
+            </label>
+            <label className="block space-y-2 text-sm md:col-span-2">
+              <span className="font-medium">首页 Meta Description</span>
+              <textarea
+                name="homeSeoDescription"
+                defaultValue={homeSeoSettings.description}
+                className="min-h-20 w-full rounded-md border bg-background px-3 py-2"
+              />
+            </label>
+          </div>
+        </section>
+
+        <section className="space-y-4 rounded-md border bg-card p-4">
+          <div>
+            <h2 className="text-lg font-semibold">页脚设置</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              链接使用每行 Label|/url 或 Label|https://example.com。
+            </p>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <label className="block space-y-2 text-sm">
+              <span className="font-medium">页脚公司名称</span>
+              <input name="footerCompanyName" defaultValue={footerSettings.companyName} className="h-10 w-full rounded-md border bg-background px-3" />
+            </label>
+            <label className="block space-y-2 text-sm">
+              <span className="font-medium">联系邮箱</span>
+              <input name="footerContactEmail" defaultValue={footerSettings.contactEmail} className="h-10 w-full rounded-md border bg-background px-3" />
+            </label>
+            <label className="block space-y-2 text-sm">
+              <span className="font-medium">联系电话</span>
+              <input name="footerPhone" defaultValue={footerSettings.phone} className="h-10 w-full rounded-md border bg-background px-3" />
+            </label>
+            <label className="block space-y-2 text-sm">
+              <span className="font-medium">联系地址</span>
+              <input name="footerAddress" defaultValue={footerSettings.address} className="h-10 w-full rounded-md border bg-background px-3" />
+            </label>
+            <label className="block space-y-2 text-sm md:col-span-2">
+              <span className="font-medium">页脚简介</span>
+              <textarea name="footerDescription" defaultValue={footerSettings.description} className="min-h-20 w-full rounded-md border bg-background px-3 py-2" />
+            </label>
+            <label className="block space-y-2 text-sm md:col-span-2">
+              <span className="font-medium">版权文字</span>
+              <input name="footerCopyright" defaultValue={footerSettings.copyright} className="h-10 w-full rounded-md border bg-background px-3" />
+            </label>
+            <label className="block space-y-2 text-sm">
+              <span className="font-medium">页脚栏目一标题</span>
+              <input name="footerColumn1Title" defaultValue={footerSettings.column1Title} className="h-10 w-full rounded-md border bg-background px-3" />
+            </label>
+            <label className="block space-y-2 text-sm">
+              <span className="font-medium">页脚栏目二标题</span>
+              <input name="footerColumn2Title" defaultValue={footerSettings.column2Title} className="h-10 w-full rounded-md border bg-background px-3" />
+            </label>
+            <label className="block space-y-2 text-sm">
+              <span className="font-medium">页脚栏目一链接</span>
+              <textarea name="footerColumn1Links" defaultValue={linksToLines(footerSettings.column1Links)} className="min-h-24 w-full rounded-md border bg-background px-3 py-2 font-mono text-xs" />
+            </label>
+            <label className="block space-y-2 text-sm">
+              <span className="font-medium">页脚栏目二链接</span>
+              <textarea name="footerColumn2Links" defaultValue={linksToLines(footerSettings.column2Links)} className="min-h-24 w-full rounded-md border bg-background px-3 py-2 font-mono text-xs" />
+            </label>
+            <label className="block space-y-2 text-sm md:col-span-2">
+              <span className="font-medium">社交媒体链接</span>
+              <textarea name="footerSocialLinks" defaultValue={linksToLines(footerSettings.socialLinks)} className="min-h-20 w-full rounded-md border bg-background px-3 py-2 font-mono text-xs" />
+            </label>
+          </div>
+        </section>
+      </div>
 
       {status === "saved" ? (
         <p className="text-sm text-muted-foreground">设置已保存。</p>

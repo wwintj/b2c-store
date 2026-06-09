@@ -13,6 +13,7 @@ export default async function AdminSettingsPage() {
         headerNavigationItems={settings.headerNavigationItems}
         productsPerPage={settings.productsPerPage}
         homeSeoSettings={settings.homeSeoSettings}
+        footerSettings={settings.footerSettings}
       />
     </AdminShell>
   );

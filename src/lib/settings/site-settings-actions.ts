@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import {
   defaultHeaderNavigationItems,
   defaultSiteSettings,
+  defaultFooterSettings,
   type HeaderNavigationItem
 } from "@/lib/settings/site-settings";
 
@@ -74,6 +75,55 @@ function normalizeHomeSeoSettings(formData: FormData) {
   };
 }
 
+function isSafePublicHref(value: string) {
+  return value.startsWith("/") || value.startsWith("http://") || value.startsWith("https://");
+}
+
+function parseFooterLinks(value: FormDataEntryValue | null) {
+  return String(value ?? "")
+    .split(/\r?\n/)
+    .map((line) => {
+      const [rawLabel, ...hrefParts] = line.split("|");
+      const label = String(rawLabel ?? "").trim();
+      const href = hrefParts.join("|").trim();
+
+      if (!label || !href || !isSafePublicHref(href)) {
+        return null;
+      }
+
+      return { label, href };
+    })
+    .filter((item): item is { label: string; href: string } => Boolean(item));
+}
+
+function normalizeFooterSettings(formData: FormData) {
+  const column1Links = parseFooterLinks(formData.get("footerColumn1Links"));
+  const column2Links = parseFooterLinks(formData.get("footerColumn2Links"));
+  const socialLinks = parseFooterLinks(formData.get("footerSocialLinks"));
+
+  return {
+    companyName:
+      String(formData.get("footerCompanyName") ?? "").trim() ||
+      defaultFooterSettings.companyName,
+    description: String(formData.get("footerDescription") ?? "").trim(),
+    contactEmail: String(formData.get("footerContactEmail") ?? "").trim(),
+    phone: String(formData.get("footerPhone") ?? "").trim(),
+    address: String(formData.get("footerAddress") ?? "").trim(),
+    copyright:
+      String(formData.get("footerCopyright") ?? "").trim() ||
+      defaultFooterSettings.copyright,
+    column1Title:
+      String(formData.get("footerColumn1Title") ?? "").trim() ||
+      defaultFooterSettings.column1Title,
+    column1Links: column1Links.length ? column1Links : defaultFooterSettings.column1Links,
+    column2Title:
+      String(formData.get("footerColumn2Title") ?? "").trim() ||
+      defaultFooterSettings.column2Title,
+    column2Links: column2Links.length ? column2Links : defaultFooterSettings.column2Links,
+    socialLinks: socialLinks.length ? socialLinks : defaultFooterSettings.socialLinks
+  };
+}
+
 export async function updateSiteSettings(formData: FormData) {
   await requireSuperAdmin("/admin/settings");
 
@@ -90,6 +140,7 @@ export async function updateSiteSettings(formData: FormData) {
   );
   const productsPerPage = normalizeProductsPerPage(formData.get("productsPerPage"));
   const homeSeoSettings = normalizeHomeSeoSettings(formData);
+  const footerSettings = normalizeFooterSettings(formData);
 
   await prisma.$transaction([
     prisma.systemSetting.upsert({
@@ -160,6 +211,20 @@ export async function updateSiteSettings(formData: FormData) {
         key: "home_seo_settings",
         value: homeSeoSettings,
         description: "Homepage SEO settings."
+      }
+    }),
+    prisma.systemSetting.upsert({
+      where: {
+        key: "footer_settings"
+      },
+      update: {
+        value: footerSettings,
+        description: "Storefront footer settings."
+      },
+      create: {
+        key: "footer_settings",
+        value: footerSettings,
+        description: "Storefront footer settings."
       }
     })
   ]);
