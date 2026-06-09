@@ -49,12 +49,16 @@ export default async function ProductDetailPage({
   return (
     <StorefrontShell>
       <article className="space-y-10 py-10">
-        <section className="grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,0.9fr)]">
-          <ProductImageGallery images={product.images} title={product.title} />
+        <section className="grid gap-8 lg:grid-cols-[minmax(0,720px)_minmax(360px,1fr)]">
+          <div className="min-w-0">
+            <ProductImageGallery images={product.images} title={product.title} />
+          </div>
 
-          <div className="space-y-6">
+          <div className="min-w-0 space-y-6">
             <nav className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-              <Link href="/" className="hover:text-foreground">Home</Link>
+              <Link href="/" className="hover:text-foreground">
+                Home
+              </Link>
               <span>/</span>
               {product.categorySlug ? (
                 <Link
@@ -64,7 +68,9 @@ export default async function ProductDetailPage({
                   {product.categoryName || "Products"}
                 </Link>
               ) : (
-                <Link href="/products" className="hover:text-foreground">Products</Link>
+                <Link href="/products" className="hover:text-foreground">
+                  Products
+                </Link>
               )}
               <span>/</span>
               <span className="text-foreground">{product.title}</span>

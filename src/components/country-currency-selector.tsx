@@ -70,22 +70,24 @@ export function CountryCurrencySelector() {
   }, []);
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className="relative w-[120px] min-w-[120px]">
       <button
         type="button"
-        className="flex h-9 items-center gap-2 rounded-md border px-2 text-sm"
+        className="flex h-9 w-full items-center justify-between gap-2 rounded-md border bg-background px-2 text-sm"
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
       >
-        <img
-          src={selected.flag}
-          alt=""
-          className="block h-4 min-h-4 w-6 min-w-6 flex-none rounded-sm object-cover"
-        />
-        <span className="whitespace-nowrap">{selected.currency}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          <img
+            src={selected.flag}
+            alt=""
+            className="block h-4 min-h-4 w-6 min-w-6 flex-none rounded-sm object-cover"
+          />
+          <span className="whitespace-nowrap">{selected.currency}</span>
+        </span>
       </button>
       {open ? (
-        <div className="absolute right-0 z-20 mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-md border bg-background p-1 shadow-lg">
+        <div className="absolute right-0 z-[80] mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-md border bg-background p-1 shadow-lg">
           {options.map((option) => (
             <button
               key={option.key}
@@ -101,7 +103,7 @@ export function CountryCurrencySelector() {
                 alt=""
                 className="block h-4 min-h-4 w-6 min-w-6 flex-none rounded-sm object-cover"
               />
-              <span className="flex-1">{option.country}</span>
+              <span className="min-w-0 flex-1 truncate">{option.country}</span>
               <span className="text-muted-foreground">{option.currency}</span>
             </button>
           ))}

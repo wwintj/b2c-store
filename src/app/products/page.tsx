@@ -48,8 +48,8 @@ export default async function ProductsPage({
   return (
     <StorefrontShell>
       <section className="space-y-6 py-10">
-        <div className="grid gap-8 lg:grid-cols-[240px_minmax(0,1fr)]">
-          <aside className="space-y-4">
+        <div className="grid gap-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
+          <aside className="space-y-4 lg:w-64">
             <form action="/products" className="rounded-md border bg-card p-3">
               {selectedCategory ? <input type="hidden" name="category" value={selectedCategory} /> : null}
               <label className="text-sm">
@@ -76,7 +76,7 @@ export default async function ProductsPage({
               ))}
             </div>
           </aside>
-          <div className="space-y-6">
+          <div className="min-w-0 space-y-6">
             {products.length === 0 ? (
               <div className="rounded-md border bg-muted/30 p-8 text-sm text-muted-foreground">
                 No products yet.

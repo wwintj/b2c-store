@@ -5,7 +5,13 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
 
-export function HeaderSearchForm({ placeholder }: { placeholder: string }) {
+export function HeaderSearchForm({
+  placeholder,
+  className = "w-full"
+}: {
+  placeholder: string;
+  className?: string;
+}) {
   const router = useRouter();
   const [query, setQuery] = useState("");
 
@@ -19,7 +25,7 @@ export function HeaderSearchForm({ placeholder }: { placeholder: string }) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex min-w-0 items-center gap-2 lg:w-[380px]"
+      className={`flex min-w-0 items-center gap-2 ${className}`}
     >
       <input
         value={query}
