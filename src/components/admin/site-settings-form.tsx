@@ -3,18 +3,20 @@
 import { useMemo, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { updateSiteSettings } from "@/lib/settings/site-settings-actions";
-import type { HeaderNavigationItem } from "@/lib/settings/site-settings";
+import type { HeaderNavigationItem, HomeSeoSettings } from "@/lib/settings/site-settings";
 
 export function SiteSettingsForm({
   frontendSiteName,
   adminSiteName,
   headerNavigationItems,
-  productsPerPage
+  productsPerPage,
+  homeSeoSettings
 }: {
   frontendSiteName: string;
   adminSiteName: string;
   headerNavigationItems: HeaderNavigationItem[];
   productsPerPage: number;
+  homeSeoSettings: HomeSeoSettings;
 }) {
   const [items, setItems] = useState(headerNavigationItems);
   const [status, setStatus] = useState<"idle" | "saved" | "error">("idle");
@@ -87,6 +89,47 @@ export function SiteSettingsForm({
             className="h-10 w-full rounded-md border bg-background px-3"
           />
           <span className="text-xs text-muted-foreground">允许范围：3 - 60，默认 9。</span>
+        </label>
+      </section>
+
+      <section className="max-w-xl space-y-5 rounded-md border bg-card p-5">
+        <div>
+          <h2 className="text-lg font-semibold">首页 SEO 设置</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            这些字段用于首页 metadata；Permalink 仅保存展示，不改变首页路由。
+          </p>
+        </div>
+        <label className="block space-y-2 text-sm">
+          <span className="font-medium">首页 Focus Keyword</span>
+          <input
+            name="homeSeoFocusKeyword"
+            defaultValue={homeSeoSettings.focusKeyword}
+            className="h-10 w-full rounded-md border bg-background px-3"
+          />
+        </label>
+        <label className="block space-y-2 text-sm">
+          <span className="font-medium">首页 SEO 标题</span>
+          <input
+            name="homeSeoTitle"
+            defaultValue={homeSeoSettings.title}
+            className="h-10 w-full rounded-md border bg-background px-3"
+          />
+        </label>
+        <label className="block space-y-2 text-sm">
+          <span className="font-medium">首页 Permalink</span>
+          <input
+            name="homeSeoPermalink"
+            defaultValue={homeSeoSettings.permalink}
+            className="h-10 w-full rounded-md border bg-background px-3"
+          />
+        </label>
+        <label className="block space-y-2 text-sm">
+          <span className="font-medium">首页 Meta Description</span>
+          <textarea
+            name="homeSeoDescription"
+            defaultValue={homeSeoSettings.description}
+            className="min-h-24 w-full rounded-md border bg-background px-3 py-2"
+          />
         </label>
       </section>
 

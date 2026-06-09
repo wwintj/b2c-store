@@ -10,14 +10,14 @@ export type HeaderNavigationItem = {
   sortOrder: number;
 };
 
+export type HomeSeoSettings = {
+  focusKeyword: string;
+  title: string;
+  permalink: string;
+  description: string;
+};
+
 export const defaultHeaderNavigationItems: HeaderNavigationItem[] = [
-  {
-    labelZh: "首页",
-    labelEn: "Home",
-    href: "/",
-    enabled: true,
-    sortOrder: 10
-  },
   {
     labelZh: "产品",
     labelEn: "Products",
@@ -52,14 +52,21 @@ export const defaultSiteSettings = {
   frontendSiteName: "B2C Store",
   adminSiteName: "B2C后台",
   headerNavigationItems: defaultHeaderNavigationItems,
-  productsPerPage: 9
+  productsPerPage: 9,
+  homeSeoSettings: {
+    focusKeyword: "",
+    title: "",
+    permalink: "/",
+    description: ""
+  } satisfies HomeSeoSettings
 };
 
 type SiteSettingKey =
   | "frontend_site_name"
   | "admin_site_name"
   | "header_navigation_items"
-  | "products_per_page";
+  | "products_per_page"
+  | "home_seo_settings";
 
 function readJsonString(value: unknown) {
   return typeof value === "string" && value.trim() ? value.trim() : null;
@@ -115,6 +122,22 @@ function normalizeNavigationItems(value: Prisma.JsonValue | undefined) {
   return items.length > 0 ? items : defaultHeaderNavigationItems;
 }
 
+function normalizeHomeSeoSettings(value: Prisma.JsonValue | undefined): HomeSeoSettings {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return defaultSiteSettings.homeSeoSettings;
+  }
+
+  const record = value as Record<string, unknown>;
+  const permalink = String(record.permalink ?? "").trim();
+
+  return {
+    focusKeyword: String(record.focusKeyword ?? "").trim(),
+    title: String(record.title ?? "").trim(),
+    permalink: permalink.startsWith("/") ? permalink : defaultSiteSettings.homeSeoSettings.permalink,
+    description: String(record.description ?? "").trim()
+  };
+}
+
 async function getSettingValue(key: SiteSettingKey) {
   const setting = await prisma.systemSetting.findUnique({
     where: {
@@ -129,26 +152,33 @@ export async function getSiteSettings() {
   noStore();
 
   try {
-    const [frontendSiteName, adminSiteName, headerNavigation, productsPerPage] = await Promise.all([
-      getSettingValue("frontend_site_name"),
-      getSettingValue("admin_site_name"),
-      prisma.systemSetting.findUnique({
-        where: {
-          key: "header_navigation_items"
-        }
-      }),
-      prisma.systemSetting.findUnique({
-        where: {
-          key: "products_per_page"
-        }
-      })
-    ]);
+    const [frontendSiteName, adminSiteName, headerNavigation, productsPerPage, homeSeoSettings] =
+      await Promise.all([
+        getSettingValue("frontend_site_name"),
+        getSettingValue("admin_site_name"),
+        prisma.systemSetting.findUnique({
+          where: {
+            key: "header_navigation_items"
+          }
+        }),
+        prisma.systemSetting.findUnique({
+          where: {
+            key: "products_per_page"
+          }
+        }),
+        prisma.systemSetting.findUnique({
+          where: {
+            key: "home_seo_settings"
+          }
+        })
+      ]);
 
     return {
       frontendSiteName: frontendSiteName ?? defaultSiteSettings.frontendSiteName,
       adminSiteName: adminSiteName ?? defaultSiteSettings.adminSiteName,
       headerNavigationItems: normalizeNavigationItems(headerNavigation?.value),
-      productsPerPage: normalizeProductsPerPage(productsPerPage?.value)
+      productsPerPage: normalizeProductsPerPage(productsPerPage?.value),
+      homeSeoSettings: normalizeHomeSeoSettings(homeSeoSettings?.value)
     };
   } catch {
     return defaultSiteSettings;

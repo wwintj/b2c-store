@@ -304,8 +304,13 @@ export async function getActiveProductBySlug(slug: string) {
     type: product.type,
     price: formatPrice(product.basePriceCents, product.currency),
     categoryName: categoryTranslation?.name ?? "",
+    categorySlug: product.category?.slug ?? "",
     imageUrl: product.images[0]?.url ?? "",
-    images: product.images,
+    images: product.images.map((image) => ({
+      id: image.id,
+      url: image.url,
+      alt: image.alt
+    })),
     media: Array.isArray((product.metadata as { media?: unknown[] } | null)?.media)
       ? ((product.metadata as { media: unknown[] }).media as Array<{
           id: string;

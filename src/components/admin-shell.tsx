@@ -5,6 +5,7 @@ import { getSiteSettings } from "@/lib/settings/site-settings";
 
 const adminNav = [
   { href: "/admin", label: "仪表盘" },
+  { href: "/admin/settings", label: "首页菜单设置" },
   {
     href: "/admin/products",
     label: "产品",
@@ -15,7 +16,6 @@ const adminNav = [
     ]
   },
   { href: "/admin/media", label: "媒体" },
-  { href: "/admin/settings", label: "首页菜单设置" },
   { href: "/admin/security/login-attempts", label: "登录安全" },
   { href: "/admin/change-password", label: "修改密码" }
 ];

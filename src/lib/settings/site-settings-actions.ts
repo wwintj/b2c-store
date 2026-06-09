@@ -63,6 +63,17 @@ function normalizeProductsPerPage(value: FormDataEntryValue | null) {
   return Math.min(60, Math.max(3, parsed));
 }
 
+function normalizeHomeSeoSettings(formData: FormData) {
+  const permalink = String(formData.get("homeSeoPermalink") ?? "").trim();
+
+  return {
+    focusKeyword: String(formData.get("homeSeoFocusKeyword") ?? "").trim(),
+    title: String(formData.get("homeSeoTitle") ?? "").trim(),
+    permalink: permalink.startsWith("/") ? permalink : "/",
+    description: String(formData.get("homeSeoDescription") ?? "").trim()
+  };
+}
+
 export async function updateSiteSettings(formData: FormData) {
   await requireSuperAdmin("/admin/settings");
 
@@ -78,6 +89,7 @@ export async function updateSiteSettings(formData: FormData) {
       : null
   );
   const productsPerPage = normalizeProductsPerPage(formData.get("productsPerPage"));
+  const homeSeoSettings = normalizeHomeSeoSettings(formData);
 
   await prisma.$transaction([
     prisma.systemSetting.upsert({
@@ -134,6 +146,20 @@ export async function updateSiteSettings(formData: FormData) {
         key: "products_per_page",
         value: productsPerPage,
         description: "Number of products shown per page on the storefront product list."
+      }
+    }),
+    prisma.systemSetting.upsert({
+      where: {
+        key: "home_seo_settings"
+      },
+      update: {
+        value: homeSeoSettings,
+        description: "Homepage SEO settings."
+      },
+      create: {
+        key: "home_seo_settings",
+        value: homeSeoSettings,
+        description: "Homepage SEO settings."
       }
     })
   ]);

@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
+import { CopyMediaSnippetButton } from "@/components/admin/copy-media-snippet-button";
 import { ProductImageUploadForm } from "@/components/admin/product-image-upload-form";
 import { Button } from "@/components/ui/button";
 import { deleteProductMedia, saveProduct } from "@/lib/admin/catalog-actions";
@@ -186,7 +187,7 @@ export function ProductForm({
         <div>
           <h2 className="text-lg font-semibold">产品图片</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            新增产品请先保存基础信息，进入编辑页后再逐张上传图片。
+            新增产品请先保存基础信息，进入编辑页后再逐张上传图片。复制 HTML 后可粘贴到详情描述中插入图片。
           </p>
         </div>
         {product?.id ? (
@@ -211,7 +212,13 @@ export function ProductForm({
                 />
               ))}
               {product.media?.map((item) => (
-                <MediaDeleteRow key={item.id} productId={product.id ?? ""} mediaId={item.id} kind={item.kind} label={`${item.kind === "video" ? "视频" : "附件"}：${item.fileName}`} />
+                <MediaDeleteRow
+                  key={item.id}
+                  productId={product.id ?? ""}
+                  mediaId={item.id}
+                  kind={item.kind}
+                  label={`${item.kind === "video" ? "视频" : "附件"}：${item.fileName}`}
+                />
               ))}
             </div>
           </div>
@@ -219,6 +226,10 @@ export function ProductForm({
       </section>
     </div>
   );
+}
+
+function escapeAttribute(value: string) {
+  return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 }
 
 function MediaDeleteRow({
@@ -234,9 +245,13 @@ function MediaDeleteRow({
   label: string;
   previewUrl?: string;
 }) {
+  const htmlSnippet = previewUrl
+    ? `<figure>\n  <img src="${previewUrl}" alt="${escapeAttribute(label)}" />\n  <figcaption>${escapeAttribute(label)}</figcaption>\n</figure>`
+    : "";
+
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-muted/30 p-3 text-sm">
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
         {previewUrl ? (
           <img
             src={previewUrl}
@@ -244,14 +259,29 @@ function MediaDeleteRow({
             className="h-14 w-14 flex-none rounded-md border bg-background object-contain"
           />
         ) : null}
-        <span className="break-all">{label}</span>
+        <div className="min-w-0 space-y-1">
+          <span className="block break-all">{label}</span>
+          {previewUrl ? (
+            <code className="block break-all rounded bg-background px-2 py-1 text-xs text-muted-foreground">
+              {previewUrl}
+            </code>
+          ) : null}
+        </div>
       </div>
-      <form action={deleteProductMedia}>
-        <input type="hidden" name="productId" value={productId} />
-        <input type="hidden" name="mediaId" value={mediaId} />
-        <input type="hidden" name="kind" value={kind} />
-        <Button type="submit" variant="outline" size="sm">删除</Button>
-      </form>
+      <div className="flex flex-wrap items-center gap-2">
+        {previewUrl ? (
+          <>
+            <CopyMediaSnippetButton text={previewUrl} label="Copy URL" />
+            <CopyMediaSnippetButton text={htmlSnippet} label="Copy HTML" />
+          </>
+        ) : null}
+        <form action={deleteProductMedia}>
+          <input type="hidden" name="productId" value={productId} />
+          <input type="hidden" name="mediaId" value={mediaId} />
+          <input type="hidden" name="kind" value={kind} />
+          <Button type="submit" variant="outline" size="sm">删除</Button>
+        </form>
+      </div>
     </div>
   );
 }
