@@ -1,19 +1,54 @@
 # B2C Store
 
-B2C Store is a single-merchant independent storefront for selling physical products, digital products, and service products to global consumers. It is not a C2C marketplace, not a multi-seller platform, and does not use Stripe Connect.
+B2C Store 是一個單商戶 B2C 獨立商城專案，用於銷售實體商品、數位商品與服務型商品。此專案不是 C2C marketplace，不是多賣家平台，也不使用 Stripe Connect 或多賣家分帳。
 
-## Tech Stack
+## 技術棧
 
-- Next.js App Router with TypeScript
-- Tailwind CSS and shadcn/ui structure
-- next-intl for storefront locale routing
-- Prisma with MySQL
-- Auth.js / NextAuth reserved for authentication
-- Stripe Checkout and PayPal reserved for payments
-- Nodemailer with Gmail App Password reserved for transactional email
-- PM2 and Nginx for VPS deployment
+- Next.js App Router + TypeScript
+- Tailwind CSS + shadcn/ui 基礎結構
+- next-intl 多語系路由基礎
+- Prisma + MySQL
+- Auth.js / NextAuth
+- 本機檔案儲存，用於產品媒體 MVP
+- PM2 部署
+- Nginx 反向代理範例設定
 
-## Local Development
+## 目前已完成
+
+- Next.js B2C 商城基礎架構
+- 多語系路由基礎：`zh`、`en`、`es`、`fr`、`ru`、`ar`
+- 前台 Header / Footer
+- 前台產品列表頁
+- 前台產品詳情頁
+- 產品圖片 Gallery、Lightbox、HTML 描述渲染
+- About Us / Blog / Contact Us 基礎頁面
+- 後台登入與 super_admin guard
+- 後台產品管理
+- 後台分類管理
+- 後台媒體庫
+- 後台首頁 SEO 設定
+- 後台頁腳設定
+- 登入防暴力破解基礎
+- Prisma migration 與 seed 基礎
+- PM2 部署設定
+- Prisma + MySQL 整合
+
+## 尚未實現
+
+- 支付
+- 訂單
+- 真實購物車
+- 結算流程
+- 物流
+- 退款
+- 優惠碼
+- 正式文章系統
+- 郵件發送
+- 完整會員中心
+- 完整多幣種價格與匯率系統
+- 正式富文本編輯器
+
+## 本地開發
 
 ```bash
 pnpm install
@@ -22,75 +57,75 @@ pnpm prisma generate
 pnpm dev
 ```
 
-The storefront locale routes are `/zh`, `/en`, `/es`, `/fr`, `/ru`, and `/ar`. Arabic routes render with an RTL container reserved for right-to-left layout work.
+本地 `.env` 必須自行建立，請勿提交 `.env`、`.env.production` 或任何真實密鑰。
 
-## VPS Environment
+## 環境變數
 
-Target VPS:
+請參考 `.env.example`。常用 key 包含：
 
-- Ubuntu 24.04.4 LTS on ARM64 / aarch64
-- Nginx 1.24.0
-- MySQL 8.0.45
-- Node.js v24.16.0
-- npm v11.13.0
-- pnpm v11.5.2
-- PM2 v7.0.1
-- Code directory: `/opt/b2c-store`
-- Local file directory: `/var/lib/b2c-store`
+- `NODE_ENV`
+- `APP_URL`
+- `NEXTAUTH_URL`
+- `NEXTAUTH_SECRET`
+- `DATABASE_URL`
+- `DEFAULT_CURRENCY`
+- `GOOGLE_CLIENT_ID`
+- `GOOGLE_CLIENT_SECRET`
+- `GMAIL_USER`
+- `GMAIL_APP_PASSWORD`
+- `MAIL_FROM`
+- `STRIPE_SECRET_KEY`
+- `STRIPE_WEBHOOK_SECRET`
+- `PAYPAL_CLIENT_ID`
+- `PAYPAL_CLIENT_SECRET`
+- `UPLOAD_BASE_DIR`
+- `PRODUCT_IMAGE_DIR`
+- `DIGITAL_FILE_DIR`
+- `TEMP_UPLOAD_DIR`
+- `SEED_ADMIN_EMAIL`
+- `SEED_ADMIN_PASSWORD`
+- `SEED_ADMIN_NAME`
 
-This project does not use PHP for storefront development, does not require PostgreSQL, and does not use Docker for the MVP by default.
+README 不包含任何真實密碼、真實 OAuth secret、Gmail App Password、支付密鑰或資料庫密碼。
 
-## MySQL Configuration
+## MySQL 與 Prisma
 
-Create the database and user on the VPS before migration:
+本專案使用 MySQL，不使用 PostgreSQL。金額欄位以 cents 儲存，Prisma schema 中使用 `BigInt`。
 
-```sql
-CREATE DATABASE b2c_store CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER 'b2c_user'@'127.0.0.1' IDENTIFIED BY 'replace_password';
-GRANT ALL PRIVILEGES ON b2c_store.* TO 'b2c_user'@'127.0.0.1';
-FLUSH PRIVILEGES;
-```
-
-Set `DATABASE_URL` in `.env`:
-
-```env
-DATABASE_URL=mysql://b2c_user:replace_password@127.0.0.1:3306/b2c_store
-```
-
-Never commit real database passwords.
-
-## Prisma Commands
+常用指令：
 
 ```bash
 pnpm prisma generate
-pnpm prisma migrate dev --name init
 pnpm prisma migrate deploy
 pnpm prisma:seed
 ```
 
-The first-phase schema includes users, auth accounts, email verification tokens, system settings, categories, category translations, products, product translations, product variants, and product images. Money is stored as cents in `BigInt` fields.
+開發環境需要建立 migration 時可使用：
 
-For production, apply committed migrations and then seed defaults:
+```bash
+pnpm prisma migrate dev --name your_migration_name
+```
+
+正式環境應使用已提交的 migration：
 
 ```bash
 pnpm prisma migrate deploy
-pnpm prisma:seed
 ```
 
-Seed can be run repeatedly. It upserts default `system_settings` and creates or updates the first `super_admin` only when `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` are configured.
+Seed 可重複執行，會建立或更新基礎設定與 sample catalog 資料。只有在設定 `SEED_ADMIN_EMAIL` 與 `SEED_ADMIN_PASSWORD` 時，才會建立或更新第一個 super_admin。
 
-## Build And Start
+## Build 與啟動
 
 ```bash
 pnpm build
 pnpm start
 ```
 
-`pnpm start` binds the app to `127.0.0.1:3000`, intended to sit behind Nginx.
+Next.js 應用預設由 PM2 在 `127.0.0.1:3000` 執行，再由 Nginx 反向代理。
 
-## PM2
+## PM2 部署
 
-Use the included `ecosystem.config.js` on the VPS:
+專案包含 `ecosystem.config.js`：
 
 ```bash
 pm2 start ecosystem.config.js
@@ -98,79 +133,53 @@ pm2 save
 pm2 status
 ```
 
-Production environment variables should be loaded from the deployment environment or a protected `.env` file on the server. Do not commit `.env.production`.
+VPS 上的正式環境變數應由伺服器安全管理，不要提交到 GitHub。
 
-## Nginx Reverse Proxy
+## 本機檔案目錄
 
-Use `deploy/nginx/b2c-store.example.conf` as a reference. It proxies traffic to `http://127.0.0.1:3000`, sets `client_max_body_size 600m`, forwards `Host`, `X-Real-IP`, `X-Forwarded-For`, `X-Forwarded-Proto`, and explicitly forwards `CF-IPCountry`.
+預設規劃：
 
-The Nginx example denies private paths and must not expose `/var/lib/b2c-store/private/digital-files`.
+- `/var/lib/b2c-store/uploads/products/images`
+- `/var/lib/b2c-store/uploads/products/videos`
+- `/var/lib/b2c-store/uploads/products/attachments`
+- `/var/lib/b2c-store/private/digital-files`
+- `/var/lib/b2c-store/temp/uploads`
 
-## Environment Variables
+公開產品媒體只應透過安全 route 或受控代理提供。`private/digital-files` 不應直接暴露。
 
-Copy `.env.example` to `.env` locally or create protected server environment variables on the VPS. Replace placeholders for:
+## 安全注意事項
 
-- `NEXTAUTH_SECRET`
-- `DATABASE_URL`
-- Google OAuth credentials
-- Gmail App Password mail settings
-- Stripe keys and webhook secret
-- PayPal credentials and webhook ID
-- local storage paths under `/var/lib/b2c-store`
-- seed administrator placeholders: `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_ADMIN_NAME`
+- 不要提交 `.env`
+- 不要提交 `.env.production`
+- 不要提交真實資料庫密碼
+- 不要提交 Gmail App Password
+- 不要提交 Stripe / PayPal secret
+- 不要提交 Google OAuth secret
+- 不要提交 `node_modules`
+- 不要提交 `.next`
+- 不要暴露虛擬商品私有檔案路徑
+- 後台寫入操作必須在服務端校驗 `super_admin`
 
-## Local File Directories
+## VPS 部署流程參考
 
-Reserved paths:
+```bash
+git pull
+pnpm install
+pnpm prisma generate
+pnpm prisma migrate deploy
+pnpm build
+pm2 restart b2c-store --update-env
+```
 
-- `UPLOAD_BASE_DIR=/var/lib/b2c-store`
-- `PRODUCT_IMAGE_DIR=/var/lib/b2c-store/uploads/products/images`
-- `DIGITAL_FILE_DIR=/var/lib/b2c-store/private/digital-files`
-- `TEMP_UPLOAD_DIR=/var/lib/b2c-store/temp/uploads`
+如有產品媒體上傳功能，請確認 `/var/lib/b2c-store/uploads/products` 相關目錄存在且權限正確。
 
-Digital files must remain private and must never be served directly by Nginx.
+## 後續規劃
 
-## Implemented In Phase One
-
-- Next.js App Router project skeleton
-- Tailwind CSS and shadcn/ui base files
-- next-intl locale route skeleton
-- Arabic RTL container reservation
-- Prisma MySQL datasource and first-phase models
-- Auth.js / NextAuth route placeholder
-- Stripe, PayPal, and mail config placeholders
-- Basic storefront pages
-- Basic Chinese admin placeholder pages
-- PM2 and Nginx example configuration
-
-## Not Implemented Yet
-
-- Product CRUD
-- Category CRUD
-- Cart persistence
-- Checkout and payment execution
-- Order models and order history
-- User registration, login, sessions, and email verification
-- Upload handling and protected digital delivery
-- Admin permissions and dashboards
-- Deployment automation scripts
-
-## Later Phase Plan
-
-1. Add Prisma migrations and seed data.
-2. Implement Auth.js with Prisma adapter, Google login, credentials login, and email verification.
-3. Build admin product/category CRUD.
-4. Add cart and checkout models.
-5. Implement Stripe Checkout and PayPal payment flows without making the system Stripe-only.
-6. Add order history and digital delivery with protected file access.
-7. Add upload validation, storage limits, and cleanup jobs.
-8. Add production deployment automation.
-
-## Deployment Script Plan
-
-These scripts are planned but intentionally not implemented in phase one:
-
-- `scripts/deploy.sh`: first deploy to `/opt/b2c-store`
-- `scripts/update.sh`: pull, install, migrate, build, and reload PM2
-- `scripts/backup.sh`: back up MySQL data and local file storage
-- `scripts/uninstall.sh`: remove app files only after explicit operator confirmation
+- 真實購物車資料模型與流程
+- Checkout 與支付整合
+- 訂單模型與訂單後台
+- 會員中心
+- 郵件通知
+- 正式 Blog / CMS
+- 數位商品私有下載 token
+- 部署腳本：`scripts/deploy.sh`、`scripts/update.sh`、`scripts/backup.sh`、`scripts/uninstall.sh`

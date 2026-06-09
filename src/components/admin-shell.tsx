@@ -4,20 +4,20 @@ import { requireSuperAdmin } from "@/lib/auth/guards";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 
 const adminNav = [
-  { href: "/admin", label: "仪表盘" },
-  { href: "/admin/settings", label: "首页菜单设置" },
+  { href: "/admin", label: "儀表盤" },
+  { href: "/admin/settings", label: "首頁選單設定" },
+  { href: "/admin/media", label: "媒體" },
   {
     href: "/admin/products",
-    label: "产品",
+    label: "產品",
     children: [
-      { href: "/admin/products", label: "全部产品" },
-      { href: "/admin/products/new", label: "添加新产品" },
-      { href: "/admin/categories", label: "分类" }
+      { href: "/admin/products", label: "全部產品" },
+      { href: "/admin/products/new", label: "添加新產品" },
+      { href: "/admin/categories", label: "分類" }
     ]
   },
-  { href: "/admin/media", label: "媒体" },
-  { href: "/admin/security/login-attempts", label: "登录安全" },
-  { href: "/admin/change-password", label: "修改密码" }
+  { href: "/admin/security/login-attempts", label: "登入安全" },
+  { href: "/admin/change-password", label: "修改密碼" }
 ];
 
 export async function AdminShell({
@@ -33,7 +33,7 @@ export async function AdminShell({
 }) {
   const session = await requireSuperAdmin(callbackUrl);
   const settings = await getSiteSettings();
-  const displayName = session?.user?.name || session?.user?.email || "管理员";
+  const displayName = session?.user?.name || session?.user?.email || "管理員";
 
   return (
     <div className="min-h-screen bg-background">

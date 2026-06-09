@@ -65,10 +65,10 @@ export function ProductImageGallery({
     <>
       <div className="grid gap-3 sm:grid-cols-[80px_minmax(0,1fr)]">
         {images.length > 1 ? (
-          <div className="flex gap-2 sm:flex-col">
+          <div className="group flex gap-2 sm:flex-col">
             <button
               type="button"
-              className="hidden h-7 rounded-md border bg-background text-xs disabled:opacity-30 sm:block"
+              className="hidden h-7 rounded-md border bg-background text-xs opacity-0 transition-opacity disabled:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 disabled:group-hover:opacity-30 disabled:group-focus-within:opacity-30 sm:block"
               onClick={() => scrollThumbnails("up")}
               disabled={!canScrollUp}
               aria-label="Scroll thumbnails up"
@@ -103,7 +103,7 @@ export function ProductImageGallery({
             </div>
             <button
               type="button"
-              className="hidden h-7 rounded-md border bg-background text-xs disabled:opacity-30 sm:block"
+              className="hidden h-7 rounded-md border bg-background text-xs opacity-0 transition-opacity disabled:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 disabled:group-hover:opacity-30 disabled:group-focus-within:opacity-30 sm:block"
               onClick={() => scrollThumbnails("down")}
               disabled={!canScrollDown}
               aria-label="Scroll thumbnails down"
@@ -115,7 +115,7 @@ export function ProductImageGallery({
         {selectedImage ? (
           <button
             type="button"
-            className="flex aspect-square min-h-[320px] items-center justify-center rounded-md border bg-muted p-3"
+            className="flex aspect-square min-h-[320px] items-center justify-center rounded-md border bg-muted p-1"
             onClick={() => setIsPreviewOpen(true)}
             aria-label="Open product image preview"
           >

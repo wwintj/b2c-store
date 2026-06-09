@@ -6,14 +6,14 @@ import { getMediaLibrary } from "@/lib/admin/media-library";
 
 const filters = [
   { href: "/admin/media", label: "全部", value: "all" },
-  { href: "/admin/media?kind=image", label: "图片", value: "image" },
-  { href: "/admin/media?kind=video", label: "视频", value: "video" },
+  { href: "/admin/media?kind=image", label: "圖片", value: "image" },
+  { href: "/admin/media?kind=video", label: "影片", value: "video" },
   { href: "/admin/media?kind=attachment", label: "附件", value: "attachment" }
 ];
 
 const kindLabels: Record<string, string> = {
-  image: "图片",
-  video: "视频",
+  image: "圖片",
+  video: "影片",
   attachment: "附件"
 };
 
@@ -28,16 +28,16 @@ function mediaPreview(kind: string, url: string, alt: string) {
     return (
       <img
         src={url}
-        alt={alt || "媒体图片"}
-        className="h-full w-full object-cover"
+        alt={alt || "媒體圖片"}
+        className="h-full w-full object-contain"
         loading="lazy"
       />
     );
   }
 
   return (
-    <div className="flex h-full w-full items-center justify-center bg-muted text-sm text-muted-foreground">
-      {kind === "video" ? "视频" : "附件"}
+    <div className="flex h-full w-full items-center justify-center bg-muted text-xs text-muted-foreground">
+      {kind === "video" ? "影片" : "附件"}
     </div>
   );
 }
@@ -51,7 +51,7 @@ export default async function AdminMediaPage({
   const mediaItems = await getMediaLibrary(kind);
 
   return (
-    <AdminShell title="媒体" description="查看产品图片、视频和附件。">
+    <AdminShell title="媒體" description="查看產品圖片、影片和附件。">
       <div className="space-y-5">
         <div className="flex flex-wrap gap-2">
           {filters.map((filter) => (
@@ -68,32 +68,32 @@ export default async function AdminMediaPage({
 
         {error ? (
           <div className="rounded-md border bg-muted p-3 text-sm text-muted-foreground">
-            媒体不存在或操作失败，请稍后再试。
+            媒體不存在或操作失敗，請稍後再試。
           </div>
         ) : null}
 
         {mediaItems.length === 0 ? (
-          <p className="rounded-md border p-5 text-sm text-muted-foreground">暂无媒体</p>
+          <p className="rounded-md border p-5 text-sm text-muted-foreground">暫無媒體</p>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 2xl:grid-cols-[repeat(9,minmax(0,1fr))]">
             {mediaItems.map((item) => (
               <article key={`${item.kind}-${item.id}`} className="overflow-hidden rounded-md border bg-card">
-                <div className="aspect-[4/3] overflow-hidden">
+                <div className="aspect-square overflow-hidden bg-muted/40 p-1">
                   {mediaPreview(item.kind, item.url, item.alt || item.displayName)}
                 </div>
-                <div className="space-y-2 p-4 text-sm">
-                  <h2 className="truncate font-medium" title={item.displayName}>
+                <div className="space-y-1.5 p-2 text-xs">
+                  <h2 className="line-clamp-2 break-words font-medium" title={item.displayName}>
                     {item.displayName}
                   </h2>
-                  <p className="text-muted-foreground">类型：{kindLabels[item.kind]}</p>
-                  <p className="truncate text-muted-foreground" title={item.productTitle}>
-                    所属产品：{item.productTitle}
+                  <p className="text-muted-foreground">類型：{kindLabels[item.kind]}</p>
+                  <p className="line-clamp-2 break-words text-muted-foreground" title={item.productTitle}>
+                    所屬產品：{item.productTitle}
                   </p>
                   <p className="text-muted-foreground">
-                    上传时间：{item.createdAt.toLocaleString("zh-CN")}
+                    {item.createdAt.toLocaleDateString("zh-TW")}
                   </p>
-                  <Button asChild variant="outline" size="sm">
-                    <Link href={`/admin/media/${detailKinds[item.kind]}/${item.id}`}>查看详情</Link>
+                  <Button asChild variant="outline" size="sm" className="h-7 w-full text-xs">
+                    <Link href={`/admin/media/${detailKinds[item.kind]}/${item.id}`}>查看詳情</Link>
                   </Button>
                 </div>
               </article>
