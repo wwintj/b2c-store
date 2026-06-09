@@ -209,6 +209,7 @@ export function ProductForm({
                   kind="image"
                   label={image.url.split("/").pop() ?? image.url}
                   previewUrl={image.url}
+                  altText={image.alt ?? ""}
                 />
               ))}
               {product.media?.map((item) => (
@@ -237,16 +238,22 @@ function MediaDeleteRow({
   mediaId,
   kind,
   label,
-  previewUrl
+  previewUrl,
+  altText = "",
+  caption = ""
 }: {
   productId: string;
   mediaId: string;
   kind: "image" | "video" | "attachment";
   label: string;
   previewUrl?: string;
+  altText?: string;
+  caption?: string;
 }) {
+  const safeAlt = escapeAttribute(altText);
+  const safeCaption = escapeAttribute(caption);
   const htmlSnippet = previewUrl
-    ? `<figure>\n  <img src="${previewUrl}" alt="${escapeAttribute(label)}" />\n  <figcaption>${escapeAttribute(label)}</figcaption>\n</figure>`
+    ? `<figure>\n  <img src="${previewUrl}" alt="${safeAlt}" />${safeCaption ? `\n  <figcaption>${safeCaption}</figcaption>` : ""}\n</figure>`
     : "";
 
   return (

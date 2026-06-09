@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type GalleryImage = {
   id: string;
@@ -16,9 +16,35 @@ export function ProductImageGallery({
   images: GalleryImage[];
   title: string;
 }) {
+  const thumbnailListRef = useRef<HTMLDivElement>(null);
   const [selectedImageId, setSelectedImageId] = useState(images[0]?.id ?? "");
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [canScrollUp, setCanScrollUp] = useState(false);
+  const [canScrollDown, setCanScrollDown] = useState(false);
   const selectedImage = images.find((image) => image.id === selectedImageId) ?? images[0];
+
+  function updateScrollState() {
+    const element = thumbnailListRef.current;
+    if (!element) {
+      setCanScrollUp(false);
+      setCanScrollDown(false);
+      return;
+    }
+
+    setCanScrollUp(element.scrollTop > 0);
+    setCanScrollDown(element.scrollTop + element.clientHeight < element.scrollHeight - 1);
+  }
+
+  function scrollThumbnails(direction: "up" | "down") {
+    thumbnailListRef.current?.scrollBy({
+      top: direction === "up" ? -96 : 96,
+      behavior: "smooth"
+    });
+  }
+
+  useEffect(() => {
+    updateScrollState();
+  }, [images.length]);
 
   useEffect(() => {
     if (!isPreviewOpen) {
@@ -39,27 +65,51 @@ export function ProductImageGallery({
     <>
       <div className="grid gap-3 sm:grid-cols-[80px_minmax(0,1fr)]">
         {images.length > 1 ? (
-          <div className="flex max-h-[520px] gap-2 overflow-x-auto sm:flex-col sm:overflow-y-auto sm:overflow-x-hidden">
-            {images.map((image) => {
-              const isSelected = image.id === selectedImage?.id;
+          <div className="flex gap-2 sm:flex-col">
+            <button
+              type="button"
+              className="hidden h-7 rounded-md border bg-background text-xs disabled:opacity-30 sm:block"
+              onClick={() => scrollThumbnails("up")}
+              disabled={!canScrollUp}
+              aria-label="Scroll thumbnails up"
+            >
+              ▲
+            </button>
+            <div
+              ref={thumbnailListRef}
+              className="flex max-h-[440px] gap-2 overflow-x-auto [scrollbar-width:none] sm:flex-col sm:overflow-y-auto sm:overflow-x-hidden [&::-webkit-scrollbar]:hidden"
+              onScroll={updateScrollState}
+            >
+              {images.map((image) => {
+                const isSelected = image.id === selectedImage?.id;
 
-              return (
-                <button
-                  key={image.id}
-                  type="button"
-                  className={`h-20 w-20 flex-none rounded-md border bg-background p-1 ${isSelected ? "border-primary ring-2 ring-primary/20" : "hover:border-primary"}`}
-                  onClick={() => setSelectedImageId(image.id)}
-                  onFocus={() => setSelectedImageId(image.id)}
-                  onMouseEnter={() => setSelectedImageId(image.id)}
-                >
-                  <img
-                    src={image.url}
-                    alt={image.alt ?? title}
-                    className="h-full w-full object-contain"
-                  />
-                </button>
-              );
-            })}
+                return (
+                  <button
+                    key={image.id}
+                    type="button"
+                    className={`h-20 w-20 flex-none rounded-md border bg-background p-1 ${isSelected ? "border-primary ring-2 ring-primary/20" : "hover:border-primary"}`}
+                    onClick={() => setSelectedImageId(image.id)}
+                    onFocus={() => setSelectedImageId(image.id)}
+                    onMouseEnter={() => setSelectedImageId(image.id)}
+                  >
+                    <img
+                      src={image.url}
+                      alt={image.alt ?? title}
+                      className="h-full w-full object-contain"
+                    />
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              className="hidden h-7 rounded-md border bg-background text-xs disabled:opacity-30 sm:block"
+              onClick={() => scrollThumbnails("down")}
+              disabled={!canScrollDown}
+              aria-label="Scroll thumbnails down"
+            >
+              ▼
+            </button>
           </div>
         ) : null}
         {selectedImage ? (

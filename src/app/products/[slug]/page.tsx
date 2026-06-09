@@ -12,6 +12,28 @@ export const revalidate = 0;
 const htmlContentClassName =
   "product-html-content prose prose-sm max-w-none overflow-x-auto text-muted-foreground [&_figcaption]:mt-2 [&_figcaption]:text-center [&_figcaption]:text-xs [&_figure]:my-4 [&_img]:mx-auto [&_img]:h-auto [&_img]:max-w-full [&_table]:my-4 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:px-3 [&_td]:py-2 [&_th]:border [&_th]:px-3 [&_th]:py-2";
 
+const currencySymbols: Record<string, string> = {
+  USD: "$",
+  CNY: "¥",
+  EUR: "€",
+  GBP: "£",
+  JPY: "¥",
+  KRW: "₩",
+  RUB: "₽",
+  SAR: "ر.س",
+  SGD: "$",
+  HKD: "$",
+  AUD: "$",
+  CAD: "$"
+};
+
+function formatDetailPrice(cents: bigint | number, currency: string) {
+  const amount = (Number(cents) / 100).toFixed(2);
+  const symbol = currencySymbols[currency];
+
+  return symbol ? `${currency}${symbol} ${amount}` : `${currency} ${amount}`;
+}
+
 export default async function ProductDetailPage({
   params
 }: {
@@ -66,20 +88,17 @@ export default async function ProductDetailPage({
               </p>
             )}
 
-            <aside className="space-y-4 rounded-md border bg-card p-5">
-              <div>
-                <p className="text-sm text-muted-foreground">Price</p>
-                <p className="mt-1 text-2xl font-semibold">{product.price}</p>
-                <p className="text-xs text-muted-foreground">{product.currency}</p>
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-4">
+                <p className="text-2xl font-semibold">
+                  {formatDetailPrice(product.basePriceCents, product.currency)}
+                </p>
+                <Button disabled>Add to Cart</Button>
               </div>
-              <div className="rounded-md bg-muted/40 p-3 text-sm text-muted-foreground">
-                Status: available for preview
-              </div>
-              <Button disabled className="w-full">Add to Cart</Button>
               <p className="text-xs text-muted-foreground">
                 Cart is not available yet.
               </p>
-            </aside>
+            </div>
           </div>
         </section>
 

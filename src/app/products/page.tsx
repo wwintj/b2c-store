@@ -48,19 +48,6 @@ export default async function ProductsPage({
   return (
     <StorefrontShell>
       <section className="space-y-6 py-10">
-        <div>
-          <h1 className="text-3xl font-semibold">Products</h1>
-          <div className="mt-2 text-sm text-muted-foreground">
-            <Link href="/" className="hover:text-foreground">Home</Link>
-            <span className="px-2">/</span>
-            <Link href="/products" className="font-medium text-foreground hover:text-primary">
-              Products
-            </Link>
-          </div>
-          <p className="mt-2 text-muted-foreground">
-            Browse available products, digital goods, and services.
-          </p>
-        </div>
         <div className="grid gap-8 lg:grid-cols-[240px_minmax(0,1fr)]">
           <aside className="space-y-4">
             <form action="/products" className="rounded-md border bg-card p-3">
