@@ -3,6 +3,7 @@ import { ShoppingCart, User } from "lucide-react";
 import { CountryCurrencySelector } from "@/components/country-currency-selector";
 import { HeaderSearchForm } from "@/components/header-search-form";
 import { Button } from "@/components/ui/button";
+import { getCartSettings } from "@/lib/settings/cart-settings";
 import { getSiteSettings, type FooterLink } from "@/lib/settings/site-settings";
 
 const storefrontNavigationHrefs = new Set([
@@ -52,7 +53,10 @@ export async function StorefrontShell({
 }: {
   children: React.ReactNode;
 }) {
-  const settings = await getSiteSettings();
+  const [settings, cartSettings] = await Promise.all([
+    getSiteSettings(),
+    getCartSettings()
+  ]);
   const footer = settings.footerSettings;
   const navigationItems = settings.headerNavigationItems
     .filter((item) => item.enabled && storefrontNavigationHrefs.has(item.href))
@@ -84,18 +88,22 @@ export async function StorefrontShell({
             />
           </div>
 
-          <div className="col-start-2 row-start-1 flex w-[216px] min-w-[216px] shrink-0 items-center justify-end gap-2 justify-self-end lg:col-auto lg:row-auto lg:w-[220px] lg:min-w-[220px]">
+          <div className={`col-start-2 row-start-1 flex shrink-0 items-center justify-end gap-2 justify-self-end lg:col-auto lg:row-auto ${cartSettings.enabled ? "w-[216px] min-w-[216px] lg:w-[220px] lg:min-w-[220px]" : "w-auto min-w-0"}`}>
             <CountryCurrencySelector />
-            <Button asChild variant="ghost" size="icon">
-              <Link href="/login" aria-label="登入">
-                <User className="h-4 w-4" />
-              </Link>
-            </Button>
-            <Button asChild variant="ghost" size="icon">
-              <Link href="/cart" aria-label="購物車">
-                <ShoppingCart className="h-4 w-4" />
-              </Link>
-            </Button>
+            {cartSettings.enabled ? (
+              <>
+                <Button asChild variant="ghost" size="icon">
+                  <Link href="/login" aria-label="登入">
+                    <User className="h-4 w-4" />
+                  </Link>
+                </Button>
+                <Button asChild variant="ghost" size="icon">
+                  <Link href="/cart" aria-label="購物車">
+                    <ShoppingCart className="h-4 w-4" />
+                  </Link>
+                </Button>
+              </>
+            ) : null}
           </div>
         </div>
       </header>

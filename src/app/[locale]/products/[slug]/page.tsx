@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { StorefrontShell } from "@/components/storefront-shell";
 import { Button } from "@/components/ui/button";
+import { getCartSettings } from "@/lib/settings/cart-settings";
 
 export default async function ProductDetailPage({
   params
@@ -9,6 +10,7 @@ export default async function ProductDetailPage({
 }) {
   const { slug } = await params;
   const t = await getTranslations("productDetail");
+  const cartSettings = await getCartSettings();
 
   return (
     <StorefrontShell>
@@ -18,7 +20,7 @@ export default async function ProductDetailPage({
           <p className="text-sm text-muted-foreground">{t("placeholder")}</p>
           <h1 className="text-3xl font-semibold">{slug}</h1>
           <p className="text-muted-foreground">{t("description")}</p>
-          <Button disabled>{t("addToCart")}</Button>
+          {cartSettings.enabled ? <Button disabled>{t("addToCart")}</Button> : null}
         </div>
       </section>
     </StorefrontShell>

@@ -4,6 +4,7 @@ import { StorefrontShell } from "@/components/storefront-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getActiveCategories, getProductList } from "@/lib/catalog";
+import { getCartSettings } from "@/lib/settings/cart-settings";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 
 export const dynamic = "force-dynamic";
@@ -34,9 +35,10 @@ export default async function ProductsPage({
   const page = Math.max(1, Number(params.page) || 1);
   const selectedCategory = params.category?.trim() || undefined;
   const query = params.q?.trim() || undefined;
-  const [settings, categories] = await Promise.all([
+  const [settings, categories, cartSettings] = await Promise.all([
     getSiteSettings(),
-    getActiveCategories()
+    getActiveCategories(),
+    getCartSettings()
   ]);
   const { products, totalPages } = await getProductList({
     categorySlug: selectedCategory,
@@ -103,7 +105,11 @@ export default async function ProductsPage({
                           <h2 className="line-clamp-2 min-h-14 text-lg font-semibold">{product.title}</h2>
                         </div>
                         <div className="mt-auto flex items-center justify-between gap-3">
-                          <span className="font-semibold">{product.price}</span>
+                          {cartSettings.enabled ? (
+                            <span className="font-semibold">{product.price}</span>
+                          ) : (
+                            <span />
+                          )}
                           <Button asChild size="sm">
                             <Link href={`/products/${product.slug}`}>查看詳情</Link>
                           </Button>

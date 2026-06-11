@@ -5,6 +5,7 @@ import { StorefrontShell } from "@/components/storefront-shell";
 import { Button } from "@/components/ui/button";
 import { getActiveProductBySlug } from "@/lib/catalog";
 import { sanitizeHtml } from "@/lib/html-sanitize";
+import { getCartSettings } from "@/lib/settings/cart-settings";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -40,7 +41,10 @@ export default async function ProductDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const product = await getActiveProductBySlug(slug);
+  const [product, cartSettings] = await Promise.all([
+    getActiveProductBySlug(slug),
+    getCartSettings()
+  ]);
 
   if (!product) {
     notFound();
@@ -94,17 +98,19 @@ export default async function ProductDetailPage({
               </p>
             )}
 
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-4">
-                <p className="text-2xl font-semibold">
-                  {formatDetailPrice(product.basePriceCents, product.currency)}
+            {cartSettings.enabled ? (
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-4">
+                  <p className="text-2xl font-semibold">
+                    {formatDetailPrice(product.basePriceCents, product.currency)}
+                  </p>
+                  <Button disabled>加入購物車</Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  購物車功能暫未開放。
                 </p>
-                <Button disabled>加入購物車</Button>
               </div>
-              <p className="text-xs text-muted-foreground">
-                購物車功能暫未開放。
-              </p>
-            </div>
+            ) : null}
           </div>
         </section>
 

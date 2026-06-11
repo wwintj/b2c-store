@@ -40,6 +40,10 @@
     "description": "產品詳情內容、媒體與購買流程會逐步完善。",
     "addToCart": "加入購物車"
   },
+  "account": {
+    "title": "會員中心",
+    "description": "會員中心功能會在後續階段逐步完善。"
+  },
   "auth": {
     "loginTitle": "登入您的帳戶",
     "loginDescription": "使用電子郵件和密碼登入，查看訂單、購物車和帳戶資訊。",
@@ -55,14 +59,24 @@
   },
   "cart": {
     "title": "購物車",
-    "description": "購物車狀態與明細持久化尚未實現。"
+    "description": "購物車狀態與明細持久化尚未實現。",
+    "disabledTitle": "購物車與會員功能暫未開啟",
+    "disabledDescription": "目前站點僅展示商品與內容，購物車頁面暫未開放。"
   },
   "checkout": {
     "title": "結帳",
-    "description": "Stripe Checkout 與 PayPal 結帳流程目前仍是預留項目。"
+    "description": "Stripe Checkout 與 PayPal 結帳流程目前仍是預留項目。",
+    "disabledTitle": "購物車與會員功能暫未開啟",
+    "disabledDescription": "目前站點僅展示商品與內容，結帳頁面暫未開放。"
   },
   "orders": {
     "title": "訂單",
-    "description": "訂單記錄會在結帳與訂單模型完成後實現。"
+    "description": "訂單記錄會在結帳與訂單模型完成後實現。",
+    "disabledTitle": "購物車與會員功能暫未開啟",
+    "disabledDescription": "目前站點僅展示商品與內容，會員訂單頁面暫未開放。"
+  },
+  "cartFeatureDisabled": {
+    "title": "購物車與會員功能暫未開啟",
+    "description": "目前站點僅展示商品與內容，價格與購買相關功能已暫時隱藏。"
   }
 }
