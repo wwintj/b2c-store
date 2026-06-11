@@ -1,13 +1,17 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
 
 type GalleryImage = {
   id: string;
   url: string;
   alt: string | null;
 };
+
+const mobileVisibleCount = 4;
+const desktopVisibleCount = 5;
 
 export function ProductImageGallery({
   images,
@@ -16,35 +20,63 @@ export function ProductImageGallery({
   images: GalleryImage[];
   title: string;
 }) {
-  const thumbnailListRef = useRef<HTMLDivElement>(null);
   const [selectedImageId, setSelectedImageId] = useState(images[0]?.id ?? "");
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
-  const [canScrollUp, setCanScrollUp] = useState(false);
-  const [canScrollDown, setCanScrollDown] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(false);
+  const [thumbnailStartIndex, setThumbnailStartIndex] = useState(0);
   const selectedImage = images.find((image) => image.id === selectedImageId) ?? images[0];
+  const visibleCount = isDesktop ? desktopVisibleCount : mobileVisibleCount;
+  const maxThumbnailStartIndex = Math.max(0, images.length - visibleCount);
+  const visibleImages = images.slice(
+    thumbnailStartIndex,
+    Math.min(images.length, thumbnailStartIndex + visibleCount)
+  );
+  const canScrollBackward = thumbnailStartIndex > 0;
+  const canScrollForward = thumbnailStartIndex < maxThumbnailStartIndex;
 
-  function updateScrollState() {
-    const element = thumbnailListRef.current;
-    if (!element) {
-      setCanScrollUp(false);
-      setCanScrollDown(false);
-      return;
-    }
-
-    setCanScrollUp(element.scrollTop > 0);
-    setCanScrollDown(element.scrollTop + element.clientHeight < element.scrollHeight - 1);
+  function updateSelectedImage(imageId: string) {
+    setSelectedImageId(imageId);
   }
 
-  function scrollThumbnails(direction: "up" | "down") {
-    thumbnailListRef.current?.scrollBy({
-      top: direction === "up" ? -96 : 96,
-      behavior: "smooth"
+  function scrollThumbnails(direction: "backward" | "forward") {
+    setThumbnailStartIndex((current) => {
+      if (direction === "backward") {
+        return Math.max(0, current - 1);
+      }
+
+      return Math.min(maxThumbnailStartIndex, current + 1);
     });
   }
 
   useEffect(() => {
-    updateScrollState();
-  }, [images.length]);
+    const mediaQuery = window.matchMedia("(min-width: 640px)");
+    const updateViewport = () => setIsDesktop(mediaQuery.matches);
+
+    updateViewport();
+    mediaQuery.addEventListener("change", updateViewport);
+    return () => mediaQuery.removeEventListener("change", updateViewport);
+  }, []);
+
+  useEffect(() => {
+    const selectedIndex = images.findIndex((image) => image.id === selectedImageId);
+    if (selectedIndex === -1) {
+      setSelectedImageId(images[0]?.id ?? "");
+      setThumbnailStartIndex(0);
+      return;
+    }
+
+    setThumbnailStartIndex((current) => {
+      const clampedCurrent = Math.min(current, Math.max(0, images.length - visibleCount));
+      if (selectedIndex < clampedCurrent) {
+        return selectedIndex;
+      }
+      if (selectedIndex >= clampedCurrent + visibleCount) {
+        return selectedIndex - visibleCount + 1;
+      }
+
+      return clampedCurrent;
+    });
+  }, [images, selectedImageId, visibleCount]);
 
   useEffect(() => {
     if (!isPreviewOpen) {
@@ -63,34 +95,67 @@ export function ProductImageGallery({
 
   return (
     <>
-      <div className="grid items-start gap-3 sm:grid-cols-[80px_minmax(0,1fr)]">
+      <div className="grid items-start gap-3 sm:grid-cols-[96px_minmax(0,1fr)]">
         {images.length > 1 ? (
-          <div className="group relative h-full min-h-[320px] self-stretch">
-            <button
-              type="button"
-              className="absolute left-0 right-0 top-0 z-10 hidden h-8 rounded-md border bg-background/90 text-xs opacity-0 shadow-sm transition-opacity disabled:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 disabled:group-hover:opacity-30 disabled:group-focus-within:opacity-30 sm:block"
-              onClick={() => scrollThumbnails("up")}
-              disabled={!canScrollUp}
-              aria-label="向上捲動縮略圖"
-            >
-              ▲
-            </button>
+          <div className="space-y-2 self-stretch">
+            {isDesktop ? (
+              <button
+                type="button"
+                className="hidden h-8 w-20 items-center justify-center rounded-md border bg-background text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-30 sm:flex"
+                onClick={() => scrollThumbnails("backward")}
+                disabled={!canScrollBackward}
+                aria-label="向上捲動縮略圖"
+              >
+                <ChevronUp className="h-4 w-4" />
+              </button>
+            ) : (
+              <div className="flex items-center justify-between gap-2 sm:hidden">
+                <button
+                  type="button"
+                  className="flex h-8 w-8 items-center justify-center rounded-md border bg-background text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-30"
+                  onClick={() => scrollThumbnails("backward")}
+                  disabled={!canScrollBackward}
+                  aria-label="向左捲動縮略圖"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  className="flex h-8 w-8 items-center justify-center rounded-md border bg-background text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-30"
+                  onClick={() => scrollThumbnails("forward")}
+                  disabled={!canScrollForward}
+                  aria-label="向右捲動縮略圖"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            )}
+
             <div
-              ref={thumbnailListRef}
-              className="flex h-full max-h-[520px] gap-2 overflow-x-auto [scrollbar-width:none] sm:flex-col sm:overflow-y-auto sm:overflow-x-hidden sm:py-9 [&::-webkit-scrollbar]:hidden"
-              onScroll={updateScrollState}
+              className={`overflow-hidden ${
+                isDesktop ? "h-[432px] w-20" : "w-full"
+              }`}
             >
-              {images.map((image) => {
+              <div
+                className={`grid gap-2 ${
+                  isDesktop ? "grid-cols-1 grid-rows-5" : "grid-cols-4"
+                }`}
+              >
+                {visibleImages.map((image) => {
                 const isSelected = image.id === selectedImage?.id;
 
                 return (
                   <button
                     key={image.id}
                     type="button"
-                    className={`h-20 w-20 flex-none rounded-md border bg-background p-1 ${isSelected ? "border-primary ring-2 ring-primary/20" : "hover:border-primary"}`}
-                    onClick={() => setSelectedImageId(image.id)}
-                    onFocus={() => setSelectedImageId(image.id)}
-                    onMouseEnter={() => setSelectedImageId(image.id)}
+                    className={`${
+                      isDesktop ? "h-20 w-20" : "aspect-square w-full"
+                    } rounded-md border bg-background p-1 transition-colors ${
+                      isSelected ? "border-primary ring-2 ring-primary/20" : "hover:border-primary"
+                    }`}
+                    onClick={() => updateSelectedImage(image.id)}
+                    onFocus={() => updateSelectedImage(image.id)}
+                    onMouseEnter={() => updateSelectedImage(image.id)}
                   >
                     <img
                       src={image.url}
@@ -101,15 +166,19 @@ export function ProductImageGallery({
                 );
               })}
             </div>
-            <button
-              type="button"
-              className="absolute bottom-0 left-0 right-0 z-10 hidden h-8 rounded-md border bg-background/90 text-xs opacity-0 shadow-sm transition-opacity disabled:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 disabled:group-hover:opacity-30 disabled:group-focus-within:opacity-30 sm:block"
-              onClick={() => scrollThumbnails("down")}
-              disabled={!canScrollDown}
-              aria-label="向下捲動縮略圖"
-            >
-              ▼
-            </button>
+            </div>
+
+            {isDesktop ? (
+              <button
+                type="button"
+                className="hidden h-8 w-20 items-center justify-center rounded-md border bg-background text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-30 sm:flex"
+                onClick={() => scrollThumbnails("forward")}
+                disabled={!canScrollForward}
+                aria-label="向下捲動縮略圖"
+              >
+                <ChevronDown className="h-4 w-4" />
+              </button>
+            ) : null}
           </div>
         ) : null}
         {selectedImage ? (
