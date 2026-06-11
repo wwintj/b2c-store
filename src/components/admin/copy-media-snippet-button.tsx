@@ -1,14 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, type ButtonProps } from "@/components/ui/button";
 
 export function CopyMediaSnippetButton({
   text,
-  label
+  label,
+  size = "sm",
+  className
 }: {
   text: string;
   label: string;
+  size?: ButtonProps["size"];
+  className?: string;
 }) {
   const [copied, setCopied] = useState(false);
 
@@ -23,7 +27,13 @@ export function CopyMediaSnippetButton({
   }
 
   return (
-    <Button type="button" variant="outline" size="sm" onClick={handleCopy}>
+    <Button
+      type="button"
+      variant="outline"
+      size={size}
+      className={className}
+      onClick={handleCopy}
+    >
       {copied ? "已複製" : label}
     </Button>
   );

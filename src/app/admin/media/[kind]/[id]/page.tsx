@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
+import { CopyMediaSnippetButton } from "@/components/admin/copy-media-snippet-button";
 import { Button } from "@/components/ui/button";
 import { deleteMedia, updateMedia } from "@/lib/admin/media-actions";
 import { getMediaItem, type MediaKind } from "@/lib/admin/media-library";
@@ -31,29 +32,63 @@ function readRouteKind(value: string) {
 function preview(kind: MediaKind, url: string, alt: string) {
   if (kind === "image") {
     return (
-      <img
-        src={url}
-        alt={alt || "媒體圖片"}
-        className="max-h-[520px] w-full rounded-md border object-contain"
-      />
+      <div className="rounded-xl border bg-gradient-to-br from-muted/60 via-background to-muted/20 p-4 shadow-sm">
+        <img
+          src={url}
+          alt={alt || "媒體圖片"}
+          className="max-h-[560px] w-full rounded-lg border bg-background object-contain"
+        />
+      </div>
     );
   }
 
   if (kind === "video") {
     return (
-      <video
-        src={url}
-        controls
-        className="max-h-[520px] w-full rounded-md border bg-black"
-      />
+      <div className="rounded-xl border bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 p-4 shadow-sm">
+        <video
+          src={url}
+          controls
+          className="max-h-[560px] w-full rounded-lg border border-white/10 bg-black"
+        />
+      </div>
     );
   }
 
   return (
-    <div className="flex min-h-64 items-center justify-center rounded-md border bg-muted text-muted-foreground">
-      附件預覽暫不可用
+    <div className="flex min-h-72 flex-col items-center justify-center gap-3 rounded-xl border bg-gradient-to-br from-muted/60 via-background to-muted/20 p-6 text-center shadow-sm">
+      <div className="rounded-full border bg-background px-4 py-2 text-sm font-medium">
+        附件預覽
+      </div>
+      <p className="max-w-md text-sm text-muted-foreground">
+        此類型目前不提供內嵌預覽，你可以直接複製公開 URL 或下載檔案檢查內容。
+      </p>
+      <Button asChild variant="outline">
+        <a href={url} target="_blank" rel="noopener noreferrer">
+          在新分頁開啟
+        </a>
+      </Button>
     </div>
   );
+}
+
+function formatFileSize(size: number | null) {
+  if (typeof size !== "number" || !Number.isFinite(size) || size < 0) {
+    return "未知";
+  }
+
+  if (size < 1024) {
+    return `${size} B`;
+  }
+
+  if (size < 1024 * 1024) {
+    return `${(size / 1024).toFixed(1)} KB`;
+  }
+
+  if (size < 1024 * 1024 * 1024) {
+    return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  return `${(size / (1024 * 1024 * 1024)).toFixed(1)} GB`;
 }
 
 export default async function AdminMediaDetailPage({
@@ -83,6 +118,25 @@ export default async function AdminMediaDetailPage({
         <section className="space-y-4">
           {preview(item.kind, item.url, item.alt)}
 
+          <div className="rounded-md border bg-card p-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <h2 className="text-base font-semibold">公開訪問 URL</h2>
+                <code className="mt-2 block break-all rounded bg-muted px-3 py-2 text-xs">
+                  {item.publicUrl}
+                </code>
+              </div>
+              <div className="flex gap-2">
+                <CopyMediaSnippetButton text={item.publicUrl} label="複製 URL" />
+                <Button asChild variant="outline">
+                  <a href={item.publicUrl} target="_blank" rel="noopener noreferrer">
+                    打開
+                  </a>
+                </Button>
+              </div>
+            </div>
+          </div>
+
           <div className="overflow-x-auto rounded-md border">
             <table className="w-full min-w-[680px] text-left text-sm">
               <tbody>
@@ -99,6 +153,10 @@ export default async function AdminMediaDetailPage({
                 <tr className="border-b">
                   <th className="bg-muted/50 px-3 py-2 font-medium">檔案類型</th>
                   <td className="px-3 py-2">{kindLabels[item.kind]}</td>
+                </tr>
+                <tr className="border-b">
+                  <th className="bg-muted/50 px-3 py-2 font-medium">檔案大小</th>
+                  <td className="px-3 py-2">{formatFileSize(item.size)}</td>
                 </tr>
                 <tr className="border-b">
                   <th className="bg-muted/50 px-3 py-2 font-medium">所屬產品</th>
