@@ -95,89 +95,109 @@ export function ProductImageGallery({
 
   return (
     <>
-      <div className="grid items-start gap-3 sm:grid-cols-[96px_minmax(0,1fr)]">
+      <div className="grid items-start gap-3 sm:grid-cols-[96px_minmax(0,1fr)] sm:items-stretch">
         {images.length > 1 ? (
-          <div className="space-y-2 self-stretch">
+          <div className="self-stretch">
             {isDesktop ? (
-              <button
-                type="button"
-                className="hidden h-8 w-20 items-center justify-center rounded-md border bg-background text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-30 sm:flex"
-                onClick={() => scrollThumbnails("backward")}
-                disabled={!canScrollBackward}
-                aria-label="向上捲動縮略圖"
-              >
-                <ChevronUp className="h-4 w-4" />
-              </button>
-            ) : (
-              <div className="flex items-center justify-between gap-2 sm:hidden">
+              <div className="hidden h-full min-h-[320px] grid-rows-[40px_minmax(0,1fr)_40px] overflow-hidden rounded-md border bg-background sm:grid">
                 <button
                   type="button"
-                  className="flex h-8 w-8 items-center justify-center rounded-md border bg-background text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-30"
+                  className="flex items-center justify-center border-b text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-30"
                   onClick={() => scrollThumbnails("backward")}
                   disabled={!canScrollBackward}
-                  aria-label="向左捲動縮略圖"
+                  aria-label="向上捲動縮略圖"
                 >
-                  <ChevronLeft className="h-4 w-4" />
+                  <ChevronUp className="h-4 w-4" />
                 </button>
                 <button
                   type="button"
-                  className="flex h-8 w-8 items-center justify-center rounded-md border bg-background text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-30"
+                  className="flex items-center justify-center border-t text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-30"
                   onClick={() => scrollThumbnails("forward")}
                   disabled={!canScrollForward}
-                  aria-label="向右捲動縮略圖"
+                  aria-label="向下捲動縮略圖"
                 >
-                  <ChevronRight className="h-4 w-4" />
+                  <ChevronDown className="h-4 w-4" />
                 </button>
+
+                <div className="row-start-2 overflow-hidden p-2">
+                  <div className="grid auto-rows-[80px] content-start gap-2">
+                    {visibleImages.map((image) => {
+                      const isSelected = image.id === selectedImage?.id;
+
+                      return (
+                        <button
+                          key={image.id}
+                          type="button"
+                          className={`h-20 w-20 rounded-md border bg-background p-1 transition-colors ${
+                            isSelected ? "border-primary ring-2 ring-primary/20" : "hover:border-primary"
+                          }`}
+                          onClick={() => updateSelectedImage(image.id)}
+                          onFocus={() => updateSelectedImage(image.id)}
+                          onMouseEnter={() => updateSelectedImage(image.id)}
+                        >
+                          <img
+                            src={image.url}
+                            alt={image.alt ?? title}
+                            className="h-full w-full object-contain"
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
-            )}
+            ) : null}
 
-            <div
-              className={`overflow-hidden ${
-                isDesktop ? "h-[432px] w-20" : "w-full"
-              }`}
-            >
-              <div
-                className={`grid gap-2 ${
-                  isDesktop ? "grid-cols-1 grid-rows-5" : "grid-cols-4"
-                }`}
-              >
-                {visibleImages.map((image) => {
-                const isSelected = image.id === selectedImage?.id;
-
-                return (
+            {!isDesktop ? (
+              <div className="space-y-2 sm:hidden">
+                <div className="flex items-center justify-between gap-2">
                   <button
-                    key={image.id}
                     type="button"
-                    className={`${
-                      isDesktop ? "h-20 w-20" : "aspect-square w-full"
-                    } rounded-md border bg-background p-1 transition-colors ${
-                      isSelected ? "border-primary ring-2 ring-primary/20" : "hover:border-primary"
-                    }`}
-                    onClick={() => updateSelectedImage(image.id)}
-                    onFocus={() => updateSelectedImage(image.id)}
-                    onMouseEnter={() => updateSelectedImage(image.id)}
+                    className="flex h-8 w-8 items-center justify-center rounded-md border bg-background text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-30"
+                    onClick={() => scrollThumbnails("backward")}
+                    disabled={!canScrollBackward}
+                    aria-label="向左捲動縮略圖"
                   >
-                    <img
-                      src={image.url}
-                      alt={image.alt ?? title}
-                      className="h-full w-full object-contain"
-                    />
+                    <ChevronLeft className="h-4 w-4" />
                   </button>
-                );
-              })}
-            </div>
-            </div>
+                  <button
+                    type="button"
+                    className="flex h-8 w-8 items-center justify-center rounded-md border bg-background text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-30"
+                    onClick={() => scrollThumbnails("forward")}
+                    disabled={!canScrollForward}
+                    aria-label="向右捲動縮略圖"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
 
-            {isDesktop ? (
-              <button
-                type="button"
-                className="hidden h-8 w-20 items-center justify-center rounded-md border bg-background text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-30 sm:flex"
-                onClick={() => scrollThumbnails("forward")}
-                disabled={!canScrollForward}
-                aria-label="向下捲動縮略圖"
-              >
-                <ChevronDown className="h-4 w-4" />
-              </button>
+                <div className="overflow-hidden">
+                  <div className="grid grid-cols-4 gap-2">
+                    {visibleImages.map((image) => {
+                      const isSelected = image.id === selectedImage?.id;
+
+                      return (
+                        <button
+                          key={image.id}
+                          type="button"
+                          className={`aspect-square w-full rounded-md border bg-background p-1 transition-colors ${
+                            isSelected ? "border-primary ring-2 ring-primary/20" : "hover:border-primary"
+                          }`}
+                          onClick={() => updateSelectedImage(image.id)}
+                          onFocus={() => updateSelectedImage(image.id)}
+                          onMouseEnter={() => updateSelectedImage(image.id)}
+                        >
+                          <img
+                            src={image.url}
+                            alt={image.alt ?? title}
+                            className="h-full w-full object-contain"
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
             ) : null}
           </div>
         ) : null}
