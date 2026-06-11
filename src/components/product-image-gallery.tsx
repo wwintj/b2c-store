@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
 
 type GalleryImage = {
@@ -11,7 +11,9 @@ type GalleryImage = {
 };
 
 const mobileVisibleCount = 4;
-const desktopVisibleCount = 5;
+const thumbnailSize = 80;
+const thumbnailGap = 8;
+const defaultDesktopVisibleCount = 5;
 
 export function ProductImageGallery({
   images,
@@ -23,7 +25,9 @@ export function ProductImageGallery({
   const [selectedImageId, setSelectedImageId] = useState(images[0]?.id ?? "");
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [isDesktop, setIsDesktop] = useState(false);
+  const [desktopVisibleCount, setDesktopVisibleCount] = useState(defaultDesktopVisibleCount);
   const [thumbnailStartIndex, setThumbnailStartIndex] = useState(0);
+  const desktopThumbnailRailRef = useRef<HTMLDivElement>(null);
   const selectedImage = images.find((image) => image.id === selectedImageId) ?? images[0];
   const visibleCount = isDesktop ? desktopVisibleCount : mobileVisibleCount;
   const maxThumbnailStartIndex = Math.max(0, images.length - visibleCount);
@@ -56,6 +60,32 @@ export function ProductImageGallery({
     mediaQuery.addEventListener("change", updateViewport);
     return () => mediaQuery.removeEventListener("change", updateViewport);
   }, []);
+
+  useEffect(() => {
+    if (!isDesktop || !desktopThumbnailRailRef.current) {
+      setDesktopVisibleCount(defaultDesktopVisibleCount);
+      return;
+    }
+
+    const element = desktopThumbnailRailRef.current;
+    const updateVisibleCount = () => {
+      const height = element.clientHeight;
+      const nextCount = Math.max(
+        1,
+        Math.floor((height + thumbnailGap) / (thumbnailSize + thumbnailGap))
+      );
+      setDesktopVisibleCount(nextCount);
+    };
+
+    updateVisibleCount();
+
+    const observer = new ResizeObserver(() => {
+      updateVisibleCount();
+    });
+
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [isDesktop]);
 
   useEffect(() => {
     const selectedIndex = images.findIndex((image) => image.id === selectedImageId);
@@ -99,10 +129,14 @@ export function ProductImageGallery({
         {images.length > 1 ? (
           <div className="self-stretch">
             {isDesktop ? (
-              <div className="relative hidden h-full min-h-[320px] w-20 overflow-hidden sm:block">
+              <div className="group relative hidden h-full min-h-[320px] w-20 overflow-hidden sm:block">
                 <button
                   type="button"
-                  className="absolute left-1/2 top-1 z-10 flex h-8 w-8 -translate-x-1/2 items-center justify-center rounded-full bg-background/75 text-muted-foreground shadow-sm backdrop-blur transition-colors hover:bg-background hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
+                  className={`absolute left-1/2 top-1 z-10 flex h-8 w-8 -translate-x-1/2 items-center justify-center rounded-full bg-background/75 text-muted-foreground shadow-sm backdrop-blur transition-all hover:bg-background hover:text-foreground group-hover:opacity-100 group-focus-within:opacity-100 ${
+                    canScrollBackward
+                      ? "opacity-0"
+                      : "pointer-events-none opacity-0"
+                  }`}
                   onClick={() => scrollThumbnails("backward")}
                   disabled={!canScrollBackward}
                   aria-label="向上捲動縮略圖"
@@ -111,7 +145,11 @@ export function ProductImageGallery({
                 </button>
                 <button
                   type="button"
-                  className="absolute bottom-1 left-1/2 z-10 flex h-8 w-8 -translate-x-1/2 items-center justify-center rounded-full bg-background/75 text-muted-foreground shadow-sm backdrop-blur transition-colors hover:bg-background hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
+                  className={`absolute bottom-1 left-1/2 z-10 flex h-8 w-8 -translate-x-1/2 items-center justify-center rounded-full bg-background/75 text-muted-foreground shadow-sm backdrop-blur transition-all hover:bg-background hover:text-foreground group-hover:opacity-100 group-focus-within:opacity-100 ${
+                    canScrollForward
+                      ? "opacity-0"
+                      : "pointer-events-none opacity-0"
+                  }`}
                   onClick={() => scrollThumbnails("forward")}
                   disabled={!canScrollForward}
                   aria-label="向下捲動縮略圖"
@@ -119,7 +157,7 @@ export function ProductImageGallery({
                   <ChevronDown className="h-4 w-4" />
                 </button>
 
-                <div className="h-full overflow-hidden">
+                <div ref={desktopThumbnailRailRef} className="h-full overflow-hidden">
                   <div className="grid auto-rows-[80px] content-start gap-2">
                     {visibleImages.map((image) => {
                       const isSelected = image.id === selectedImage?.id;
@@ -152,7 +190,11 @@ export function ProductImageGallery({
               <div className="relative sm:hidden">
                 <button
                   type="button"
-                  className="absolute left-1 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-background/75 text-muted-foreground shadow-sm backdrop-blur transition-colors hover:bg-background hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
+                  className={`absolute left-1 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-background/75 text-muted-foreground shadow-sm backdrop-blur transition-colors hover:bg-background hover:text-foreground ${
+                    canScrollBackward
+                      ? "opacity-100"
+                      : "pointer-events-none opacity-0"
+                  }`}
                   onClick={() => scrollThumbnails("backward")}
                   disabled={!canScrollBackward}
                   aria-label="向左捲動縮略圖"
@@ -161,7 +203,11 @@ export function ProductImageGallery({
                 </button>
                 <button
                   type="button"
-                  className="absolute right-1 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-background/75 text-muted-foreground shadow-sm backdrop-blur transition-colors hover:bg-background hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
+                  className={`absolute right-1 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-background/75 text-muted-foreground shadow-sm backdrop-blur transition-colors hover:bg-background hover:text-foreground ${
+                    canScrollForward
+                      ? "opacity-100"
+                      : "pointer-events-none opacity-0"
+                  }`}
                   onClick={() => scrollThumbnails("forward")}
                   disabled={!canScrollForward}
                   aria-label="向右捲動縮略圖"
