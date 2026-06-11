@@ -1,11 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { deleteContactImage, saveContactImage } from "@/lib/contact-storage";
 import { requireSuperAdmin } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
 import {
-  defaultContactSettings
+  defaultContactSettings,
+  getContactSettings
 } from "@/lib/settings/contact-settings";
+import { sanitizeDialCode, sanitizePhoneDigits } from "@/lib/country-calling-codes";
 
 function readString(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -14,18 +17,41 @@ function readString(value: FormDataEntryValue | null) {
 export async function updateContactSettings(formData: FormData) {
   await requireSuperAdmin("/admin/contact");
 
+  const currentSettings = await getContactSettings();
   const formEnabled = readString(formData.get("formEnabled")) === "true";
   const notificationEnabled = readString(formData.get("notificationEnabled")) === "true";
   const recipientEmail = readString(formData.get("recipientEmail"));
   const companyName = readString(formData.get("companyName"));
   const contactEmail = readString(formData.get("contactEmail"));
-  const phone = readString(formData.get("phone"));
-  const whatsapp = readString(formData.get("whatsapp"));
-  const wechat = readString(formData.get("wechat"));
+  const phoneCountryCode = sanitizeDialCode(readString(formData.get("phoneCountryCode")));
+  const phoneNumber = readString(formData.get("phoneNumber"));
+  const phone = phoneNumber ? `${phoneCountryCode} ${phoneNumber}` : "";
+  const whatsappCountryCode = sanitizeDialCode(readString(formData.get("whatsappCountryCode")));
+  const whatsappNumber = readString(formData.get("whatsappNumber"));
+  const whatsappMessage = readString(formData.get("whatsappMessage"));
+  const whatsapp = whatsappNumber ? `${whatsappCountryCode} ${whatsappNumber}` : "";
+  const wechatId = readString(formData.get("wechatId"));
   const address = readString(formData.get("address"));
   const businessHours = readString(formData.get("businessHours"));
   const successMessage =
     readString(formData.get("successMessage")) || defaultContactSettings.successMessage;
+  const clearWechatQr = readString(formData.get("clearWechatQr")) === "true";
+  const qrFile = formData.get("wechatQr");
+
+  let wechatQrUrl = currentSettings.wechatQrUrl;
+
+  if (clearWechatQr && wechatQrUrl) {
+    await deleteContactImage(wechatQrUrl);
+    wechatQrUrl = "";
+  }
+
+  if (qrFile instanceof File && qrFile.name && qrFile.size > 0) {
+    const uploadedQr = await saveContactImage(qrFile);
+    if (wechatQrUrl) {
+      await deleteContactImage(wechatQrUrl);
+    }
+    wechatQrUrl = uploadedQr.url;
+  }
 
   await prisma.systemSetting.upsert({
     where: {
@@ -38,9 +64,16 @@ export async function updateContactSettings(formData: FormData) {
         recipientEmail,
         companyName,
         contactEmail,
+        phoneCountryCode,
+        phoneNumber,
         phone,
+        whatsappCountryCode,
+        whatsappNumber: sanitizePhoneDigits(whatsappNumber),
+        whatsappMessage,
         whatsapp,
-        wechat,
+        wechatId,
+        wechatQrUrl,
+        wechat: wechatId,
         address,
         businessHours,
         successMessage
@@ -55,9 +88,16 @@ export async function updateContactSettings(formData: FormData) {
         recipientEmail,
         companyName,
         contactEmail,
+        phoneCountryCode,
+        phoneNumber,
         phone,
+        whatsappCountryCode,
+        whatsappNumber: sanitizePhoneDigits(whatsappNumber),
+        whatsappMessage,
         whatsapp,
-        wechat,
+        wechatId,
+        wechatQrUrl,
+        wechat: wechatId,
         address,
         businessHours,
         successMessage
@@ -68,6 +108,9 @@ export async function updateContactSettings(formData: FormData) {
 
   revalidatePath("/admin/contact");
   revalidatePath("/contact-us");
+  revalidatePath("/");
+  revalidatePath("/products");
+  revalidatePath("/about-us");
 
   return {
     ok: true

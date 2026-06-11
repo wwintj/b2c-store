@@ -1,9 +1,11 @@
 "use client";
 
+import { Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { contactStatusLabels, type ContactMessageStatus } from "@/lib/contact";
-import { updateContactMessage } from "@/lib/contact-actions";
+import { deleteContactMessage, updateContactMessage } from "@/lib/contact-actions";
 
 export function ContactMessageEditor({
   id,
@@ -14,8 +16,33 @@ export function ContactMessageEditor({
   status: ContactMessageStatus;
   adminNote: string;
 }) {
+  const router = useRouter();
   const [saveStatus, setSaveStatus] = useState<"idle" | "saved" | "error">("idle");
   const [pending, startTransition] = useTransition();
+
+  function handleDelete() {
+    if (!window.confirm("確定刪除這條留言嗎？")) {
+      return;
+    }
+
+    startTransition(async () => {
+      const formData = new FormData();
+      formData.append("id", id);
+
+      try {
+        const result = await deleteContactMessage(formData);
+        if (!result.ok) {
+          setSaveStatus("error");
+          return;
+        }
+
+        router.push("/admin/contact");
+        router.refresh();
+      } catch {
+        setSaveStatus("error");
+      }
+    });
+  }
 
   return (
     <form
@@ -72,6 +99,11 @@ export function ContactMessageEditor({
 
       <Button type="submit" disabled={pending}>
         儲存留言處理結果
+      </Button>
+
+      <Button type="button" variant="destructive" disabled={pending} onClick={handleDelete}>
+        <Trash2 className="mr-2 h-4 w-4" />
+        刪除此留言
       </Button>
     </form>
   );

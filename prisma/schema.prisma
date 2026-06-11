@@ -120,18 +120,22 @@ model SystemSetting {
 }
 
 model ContactMessage {
-  id        String   @id @default(cuid())
-  name      String
-  email     String
-  phone     String?
-  subject   String?
-  message   String   @db.Text
-  status    String   @default("new")
-  ipAddress String?  @map("ip_address")
-  userAgent String?  @map("user_agent")
-  adminNote String?  @db.Text @map("admin_note")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id               String   @id @default(cuid())
+  name             String
+  companyName      String?  @map("company_name")
+  email            String
+  phone            String?
+  phoneCountryCode String?  @map("phone_country_code")
+  phoneCountryName String?  @map("phone_country_name")
+  phoneNumber      String?  @map("phone_number")
+  subject          String?
+  message          String   @db.Text
+  status           String   @default("new")
+  ipAddress        String?  @map("ip_address")
+  userAgent        String?  @db.VarChar(500) @map("user_agent")
+  adminNote        String?  @db.Text @map("admin_note")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
 
   @@index([status])
   @@index([createdAt])

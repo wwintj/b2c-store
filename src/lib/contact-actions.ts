@@ -4,6 +4,10 @@ import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { requireSuperAdmin } from "@/lib/auth/guards";
 import { getClientIp, getUserAgent } from "@/lib/auth/request-info";
+import {
+  getCountryNameByCallingCode,
+  sanitizeDialCode
+} from "@/lib/country-calling-codes";
 import { sendMail } from "@/lib/mail-adapter";
 import { getMailConfig } from "@/lib/mail";
 import { prisma } from "@/lib/prisma";
@@ -24,6 +28,7 @@ function isValidEmail(value: string) {
 async function maybeSendContactNotification({
   recipientEmail,
   name,
+  companyName,
   email,
   phone,
   subject,
@@ -31,6 +36,7 @@ async function maybeSendContactNotification({
 }: {
   recipientEmail: string;
   name: string;
+  companyName: string;
   email: string;
   phone: string;
   subject: string;
@@ -48,6 +54,7 @@ async function maybeSendContactNotification({
       subject: subject ? `新聯絡留言：${subject}` : "新聯絡留言通知",
       text: [
         `姓名：${name}`,
+        companyName ? `公司名稱：${companyName}` : "",
         `電子郵件：${email}`,
         phone ? `電話：${phone}` : "",
         subject ? `主題：${subject}` : "",
@@ -85,8 +92,13 @@ export async function submitContactMessage(formData: FormData) {
   }
 
   const name = readString(formData.get("name"));
+  const companyName = readString(formData.get("companyName"));
   const email = readString(formData.get("email"));
-  const phone = readString(formData.get("phone"));
+  const phoneCountryCode = sanitizeDialCode(readString(formData.get("phoneCountryCode")));
+  const phoneCountryName =
+    readString(formData.get("phoneCountryName")) || getCountryNameByCallingCode(phoneCountryCode);
+  const phoneNumber = readString(formData.get("phoneNumber"));
+  const phone = phoneNumber ? `${phoneCountryCode} ${phoneNumber}` : "";
   const subject = readString(formData.get("subject"));
   const message = readString(formData.get("message"));
 
@@ -112,8 +124,12 @@ export async function submitContactMessage(formData: FormData) {
     await prisma.contactMessage.create({
       data: {
         name,
+        companyName: companyName || null,
         email,
         phone: phone || null,
+        phoneCountryCode: phoneNumber ? phoneCountryCode : null,
+        phoneCountryName: phoneNumber ? phoneCountryName : null,
+        phoneNumber: phoneNumber || null,
         subject: subject || null,
         message,
         status: "new",
@@ -127,6 +143,7 @@ export async function submitContactMessage(formData: FormData) {
       await maybeSendContactNotification({
         recipientEmail: settings.recipientEmail,
         name,
+        companyName,
         email,
         phone,
         subject,
@@ -176,6 +193,90 @@ export async function updateContactMessage(formData: FormData) {
     data: {
       status,
       adminNote: adminNote || null
+    }
+  });
+
+  revalidatePath("/admin/contact");
+  revalidatePath(`/admin/contact/${id}`);
+
+  return {
+    ok: true
+  };
+}
+
+export async function bulkUpdateContactMessages(formData: FormData) {
+  await requireSuperAdmin("/admin/contact");
+
+  const action = readString(formData.get("action"));
+  const ids = formData
+    .getAll("ids")
+    .map((value) => String(value).trim())
+    .filter(Boolean);
+
+  if (!ids.length) {
+    return {
+      ok: false,
+      message: "請先選擇至少一條留言。"
+    };
+  }
+
+  if (action === "delete") {
+    await prisma.contactMessage.deleteMany({
+      where: {
+        id: {
+          in: ids
+        }
+      }
+    });
+  } else {
+    const nextStatus =
+      action === "read"
+        ? "read"
+        : action === "replied"
+          ? "replied"
+          : action === "archived"
+            ? "archived"
+            : null;
+
+    if (!nextStatus) {
+      return {
+        ok: false,
+        message: "不支援的批量操作。"
+      };
+    }
+
+    await prisma.contactMessage.updateMany({
+      where: {
+        id: {
+          in: ids
+        }
+      },
+      data: {
+        status: nextStatus
+      }
+    });
+  }
+
+  revalidatePath("/admin/contact");
+
+  return {
+    ok: true
+  };
+}
+
+export async function deleteContactMessage(formData: FormData) {
+  await requireSuperAdmin("/admin/contact");
+
+  const id = readString(formData.get("id"));
+  if (!id) {
+    return {
+      ok: false
+    };
+  }
+
+  await prisma.contactMessage.delete({
+    where: {
+      id
     }
   });
 

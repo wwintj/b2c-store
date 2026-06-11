@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { ShoppingCart, User } from "lucide-react";
 import { CountryCurrencySelector } from "@/components/country-currency-selector";
+import { FloatingContactButtons } from "@/components/floating-contact-buttons";
 import { HeaderSearchForm } from "@/components/header-search-form";
 import { Button } from "@/components/ui/button";
+import { sanitizePhoneDigits } from "@/lib/country-calling-codes";
 import { getCartSettings } from "@/lib/settings/cart-settings";
+import { getContactSettings } from "@/lib/settings/contact-settings";
 import { getSiteSettings, type FooterLink } from "@/lib/settings/site-settings";
 
 const storefrontNavigationHrefs = new Set([
@@ -53,14 +56,25 @@ export async function StorefrontShell({
 }: {
   children: React.ReactNode;
 }) {
-  const [settings, cartSettings] = await Promise.all([
+  const [settings, cartSettings, contactSettings] = await Promise.all([
     getSiteSettings(),
-    getCartSettings()
+    getCartSettings(),
+    getContactSettings()
   ]);
   const footer = settings.footerSettings;
   const navigationItems = settings.headerNavigationItems
     .filter((item) => item.enabled && storefrontNavigationHrefs.has(item.href))
     .sort((left, right) => left.sortOrder - right.sortOrder);
+  const phoneDigits = sanitizePhoneDigits(
+    `${contactSettings.phoneCountryCode}${contactSettings.phoneNumber}`
+  );
+  const whatsappDigits = sanitizePhoneDigits(
+    `${contactSettings.whatsappCountryCode}${contactSettings.whatsappNumber}`
+  );
+  const phoneHref = phoneDigits ? `tel:+${phoneDigits}` : "";
+  const whatsappHref = whatsappDigits
+    ? `https://wa.me/${whatsappDigits}${contactSettings.whatsappMessage ? `?text=${encodeURIComponent(contactSettings.whatsappMessage)}` : ""}`
+    : "";
 
   return (
     <div className="min-h-screen overflow-x-hidden">
@@ -151,6 +165,13 @@ export async function StorefrontShell({
           </p>
         </div>
       </footer>
+
+      <FloatingContactButtons
+        phoneHref={phoneHref}
+        whatsappHref={whatsappHref}
+        wechatId={contactSettings.wechatId}
+        wechatQrUrl={contactSettings.wechatQrUrl}
+      />
     </div>
   );
 }

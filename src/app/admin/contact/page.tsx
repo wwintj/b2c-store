@@ -1,11 +1,9 @@
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
+import { ContactMessagesTable } from "@/components/admin/contact-messages-table";
 import { ContactSettingsForm } from "@/components/admin/contact-settings-form";
 import { Button } from "@/components/ui/button";
-import {
-  contactStatusLabels,
-  getContactMessages
-} from "@/lib/contact";
+import { getContactMessages } from "@/lib/contact";
 import { getContactSettings } from "@/lib/settings/contact-settings";
 
 function buildAdminContactQuery({
@@ -27,21 +25,6 @@ function buildAdminContactQuery({
 
   const queryString = params.toString();
   return queryString ? `?${queryString}` : "";
-}
-
-function formatDateTime(value: Date) {
-  const parts = new Intl.DateTimeFormat("zh-TW", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false
-  }).formatToParts(value);
-
-  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
-  return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}:${get("second")}`;
 }
 
 const statusFilters = [
@@ -141,50 +124,7 @@ export default async function AdminContactPage({
             ))}
           </div>
 
-          {messageData.messages.length === 0 ? (
-            <p className="rounded-md border p-5 text-sm text-muted-foreground">暫無符合條件的留言。</p>
-          ) : (
-            <div className="overflow-x-auto rounded-md border">
-              <table className="w-full min-w-[920px] text-left text-sm">
-                <thead className="bg-muted/40">
-                  <tr>
-                    <th className="px-3 py-2 font-medium">提交時間</th>
-                    <th className="px-3 py-2 font-medium">姓名</th>
-                    <th className="px-3 py-2 font-medium">郵箱</th>
-                    <th className="px-3 py-2 font-medium">電話</th>
-                    <th className="px-3 py-2 font-medium">主題</th>
-                    <th className="px-3 py-2 font-medium">狀態</th>
-                    <th className="px-3 py-2 font-medium">內容摘要</th>
-                    <th className="px-3 py-2 font-medium">操作</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {messageData.messages.map((message) => (
-                    <tr key={message.id} className="border-t align-top">
-                      <td className="px-3 py-3 text-muted-foreground">
-                        {formatDateTime(message.createdAt)}
-                      </td>
-                      <td className="px-3 py-3 font-medium">{message.name}</td>
-                      <td className="px-3 py-3">{message.email}</td>
-                      <td className="px-3 py-3">{message.phone || "—"}</td>
-                      <td className="px-3 py-3">{message.subject || "—"}</td>
-                      <td className="px-3 py-3">
-                        {contactStatusLabels[message.status as keyof typeof contactStatusLabels] || message.status}
-                      </td>
-                      <td className="max-w-xs px-3 py-3 text-muted-foreground">
-                        <p className="line-clamp-2">{message.message}</p>
-                      </td>
-                      <td className="px-3 py-3">
-                        <Button asChild size="sm" variant="outline">
-                          <Link href={`/admin/contact/${message.id}`}>查看詳情</Link>
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+          <ContactMessagesTable messages={messageData.messages} />
         </section>
       </div>
     </AdminShell>

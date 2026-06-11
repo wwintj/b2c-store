@@ -13,9 +13,9 @@ export default async function ContactUsPage() {
   const contactItems = [
     { label: "公司名稱", value: settings.companyName },
     { label: "電子郵件", value: settings.contactEmail },
-    { label: "電話", value: settings.phone },
-    { label: "WhatsApp", value: settings.whatsapp },
-    { label: "微信", value: settings.wechat },
+    { label: "電話", value: settings.phoneNumber ? `${settings.phoneCountryCode} ${settings.phoneNumber}` : settings.phone },
+    { label: "WhatsApp", value: settings.whatsappNumber ? `${settings.whatsappCountryCode} ${settings.whatsappNumber}` : settings.whatsapp },
+    { label: "微信", value: settings.wechatId || settings.wechat },
     { label: "地址", value: settings.address },
     { label: "營業時間", value: settings.businessHours }
   ].filter((item) => item.value);

@@ -8,8 +8,15 @@ export type ContactSettings = {
   recipientEmail: string;
   companyName: string;
   contactEmail: string;
+  phoneCountryCode: string;
+  phoneNumber: string;
   phone: string;
+  whatsappCountryCode: string;
+  whatsappNumber: string;
+  whatsappMessage: string;
   whatsapp: string;
+  wechatId: string;
+  wechatQrUrl: string;
   wechat: string;
   address: string;
   businessHours: string;
@@ -22,8 +29,15 @@ export const defaultContactSettings: ContactSettings = {
   recipientEmail: "",
   companyName: "",
   contactEmail: "",
+  phoneCountryCode: "+86",
+  phoneNumber: "",
   phone: "",
+  whatsappCountryCode: "+86",
+  whatsappNumber: "",
+  whatsappMessage: "",
   whatsapp: "",
+  wechatId: "",
+  wechatQrUrl: "",
   wechat: "",
   address: "",
   businessHours: "",
@@ -53,9 +67,17 @@ function normalizeContactSettings(value: Prisma.JsonValue | undefined): ContactS
     recipientEmail: readString(record.recipientEmail),
     companyName: readString(record.companyName),
     contactEmail: readString(record.contactEmail),
+    phoneCountryCode: readString(record.phoneCountryCode) || defaultContactSettings.phoneCountryCode,
+    phoneNumber: readString(record.phoneNumber) || readString(record.phone),
     phone: readString(record.phone),
+    whatsappCountryCode:
+      readString(record.whatsappCountryCode) || defaultContactSettings.whatsappCountryCode,
+    whatsappNumber: readString(record.whatsappNumber) || readString(record.whatsapp),
+    whatsappMessage: readString(record.whatsappMessage),
     whatsapp: readString(record.whatsapp),
-    wechat: readString(record.wechat),
+    wechatId: readString(record.wechatId) || readString(record.wechat),
+    wechatQrUrl: readString(record.wechatQrUrl),
+    wechat: readString(record.wechat) || readString(record.wechatId),
     address: readString(record.address),
     businessHours: readString(record.businessHours),
     successMessage:

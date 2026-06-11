@@ -4,6 +4,7 @@ import { AdminShell } from "@/components/admin-shell";
 import { ContactMessageEditor } from "@/components/admin/contact-message-editor";
 import { Button } from "@/components/ui/button";
 import {
+  contactMessagePhone,
   contactStatusLabels,
   getContactMessageById,
   normalizeContactStatus
@@ -51,12 +52,16 @@ export default async function AdminContactDetailPage({
                   <td className="px-3 py-2">{message.name}</td>
                 </tr>
                 <tr className="border-b">
+                  <th className="bg-muted/50 px-3 py-2 font-medium">公司名稱</th>
+                  <td className="px-3 py-2">{message.companyName || "—"}</td>
+                </tr>
+                <tr className="border-b">
                   <th className="bg-muted/50 px-3 py-2 font-medium">電子郵件</th>
                   <td className="px-3 py-2">{message.email}</td>
                 </tr>
                 <tr className="border-b">
                   <th className="bg-muted/50 px-3 py-2 font-medium">電話</th>
-                  <td className="px-3 py-2">{message.phone || "—"}</td>
+                  <td className="px-3 py-2">{contactMessagePhone(message) || "—"}</td>
                 </tr>
                 <tr className="border-b">
                   <th className="bg-muted/50 px-3 py-2 font-medium">主題</th>

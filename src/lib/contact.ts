@@ -1,5 +1,6 @@
 import { unstable_noStore as noStore } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { formatFullPhone } from "@/lib/country-calling-codes";
 
 export const contactMessageStatuses = ["new", "read", "replied", "archived"] as const;
 
@@ -14,6 +15,19 @@ export const contactStatusLabels: Record<ContactMessageStatus, string> = {
 
 export function normalizeContactStatus(value: string | undefined | null): ContactMessageStatus {
   return value === "read" || value === "replied" || value === "archived" ? value : "new";
+}
+
+export function contactMessagePhone(message: {
+  phone?: string | null;
+  phoneCountryCode?: string | null;
+  phoneNumber?: string | null;
+}) {
+  const formatted = formatFullPhone({
+    code: message.phoneCountryCode,
+    number: message.phoneNumber
+  });
+
+  return formatted || message.phone || "";
 }
 
 function readSearchString(value: string | undefined) {
@@ -42,9 +56,11 @@ export async function getContactMessages({
             ? {
                 OR: [
                   { name: { contains: keyword } },
+                  { companyName: { contains: keyword } },
                   { email: { contains: keyword } },
                   { subject: { contains: keyword } },
-                  { message: { contains: keyword } }
+                  { message: { contains: keyword } },
+                  { phoneNumber: { contains: keyword } }
                 ]
               }
             : {})
@@ -58,8 +74,12 @@ export async function getContactMessages({
     select: {
       id: true,
       name: true,
+      companyName: true,
       email: true,
       phone: true,
+      phoneCountryCode: true,
+      phoneCountryName: true,
+      phoneNumber: true,
       subject: true,
       message: true,
       status: true,

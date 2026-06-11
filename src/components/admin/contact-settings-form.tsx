@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { countryCallingCodes } from "@/lib/country-calling-codes";
 import { updateContactSettings } from "@/lib/settings/contact-settings-actions";
 import type { ContactSettings } from "@/lib/settings/contact-settings";
 
@@ -16,6 +17,7 @@ export function ContactSettingsForm({
   return (
     <form
       className="space-y-5"
+      encType="multipart/form-data"
       onSubmit={(event) => {
         event.preventDefault();
         setStatus("idle");
@@ -94,30 +96,57 @@ export function ContactSettingsForm({
             />
           </label>
 
-          <label className="block space-y-2 text-sm">
+          <div className="space-y-2 text-sm">
             <span className="font-medium">聯絡電話</span>
-            <input
-              name="phone"
-              defaultValue={settings.phone}
-              className="h-10 w-full rounded-md border bg-background px-3"
-            />
-          </label>
+            <div className="grid gap-3 sm:grid-cols-[180px_minmax(0,1fr)]">
+              <select
+                name="phoneCountryCode"
+                defaultValue={settings.phoneCountryCode}
+                className="h-10 w-full rounded-md border bg-background px-3"
+              >
+                {countryCallingCodes.map((option) => (
+                  <option key={`${option.name}-${option.code}`} value={option.code}>
+                    {option.name} {option.code}
+                  </option>
+                ))}
+              </select>
+              <input
+                name="phoneNumber"
+                defaultValue={settings.phoneNumber}
+                className="h-10 w-full rounded-md border bg-background px-3"
+              />
+            </div>
+          </div>
 
-          <label className="block space-y-2 text-sm">
+          <div className="space-y-2 text-sm">
             <span className="font-medium">WhatsApp</span>
-            <input
-              name="whatsapp"
-              defaultValue={settings.whatsapp}
-              className="h-10 w-full rounded-md border bg-background px-3"
-            />
-          </label>
+            <div className="grid gap-3 sm:grid-cols-[180px_minmax(0,1fr)]">
+              <select
+                name="whatsappCountryCode"
+                defaultValue={settings.whatsappCountryCode}
+                className="h-10 w-full rounded-md border bg-background px-3"
+              >
+                {countryCallingCodes.map((option) => (
+                  <option key={`whatsapp-${option.name}-${option.code}`} value={option.code}>
+                    {option.name} {option.code}
+                  </option>
+                ))}
+              </select>
+              <input
+                name="whatsappNumber"
+                defaultValue={settings.whatsappNumber}
+                className="h-10 w-full rounded-md border bg-background px-3"
+              />
+            </div>
+          </div>
 
           <label className="block space-y-2 text-sm">
-            <span className="font-medium">微信</span>
-            <input
-              name="wechat"
-              defaultValue={settings.wechat}
-              className="h-10 w-full rounded-md border bg-background px-3"
+            <span className="font-medium">WhatsApp 預設訊息</span>
+            <textarea
+              name="whatsappMessage"
+              defaultValue={settings.whatsappMessage}
+              rows={3}
+              className="w-full rounded-md border bg-background px-3 py-2"
             />
           </label>
         </div>
@@ -152,6 +181,41 @@ export function ContactSettingsForm({
               className="w-full rounded-md border bg-background px-3 py-2"
             />
           </label>
+
+          <label className="block space-y-2 text-sm">
+            <span className="font-medium">微信號</span>
+            <input
+              name="wechatId"
+              defaultValue={settings.wechatId}
+              className="h-10 w-full rounded-md border bg-background px-3"
+            />
+          </label>
+
+          <div className="space-y-2 text-sm">
+            <span className="font-medium">微信二維碼</span>
+            <input
+              type="file"
+              name="wechatQr"
+              accept=".jpg,.jpeg,.png,.webp,.svg,image/jpeg,image/png,image/webp,image/svg+xml"
+              className="block w-full text-sm"
+            />
+            {settings.wechatQrUrl ? (
+              <div className="space-y-3 rounded-md border bg-muted/20 p-3">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={settings.wechatQrUrl}
+                  alt="當前微信二維碼"
+                  className="h-40 w-40 rounded-md border object-contain"
+                />
+                <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <input type="checkbox" name="clearWechatQr" value="true" className="h-4 w-4" />
+                  清除當前微信二維碼
+                </label>
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">尚未上傳微信二維碼。</p>
+            )}
+          </div>
 
           <label className="block space-y-2 text-sm">
             <span className="font-medium">提交成功提示</span>
