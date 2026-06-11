@@ -7,6 +7,7 @@ const adminNav = [
   { href: "/admin", label: "儀表盤" },
   { href: "/admin/settings", label: "首頁選單設定" },
   { href: "/admin/cart-settings", label: "購物車設定" },
+  { href: "/admin/about", label: "關於我們" },
   { href: "/admin/media", label: "媒體" },
   {
     href: "/admin/products",

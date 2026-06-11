@@ -89,20 +89,29 @@ export default async function ProductsPage({
                   <Card key={product.id} className="flex h-full overflow-hidden">
                     <div className="flex w-full flex-col">
                       {product.imageUrl ? (
-                        <img
-                          src={product.imageUrl}
-                          alt={product.title}
-                          className="h-48 w-full bg-muted object-contain"
-                        />
+                        <Link href={`/products/${product.slug}`} className="block overflow-hidden bg-muted">
+                          <img
+                            src={product.imageUrl}
+                            alt={product.title}
+                            className="h-48 w-full object-contain transition-transform duration-200 hover:scale-[1.02]"
+                          />
+                        </Link>
                       ) : (
-                        <div className="h-48 w-full bg-muted" />
+                        <Link href={`/products/${product.slug}`} className="block h-48 w-full bg-muted" />
                       )}
                       <CardContent className="flex flex-1 flex-col space-y-3 p-5">
                         <div className="flex-1 space-y-1">
                           <p className="text-xs uppercase tracking-wide text-muted-foreground">
                             {product.categoryName || product.type.toLowerCase()}
                           </p>
-                          <h2 className="line-clamp-2 min-h-14 text-lg font-semibold">{product.title}</h2>
+                          <h2 className="min-h-14 text-lg font-semibold">
+                            <Link
+                              href={`/products/${product.slug}`}
+                              className="line-clamp-2 transition-colors hover:text-primary"
+                            >
+                              {product.title}
+                            </Link>
+                          </h2>
                         </div>
                         <div className="mt-auto flex items-center justify-between gap-3">
                           {cartSettings.enabled ? (
@@ -110,9 +119,11 @@ export default async function ProductsPage({
                           ) : (
                             <span />
                           )}
-                          <Button asChild size="sm">
-                            <Link href={`/products/${product.slug}`}>查看詳情</Link>
-                          </Button>
+                          {cartSettings.enabled ? (
+                            <Button asChild size="sm">
+                              <Link href={`/products/${product.slug}`}>查看詳情</Link>
+                            </Button>
+                          ) : null}
                         </div>
                       </CardContent>
                     </div>

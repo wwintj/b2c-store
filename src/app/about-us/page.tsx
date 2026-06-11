@@ -2,13 +2,24 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { StorefrontShell } from "@/components/storefront-shell";
 import { Button } from "@/components/ui/button";
+import { buildMapUrls, getAboutMapSettings } from "@/lib/settings/about-settings";
 
 export const metadata: Metadata = {
   title: "關於我們 | B2C Store",
   description: "了解 B2C Store 的品牌定位、使命與產品選品理念。"
 };
 
-export default function AboutUsPage() {
+export default async function AboutUsPage() {
+  const aboutMapSettings = await getAboutMapSettings();
+  const mapUrls = buildMapUrls(aboutMapSettings);
+  const shouldShowMap =
+    aboutMapSettings.enabled &&
+    Boolean(
+      aboutMapSettings.address ||
+      mapUrls.embedUrl ||
+      mapUrls.navigationUrl
+    );
+
   return (
     <StorefrontShell>
       <main className="space-y-10 py-12">
@@ -55,6 +66,55 @@ export default function AboutUsPage() {
             </Button>
           </div>
         </section>
+
+        {shouldShowMap ? (
+          <section className="space-y-4 rounded-md border bg-card p-6">
+            <div className="space-y-2">
+              <h2 className="text-2xl font-semibold">{aboutMapSettings.title}</h2>
+              {aboutMapSettings.description ? (
+                <p className="text-muted-foreground">{aboutMapSettings.description}</p>
+              ) : null}
+              {aboutMapSettings.address ? (
+                <p className="text-sm text-muted-foreground">{aboutMapSettings.address}</p>
+              ) : null}
+            </div>
+
+            {mapUrls.embedUrl ? (
+              <div className="overflow-hidden rounded-md border">
+                <iframe
+                  src={mapUrls.embedUrl}
+                  title={aboutMapSettings.title}
+                  className="h-[320px] w-full md:h-[380px]"
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                />
+              </div>
+            ) : (
+              <div className="rounded-md border bg-muted/30 p-6">
+                <p className="text-sm text-muted-foreground">
+                  目前使用 {mapUrls.providerLabel} 提供位置資訊。若需內嵌地圖，可在後台填寫地圖嵌入連結。
+                </p>
+              </div>
+            )}
+
+            <div className="flex flex-wrap gap-3">
+              {mapUrls.navigationUrl ? (
+                <>
+                  <Button asChild>
+                    <a href={mapUrls.navigationUrl} target="_blank" rel="noopener noreferrer">
+                      打開地圖
+                    </a>
+                  </Button>
+                  <Button asChild variant="outline">
+                    <a href={mapUrls.navigationUrl} target="_blank" rel="noopener noreferrer">
+                      導航到這裡
+                    </a>
+                  </Button>
+                </>
+              ) : null}
+            </div>
+          </section>
+        ) : null}
       </main>
     </StorefrontShell>
   );
