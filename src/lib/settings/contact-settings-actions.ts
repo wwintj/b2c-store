@@ -26,11 +26,14 @@ export async function updateContactSettings(formData: FormData) {
   const phoneCountryCode = sanitizeDialCode(readString(formData.get("phoneCountryCode")));
   const phoneNumber = readString(formData.get("phoneNumber"));
   const phone = phoneNumber ? `${phoneCountryCode} ${phoneNumber}` : "";
+  const showFloatingPhone = readString(formData.get("showFloatingPhone")) === "true";
   const whatsappCountryCode = sanitizeDialCode(readString(formData.get("whatsappCountryCode")));
   const whatsappNumber = readString(formData.get("whatsappNumber"));
   const whatsappMessage = readString(formData.get("whatsappMessage"));
   const whatsapp = whatsappNumber ? `${whatsappCountryCode} ${whatsappNumber}` : "";
+  const showFloatingWhatsapp = readString(formData.get("showFloatingWhatsapp")) === "true";
   const wechatId = readString(formData.get("wechatId"));
+  const showFloatingWechat = readString(formData.get("showFloatingWechat")) === "true";
   const address = readString(formData.get("address"));
   const businessHours = readString(formData.get("businessHours"));
   const successMessage =
@@ -67,13 +70,16 @@ export async function updateContactSettings(formData: FormData) {
         phoneCountryCode,
         phoneNumber,
         phone,
+        showFloatingPhone,
         whatsappCountryCode,
         whatsappNumber: sanitizePhoneDigits(whatsappNumber),
         whatsappMessage,
         whatsapp,
+        showFloatingWhatsapp,
         wechatId,
         wechatQrUrl,
         wechat: wechatId,
+        showFloatingWechat,
         address,
         businessHours,
         successMessage
@@ -91,13 +97,16 @@ export async function updateContactSettings(formData: FormData) {
         phoneCountryCode,
         phoneNumber,
         phone,
+        showFloatingPhone,
         whatsappCountryCode,
         whatsappNumber: sanitizePhoneDigits(whatsappNumber),
         whatsappMessage,
         whatsapp,
+        showFloatingWhatsapp,
         wechatId,
         wechatQrUrl,
         wechat: wechatId,
+        showFloatingWechat,
         address,
         businessHours,
         successMessage

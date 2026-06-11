@@ -65,16 +65,26 @@ export async function StorefrontShell({
   const navigationItems = settings.headerNavigationItems
     .filter((item) => item.enabled && storefrontNavigationHrefs.has(item.href))
     .sort((left, right) => left.sortOrder - right.sortOrder);
+  const phoneSource = `${contactSettings.phoneCountryCode}${contactSettings.phoneNumber || contactSettings.phone}`;
   const phoneDigits = sanitizePhoneDigits(
-    `${contactSettings.phoneCountryCode}${contactSettings.phoneNumber}`
+    phoneSource
   );
+  const whatsappSource = `${contactSettings.whatsappCountryCode}${contactSettings.whatsappNumber || contactSettings.whatsapp}`;
   const whatsappDigits = sanitizePhoneDigits(
-    `${contactSettings.whatsappCountryCode}${contactSettings.whatsappNumber}`
+    whatsappSource
   );
   const phoneHref = phoneDigits ? `tel:+${phoneDigits}` : "";
   const whatsappHref = whatsappDigits
     ? `https://wa.me/${whatsappDigits}${contactSettings.whatsappMessage ? `?text=${encodeURIComponent(contactSettings.whatsappMessage)}` : ""}`
     : "";
+  const shouldShowPhoneButton =
+    contactSettings.showFloatingPhone && Boolean(phoneHref);
+  const shouldShowWhatsappButton =
+    contactSettings.showFloatingWhatsapp &&
+    Boolean(whatsappHref);
+  const shouldShowWechatButton =
+    contactSettings.showFloatingWechat &&
+    Boolean(contactSettings.wechatId || contactSettings.wechatQrUrl);
 
   return (
     <div className="min-h-screen overflow-x-hidden">
@@ -167,10 +177,10 @@ export async function StorefrontShell({
       </footer>
 
       <FloatingContactButtons
-        phoneHref={phoneHref}
-        whatsappHref={whatsappHref}
-        wechatId={contactSettings.wechatId}
-        wechatQrUrl={contactSettings.wechatQrUrl}
+        phoneHref={shouldShowPhoneButton ? phoneHref : ""}
+        whatsappHref={shouldShowWhatsappButton ? whatsappHref : ""}
+        wechatId={shouldShowWechatButton ? contactSettings.wechatId : ""}
+        wechatQrUrl={shouldShowWechatButton ? contactSettings.wechatQrUrl : ""}
       />
     </div>
   );

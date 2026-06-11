@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { countryCallingCodes } from "@/lib/country-calling-codes";
+import { getCountryCallingCodeOptions } from "@/lib/country-calling-codes";
 import { updateContactSettings } from "@/lib/settings/contact-settings-actions";
 import type { ContactSettings } from "@/lib/settings/contact-settings";
 
@@ -13,6 +13,7 @@ export function ContactSettingsForm({
 }) {
   const [status, setStatus] = useState<"idle" | "saved" | "error">("idle");
   const [pending, startTransition] = useTransition();
+  const countryOptions = getCountryCallingCodeOptions("zh");
 
   return (
     <form
@@ -74,6 +75,56 @@ export function ContactSettingsForm({
             </span>
           </label>
         </div>
+
+        <div className="grid gap-4 xl:grid-cols-3">
+          <label className="flex items-start gap-3 rounded-md border bg-muted/30 p-4 text-sm">
+            <input
+              type="checkbox"
+              name="showFloatingPhone"
+              value="true"
+              defaultChecked={settings.showFloatingPhone}
+              className="mt-1 h-4 w-4"
+            />
+            <span className="space-y-1">
+              <span className="block font-medium">显示电话浮动按钮</span>
+              <span className="block text-muted-foreground">
+                开启后，若已填写联络电话，前台右下角显示电话按钮。
+              </span>
+            </span>
+          </label>
+
+          <label className="flex items-start gap-3 rounded-md border bg-muted/30 p-4 text-sm">
+            <input
+              type="checkbox"
+              name="showFloatingWhatsapp"
+              value="true"
+              defaultChecked={settings.showFloatingWhatsapp}
+              className="mt-1 h-4 w-4"
+            />
+            <span className="space-y-1">
+              <span className="block font-medium">显示 WhatsApp 浮动按钮</span>
+              <span className="block text-muted-foreground">
+                开启后，若已填写 WhatsApp 号码，前台右下角显示 WhatsApp 按钮。
+              </span>
+            </span>
+          </label>
+
+          <label className="flex items-start gap-3 rounded-md border bg-muted/30 p-4 text-sm">
+            <input
+              type="checkbox"
+              name="showFloatingWechat"
+              value="true"
+              defaultChecked={settings.showFloatingWechat}
+              className="mt-1 h-4 w-4"
+            />
+            <span className="space-y-1">
+              <span className="block font-medium">显示微信浮动按钮</span>
+              <span className="block text-muted-foreground">
+                开启后，若已填写微信号或二维码，前台右下角显示微信按钮。
+              </span>
+            </span>
+          </label>
+        </div>
       </section>
 
       <section className="grid gap-5 xl:grid-cols-2">
@@ -104,9 +155,9 @@ export function ContactSettingsForm({
                 defaultValue={settings.phoneCountryCode}
                 className="h-10 w-full rounded-md border bg-background px-3"
               >
-                {countryCallingCodes.map((option) => (
-                  <option key={`${option.name}-${option.code}`} value={option.code}>
-                    {option.name} {option.code}
+                {countryOptions.map((option) => (
+                  <option key={`${option.iso2}-${option.callingCode}`} value={option.callingCode}>
+                    {option.label}
                   </option>
                 ))}
               </select>
@@ -126,9 +177,9 @@ export function ContactSettingsForm({
                 defaultValue={settings.whatsappCountryCode}
                 className="h-10 w-full rounded-md border bg-background px-3"
               >
-                {countryCallingCodes.map((option) => (
-                  <option key={`whatsapp-${option.name}-${option.code}`} value={option.code}>
-                    {option.name} {option.code}
+                {countryOptions.map((option) => (
+                  <option key={`whatsapp-${option.iso2}-${option.callingCode}`} value={option.callingCode}>
+                    {option.label}
                   </option>
                 ))}
               </select>

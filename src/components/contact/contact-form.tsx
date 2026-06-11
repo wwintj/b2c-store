@@ -1,7 +1,10 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { countryCallingCodes, getCountryNameByCallingCode } from "@/lib/country-calling-codes";
+import {
+  getCountryCallingCodeOptions,
+  getCountryNameByCallingCode
+} from "@/lib/country-calling-codes";
 import { Button } from "@/components/ui/button";
 import { submitContactMessage } from "@/lib/contact-actions";
 
@@ -27,6 +30,7 @@ export function ContactForm() {
   });
   const [successModalOpen, setSuccessModalOpen] = useState(false);
   const [pending, startTransition] = useTransition();
+  const countryOptions = getCountryCallingCodeOptions("zh");
 
   return (
     <>
@@ -89,36 +93,41 @@ export function ContactForm() {
           aria-hidden="true"
         />
 
-        <label className="block space-y-1 text-sm">
-          <span>姓名</span>
-          <input
-            value={formState.name}
-            onChange={(event) => {
-              setFormState((current) => ({
-                ...current,
-                name: event.target.value
-              }));
-            }}
-            className="h-10 w-full rounded-md border bg-background px-3"
-            placeholder="您的姓名"
-            required
-          />
-        </label>
+        <div className="grid gap-4 md:grid-cols-2">
+          <label className="block space-y-1 text-sm">
+            <span>
+              姓名
+              <span className="ml-1 text-destructive">*</span>
+            </span>
+            <input
+              value={formState.name}
+              onChange={(event) => {
+                setFormState((current) => ({
+                  ...current,
+                  name: event.target.value
+                }));
+              }}
+              className="h-10 w-full rounded-md border bg-background px-3"
+              placeholder="您的姓名"
+              required
+            />
+          </label>
 
-        <label className="block space-y-1 text-sm">
-          <span>公司名稱</span>
-          <input
-            value={formState.companyName}
-            onChange={(event) => {
-              setFormState((current) => ({
-                ...current,
-                companyName: event.target.value
-              }));
-            }}
-            className="h-10 w-full rounded-md border bg-background px-3"
-            placeholder="選填"
-          />
-        </label>
+          <label className="block space-y-1 text-sm">
+            <span>公司名称</span>
+            <input
+              value={formState.companyName}
+              onChange={(event) => {
+                setFormState((current) => ({
+                  ...current,
+                  companyName: event.target.value
+                }));
+              }}
+              className="h-10 w-full rounded-md border bg-background px-3"
+              placeholder="选填"
+            />
+          </label>
+        </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block space-y-1 text-sm">
@@ -151,9 +160,9 @@ export function ContactForm() {
                 }}
                 className="h-10 w-full rounded-md border bg-background px-3"
               >
-                {countryCallingCodes.map((option) => (
-                  <option key={`${option.name}-${option.code}`} value={option.code}>
-                    {option.name} {option.code}
+                {countryOptions.map((option) => (
+                  <option key={`${option.iso2}-${option.callingCode}`} value={option.callingCode}>
+                    {option.label}
                   </option>
                 ))}
               </select>

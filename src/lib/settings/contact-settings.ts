@@ -11,13 +11,16 @@ export type ContactSettings = {
   phoneCountryCode: string;
   phoneNumber: string;
   phone: string;
+  showFloatingPhone: boolean;
   whatsappCountryCode: string;
   whatsappNumber: string;
   whatsappMessage: string;
   whatsapp: string;
+  showFloatingWhatsapp: boolean;
   wechatId: string;
   wechatQrUrl: string;
   wechat: string;
+  showFloatingWechat: boolean;
   address: string;
   businessHours: string;
   successMessage: string;
@@ -32,13 +35,16 @@ export const defaultContactSettings: ContactSettings = {
   phoneCountryCode: "+86",
   phoneNumber: "",
   phone: "",
+  showFloatingPhone: true,
   whatsappCountryCode: "+86",
   whatsappNumber: "",
   whatsappMessage: "",
   whatsapp: "",
+  showFloatingWhatsapp: true,
   wechatId: "",
   wechatQrUrl: "",
   wechat: "",
+  showFloatingWechat: true,
   address: "",
   businessHours: "",
   successMessage: "您的留言已提交，我們會盡快聯絡您。"
@@ -70,14 +76,26 @@ function normalizeContactSettings(value: Prisma.JsonValue | undefined): ContactS
     phoneCountryCode: readString(record.phoneCountryCode) || defaultContactSettings.phoneCountryCode,
     phoneNumber: readString(record.phoneNumber) || readString(record.phone),
     phone: readString(record.phone),
+    showFloatingPhone:
+      typeof record.showFloatingPhone === "boolean"
+        ? record.showFloatingPhone
+        : defaultContactSettings.showFloatingPhone,
     whatsappCountryCode:
       readString(record.whatsappCountryCode) || defaultContactSettings.whatsappCountryCode,
     whatsappNumber: readString(record.whatsappNumber) || readString(record.whatsapp),
     whatsappMessage: readString(record.whatsappMessage),
     whatsapp: readString(record.whatsapp),
+    showFloatingWhatsapp:
+      typeof record.showFloatingWhatsapp === "boolean"
+        ? record.showFloatingWhatsapp
+        : defaultContactSettings.showFloatingWhatsapp,
     wechatId: readString(record.wechatId) || readString(record.wechat),
     wechatQrUrl: readString(record.wechatQrUrl),
     wechat: readString(record.wechat) || readString(record.wechatId),
+    showFloatingWechat:
+      typeof record.showFloatingWechat === "boolean"
+        ? record.showFloatingWechat
+        : defaultContactSettings.showFloatingWechat,
     address: readString(record.address),
     businessHours: readString(record.businessHours),
     successMessage:
