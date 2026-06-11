@@ -82,7 +82,7 @@ model LoginAttempt {
   id        String   @id @default(cuid())
   email     String?
   ipAddress String   @map("ip_address")
-  userAgent String?  @map("user_agent")
+  userAgent String?  @db.VarChar(500) @map("user_agent")
   success   Boolean
   reason    String?
   createdAt DateTime @default(now()) @map("created_at")
@@ -117,6 +117,25 @@ model SystemSetting {
   updatedAt   DateTime @updatedAt
 
   @@map("system_settings")
+}
+
+model ContactMessage {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  phone     String?
+  subject   String?
+  message   String   @db.Text
+  status    String   @default("new")
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  adminNote String?  @db.Text @map("admin_note")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@index([createdAt])
+  @@map("contact_messages")
 }
 
 model Category {

@@ -1,0 +1,109 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { AdminShell } from "@/components/admin-shell";
+import { ContactMessageEditor } from "@/components/admin/contact-message-editor";
+import { Button } from "@/components/ui/button";
+import {
+  contactStatusLabels,
+  getContactMessageById,
+  normalizeContactStatus
+} from "@/lib/contact";
+
+function formatDateTime(value: Date) {
+  return new Intl.DateTimeFormat("zh-TW", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false
+  }).format(value);
+}
+
+export default async function AdminContactDetailPage({
+  params
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const message = await getContactMessageById(id);
+
+  if (!message) {
+    notFound();
+  }
+
+  const normalizedStatus = normalizeContactStatus(message.status);
+
+  return (
+    <AdminShell
+      title="留言詳情"
+      description="查看客戶留言內容、來源資訊，並更新處理狀態與後台備註。"
+      callbackUrl={`/admin/contact/${id}`}
+    >
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <section className="space-y-4">
+          <div className="overflow-x-auto rounded-md border">
+            <table className="w-full min-w-[680px] text-left text-sm">
+              <tbody>
+                <tr className="border-b">
+                  <th className="w-40 bg-muted/50 px-3 py-2 font-medium">姓名</th>
+                  <td className="px-3 py-2">{message.name}</td>
+                </tr>
+                <tr className="border-b">
+                  <th className="bg-muted/50 px-3 py-2 font-medium">電子郵件</th>
+                  <td className="px-3 py-2">{message.email}</td>
+                </tr>
+                <tr className="border-b">
+                  <th className="bg-muted/50 px-3 py-2 font-medium">電話</th>
+                  <td className="px-3 py-2">{message.phone || "—"}</td>
+                </tr>
+                <tr className="border-b">
+                  <th className="bg-muted/50 px-3 py-2 font-medium">主題</th>
+                  <td className="px-3 py-2">{message.subject || "—"}</td>
+                </tr>
+                <tr className="border-b">
+                  <th className="bg-muted/50 px-3 py-2 font-medium">留言狀態</th>
+                  <td className="px-3 py-2">{contactStatusLabels[normalizedStatus]}</td>
+                </tr>
+                <tr className="border-b">
+                  <th className="bg-muted/50 px-3 py-2 font-medium">提交時間</th>
+                  <td className="px-3 py-2">{formatDateTime(message.createdAt)}</td>
+                </tr>
+                <tr className="border-b">
+                  <th className="bg-muted/50 px-3 py-2 font-medium">IP 位址</th>
+                  <td className="px-3 py-2">{message.ipAddress || "未知"}</td>
+                </tr>
+                <tr>
+                  <th className="bg-muted/50 px-3 py-2 font-medium">User-Agent</th>
+                  <td className="px-3 py-2 break-all text-muted-foreground">
+                    {message.userAgent || "未知"}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div className="rounded-md border bg-card p-4">
+            <h2 className="text-base font-semibold">留言內容</h2>
+            <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">
+              {message.message}
+            </p>
+          </div>
+        </section>
+
+        <aside className="space-y-4">
+          <ContactMessageEditor
+            id={message.id}
+            status={normalizedStatus}
+            adminNote={message.adminNote || ""}
+          />
+
+          <Button asChild variant="outline" className="w-full">
+            <Link href="/admin/contact">返回留言列表</Link>
+          </Button>
+        </aside>
+      </div>
+    </AdminShell>
+  );
+}

@@ -1,0 +1,78 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { Button } from "@/components/ui/button";
+import { contactStatusLabels, type ContactMessageStatus } from "@/lib/contact";
+import { updateContactMessage } from "@/lib/contact-actions";
+
+export function ContactMessageEditor({
+  id,
+  status,
+  adminNote
+}: {
+  id: string;
+  status: ContactMessageStatus;
+  adminNote: string;
+}) {
+  const [saveStatus, setSaveStatus] = useState<"idle" | "saved" | "error">("idle");
+  const [pending, startTransition] = useTransition();
+
+  return (
+    <form
+      className="space-y-4 rounded-md border bg-card p-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        setSaveStatus("idle");
+
+        const formData = new FormData(event.currentTarget);
+        startTransition(async () => {
+          try {
+            const result = await updateContactMessage(formData);
+            setSaveStatus(result.ok ? "saved" : "error");
+          } catch {
+            setSaveStatus("error");
+          }
+        });
+      }}
+    >
+      <input type="hidden" name="id" value={id} />
+
+      <label className="block space-y-2 text-sm">
+        <span className="font-medium">留言狀態</span>
+        <select
+          name="status"
+          defaultValue={status}
+          className="h-10 w-full rounded-md border bg-background px-3"
+        >
+          {Object.entries(contactStatusLabels).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <label className="block space-y-2 text-sm">
+        <span className="font-medium">後台備註</span>
+        <textarea
+          name="adminNote"
+          defaultValue={adminNote}
+          rows={8}
+          placeholder="例如：已電話回覆、待客服跟進、已轉交業務處理"
+          className="w-full rounded-md border bg-background px-3 py-2"
+        />
+      </label>
+
+      {saveStatus === "saved" ? (
+        <p className="text-sm text-muted-foreground">留言狀態已更新。</p>
+      ) : null}
+      {saveStatus === "error" ? (
+        <p className="text-sm text-destructive">更新失敗，請稍後再試。</p>
+      ) : null}
+
+      <Button type="submit" disabled={pending}>
+        儲存留言處理結果
+      </Button>
+    </form>
+  );
+}
