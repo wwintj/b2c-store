@@ -124,7 +124,17 @@ export default async function AdminContactPage({
             ))}
           </div>
 
-          <ContactMessagesTable messages={messageData.messages} />
+          {messageData.migrationPending ? (
+            <div className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              联络我们数据库迁移尚未完成，请在 VPS 执行 deploy-b2c-store。
+            </div>
+          ) : messageData.hasError ? (
+            <div className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+              聯絡我們資料讀取失敗，請稍後再試。
+            </div>
+          ) : (
+            <ContactMessagesTable messages={messageData.messages} />
+          )}
         </section>
       </div>
     </AdminShell>

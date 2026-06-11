@@ -28,7 +28,37 @@ export default async function AdminContactDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const message = await getContactMessageById(id);
+  const result = await getContactMessageById(id);
+
+  if (result.migrationPending) {
+    return (
+      <AdminShell
+        title="留言詳情"
+        description="查看客戶留言內容、來源資訊，並更新處理狀態與後台備註。"
+        callbackUrl={`/admin/contact/${id}`}
+      >
+        <div className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          联络我们数据库迁移尚未完成，请在 VPS 执行 deploy-b2c-store。
+        </div>
+      </AdminShell>
+    );
+  }
+
+  if (result.hasError) {
+    return (
+      <AdminShell
+        title="留言詳情"
+        description="查看客戶留言內容、來源資訊，並更新處理狀態與後台備註。"
+        callbackUrl={`/admin/contact/${id}`}
+      >
+        <div className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          聯絡我們資料讀取失敗，請稍後再試。
+        </div>
+      </AdminShell>
+    );
+  }
+
+  const message = result.message;
 
   if (!message) {
     notFound();

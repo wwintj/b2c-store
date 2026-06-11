@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { unstable_noStore as noStore } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { formatFullPhone } from "@/lib/country-calling-codes";
@@ -34,6 +35,13 @@ function readSearchString(value: string | undefined) {
   return value?.trim() || "";
 }
 
+function isContactMigrationPendingError(error: unknown) {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    (error.code === "P2021" || error.code === "P2022")
+  );
+}
+
 export async function getContactMessages({
   status,
   query
@@ -66,40 +74,84 @@ export async function getContactMessages({
             : {})
         };
 
-  const messages = await prisma.contactMessage.findMany({
-    where,
-    orderBy: {
-      createdAt: "desc"
-    },
-    select: {
-      id: true,
-      name: true,
-      companyName: true,
-      email: true,
-      phone: true,
-      phoneCountryCode: true,
-      phoneCountryName: true,
-      phoneNumber: true,
-      subject: true,
-      message: true,
-      status: true,
-      createdAt: true
-    }
-  });
+  try {
+    const messages = await prisma.contactMessage.findMany({
+      where,
+      orderBy: {
+        createdAt: "desc"
+      },
+      select: {
+        id: true,
+        name: true,
+        companyName: true,
+        email: true,
+        phone: true,
+        phoneCountryCode: true,
+        phoneCountryName: true,
+        phoneNumber: true,
+        subject: true,
+        message: true,
+        status: true,
+        createdAt: true
+      }
+    });
 
-  return {
-    selectedStatus: normalizedStatus,
-    query: keyword,
-    messages
-  };
+    return {
+      selectedStatus: normalizedStatus,
+      query: keyword,
+      messages,
+      migrationPending: false,
+      hasError: false
+    };
+  } catch (error) {
+    if (isContactMigrationPendingError(error)) {
+      return {
+        selectedStatus: normalizedStatus,
+        query: keyword,
+        messages: [],
+        migrationPending: true,
+        hasError: false
+      };
+    }
+
+    return {
+      selectedStatus: normalizedStatus,
+      query: keyword,
+      messages: [],
+      migrationPending: false,
+      hasError: true
+    };
+  }
 }
 
 export async function getContactMessageById(id: string) {
   noStore();
 
-  return prisma.contactMessage.findUnique({
-    where: {
-      id
+  try {
+    const message = await prisma.contactMessage.findUnique({
+      where: {
+        id
+      }
+    });
+
+    return {
+      message,
+      migrationPending: false,
+      hasError: false
+    };
+  } catch (error) {
+    if (isContactMigrationPendingError(error)) {
+      return {
+        message: null,
+        migrationPending: true,
+        hasError: false
+      };
     }
-  });
+
+    return {
+      message: null,
+      migrationPending: false,
+      hasError: true
+    };
+  }
 }
