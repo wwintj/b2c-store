@@ -92,11 +92,14 @@ function formatFileSize(size: number | null) {
 }
 
 export default async function AdminMediaDetailPage({
-  params
+  params,
+  searchParams
 }: {
   params: Promise<{ kind: string; id: string }>;
+  searchParams: Promise<{ kind?: string; q?: string; sort?: string; productId?: string }>;
 }) {
   const { kind: kindParam, id } = await params;
+  const detailSearchParams = await searchParams;
   const mediaKind = readRouteKind(kindParam);
   if (!mediaKind) {
     notFound();
@@ -107,6 +110,20 @@ export default async function AdminMediaDetailPage({
     notFound();
   }
   const detailPath = `/admin/media/${mediaKindToRouteKind[item.kind]}/${item.id}`;
+  const backParams = new URLSearchParams();
+  if (detailSearchParams.kind?.trim() && detailSearchParams.kind !== "all") {
+    backParams.set("kind", detailSearchParams.kind.trim());
+  }
+  if (detailSearchParams.q?.trim()) {
+    backParams.set("q", detailSearchParams.q.trim());
+  }
+  if (detailSearchParams.sort?.trim() && detailSearchParams.sort !== "latest") {
+    backParams.set("sort", detailSearchParams.sort.trim());
+  }
+  if (detailSearchParams.productId?.trim()) {
+    backParams.set("productId", detailSearchParams.productId.trim());
+  }
+  const backHref = `/admin/media${backParams.toString() ? `?${backParams.toString()}` : ""}`;
 
   return (
     <AdminShell
@@ -236,7 +253,7 @@ export default async function AdminMediaDetailPage({
               </a>
             </Button>
             <Button asChild variant="outline" className="w-full">
-              <Link href="/admin/media">返回媒體庫</Link>
+              <Link href={backHref}>返回媒體庫</Link>
             </Button>
             <form action={deleteMedia}>
               <input type="hidden" name="kind" value={item.kind} />

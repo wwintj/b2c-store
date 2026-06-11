@@ -3,7 +3,7 @@ import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { CopyMediaSnippetButton } from "@/components/admin/copy-media-snippet-button";
 import { Button } from "@/components/ui/button";
-import { getMediaLibrary } from "@/lib/admin/media-library";
+import { getMediaLibraryData, type MediaSort } from "@/lib/admin/media-library";
 
 const filters = [
   { href: "/admin/media", label: "全部", value: "all" },
@@ -23,6 +23,43 @@ const detailKinds: Record<string, string> = {
   video: "videos",
   attachment: "attachments"
 };
+
+const sortOptions: Array<{ value: MediaSort; label: string }> = [
+  { value: "latest", label: "最新上傳" },
+  { value: "oldest", label: "最早上傳" },
+  { value: "size_desc", label: "文件大小從大到小" },
+  { value: "size_asc", label: "文件大小從小到大" }
+];
+
+function buildMediaQueryString({
+  kind,
+  q,
+  sort,
+  productId
+}: {
+  kind?: string;
+  q?: string;
+  sort?: string;
+  productId?: string;
+}) {
+  const params = new URLSearchParams();
+
+  if (kind && kind !== "all") {
+    params.set("kind", kind);
+  }
+  if (q?.trim()) {
+    params.set("q", q.trim());
+  }
+  if (sort && sort !== "latest") {
+    params.set("sort", sort);
+  }
+  if (productId?.trim()) {
+    params.set("productId", productId.trim());
+  }
+
+  const queryString = params.toString();
+  return queryString ? `?${queryString}` : "";
+}
 
 function formatDateTime(value: Date) {
   const parts = new Intl.DateTimeFormat("zh-TW", {
@@ -81,18 +118,33 @@ function mediaPreview(kind: string, url: string, alt: string) {
 export default async function AdminMediaPage({
   searchParams
 }: {
-  searchParams: Promise<{ kind?: string; error?: string; q?: string }>;
+  searchParams: Promise<{ kind?: string; error?: string; q?: string; sort?: string; productId?: string }>;
 }) {
-  const { kind = "all", error, q } = await searchParams;
+  const { kind = "all", error, q, sort, productId } = await searchParams;
   const query = q?.trim() ?? "";
-  const mediaItems = await getMediaLibrary({ kind, query });
+  const selectedProductId = productId?.trim() ?? "";
+  const {
+    items: mediaItems,
+    productOptions,
+    selectedSort
+  } = await getMediaLibraryData({
+    kind,
+    query,
+    sort,
+    productId: selectedProductId
+  });
+  const preservedQueryString = buildMediaQueryString({
+    kind,
+    q: query,
+    sort: selectedSort,
+    productId: selectedProductId
+  });
 
   return (
     <AdminShell title="媒體" description="查看產品圖片、影片和附件。">
       <div className="space-y-5">
-        <form action="/admin/media" className="flex flex-col gap-3 rounded-md border bg-card p-4 lg:flex-row">
-          <input type="hidden" name="kind" value={kind} />
-          <label className="flex-1 space-y-2 text-sm">
+        <form action="/admin/media" className="grid gap-3 rounded-md border bg-card p-4 xl:grid-cols-[minmax(0,1.6fr)_220px_220px_220px_auto]">
+          <label className="space-y-2 text-sm">
             <span className="font-medium">搜尋媒體</span>
             <input
               name="q"
@@ -101,13 +153,53 @@ export default async function AdminMediaPage({
               className="h-10 w-full rounded-md border bg-background px-3"
             />
           </label>
+          <label className="space-y-2 text-sm">
+            <span className="font-medium">媒體類型</span>
+            <select
+              name="kind"
+              defaultValue={kind}
+              className="h-10 w-full rounded-md border bg-background px-3"
+            >
+              <option value="all">全部</option>
+              <option value="image">圖片</option>
+              <option value="video">影片</option>
+              <option value="attachment">附件</option>
+            </select>
+          </label>
+          <label className="space-y-2 text-sm">
+            <span className="font-medium">所屬商品</span>
+            <select
+              name="productId"
+              defaultValue={selectedProductId}
+              className="h-10 w-full rounded-md border bg-background px-3"
+            >
+              <option value="">全部商品</option>
+              {productOptions.map((option) => (
+                <option key={option.productId} value={option.productId}>
+                  {option.productTitle} ({option.count})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="space-y-2 text-sm">
+            <span className="font-medium">排序方式</span>
+            <select
+              name="sort"
+              defaultValue={selectedSort}
+              className="h-10 w-full rounded-md border bg-background px-3"
+            >
+              {sortOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
           <div className="flex items-end gap-2">
-            <Button type="submit">搜尋</Button>
-            {query ? (
+            <Button type="submit">套用</Button>
+            {(query || kind !== "all" || selectedProductId || selectedSort !== "latest") ? (
               <Button asChild type="button" variant="outline">
-                <Link href={kind === "all" ? "/admin/media" : `/admin/media?kind=${encodeURIComponent(kind)}`}>
-                  清除
-                </Link>
+                <Link href="/admin/media">清除</Link>
               </Button>
             ) : null}
           </div>
@@ -121,7 +213,14 @@ export default async function AdminMediaPage({
               variant={kind === filter.value || (!kind && filter.value === "all") ? "default" : "outline"}
               size="sm"
             >
-              <Link href={`${filter.href}${query ? `${filter.href.includes("?") ? "&" : "?"}q=${encodeURIComponent(query)}` : ""}`}>
+              <Link
+                href={`/admin/media${buildMediaQueryString({
+                  kind: filter.value,
+                  q: query,
+                  sort: selectedSort,
+                  productId: selectedProductId
+                })}`}
+              >
                 {filter.label}
               </Link>
             </Button>
@@ -137,7 +236,7 @@ export default async function AdminMediaPage({
         {mediaItems.length === 0 ? (
           <p className="rounded-md border p-5 text-sm text-muted-foreground">暫無媒體</p>
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 2xl:grid-cols-[repeat(9,minmax(0,1fr))]">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-7">
             {mediaItems.map((item) => (
               <article key={`${item.kind}-${item.id}`} className="overflow-hidden rounded-md border bg-card">
                 <div className="aspect-square overflow-hidden bg-muted/40 p-1">
@@ -157,7 +256,9 @@ export default async function AdminMediaPage({
                   </p>
                   <div className="flex gap-2">
                     <Button asChild variant="outline" size="sm" className="h-7 flex-1 text-xs">
-                      <Link href={`/admin/media/${detailKinds[item.kind]}/${item.id}`}>查看詳情</Link>
+                      <Link href={`/admin/media/${detailKinds[item.kind]}/${item.id}${preservedQueryString}`}>
+                        查看詳情
+                      </Link>
                     </Button>
                     <CopyMediaSnippetButton
                       text={item.publicUrl}

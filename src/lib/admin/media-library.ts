@@ -23,6 +23,18 @@ export type MediaItem = {
   createdAt: Date;
 };
 
+export type MediaSort =
+  | "latest"
+  | "oldest"
+  | "size_desc"
+  | "size_asc";
+
+export type MediaProductOption = {
+  productId: string;
+  productTitle: string;
+  count: number;
+};
+
 type MediaMetadata = {
   id?: string;
   kind?: MediaKind;
@@ -118,12 +130,66 @@ function matchesQuery(item: MediaItem, query: string) {
   return haystack.includes(query);
 }
 
-export async function getMediaLibrary({
+function sortMedia(items: MediaItem[], sort: MediaSort) {
+  return [...items].sort((left, right) => {
+    if (sort === "oldest") {
+      return left.createdAt.getTime() - right.createdAt.getTime();
+    }
+
+    if (sort === "size_desc") {
+      return (right.size ?? -1) - (left.size ?? -1) || right.createdAt.getTime() - left.createdAt.getTime();
+    }
+
+    if (sort === "size_asc") {
+      const leftSize = left.size ?? Number.MAX_SAFE_INTEGER;
+      const rightSize = right.size ?? Number.MAX_SAFE_INTEGER;
+      return leftSize - rightSize || right.createdAt.getTime() - left.createdAt.getTime();
+    }
+
+    return right.createdAt.getTime() - left.createdAt.getTime();
+  });
+}
+
+function normalizeSort(sort?: string): MediaSort {
+  if (sort === "oldest" || sort === "size_desc" || sort === "size_asc") {
+    return sort;
+  }
+
+  return "latest";
+}
+
+function buildProductOptions(items: MediaItem[]) {
+  const productMap = new Map<string, MediaProductOption>();
+
+  for (const item of items) {
+    const existing = productMap.get(item.productId);
+    if (existing) {
+      existing.count += 1;
+      continue;
+    }
+
+    productMap.set(item.productId, {
+      productId: item.productId,
+      productTitle: item.productTitle,
+      count: 1
+    });
+  }
+
+  return Array.from(productMap.values()).sort((left, right) =>
+    left.productTitle.localeCompare(right.productTitle, "zh-Hans-CN")
+  );
+}
+
+export async function getMediaLibraryData({
   kind,
-  query
+  query,
+  productId,
+  sort
 }: {
   kind?: string;
   query?: string;
+  productId?: string;
+  sort?: string;
 } = {}) {
   noStore();
 
@@ -206,14 +272,36 @@ export async function getMediaLibrary({
     })
   );
   const normalizedQuery = query?.trim().toLowerCase() ?? "";
-  const allItems = [...imageItems, ...metadataItems]
+  const normalizedSort = normalizeSort(sort);
+  const baseItems = [...imageItems, ...metadataItems]
     .filter((item) => (kind && kind !== "all" ? item.kind === kind : true))
-    .filter((item) => matchesQuery(item, normalizedQuery))
-    .sort(
-    (left, right) => right.createdAt.getTime() - left.createdAt.getTime()
-  );
+    .filter((item) => matchesQuery(item, normalizedQuery));
+  const productOptions = buildProductOptions(baseItems);
+  const filteredItems = productId
+    ? baseItems.filter((item) => item.productId === productId)
+    : baseItems;
+  const items = sortMedia(filteredItems, normalizedSort);
 
-  return allItems;
+  return {
+    items,
+    productOptions,
+    selectedSort: normalizedSort
+  };
+}
+
+export async function getMediaLibrary({
+  kind,
+  query,
+  productId,
+  sort
+}: {
+  kind?: string;
+  query?: string;
+  productId?: string;
+  sort?: string;
+} = {}) {
+  const result = await getMediaLibraryData({ kind, query, productId, sort });
+  return result.items;
 }
 
 export async function getMediaItem(kind: MediaKind, id: string) {
