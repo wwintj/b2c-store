@@ -99,10 +99,10 @@ export function ProductImageGallery({
         {images.length > 1 ? (
           <div className="self-stretch">
             {isDesktop ? (
-              <div className="hidden h-full min-h-[320px] grid-rows-[40px_minmax(0,1fr)_40px] overflow-hidden rounded-md border bg-background sm:grid">
+              <div className="relative hidden h-full min-h-[320px] w-20 overflow-hidden sm:block">
                 <button
                   type="button"
-                  className="flex items-center justify-center border-b text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-30"
+                  className="absolute left-1/2 top-1 z-10 flex h-8 w-8 -translate-x-1/2 items-center justify-center rounded-full bg-background/75 text-muted-foreground shadow-sm backdrop-blur transition-colors hover:bg-background hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
                   onClick={() => scrollThumbnails("backward")}
                   disabled={!canScrollBackward}
                   aria-label="向上捲動縮略圖"
@@ -111,7 +111,7 @@ export function ProductImageGallery({
                 </button>
                 <button
                   type="button"
-                  className="flex items-center justify-center border-t text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-30"
+                  className="absolute bottom-1 left-1/2 z-10 flex h-8 w-8 -translate-x-1/2 items-center justify-center rounded-full bg-background/75 text-muted-foreground shadow-sm backdrop-blur transition-colors hover:bg-background hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
                   onClick={() => scrollThumbnails("forward")}
                   disabled={!canScrollForward}
                   aria-label="向下捲動縮略圖"
@@ -119,7 +119,7 @@ export function ProductImageGallery({
                   <ChevronDown className="h-4 w-4" />
                 </button>
 
-                <div className="row-start-2 overflow-hidden p-2">
+                <div className="h-full overflow-hidden">
                   <div className="grid auto-rows-[80px] content-start gap-2">
                     {visibleImages.map((image) => {
                       const isSelected = image.id === selectedImage?.id;
@@ -149,27 +149,25 @@ export function ProductImageGallery({
             ) : null}
 
             {!isDesktop ? (
-              <div className="space-y-2 sm:hidden">
-                <div className="flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    className="flex h-8 w-8 items-center justify-center rounded-md border bg-background text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-30"
-                    onClick={() => scrollThumbnails("backward")}
-                    disabled={!canScrollBackward}
-                    aria-label="向左捲動縮略圖"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    className="flex h-8 w-8 items-center justify-center rounded-md border bg-background text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-30"
-                    onClick={() => scrollThumbnails("forward")}
-                    disabled={!canScrollForward}
-                    aria-label="向右捲動縮略圖"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
-                </div>
+              <div className="relative sm:hidden">
+                <button
+                  type="button"
+                  className="absolute left-1 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-background/75 text-muted-foreground shadow-sm backdrop-blur transition-colors hover:bg-background hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
+                  onClick={() => scrollThumbnails("backward")}
+                  disabled={!canScrollBackward}
+                  aria-label="向左捲動縮略圖"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  className="absolute right-1 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-background/75 text-muted-foreground shadow-sm backdrop-blur transition-colors hover:bg-background hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
+                  onClick={() => scrollThumbnails("forward")}
+                  disabled={!canScrollForward}
+                  aria-label="向右捲動縮略圖"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
 
                 <div className="overflow-hidden">
                   <div className="grid grid-cols-4 gap-2">
