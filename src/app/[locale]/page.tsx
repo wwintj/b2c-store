@@ -2,12 +2,19 @@ import { getTranslations } from "next-intl/server";
 import { StorefrontShell } from "@/components/storefront-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import type { Locale } from "@/i18n/routing";
 
-export default async function HomePage() {
+export default async function HomePage({
+  params
+}: {
+  params?: Promise<{ locale: string }>;
+}) {
+  const resolvedParams = params ? await params : null;
+  const locale = (resolvedParams?.locale ?? "zh") as Locale;
   const t = await getTranslations("home");
 
   return (
-    <StorefrontShell>
+    <StorefrontShell locale={locale}>
       <section className="grid min-h-[calc(100vh-13rem)] gap-8 py-12 md:grid-cols-[1.2fr_0.8fr] md:items-center">
         <div className="space-y-5">
           <p className="text-sm font-medium uppercase tracking-wide text-primary">

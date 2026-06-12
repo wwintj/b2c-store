@@ -1,29 +1,29 @@
 {
   "nav": {
-    "products": "產品",
-    "checkout": "結帳",
-    "orders": "訂單",
-    "cart": "購物車",
-    "login": "登入",
-    "language": "語言"
+    "products": "Productos",
+    "checkout": "Pago",
+    "orders": "Pedidos",
+    "cart": "Carrito",
+    "login": "Iniciar sesión",
+    "language": "Idioma"
   },
   "home": {
-    "eyebrow": "單商戶 B2C 商城",
+    "eyebrow": "Tienda B2C de una sola marca",
     "title": "B2C Store",
-    "description": "用於銷售實體產品、數位商品與服務型產品的獨立商城基礎。",
-    "browseProducts": "瀏覽產品",
-    "launchStatus": "目前階段",
-    "statusCatalog": "產品、分類與媒體管理基礎已建立。",
-    "statusPayments": "支付、訂單與真實購物車尚未實現。",
-    "statusAdmin": "後台提供產品、分類、媒體、SEO 與頁腳設定。"
+    "description": "Una base de tienda independiente para productos físicos, digitales y servicios.",
+    "browseProducts": "Ver productos",
+    "launchStatus": "Fase actual",
+    "statusCatalog": "La gestión básica de productos, categorías y medios ya está lista.",
+    "statusPayments": "Pagos, pedidos y carrito real aún no están habilitados.",
+    "statusAdmin": "El panel administra productos, categorías, medios, SEO y pie de página."
   },
   "products": {
-    "title": "產品",
-    "description": "瀏覽目前已上架的產品、數位商品與服務。",
+    "title": "Productos",
+    "description": "Explora productos, bienes digitales y servicios disponibles.",
     "types": {
-      "physical": { "title": "實體產品", "description": "適用於需要配送的產品。" },
-      "digital": { "title": "數位商品", "description": "後續將支援受保護的數位檔案交付。" },
-      "service": { "title": "服務產品", "description": "適合展示服務型商品與諮詢內容。" }
+      "physical": { "title": "Productos físicos", "description": "Para productos que requieren envío." },
+      "digital": { "title": "Productos digitales", "description": "La entrega digital protegida se añadirá más adelante." },
+      "service": { "title": "Servicios", "description": "Para servicios y contenido de consulta." }
     }
   },
   "productDetail": {

@@ -6,6 +6,8 @@ import { HeaderSearchForm } from "@/components/header-search-form";
 import { SiteContainer } from "@/components/site-container";
 import { Button } from "@/components/ui/button";
 import { sanitizePhoneDigits } from "@/lib/country-calling-codes";
+import { localePathFor } from "@/i18n/locale-detection";
+import type { Locale } from "@/i18n/routing";
 import { getCartSettings } from "@/lib/settings/cart-settings";
 import { getContactSettings } from "@/lib/settings/contact-settings";
 import { getSiteSettings, type FooterLink } from "@/lib/settings/site-settings";
@@ -17,11 +19,43 @@ const storefrontNavigationHrefs = new Set([
   "/contact-us"
 ]);
 
-const navigationLabels: Record<string, string> = {
-  "/products": "產品",
-  "/about-us": "關於我們",
-  "/blog": "部落格",
-  "/contact-us": "聯絡我們"
+const navigationLabels: Record<Locale, Record<string, string>> = {
+  zh: {
+    "/products": "產品",
+    "/about-us": "關於我們",
+    "/blog": "部落格",
+    "/contact-us": "聯絡我們"
+  },
+  en: {
+    "/products": "Products",
+    "/about-us": "About Us",
+    "/blog": "Blog",
+    "/contact-us": "Contact Us"
+  },
+  es: {
+    "/products": "Productos",
+    "/about-us": "Sobre nosotros",
+    "/blog": "Blog",
+    "/contact-us": "Contacto"
+  },
+  fr: {
+    "/products": "Produits",
+    "/about-us": "À propos",
+    "/blog": "Blog",
+    "/contact-us": "Contact"
+  },
+  ru: {
+    "/products": "Товары",
+    "/about-us": "О нас",
+    "/blog": "Блог",
+    "/contact-us": "Контакты"
+  },
+  ar: {
+    "/products": "المنتجات",
+    "/about-us": "من نحن",
+    "/blog": "المدونة",
+    "/contact-us": "اتصل بنا"
+  }
 };
 
 function isExternalHref(href: string) {
@@ -50,9 +84,11 @@ function FooterLinks({ title, links }: { title: string; links: FooterLink[] }) {
 }
 
 export async function StorefrontShell({
-  children
+  children,
+  locale = "zh"
 }: {
   children: React.ReactNode;
+  locale?: Locale;
 }) {
   const [settings, cartSettings, contactSettings] = await Promise.all([
     getSiteSettings(),
@@ -91,13 +127,13 @@ export async function StorefrontShell({
           className="grid min-h-20 grid-cols-[minmax(0,1fr)_auto] gap-3 py-3 lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)_220px] lg:items-center"
         >
           <div className="col-start-1 row-start-1 flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 lg:col-auto lg:row-auto">
-            <Link href="/" className="min-w-0 truncate text-lg font-semibold sm:max-w-none">
+            <Link href={localePathFor("/", locale)} className="min-w-0 truncate text-lg font-semibold sm:max-w-none">
               {settings.frontendSiteName}
             </Link>
             <nav className="flex max-w-full items-center gap-x-5 overflow-x-auto whitespace-nowrap text-sm text-muted-foreground [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {navigationItems.map((item) => (
-                <Link key={`${item.href}-${item.sortOrder}`} href={item.href}>
-                  {navigationLabels[item.href] ?? item.labelZh}
+                <Link key={`${item.href}-${item.sortOrder}`} href={localePathFor(item.href, locale)}>
+                  {navigationLabels[locale]?.[item.href] ?? navigationLabels.zh[item.href] ?? item.labelZh}
                 </Link>
               ))}
             </nav>
@@ -115,12 +151,12 @@ export async function StorefrontShell({
             {cartSettings.enabled ? (
               <>
                 <Button asChild variant="ghost" size="icon">
-                  <Link href="/login" aria-label="登入">
+                  <Link href={localePathFor("/login", locale)} aria-label="登入">
                     <User className="h-4 w-4" />
                   </Link>
                 </Button>
                 <Button asChild variant="ghost" size="icon">
-                  <Link href="/cart" aria-label="購物車">
+                  <Link href={localePathFor("/cart", locale)} aria-label="購物車">
                     <ShoppingCart className="h-4 w-4" />
                   </Link>
                 </Button>

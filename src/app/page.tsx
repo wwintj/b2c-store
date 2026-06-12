@@ -2,7 +2,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { unstable_noStore as noStore } from "next/cache";
 import type { Metadata } from "next";
 import HomePage from "./[locale]/page";
-import messages from "../../messages/en.json";
+import messages from "../../messages/zh.json";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +24,7 @@ export default function RootPage() {
   noStore();
 
   return (
-    <NextIntlClientProvider locale="en" messages={messages}>
+    <NextIntlClientProvider locale="zh" messages={messages}>
       <HomePage />
     </NextIntlClientProvider>
   );
