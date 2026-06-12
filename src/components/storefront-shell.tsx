@@ -3,6 +3,7 @@ import { ShoppingCart, User } from "lucide-react";
 import { CountryCurrencySelector } from "@/components/country-currency-selector";
 import { FloatingContactButtons } from "@/components/floating-contact-buttons";
 import { HeaderSearchForm } from "@/components/header-search-form";
+import { SiteContainer } from "@/components/site-container";
 import { Button } from "@/components/ui/button";
 import { sanitizePhoneDigits } from "@/lib/country-calling-codes";
 import { getCartSettings } from "@/lib/settings/cart-settings";
@@ -15,9 +16,6 @@ const storefrontNavigationHrefs = new Set([
   "/blog",
   "/contact-us"
 ]);
-
-const storefrontContainerClassName =
-  "mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8";
 
 const navigationLabels: Record<string, string> = {
   "/products": "產品",
@@ -89,8 +87,8 @@ export async function StorefrontShell({
   return (
     <div className="min-h-screen overflow-x-hidden">
       <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
-        <div
-          className={`${storefrontContainerClassName} grid min-h-20 grid-cols-[minmax(0,1fr)_auto] gap-3 py-3 lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)_220px] lg:items-center`}
+        <SiteContainer
+          className="grid min-h-20 grid-cols-[minmax(0,1fr)_auto] gap-3 py-3 lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)_220px] lg:items-center"
         >
           <div className="col-start-1 row-start-1 flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 lg:col-auto lg:row-auto">
             <Link href="/" className="min-w-0 truncate text-lg font-semibold sm:max-w-none">
@@ -129,14 +127,14 @@ export async function StorefrontShell({
               </>
             ) : null}
           </div>
-        </div>
+        </SiteContainer>
       </header>
 
-      <main className={storefrontContainerClassName}>{children}</main>
+      <SiteContainer as="main">{children}</SiteContainer>
 
       <footer className="mt-12 border-t bg-muted/30">
-        <div
-          className={`${storefrontContainerClassName} grid gap-8 py-10 md:grid-cols-[minmax(0,1.4fr)_1fr_1fr]`}
+        <SiteContainer
+          className="grid gap-8 py-10 md:grid-cols-[minmax(0,1.4fr)_1fr_1fr]"
         >
           <div className="min-w-0 space-y-3">
             <h2 className="text-lg font-semibold">{footer.companyName}</h2>
@@ -168,11 +166,11 @@ export async function StorefrontShell({
           </div>
           <FooterLinks title={footer.column1Title} links={footer.column1Links} />
           <FooterLinks title={footer.column2Title} links={footer.column2Links} />
-        </div>
+        </SiteContainer>
         <div className="border-t py-4">
-          <p className={`${storefrontContainerClassName} text-xs text-muted-foreground`}>
+          <SiteContainer as="p" className="text-xs text-muted-foreground">
             {footer.copyright}
-          </p>
+          </SiteContainer>
         </div>
       </footer>
 
