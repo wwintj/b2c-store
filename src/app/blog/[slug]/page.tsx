@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import {
   formatBlogDate,
   getPublishedBlogPostBySlug,
-  renderBlogParagraphs
+  renderBlogContentBlocks
 } from "@/lib/blog";
 
 export const dynamic = "force-dynamic";
@@ -50,7 +50,7 @@ export default async function BlogPostPage({
     notFound();
   }
 
-  const paragraphs = renderBlogParagraphs(post.content);
+  const contentBlocks = renderBlogContentBlocks(post.content);
 
   return (
     <StorefrontShell>
@@ -78,12 +78,21 @@ export default async function BlogPostPage({
             ) : null}
           </header>
 
-          <div className="mt-8 space-y-5 text-base leading-8 text-foreground">
-            {paragraphs.map((paragraph) => (
-              <p key={paragraph} className="whitespace-pre-line">
-                {paragraph}
-              </p>
-            ))}
+          <div className="mt-8 space-y-6 text-base leading-8 text-foreground">
+            {contentBlocks.map((block, index) =>
+              block.type === "image" ? (
+                <img
+                  key={`${block.src}-${index}`}
+                  src={block.src}
+                  alt={block.alt}
+                  className="w-full rounded-md border bg-muted object-contain"
+                />
+              ) : (
+                <p key={`${block.text}-${index}`} className="whitespace-pre-line">
+                  {block.text}
+                </p>
+              )
+            )}
           </div>
         </div>
       </article>

@@ -39,11 +39,39 @@ export function formatBlogDate(date: Date | null) {
   });
 }
 
-export function renderBlogParagraphs(content: string) {
+export type BlogContentBlock =
+  | {
+      type: "paragraph";
+      text: string;
+    }
+  | {
+      type: "image";
+      alt: string;
+      src: string;
+    };
+
+const markdownImagePattern = /^!\[([^\]]*)\]\(([^)\s]+)\)$/;
+
+export function renderBlogContentBlocks(content: string): BlogContentBlock[] {
   return content
     .split(/\n{2,}/)
     .map((paragraph) => paragraph.trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    .map((paragraph) => {
+      const imageMatch = paragraph.match(markdownImagePattern);
+      if (imageMatch) {
+        return {
+          type: "image",
+          alt: imageMatch[1] || "文章圖片",
+          src: imageMatch[2]
+        };
+      }
+
+      return {
+        type: "paragraph",
+        text: paragraph
+      };
+    });
 }
 
 export async function getPublishedBlogPosts() {

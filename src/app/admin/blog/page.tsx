@@ -61,7 +61,7 @@ export default async function AdminBlogPage({
     <AdminShell title="部落格管理" description="新增、編輯、發布或刪除部落格文章。">
       <div className="space-y-5">
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <form action="/admin/blog" className="grid gap-3 md:grid-cols-[160px_minmax(220px,320px)_auto]">
+          <form action="/admin/blog" className="grid gap-3 md:grid-cols-[160px_minmax(220px,320px)_auto] md:items-end">
             <label className="space-y-1 text-sm">
               <span className="font-medium">狀態</span>
               <select
@@ -83,11 +83,11 @@ export default async function AdminBlogPage({
                 className="h-10 w-full rounded-md border bg-background px-3"
               />
             </label>
-            <Button type="submit" variant="outline">
+            <Button type="submit" variant="outline" className="md:self-end">
               篩選
             </Button>
           </form>
-          <Button asChild>
+          <Button asChild className="md:self-end">
             <Link href="/admin/blog/new">新增文章</Link>
           </Button>
         </div>

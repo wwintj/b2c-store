@@ -1,5 +1,8 @@
 "use server";
 
+import { randomUUID } from "crypto";
+import { mkdir, writeFile } from "fs/promises";
+import path from "path";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -30,6 +33,41 @@ function parsePublishedAt(value: string) {
 
 function editPath(id?: string) {
   return id ? `/admin/blog/${id}` : "/admin/blog/new";
+}
+
+const imageTypes = new Map([
+  ["jpg", "image/jpeg"],
+  ["jpeg", "image/jpeg"],
+  ["png", "image/png"],
+  ["webp", "image/webp"],
+  ["svg", "image/svg+xml"]
+]);
+const forbiddenExtensions = new Set(["php", "js", "sh", "exe", "bat", "py", "sql"]);
+
+function getExtension(fileName: string) {
+  return path.extname(fileName).slice(1).toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function assertAllowedImage(file: File) {
+  const extension = getExtension(file.name);
+  if (!extension || forbiddenExtensions.has(extension)) {
+    throw new Error("unsupported_file_type");
+  }
+
+  const expectedType = imageTypes.get(extension);
+  if (!expectedType || (file.type && file.type !== expectedType)) {
+    throw new Error("unsupported_file_type");
+  }
+
+  if (file.size > 10 * 1024 * 1024) {
+    throw new Error("file_too_large");
+  }
+
+  return extension;
+}
+
+function getUploadBaseDir() {
+  return process.env.UPLOAD_BASE_DIR || "/var/lib/b2c-store";
 }
 
 export async function saveBlogPost(formData: FormData) {
@@ -97,7 +135,7 @@ export async function saveBlogPost(formData: FormData) {
   revalidatePath(`/admin/blog/${savedId}`);
   revalidatePath("/blog");
   revalidatePath(`/blog/${slug}`);
-  redirect(`/admin/blog/${savedId}`);
+  redirect(`/admin/blog/${savedId}?saved=${status}`);
 }
 
 export async function deleteBlogPost(formData: FormData) {
@@ -117,4 +155,58 @@ export async function deleteBlogPost(formData: FormData) {
   revalidatePath("/blog");
   revalidatePath(`/blog/${post.slug}`);
   redirect("/admin/blog");
+}
+
+export async function uploadBlogImage(formData: FormData) {
+  await requireSuperAdmin("/admin/blog");
+
+  const file = formData.get("image");
+  if (!(file instanceof File) || !file.name || file.size === 0) {
+    return {
+      ok: false,
+      message: "請選擇要上傳的圖片。"
+    };
+  }
+
+  try {
+    const extension = assertAllowedImage(file);
+    const bytes = Buffer.from(await file.arrayBuffer());
+
+    if (extension === "svg") {
+      const svgText = bytes.toString("utf8").toLowerCase();
+      if (
+        svgText.includes("<script") ||
+        svgText.includes("javascript:") ||
+        /\son[a-z]+\s*=/.test(svgText)
+      ) {
+        throw new Error("unsupported_file_type");
+      }
+    }
+
+    const relativeDir = path.join("uploads", "blog", "images");
+    const targetDir = path.join(getUploadBaseDir(), relativeDir);
+    const safeName = `${Date.now()}-${randomUUID()}.${extension}`;
+    const targetPath = path.join(targetDir, safeName);
+
+    await mkdir(targetDir, { recursive: true });
+    await writeFile(targetPath, bytes);
+
+    return {
+      ok: true,
+      message: "圖片已上傳並插入正文。",
+      url: `/${relativeDir.replace(/\\/g, "/")}/${safeName}`
+    };
+  } catch (error) {
+    if (error instanceof Error && error.message === "file_too_large") {
+      return {
+        ok: false,
+        message: "圖片超過 10MB，請壓縮後再上傳。"
+      };
+    }
+
+    return {
+      ok: false,
+      message: "圖片格式不支援，請上傳 jpg、png、webp 或安全的 svg。"
+    };
+  }
 }
