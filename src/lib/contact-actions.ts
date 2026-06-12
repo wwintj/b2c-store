@@ -16,6 +16,17 @@ import {
   normalizeContactStatus
 } from "@/lib/contact";
 import { getContactSettings } from "@/lib/settings/contact-settings";
+import type { Locale } from "@/i18n/routing";
+
+const defaultSuccessMessage = "您的留言已提交，我們會盡快聯絡您。";
+
+type ContactActionCopy = {
+  formDisabled: string;
+  required: string;
+  invalidEmail: string;
+  submitFailed: string;
+  successDefault: string;
+};
 
 function readString(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -23,6 +34,26 @@ function readString(value: FormDataEntryValue | null) {
 
 function isValidEmail(value: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
+function readLocale(formData: FormData): Locale {
+  const locale = readString(formData.get("locale"));
+  return locale === "en" || locale === "es" || locale === "fr" || locale === "ru" || locale === "ar"
+    ? locale
+    : "zh";
+}
+
+async function getContactActionCopy(locale: Locale): Promise<ContactActionCopy> {
+  const messages = await import(`../../messages/${locale}.json`).then((module) => module.default);
+  return messages.contact;
+}
+
+function getSuccessMessage(settingsMessage: string, copy: ContactActionCopy) {
+  if (!settingsMessage || settingsMessage === defaultSuccessMessage) {
+    return copy.successDefault;
+  }
+
+  return settingsMessage;
 }
 
 async function maybeSendContactNotification({
@@ -75,11 +106,13 @@ async function maybeSendContactNotification({
 
 export async function submitContactMessage(formData: FormData) {
   const settings = await getContactSettings();
+  const locale = readLocale(formData);
+  const copy = await getContactActionCopy(locale);
 
   if (!settings.formEnabled) {
     return {
       ok: false,
-      message: "目前暫未開放線上留言，請使用頁面上的聯絡方式與我們聯繫。"
+      message: copy.formDisabled
     };
   }
 
@@ -87,7 +120,7 @@ export async function submitContactMessage(formData: FormData) {
   if (honeypot) {
     return {
       ok: true,
-      message: settings.successMessage
+      message: getSuccessMessage(settings.successMessage, copy)
     };
   }
 
@@ -105,14 +138,14 @@ export async function submitContactMessage(formData: FormData) {
   if (!name || !email || !phoneCountryCode || !phoneNumber || !message) {
     return {
       ok: false,
-      message: "請填寫姓名、電子郵件、電話號碼與留言內容。"
+      message: copy.required
     };
   }
 
   if (!isValidEmail(email)) {
     return {
       ok: false,
-      message: "請輸入有效的電子郵件地址。"
+      message: copy.invalidEmail
     };
   }
 
@@ -155,14 +188,14 @@ export async function submitContactMessage(formData: FormData) {
 
     return {
       ok: true,
-      message: settings.successMessage
+      message: getSuccessMessage(settings.successMessage, copy)
     };
   } catch (error) {
     console.error("Failed to save contact message", error);
 
     return {
       ok: false,
-      message: "提交失敗，請稍後再試，或直接使用頁面上的聯絡方式與我們聯繫。"
+      message: copy.submitFailed
     };
   }
 }

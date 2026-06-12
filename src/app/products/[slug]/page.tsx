@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { ProductImageGallery } from "@/components/product-image-gallery";
 import { StorefrontShell } from "@/components/storefront-shell";
@@ -41,9 +42,10 @@ export default async function ProductDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const [product, cartSettings] = await Promise.all([
+  const [product, cartSettings, t] = await Promise.all([
     getActiveProductBySlug(slug),
-    getCartSettings()
+    getCartSettings(),
+    getTranslations({ locale: "zh", namespace: "products" })
   ]);
 
   if (!product) {
@@ -51,7 +53,7 @@ export default async function ProductDetailPage({
   }
 
   return (
-    <StorefrontShell>
+    <StorefrontShell locale="zh">
       <article className="space-y-10 py-10">
         <section className="grid items-start gap-8 lg:grid-cols-[minmax(0,720px)_minmax(360px,1fr)]">
           <div className="min-w-0">
@@ -61,7 +63,7 @@ export default async function ProductDetailPage({
           <div className="min-w-0 space-y-6">
             <nav className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
               <Link href="/" className="hover:text-foreground">
-                首頁
+                {t("home")}
               </Link>
               <span>/</span>
               {product.categorySlug ? (
@@ -69,11 +71,11 @@ export default async function ProductDetailPage({
                   href={`/products?category=${encodeURIComponent(product.categorySlug)}`}
                   className="hover:text-foreground"
                 >
-                  {product.categoryName || "產品"}
+                  {product.categoryName || t("title")}
                 </Link>
               ) : (
                 <Link href="/products" className="hover:text-foreground">
-                  產品
+                  {t("title")}
                 </Link>
               )}
               <span>/</span>
@@ -94,7 +96,7 @@ export default async function ProductDetailPage({
               />
             ) : (
               <p className="text-sm text-muted-foreground">
-                產品概要內容即將補充。
+                {t("summaryPending")}
               </p>
             )}
 
@@ -104,10 +106,10 @@ export default async function ProductDetailPage({
                   <p className="text-2xl font-semibold">
                     {formatDetailPrice(product.basePriceCents, product.currency)}
                   </p>
-                  <Button disabled>加入購物車</Button>
+                  <Button disabled>{t("addToCart")}</Button>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  購物車功能暫未開放。
+                  {t("cartUnavailable")}
                 </p>
               </div>
             ) : null}
@@ -115,7 +117,7 @@ export default async function ProductDetailPage({
         </section>
 
         <section className="space-y-4 border-t pt-8">
-          <h2 className="text-2xl font-semibold">產品詳情</h2>
+          <h2 className="text-2xl font-semibold">{t("detailsTitle")}</h2>
           {product.description ? (
             <div
               className={htmlContentClassName}
@@ -123,21 +125,21 @@ export default async function ProductDetailPage({
             />
           ) : (
             <p className="text-sm text-muted-foreground">
-              產品詳情內容即將補充。
+              {t("detailsPending")}
             </p>
           )}
         </section>
 
         {product.media.length ? (
           <section className="space-y-2 rounded-md border bg-muted/30 p-4">
-            <h2 className="text-sm font-semibold">媒體</h2>
+            <h2 className="text-sm font-semibold">{t("media")}</h2>
             {product.media.map((item) => (
               <a
                 key={item.id}
                 href={item.url}
                 className="block break-all text-sm text-primary hover:underline"
               >
-                {item.kind === "video" ? "影片" : "附件"}：{item.fileName}
+                {item.kind === "video" ? t("video") : t("attachment")}: {item.fileName}
               </a>
             ))}
           </section>

@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { StorefrontShell } from "@/components/storefront-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
 
 export default async function HomePage({
@@ -11,7 +12,7 @@ export default async function HomePage({
 }) {
   const resolvedParams = params ? await params : null;
   const locale = (resolvedParams?.locale ?? "zh") as Locale;
-  const t = await getTranslations("home");
+  const t = await getTranslations({ locale, namespace: "home" });
 
   return (
     <StorefrontShell locale={locale}>
@@ -27,7 +28,7 @@ export default async function HomePage({
             {t("description")}
           </p>
           <Button asChild>
-            <a href="./products">{t("browseProducts")}</a>
+            <a href={localePathFor("/products", locale)}>{t("browseProducts")}</a>
           </Button>
         </div>
         <Card>

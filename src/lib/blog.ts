@@ -27,12 +27,21 @@ export function createBlogSlugFallback() {
   return `post-${Date.now()}`;
 }
 
-export function formatBlogDate(date: Date | null) {
+export function formatBlogDate(date: Date | null, locale = "zh") {
   if (!date) {
     return "未發布";
   }
 
-  return date.toLocaleDateString("zh-TW", {
+  const localeMap: Record<string, string> = {
+    zh: "zh-CN",
+    en: "en-US",
+    es: "es-ES",
+    fr: "fr-FR",
+    ru: "ru-RU",
+    ar: "ar-SA"
+  };
+
+  return date.toLocaleDateString(localeMap[locale] ?? "zh-CN", {
     year: "numeric",
     month: "long",
     day: "numeric"
@@ -52,7 +61,7 @@ export type BlogContentBlock =
 
 const markdownImagePattern = /^!\[([^\]]*)\]\(([^)\s]+)\)$/;
 
-export function renderBlogContentBlocks(content: string): BlogContentBlock[] {
+export function renderBlogContentBlocks(content: string, fallbackImageAlt = "文章圖片"): BlogContentBlock[] {
   return content
     .split(/\n{2,}/)
     .map((paragraph) => paragraph.trim())
@@ -62,7 +71,7 @@ export function renderBlogContentBlocks(content: string): BlogContentBlock[] {
       if (imageMatch) {
         return {
           type: "image",
-          alt: imageMatch[1] || "文章圖片",
+          alt: imageMatch[1] || fallbackImageAlt,
           src: imageMatch[2]
         };
       }

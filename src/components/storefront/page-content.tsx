@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { unstable_noStore as noStore } from "next/cache";
 import { notFound } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { StorefrontShell } from "@/components/storefront-shell";
 import { ContactForm } from "@/components/contact/contact-form";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,10 @@ import { buildMapUrls, getAboutMapSettings } from "@/lib/settings/about-settings
 import { getContactSettings } from "@/lib/settings/contact-settings";
 
 export async function AboutUsContent({ locale = "zh" }: { locale?: Locale }) {
-  const aboutMapSettings = await getAboutMapSettings();
+  const [aboutMapSettings, t] = await Promise.all([
+    getAboutMapSettings(),
+    getTranslations({ locale, namespace: "about" })
+  ]);
   const mapUrls = buildMapUrls(aboutMapSettings);
   const shouldShowMap =
     aboutMapSettings.enabled &&
@@ -32,25 +36,19 @@ export async function AboutUsContent({ locale = "zh" }: { locale?: Locale }) {
       <main className="space-y-10 py-12">
         <section className="max-w-3xl space-y-4">
           <p className="text-sm uppercase tracking-wide text-muted-foreground">
-            {locale === "zh" ? "關於我們" : "About Us"}
+            {t("eyebrow")}
           </p>
-          <h1 className="text-4xl font-semibold">
-            {locale === "zh"
-              ? "專注於清楚、實用且可信賴的 B2C 產品體驗。"
-              : "Focused on clear, practical, and trustworthy B2C product experiences."}
-          </h1>
+          <h1 className="text-4xl font-semibold">{t("title")}</h1>
           <p className="text-muted-foreground">
-            {locale === "zh"
-              ? "B2C Store 是單商戶獨立商城，用於展示實體產品、數位商品與服務型產品。我們目前正在逐步完善產品內容、媒體管理與後台營運工具。"
-              : "B2C Store is a single-merchant storefront for physical products, digital goods, and services. We are gradually improving product content, media management, and admin operations."}
+            {t("description")}
           </p>
         </section>
 
         <section className="grid gap-5 md:grid-cols-3">
           {[
-            ["我們的使命", "以穩定的網站體驗呈現產品資訊，讓客戶能清楚了解產品與服務內容。"],
-            ["我們服務的客戶", "需要明確產品資料、可靠內容與後續支援的個人或企業客戶。"],
-            ["品質與選品理念", "重視產品實用性、資訊透明度與長期可維護性，而不是單純追求大量品項。"]
+            [t("missionTitle"), t("missionDescription")],
+            [t("customersTitle"), t("customersDescription")],
+            [t("qualityTitle"), t("qualityDescription")]
           ].map(([title, description]) => (
             <article key={title} className="rounded-md border bg-card p-5">
               <h2 className="font-semibold">{title}</h2>
@@ -63,17 +61,15 @@ export async function AboutUsContent({ locale = "zh" }: { locale?: Locale }) {
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-xl font-semibold">
-                {locale === "zh" ? "查看目前產品" : "Browse current products"}
+                {t("browseTitle")}
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                {locale === "zh"
-                  ? "在後續功能完善前，您可以先瀏覽目前已建立的產品目錄。"
-                  : "Before more features arrive, you can browse the current product catalog."}
+                {t("browseDescription")}
               </p>
             </div>
             <Button asChild>
               <Link href={localePathFor("/products", locale)}>
-                {locale === "zh" ? "瀏覽產品" : "Browse products"}
+                {t("browseButton")}
               </Link>
             </Button>
           </div>
@@ -103,7 +99,7 @@ export async function AboutUsContent({ locale = "zh" }: { locale?: Locale }) {
             ) : (
               <div className="rounded-md border bg-muted/30 p-6">
                 <p className="text-sm text-muted-foreground">
-                  目前使用 {mapUrls.providerLabel} 提供位置資訊。若需內嵌地圖，可在後台填寫地圖嵌入連結。
+                  {t("mapProviderNote", { provider: mapUrls.providerLabel })}
                 </p>
               </div>
             )}
@@ -112,12 +108,12 @@ export async function AboutUsContent({ locale = "zh" }: { locale?: Locale }) {
                 <>
                   <Button asChild>
                     <a href={mapUrls.navigationUrl} target="_blank" rel="noopener noreferrer">
-                      打開地圖
+                      {t("openMap")}
                     </a>
                   </Button>
                   <Button asChild variant="outline">
                     <a href={mapUrls.navigationUrl} target="_blank" rel="noopener noreferrer">
-                      導航到這裡
+                      {t("navigate")}
                     </a>
                   </Button>
                 </>
@@ -131,15 +127,18 @@ export async function AboutUsContent({ locale = "zh" }: { locale?: Locale }) {
 }
 
 export async function ContactUsContent({ locale = "zh" }: { locale?: Locale }) {
-  const settings = await getContactSettings();
+  const [settings, t] = await Promise.all([
+    getContactSettings(),
+    getTranslations({ locale, namespace: "contact" })
+  ]);
   const contactItems = [
-    { label: locale === "zh" ? "公司名稱" : "Company", value: settings.companyName },
-    { label: locale === "zh" ? "電子郵件" : "Email", value: settings.contactEmail },
-    { label: locale === "zh" ? "電話" : "Phone", value: settings.phoneNumber ? `${settings.phoneCountryCode} ${settings.phoneNumber}` : settings.phone },
+    { label: t("companyName"), value: settings.companyName },
+    { label: t("email"), value: settings.contactEmail },
+    { label: t("phone"), value: settings.phoneNumber ? `${settings.phoneCountryCode} ${settings.phoneNumber}` : settings.phone },
     { label: "WhatsApp", value: settings.whatsappNumber ? `${settings.whatsappCountryCode} ${settings.whatsappNumber}` : settings.whatsapp },
-    { label: locale === "zh" ? "微信" : "WeChat", value: settings.wechatId || settings.wechat },
-    { label: locale === "zh" ? "地址" : "Address", value: settings.address },
-    { label: locale === "zh" ? "營業時間" : "Business hours", value: settings.businessHours }
+    { label: t("wechat"), value: settings.wechatId || settings.wechat },
+    { label: t("address"), value: settings.address },
+    { label: t("businessHours"), value: settings.businessHours }
   ].filter((item) => item.value);
 
   return (
@@ -148,15 +147,11 @@ export async function ContactUsContent({ locale = "zh" }: { locale?: Locale }) {
         <section className="space-y-5">
           <div className="space-y-3">
             <p className="text-sm uppercase tracking-wide text-muted-foreground">
-              {locale === "zh" ? "聯絡我們" : "Contact Us"}
+              {t("title")}
             </p>
-            <h1 className="text-4xl font-semibold">
-              {locale === "zh" ? "有問題？歡迎與我們聯絡。" : "Questions? We are here to help."}
-            </h1>
+            <h1 className="text-4xl font-semibold">{t("heading")}</h1>
             <p className="text-muted-foreground">
-              {locale === "zh"
-                ? "您可以透過以下聯絡方式與我們取得聯繫，也可以直接提交線上留言，我們會盡快回覆。"
-                : "Use the contact details below or send us a message and we will reply as soon as possible."}
+              {t("description")}
             </p>
           </div>
           <div className="space-y-3 rounded-md border bg-card p-5 text-sm">
@@ -169,23 +164,19 @@ export async function ContactUsContent({ locale = "zh" }: { locale?: Locale }) {
               ))
             ) : (
               <p className="text-muted-foreground">
-                {locale === "zh"
-                  ? "尚未設定對外聯絡資訊，請稍後再試或由管理員在後台補充。"
-                  : "Contact details are not configured yet. Please try again later."}
+                {t("notConfigured")}
               </p>
             )}
           </div>
         </section>
 
         <section className="rounded-md border bg-card p-5">
-          <h2 className="text-xl font-semibold">{locale === "zh" ? "傳送訊息" : "Send a message"}</h2>
+          <h2 className="text-xl font-semibold">{t("sendMessage")}</h2>
           {settings.formEnabled ? (
             <ContactForm locale={locale} />
           ) : (
             <p className="mt-5 text-sm text-muted-foreground">
-              {locale === "zh"
-                ? "當前暫未開放線上留言，請透過頁面上的聯絡方式與我們聯繫。"
-                : "Online messages are currently disabled. Please contact us using the details on this page."}
+              {t("formDisabled")}
             </p>
           )}
         </section>
@@ -196,26 +187,25 @@ export async function ContactUsContent({ locale = "zh" }: { locale?: Locale }) {
 
 export async function BlogContent({ locale = "zh" }: { locale?: Locale }) {
   noStore();
-  const posts = await getPublishedBlogPosts();
+  const [posts, t] = await Promise.all([
+    getPublishedBlogPosts(),
+    getTranslations({ locale, namespace: "blog" })
+  ]);
 
   return (
     <StorefrontShell locale={locale}>
       <section className="min-h-[calc(100vh-13rem)] space-y-8 py-12">
         <section className="max-w-3xl space-y-3">
           <p className="text-sm uppercase tracking-wide text-muted-foreground">
-            {locale === "zh" ? "部落格" : "Blog"}
+            {t("title")}
           </p>
-          <h1 className="text-4xl font-semibold">
-            {locale === "zh" ? "文章與更新內容" : "Articles and updates"}
-          </h1>
-          <p className="text-muted-foreground">
-            {locale === "zh" ? "查看產品指南、品牌更新與使用說明。" : "Read product guides, brand updates, and usage notes."}
-          </p>
+          <h1 className="text-4xl font-semibold">{t("heading")}</h1>
+          <p className="text-muted-foreground">{t("description")}</p>
         </section>
 
         {posts.length === 0 ? (
           <p className="rounded-md border bg-muted/30 p-5 text-sm text-muted-foreground">
-            {locale === "zh" ? "目前暫無已發布文章，請稍後再回來看看。" : "No published articles yet. Please check back later."}
+            {t("empty")}
           </p>
         ) : (
           <section className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
@@ -226,14 +216,14 @@ export async function BlogContent({ locale = "zh" }: { locale?: Locale }) {
                     <img src={post.coverImageUrl} alt={post.title} className="h-48 w-full bg-muted object-cover" />
                   ) : null}
                   <div className="flex flex-1 flex-col p-5">
-                    <p className="text-xs text-muted-foreground">{formatBlogDate(post.publishedAt)}</p>
+                    <p className="text-xs text-muted-foreground">{formatBlogDate(post.publishedAt, locale)}</p>
                     <h2 className="mt-2 text-xl font-semibold transition-colors hover:text-primary">{post.title}</h2>
                     {post.excerpt ? (
                       <p className="mt-3 line-clamp-3 text-sm leading-6 text-muted-foreground">{post.excerpt}</p>
                     ) : null}
                     <div className="mt-auto pt-5">
                       <Button asChild size="sm" variant="outline">
-                        <span>{locale === "zh" ? "閱讀更多" : "Read more"}</span>
+                        <span>{t("readMore")}</span>
                       </Button>
                     </div>
                   </div>
@@ -255,13 +245,16 @@ export async function BlogPostContent({
   locale?: Locale;
 }) {
   noStore();
-  const post = await getPublishedBlogPostBySlug(slug);
+  const [post, t] = await Promise.all([
+    getPublishedBlogPostBySlug(slug),
+    getTranslations({ locale, namespace: "blog" })
+  ]);
 
   if (!post) {
     notFound();
   }
 
-  const contentBlocks = renderBlogContentBlocks(post.content);
+  const contentBlocks = renderBlogContentBlocks(post.content, t("imageAlt"));
 
   return (
     <StorefrontShell locale={locale}>
@@ -269,14 +262,14 @@ export async function BlogPostContent({
         <div className="max-w-3xl">
           <Button asChild variant="outline" size="sm">
             <Link href={localePathFor("/blog", locale)}>
-              {locale === "zh" ? "返回部落格" : "Back to Blog"}
+              {t("back")}
             </Link>
           </Button>
           {post.coverImageUrl ? (
             <img src={post.coverImageUrl} alt={post.title} className="mt-6 max-h-[420px] w-full rounded-md border bg-muted object-cover" />
           ) : null}
           <header className="mt-8 space-y-4">
-            <p className="text-sm text-muted-foreground">{formatBlogDate(post.publishedAt)}</p>
+            <p className="text-sm text-muted-foreground">{formatBlogDate(post.publishedAt, locale)}</p>
             <h1 className="text-4xl font-semibold leading-tight">{post.title}</h1>
             {post.excerpt ? <p className="text-lg leading-8 text-muted-foreground">{post.excerpt}</p> : null}
           </header>

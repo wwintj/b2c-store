@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { StorefrontShell } from "@/components/storefront-shell";
 
 export default async function SearchPage({
@@ -7,23 +8,24 @@ export default async function SearchPage({
 }) {
   const { q } = await searchParams;
   const query = q?.trim() ?? "";
+  const t = await getTranslations({ locale: "zh", namespace: "search" });
 
   return (
-    <StorefrontShell>
+    <StorefrontShell locale="zh">
       <section className="space-y-4 py-10">
         <div>
-          <h1 className="text-3xl font-semibold">搜尋</h1>
+          <h1 className="text-3xl font-semibold">{t("title")}</h1>
           <p className="mt-2 text-muted-foreground">
-            搜尋產品或部落格文章。
+            {t("description")}
           </p>
         </div>
         {query ? (
           <p className="text-sm text-muted-foreground">
-            搜尋關鍵字：<span className="font-medium text-foreground">{query}</span>
+            {t("keyword")}<span className="font-medium text-foreground">{query}</span>
           </p>
         ) : null}
         <div className="rounded-md border bg-muted/30 p-6 text-sm text-muted-foreground">
-          搜尋功能即將開放。
+          {t("comingSoon")}
         </div>
       </section>
     </StorefrontShell>

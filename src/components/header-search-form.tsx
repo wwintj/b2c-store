@@ -1,25 +1,32 @@
 "use client";
 
 import { Search } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { localePathFor } from "@/i18n/locale-detection";
+import type { Locale } from "@/i18n/routing";
 
 export function HeaderSearchForm({
   placeholder,
+  locale = "zh",
   className = "w-full"
 }: {
   placeholder: string;
+  locale?: Locale;
   className?: string;
 }) {
   const router = useRouter();
+  const t = useTranslations("common");
   const [query, setQuery] = useState("");
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     const trimmed = query.trim();
-    router.push(trimmed ? `/search?q=${encodeURIComponent(trimmed)}` : "/search");
+    const searchPath = localePathFor("/search", locale);
+    router.push(trimmed ? `${searchPath}?q=${encodeURIComponent(trimmed)}` : searchPath);
   }
 
   return (
@@ -33,7 +40,7 @@ export function HeaderSearchForm({
         placeholder={placeholder}
         className="h-9 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm"
       />
-      <Button type="submit" size="icon" variant="outline" aria-label="搜尋">
+      <Button type="submit" size="icon" variant="outline" aria-label={t("search")}>
         <Search className="h-4 w-4" />
       </Button>
     </form>

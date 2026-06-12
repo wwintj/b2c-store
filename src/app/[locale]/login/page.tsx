@@ -1,20 +1,56 @@
-import { redirect } from "next/navigation";
+import { unstable_noStore as noStore } from "next/cache";
+import { getTranslations } from "next-intl/server";
+import { StorefrontShell } from "@/components/storefront-shell";
+import { LoginForm } from "@/components/login-form";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import type { Locale } from "@/i18n/routing";
 
-export default async function LoginPage({
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
+export default async function LocalizedLoginPage({
+  params,
   searchParams
 }: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ callbackUrl?: string; message?: string }>;
 }) {
-  const params = await searchParams;
-  const nextParams = new URLSearchParams();
+  noStore();
 
-  for (const [key, value] of Object.entries(params)) {
-    if (Array.isArray(value)) {
-      value.forEach((item) => nextParams.append(key, item));
-    } else if (value) {
-      nextParams.set(key, value);
-    }
-  }
+  const [{ locale }, { callbackUrl, message }] = await Promise.all([params, searchParams]);
+  const t = await getTranslations({ locale, namespace: "auth" });
+  const passwordChanged = message === "password_changed";
+  const isAdminCallback = callbackUrl?.startsWith("/admin") ?? false;
 
-  redirect(`/login${nextParams.size ? `?${nextParams.toString()}` : ""}`);
+  return (
+    <StorefrontShell locale={locale as Locale}>
+      <section className="mx-auto max-w-md py-10">
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("loginTitle")}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-muted-foreground">{t("loginDescription")}</p>
+            {isAdminCallback ? (
+              <p className="rounded-md border bg-muted p-3 text-sm text-muted-foreground">
+                {t("adminCallbackNotice")}
+              </p>
+            ) : null}
+            {passwordChanged ? (
+              <p className="rounded-md border bg-muted p-3 text-sm text-muted-foreground">
+                {t("passwordChanged")}
+              </p>
+            ) : null}
+            <LoginForm
+              emailLabel={t("emailLabel")}
+              passwordLabel={t("passwordLabel")}
+              submitLabel={t("loginSubmit")}
+              invalidCredentialsLabel={t("invalidCredentials")}
+              forbiddenLabel={t("forbidden")}
+            />
+          </CardContent>
+        </Card>
+      </section>
+    </StorefrontShell>
+  );
 }

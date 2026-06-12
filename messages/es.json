@@ -5,7 +5,10 @@
     "orders": "Pedidos",
     "cart": "Carrito",
     "login": "Iniciar sesión",
-    "language": "Idioma"
+    "language": "Idioma",
+    "about": "Sobre nosotros",
+    "blog": "Blog",
+    "contact": "Contacto"
   },
   "home": {
     "eyebrow": "Tienda B2C de una sola marca",
@@ -18,18 +21,48 @@
     "statusAdmin": "El panel administra productos, categorías, medios, SEO y pie de página."
   },
   "products": {
+    "allProducts": "Todos los productos",
+    "category": "Categoría",
+    "searchPlaceholder": "Buscar productos...",
+    "empty": "No hay productos por ahora.",
+    "details": "Ver detalles",
+    "summaryPending": "El resumen del producto se añadirá pronto.",
+    "detailsPending": "Los detalles del producto se añadirán pronto.",
+    "media": "Medios",
+    "video": "Vídeo",
+    "attachment": "Archivo adjunto",
+    "cartUnavailable": "El carrito aún no está disponible.",
     "title": "Productos",
-    "description": "Explora productos, bienes digitales y servicios disponibles.",
+    "description": "Explora el catálogo actual de productos.",
     "types": {
-      "physical": { "title": "Productos físicos", "description": "Para productos que requieren envío." },
-      "digital": { "title": "Productos digitales", "description": "La entrega digital protegida se añadirá más adelante." },
-      "service": { "title": "Servicios", "description": "Para servicios y contenido de consulta." }
-    }
+      "physical": {
+        "title": "Productos físicos",
+        "description": "Para artículos que requieren envío y entrega."
+      },
+      "digital": {
+        "title": "Productos digitales",
+        "description": "Para descargas, licencias o entrega en línea."
+      },
+      "service": {
+        "title": "Servicios",
+        "description": "Para consultoría, reservas o servicios por proyecto."
+      }
+    },
+    "detailsTitle": "Detalles del producto",
+    "addToCart": "Añadir al carrito",
+    "home": "Inicio"
   },
   "productDetail": {
-    "placeholder": "產品詳情",
-    "description": "產品詳情內容、媒體與購買流程會逐步完善。",
-    "addToCart": "加入購物車"
+    "placeholder": "Detalles del producto",
+    "description": "Los detalles, medios y flujo de compra se mejorarán gradualmente.",
+    "addToCart": "Añadir al carrito",
+    "scrollThumbnailsUp": "Desplazar miniaturas hacia arriba",
+    "scrollThumbnailsDown": "Desplazar miniaturas hacia abajo",
+    "scrollThumbnailsLeft": "Desplazar miniaturas a la izquierda",
+    "scrollThumbnailsRight": "Desplazar miniaturas a la derecha",
+    "openPreview": "Abrir vista previa de imagen",
+    "noImages": "Sin imágenes",
+    "closePreview": "Cerrar"
   },
   "account": {
     "title": "Member Center",
@@ -46,7 +79,8 @@
     "forbidden": "您沒有權限存取後台。",
     "passwordChanged": "密碼修改成功，請重新登入。",
     "registerTitle": "註冊",
-    "registerDescription": "註冊與電子郵件驗證會在後續階段實現。"
+    "registerDescription": "註冊與電子郵件驗證會在後續階段實現。",
+    "adminCallbackNotice": "Después de iniciar sesión, los administradores volverán al panel de administración."
   },
   "cartFeatureDisabled": {
     "title": "Cart and account features are currently disabled",
@@ -69,5 +103,105 @@
     "description": "訂單記錄會在結帳與訂單模型完成後實現。",
     "disabledTitle": "Cart and account features are currently disabled",
     "disabledDescription": "The storefront is currently display-only, so the orders page is unavailable."
+  },
+  "common": {
+    "home": "Inicio",
+    "search": "Buscar",
+    "readMore": "Leer más",
+    "viewDetails": "Ver detalles",
+    "submit": "Submit",
+    "submitting": "Submitting...",
+    "close": "Close",
+    "back": "Back",
+    "empty": "No content yet",
+    "phone": "Phone",
+    "whatsapp": "WhatsApp",
+    "wechat": "WeChat",
+    "address": "Address",
+    "businessHours": "Business hours",
+    "email": "Email"
+  },
+  "header": {
+    "searchPlaceholder": "Search products or articles",
+    "login": "Login",
+    "cart": "Cart"
+  },
+  "footer": {
+    "products": "Products",
+    "company": "Company"
+  },
+  "blog": {
+    "title": "Blog",
+    "heading": "Artículos y novedades",
+    "description": "Read product guides, brand updates, and usage notes.",
+    "empty": "Aún no hay artículos publicados.",
+    "readMore": "Read more",
+    "back": "Volver al blog",
+    "notFound": "Article not found",
+    "imageAlt": "Article image"
+  },
+  "about": {
+    "eyebrow": "About Us",
+    "title": "Focused on clear, practical, and trustworthy B2C product experiences.",
+    "description": "B2C Store is a single-merchant storefront for physical products, digital goods, and services. We are gradually improving product content, media management, and admin operations.",
+    "missionTitle": "Our mission",
+    "missionDescription": "Present product information through a stable website experience so customers can clearly understand products and services.",
+    "customersTitle": "Who we serve",
+    "customersDescription": "Individuals and businesses that need clear product information, reliable content, and follow-up support.",
+    "qualityTitle": "Quality and selection",
+    "qualityDescription": "We value usefulness, transparency, and long-term maintainability rather than simply adding more items.",
+    "browseTitle": "Browse current products",
+    "browseDescription": "Before more features arrive, you can browse the current product catalog.",
+    "mapProviderNote": "Location information is currently provided by {provider}. To embed a map, add an embed URL in admin.",
+    "openMap": "Open map",
+    "navigate": "Navigate here",
+    "browseButton": "Ver productos"
+  },
+  "contact": {
+    "title": "Contacto",
+    "heading": "¿Preguntas? Estamos aquí para ayudar.",
+    "description": "Use the contact details below or send us a message and we will reply as soon as possible.",
+    "companyName": "Empresa",
+    "email": "Correo electrónico",
+    "phone": "Phone",
+    "wechat": "WeChat",
+    "address": "Address",
+    "businessHours": "Business hours",
+    "notConfigured": "Contact details are not configured yet. Please try again later.",
+    "sendMessage": "Send a message",
+    "formDisabled": "Online messages are currently disabled. Please contact us using the details on this page.",
+    "name": "Nombre",
+    "countryCode": "Country / Code",
+    "phoneNumber": "Teléfono",
+    "subject": "Subject",
+    "message": "Mensaje",
+    "optional": "Optional",
+    "namePlaceholder": "Your name",
+    "phonePlaceholder": "Enter your phone number",
+    "messagePlaceholder": "Briefly describe your request",
+    "submit": "Enviar mensaje",
+    "submitting": "Enviando...",
+    "submitError": "Submission failed. Please try again later.",
+    "successTitle": "Enviado",
+    "confirm": "OK",
+    "required": "Introduzca su nombre, correo electrónico, teléfono y mensaje.",
+    "invalidEmail": "Introduzca un correo electrónico válido.",
+    "submitFailed": "No se pudo enviar. Inténtelo más tarde o contáctenos directamente con los datos de esta página.",
+    "successDefault": "Su mensaje ha sido enviado. Nos pondremos en contacto pronto."
+  },
+  "floatingContact": {
+    "phone": "Call us",
+    "whatsapp": "Contact on WhatsApp",
+    "wechat": "Contact on WeChat",
+    "wechatDescription": "Scan the QR code or add us on WeChat",
+    "closeWechat": "Close WeChat dialog",
+    "wechatId": "WeChat ID:",
+    "qrAlt": "WeChat QR code"
+  },
+  "search": {
+    "title": "Search",
+    "description": "Search products or blog articles.",
+    "keyword": "Search keyword:",
+    "comingSoon": "Search is coming soon."
   }
 }

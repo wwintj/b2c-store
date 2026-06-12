@@ -3,6 +3,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 type GalleryImage = {
   id: string;
@@ -22,6 +23,7 @@ export function ProductImageGallery({
   images: GalleryImage[];
   title: string;
 }) {
+  const t = useTranslations("productDetail");
   const [selectedImageId, setSelectedImageId] = useState(images[0]?.id ?? "");
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [isDesktop, setIsDesktop] = useState(false);
@@ -139,7 +141,7 @@ export function ProductImageGallery({
                   }`}
                   onClick={() => scrollThumbnails("backward")}
                   disabled={!canScrollBackward}
-                  aria-label="向上捲動縮略圖"
+                  aria-label={t("scrollThumbnailsUp")}
                 >
                   <ChevronUp className="h-4 w-4" />
                 </button>
@@ -152,7 +154,7 @@ export function ProductImageGallery({
                   }`}
                   onClick={() => scrollThumbnails("forward")}
                   disabled={!canScrollForward}
-                  aria-label="向下捲動縮略圖"
+                  aria-label={t("scrollThumbnailsDown")}
                 >
                   <ChevronDown className="h-4 w-4" />
                 </button>
@@ -197,7 +199,7 @@ export function ProductImageGallery({
                   }`}
                   onClick={() => scrollThumbnails("backward")}
                   disabled={!canScrollBackward}
-                  aria-label="向左捲動縮略圖"
+                  aria-label={t("scrollThumbnailsLeft")}
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -210,7 +212,7 @@ export function ProductImageGallery({
                   }`}
                   onClick={() => scrollThumbnails("forward")}
                   disabled={!canScrollForward}
-                  aria-label="向右捲動縮略圖"
+                  aria-label={t("scrollThumbnailsRight")}
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
@@ -250,7 +252,7 @@ export function ProductImageGallery({
             type="button"
             className="flex aspect-square min-h-[320px] items-center justify-center rounded-md border bg-muted p-1"
             onClick={() => setIsPreviewOpen(true)}
-            aria-label="開啟產品圖片預覽"
+            aria-label={t("openPreview")}
           >
             <img
               src={selectedImage.url}
@@ -260,7 +262,7 @@ export function ProductImageGallery({
           </button>
         ) : (
           <div className="flex aspect-square min-h-[320px] items-center justify-center rounded-md border bg-muted text-sm text-muted-foreground">
-            暫無圖片
+            {t("noImages")}
           </div>
         )}
       </div>
@@ -280,7 +282,7 @@ export function ProductImageGallery({
               setIsPreviewOpen(false);
             }}
           >
-            關閉
+            {t("closePreview")}
           </button>
           <img
             src={selectedImage.url}

@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { StorefrontShell } from "@/components/storefront-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -40,6 +41,7 @@ export default async function ProductsPage({
     getActiveCategories(),
     getCartSettings()
   ]);
+  const t = await getTranslations({ locale: "zh", namespace: "products" });
   const { products, totalPages } = await getProductList({
     categorySlug: selectedCategory,
     query,
@@ -48,7 +50,7 @@ export default async function ProductsPage({
   });
 
   return (
-    <StorefrontShell>
+    <StorefrontShell locale="zh">
       <section className="space-y-6 py-12">
         <div className="grid gap-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
           <aside className="space-y-4 lg:w-64">
@@ -58,14 +60,14 @@ export default async function ProductsPage({
                 <input
                   name="q"
                   defaultValue={query ?? ""}
-                  placeholder="搜尋產品..."
+                  placeholder={t("searchPlaceholder")}
                   className="h-10 w-full rounded-md border bg-background px-3"
                 />
               </label>
             </form>
             <div className="overflow-hidden rounded-md border bg-card">
               <h2 className="border-b bg-muted/40 px-3 py-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                分類
+                {t("category")}
               </h2>
               {categories.map((category) => (
                 <Link
@@ -81,7 +83,7 @@ export default async function ProductsPage({
           <div className="min-w-0 space-y-6">
             {products.length === 0 ? (
               <div className="rounded-md border bg-muted/30 p-8 text-sm text-muted-foreground">
-                暫無產品。
+                {t("empty")}
               </div>
             ) : (
               <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
@@ -121,7 +123,7 @@ export default async function ProductsPage({
                           )}
                           {cartSettings.enabled ? (
                             <Button asChild size="sm">
-                              <Link href={`/products/${product.slug}`}>查看詳情</Link>
+                              <Link href={`/products/${product.slug}`}>{t("details")}</Link>
                             </Button>
                           ) : null}
                         </div>

@@ -9,7 +9,7 @@ export default async function ProductsPage({
   params: Promise<{ locale: string }>;
 }) {
   const { locale } = await params;
-  const t = await getTranslations("products");
+  const t = await getTranslations({ locale, namespace: "products" });
 
   return (
     <StorefrontShell locale={locale as Locale}>

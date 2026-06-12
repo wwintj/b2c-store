@@ -1,6 +1,7 @@
 "use client";
 
 import { Phone, X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { BrandWeChatIcon, BrandWhatsAppIcon } from "@/components/icons/brand-icons";
 import { Button } from "@/components/ui/button";
@@ -47,6 +48,7 @@ export function FloatingContactButtons({
   wechatId: string;
   wechatQrUrl: string;
 }) {
+  const t = useTranslations("floatingContact");
   const [wechatOpen, setWechatOpen] = useState(false);
 
   if (!phoneHref && !whatsappHref && !wechatId && !wechatQrUrl) {
@@ -59,7 +61,7 @@ export function FloatingContactButtons({
         {phoneHref ? (
           <FloatingActionButton
             href={phoneHref}
-            label="致电联络"
+            label={t("phone")}
             className="bg-[#2563EB]"
           >
             <Phone className="h-[19px] w-[19px] stroke-[2.4]" />
@@ -69,7 +71,7 @@ export function FloatingContactButtons({
         {whatsappHref ? (
           <FloatingActionButton
             href={whatsappHref}
-            label="WhatsApp 联络"
+            label={t("whatsapp")}
             className="bg-[#25D366]"
           >
             <BrandWhatsAppIcon className="h-[22px] w-[22px]" />
@@ -79,7 +81,7 @@ export function FloatingContactButtons({
         {wechatId || wechatQrUrl ? (
           <FloatingActionButton
             onClick={() => setWechatOpen(true)}
-            label="微信联络"
+            label={t("wechat")}
             className="bg-[#07C160]"
           >
             <BrandWeChatIcon className="h-[22px] w-[22px]" />
@@ -92,9 +94,9 @@ export function FloatingContactButtons({
           <div className="w-full max-w-sm rounded-2xl border bg-background p-5 shadow-2xl">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 className="text-lg font-semibold">微信联络</h2>
+                <h2 className="text-lg font-semibold">{t("wechat")}</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  请扫描二维码或添加微信联系我们
+                  {t("wechatDescription")}
                 </p>
               </div>
               <Button
@@ -102,7 +104,7 @@ export function FloatingContactButtons({
                 variant="ghost"
                 size="icon"
                 onClick={() => setWechatOpen(false)}
-                aria-label="关闭微信弹窗"
+                aria-label={t("closeWechat")}
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -111,7 +113,7 @@ export function FloatingContactButtons({
             <div className="mt-4 space-y-4">
               {wechatId ? (
                 <div className="rounded-md border bg-muted/30 p-3 text-sm">
-                  <span className="font-medium">微信号：</span>
+                  <span className="font-medium">{t("wechatId")}</span>
                   <span className="text-muted-foreground">{wechatId}</span>
                 </div>
               ) : null}
@@ -121,7 +123,7 @@ export function FloatingContactButtons({
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={wechatQrUrl}
-                    alt="微信二维码"
+                    alt={t("qrAlt")}
                     className="mx-auto aspect-square w-full max-w-[240px] rounded-lg object-contain"
                   />
                 </div>

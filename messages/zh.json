@@ -5,7 +5,10 @@
     "orders": "訂單",
     "cart": "購物車",
     "login": "登入",
-    "language": "語言"
+    "language": "語言",
+    "about": "关于我们",
+    "blog": "部落格",
+    "contact": "联系我们"
   },
   "home": {
     "eyebrow": "單商戶 B2C 商城",
@@ -18,27 +21,48 @@
     "statusAdmin": "後台提供產品、分類、媒體、SEO 與頁腳設定。"
   },
   "products": {
-    "title": "產品",
-    "description": "瀏覽目前已上架的產品、數位商品與服務。",
+    "allProducts": "所有产品",
+    "category": "分类",
+    "searchPlaceholder": "搜索产品...",
+    "empty": "暂无产品。",
+    "details": "查看详情",
+    "summaryPending": "产品概要内容即将补充。",
+    "detailsPending": "产品详情内容即将补充。",
+    "media": "媒体",
+    "video": "视频",
+    "attachment": "附件",
+    "cartUnavailable": "购物车功能暂未开放。",
+    "title": "产品",
+    "description": "浏览当前产品目录。",
     "types": {
       "physical": {
-        "title": "實體產品",
-        "description": "適用於需要配送的產品。"
+        "title": "实体产品",
+        "description": "适合需要物流配送的实物商品。"
       },
       "digital": {
-        "title": "數位商品",
-        "description": "後續將支援受保護的數位檔案交付。"
+        "title": "数字商品",
+        "description": "适合下载、授权码或线上交付内容。"
       },
       "service": {
-        "title": "服務產品",
-        "description": "適合展示服務型商品與諮詢內容。"
+        "title": "服务产品",
+        "description": "适合咨询、预约或项目型服务。"
       }
-    }
+    },
+    "detailsTitle": "产品详情",
+    "addToCart": "加入购物车",
+    "home": "首页"
   },
   "productDetail": {
-    "placeholder": "產品詳情",
-    "description": "產品詳情內容、媒體與購買流程會逐步完善。",
-    "addToCart": "加入購物車"
+    "placeholder": "产品详情",
+    "description": "产品详情内容、媒体与购买流程会逐步完善。",
+    "addToCart": "加入购物车",
+    "scrollThumbnailsUp": "向上滚动缩略图",
+    "scrollThumbnailsDown": "向下滚动缩略图",
+    "scrollThumbnailsLeft": "向左滚动缩略图",
+    "scrollThumbnailsRight": "向右滚动缩略图",
+    "openPreview": "开启产品图片预览",
+    "noImages": "暂无图片",
+    "closePreview": "关闭"
   },
   "account": {
     "title": "會員中心",
@@ -55,7 +79,8 @@
     "forbidden": "您沒有權限存取後台。",
     "passwordChanged": "密碼修改成功，請重新登入。",
     "registerTitle": "註冊",
-    "registerDescription": "註冊與電子郵件驗證會在後續階段實現。"
+    "registerDescription": "註冊與電子郵件驗證會在後續階段實現。",
+    "adminCallbackNotice": "管理员登录后将返回后台。"
   },
   "cart": {
     "title": "購物車",
@@ -78,5 +103,105 @@
   "cartFeatureDisabled": {
     "title": "購物車與會員功能暫未開啟",
     "description": "目前站點僅展示商品與內容，價格與購買相關功能已暫時隱藏。"
+  },
+  "common": {
+    "home": "首页",
+    "search": "搜索",
+    "readMore": "阅读更多",
+    "viewDetails": "查看详情",
+    "submit": "提交",
+    "submitting": "提交中...",
+    "close": "关闭",
+    "back": "返回",
+    "empty": "暂无内容",
+    "phone": "电话",
+    "whatsapp": "WhatsApp",
+    "wechat": "微信",
+    "address": "地址",
+    "businessHours": "营业时间",
+    "email": "电子邮件"
+  },
+  "header": {
+    "searchPlaceholder": "搜索产品或文章",
+    "login": "登录",
+    "cart": "购物车"
+  },
+  "footer": {
+    "products": "产品",
+    "company": "公司"
+  },
+  "blog": {
+    "title": "部落格",
+    "heading": "文章与更新内容",
+    "description": "查看产品指南、品牌更新与使用说明。",
+    "empty": "目前暂无已发布文章，请稍后再回来看看。",
+    "readMore": "阅读更多",
+    "back": "返回部落格",
+    "notFound": "文章未找到",
+    "imageAlt": "文章图片"
+  },
+  "about": {
+    "eyebrow": "关于我们",
+    "title": "专注于清楚、实用且可信赖的 B2C 产品体验。",
+    "description": "B2C Store 是单商户独立商城，用于展示实体产品、数字商品与服务型产品。我们目前正在逐步完善产品内容、媒体管理与后台运营工具。",
+    "missionTitle": "我们的使命",
+    "missionDescription": "以稳定的网站体验呈现产品信息，让客户能清楚了解产品与服务内容。",
+    "customersTitle": "我们服务的客户",
+    "customersDescription": "需要明确产品资料、可靠内容与后续支持的个人或企业客户。",
+    "qualityTitle": "品质与选品理念",
+    "qualityDescription": "重视产品实用性、信息透明度与长期可维护性，而不是单纯追求大量品项。",
+    "browseTitle": "查看目前产品",
+    "browseDescription": "在后续功能完善前，您可以先浏览目前已建立的产品目录。",
+    "mapProviderNote": "目前使用 {provider} 提供位置信息。若需内嵌地图，可在后台填写地图嵌入链接。",
+    "openMap": "打开地图",
+    "navigate": "导航到这里",
+    "browseButton": "浏览产品"
+  },
+  "contact": {
+    "title": "联系我们",
+    "heading": "有问题？欢迎与我们联系。",
+    "description": "您可以通过以下联系方式与我们取得联系，也可以直接提交在线留言，我们会尽快回复。",
+    "companyName": "公司名称",
+    "email": "电子邮件",
+    "phone": "电话",
+    "wechat": "微信",
+    "address": "地址",
+    "businessHours": "营业时间",
+    "notConfigured": "尚未设置对外联系信息，请稍后再试或由管理员在后台补充。",
+    "sendMessage": "发送消息",
+    "formDisabled": "当前暂未开放在线留言，请通过页面上的联系方式联系我们。",
+    "name": "姓名",
+    "countryCode": "国家 / 区号",
+    "phoneNumber": "电话号码",
+    "subject": "主题",
+    "message": "留言内容",
+    "optional": "选填",
+    "namePlaceholder": "您的姓名",
+    "phonePlaceholder": "请输入电话号码",
+    "messagePlaceholder": "请简要描述您的需求",
+    "submit": "提交留言",
+    "submitting": "提交中...",
+    "submitError": "提交失败，请稍后再试。",
+    "successTitle": "提交成功",
+    "confirm": "确定",
+    "required": "请填写姓名、电子邮件、电话号码与留言内容。",
+    "invalidEmail": "请输入有效的电子邮件地址。",
+    "submitFailed": "提交失败，请稍后再试，或直接使用页面上的联系方式联系我们。",
+    "successDefault": "您的留言已提交，我们会尽快联系您。"
+  },
+  "floatingContact": {
+    "phone": "致电联系",
+    "whatsapp": "WhatsApp 联系",
+    "wechat": "微信联系",
+    "wechatDescription": "请扫描二维码或添加微信联系我们",
+    "closeWechat": "关闭微信弹窗",
+    "wechatId": "微信号：",
+    "qrAlt": "微信二维码"
+  },
+  "search": {
+    "title": "搜索",
+    "description": "搜索产品或部落格文章。",
+    "keyword": "搜索关键词：",
+    "comingSoon": "搜索功能即将开放。"
   }
 }

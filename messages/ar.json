@@ -5,7 +5,10 @@
     "orders": "الطلبات",
     "cart": "السلة",
     "login": "تسجيل الدخول",
-    "language": "اللغة"
+    "language": "اللغة",
+    "about": "من نحن",
+    "blog": "المدونة",
+    "contact": "اتصل بنا"
   },
   "home": {
     "eyebrow": "متجر B2C لعلامة واحدة",
@@ -18,18 +21,48 @@
     "statusAdmin": "لوحة الإدارة تدعم المنتجات والتصنيفات والوسائط وSEO والتذييل."
   },
   "products": {
+    "allProducts": "كل المنتجات",
+    "category": "الفئة",
+    "searchPlaceholder": "ابحث عن المنتجات...",
+    "empty": "لا توجد منتجات حاليًا.",
+    "details": "عرض التفاصيل",
+    "summaryPending": "سيتم إضافة ملخص المنتج قريبًا.",
+    "detailsPending": "سيتم إضافة تفاصيل المنتج قريبًا.",
+    "media": "الوسائط",
+    "video": "فيديو",
+    "attachment": "مرفق",
+    "cartUnavailable": "سلة التسوق غير متاحة بعد.",
     "title": "المنتجات",
-    "description": "تصفح المنتجات والسلع الرقمية والخدمات المتاحة.",
+    "description": "تصفح كتالوج المنتجات الحالي.",
     "types": {
-      "physical": { "title": "منتجات مادية", "description": "للمنتجات التي تحتاج إلى شحن." },
-      "digital": { "title": "سلع رقمية", "description": "سيتم دعم التسليم الرقمي المحمي لاحقًا." },
-      "service": { "title": "خدمات", "description": "لعروض الخدمات والاستشارات." }
-    }
+      "physical": {
+        "title": "منتجات مادية",
+        "description": "للعناصر التي تحتاج إلى شحن وتسليم."
+      },
+      "digital": {
+        "title": "منتجات رقمية",
+        "description": "للتنزيلات أو التراخيص أو التسليم عبر الإنترنت."
+      },
+      "service": {
+        "title": "خدمات",
+        "description": "للاستشارات أو الحجوزات أو الخدمات القائمة على المشاريع."
+      }
+    },
+    "detailsTitle": "تفاصيل المنتج",
+    "addToCart": "إضافة إلى السلة",
+    "home": "الرئيسية"
   },
   "productDetail": {
-    "placeholder": "產品詳情",
-    "description": "產品詳情內容、媒體與購買流程會逐步完善。",
-    "addToCart": "加入購物車"
+    "placeholder": "تفاصيل المنتج",
+    "description": "سيتم تحسين تفاصيل المنتج والوسائط ومسار الشراء تدريجيًا.",
+    "addToCart": "إضافة إلى السلة",
+    "scrollThumbnailsUp": "تمرير الصور المصغرة للأعلى",
+    "scrollThumbnailsDown": "تمرير الصور المصغرة للأسفل",
+    "scrollThumbnailsLeft": "تمرير الصور المصغرة لليسار",
+    "scrollThumbnailsRight": "تمرير الصور المصغرة لليمين",
+    "openPreview": "فتح معاينة صورة المنتج",
+    "noImages": "لا توجد صور",
+    "closePreview": "إغلاق"
   },
   "account": {
     "title": "Member Center",
@@ -46,7 +79,8 @@
     "forbidden": "您沒有權限存取後台。",
     "passwordChanged": "密碼修改成功，請重新登入。",
     "registerTitle": "註冊",
-    "registerDescription": "註冊與電子郵件驗證會在後續階段實現。"
+    "registerDescription": "註冊與電子郵件驗證會在後續階段實現。",
+    "adminCallbackNotice": "بعد تسجيل الدخول، سيعود المسؤولون إلى لوحة الإدارة."
   },
   "cartFeatureDisabled": {
     "title": "Cart and account features are currently disabled",
@@ -69,5 +103,105 @@
     "description": "訂單記錄會在結帳與訂單模型完成後實現。",
     "disabledTitle": "Cart and account features are currently disabled",
     "disabledDescription": "The storefront is currently display-only, so the orders page is unavailable."
+  },
+  "common": {
+    "home": "الرئيسية",
+    "search": "بحث",
+    "readMore": "اقرأ المزيد",
+    "viewDetails": "عرض التفاصيل",
+    "submit": "Submit",
+    "submitting": "Submitting...",
+    "close": "Close",
+    "back": "Back",
+    "empty": "No content yet",
+    "phone": "Phone",
+    "whatsapp": "WhatsApp",
+    "wechat": "WeChat",
+    "address": "Address",
+    "businessHours": "Business hours",
+    "email": "Email"
+  },
+  "header": {
+    "searchPlaceholder": "Search products or articles",
+    "login": "Login",
+    "cart": "Cart"
+  },
+  "footer": {
+    "products": "Products",
+    "company": "Company"
+  },
+  "blog": {
+    "title": "المدونة",
+    "heading": "مقالات وتحديثات",
+    "description": "Read product guides, brand updates, and usage notes.",
+    "empty": "لا توجد مقالات منشورة بعد.",
+    "readMore": "Read more",
+    "back": "العودة إلى المدونة",
+    "notFound": "Article not found",
+    "imageAlt": "Article image"
+  },
+  "about": {
+    "eyebrow": "About Us",
+    "title": "Focused on clear, practical, and trustworthy B2C product experiences.",
+    "description": "B2C Store is a single-merchant storefront for physical products, digital goods, and services. We are gradually improving product content, media management, and admin operations.",
+    "missionTitle": "Our mission",
+    "missionDescription": "Present product information through a stable website experience so customers can clearly understand products and services.",
+    "customersTitle": "Who we serve",
+    "customersDescription": "Individuals and businesses that need clear product information, reliable content, and follow-up support.",
+    "qualityTitle": "Quality and selection",
+    "qualityDescription": "We value usefulness, transparency, and long-term maintainability rather than simply adding more items.",
+    "browseTitle": "Browse current products",
+    "browseDescription": "Before more features arrive, you can browse the current product catalog.",
+    "mapProviderNote": "Location information is currently provided by {provider}. To embed a map, add an embed URL in admin.",
+    "openMap": "Open map",
+    "navigate": "Navigate here",
+    "browseButton": "تصفح المنتجات"
+  },
+  "contact": {
+    "title": "اتصل بنا",
+    "heading": "هل لديك أسئلة؟ نحن هنا للمساعدة.",
+    "description": "Use the contact details below or send us a message and we will reply as soon as possible.",
+    "companyName": "اسم الشركة",
+    "email": "البريد الإلكتروني",
+    "phone": "Phone",
+    "wechat": "WeChat",
+    "address": "Address",
+    "businessHours": "Business hours",
+    "notConfigured": "Contact details are not configured yet. Please try again later.",
+    "sendMessage": "Send a message",
+    "formDisabled": "Online messages are currently disabled. Please contact us using the details on this page.",
+    "name": "الاسم",
+    "countryCode": "Country / Code",
+    "phoneNumber": "رقم الهاتف",
+    "subject": "Subject",
+    "message": "الرسالة",
+    "optional": "Optional",
+    "namePlaceholder": "Your name",
+    "phonePlaceholder": "Enter your phone number",
+    "messagePlaceholder": "Briefly describe your request",
+    "submit": "إرسال الرسالة",
+    "submitting": "جارٍ الإرسال...",
+    "submitError": "Submission failed. Please try again later.",
+    "successTitle": "تم الإرسال",
+    "confirm": "OK",
+    "required": "يرجى إدخال الاسم والبريد الإلكتروني ورقم الهاتف والرسالة.",
+    "invalidEmail": "يرجى إدخال بريد إلكتروني صالح.",
+    "submitFailed": "فشل الإرسال. حاول لاحقًا أو تواصل معنا مباشرة عبر بيانات الاتصال في هذه الصفحة.",
+    "successDefault": "تم إرسال رسالتك. سنتواصل معك قريبًا."
+  },
+  "floatingContact": {
+    "phone": "Call us",
+    "whatsapp": "Contact on WhatsApp",
+    "wechat": "Contact on WeChat",
+    "wechatDescription": "Scan the QR code or add us on WeChat",
+    "closeWechat": "Close WeChat dialog",
+    "wechatId": "WeChat ID:",
+    "qrAlt": "WeChat QR code"
+  },
+  "search": {
+    "title": "Search",
+    "description": "Search products or blog articles.",
+    "keyword": "Search keyword:",
+    "comingSoon": "Search is coming soon."
   }
 }

@@ -1,19 +1,20 @@
 import { getTranslations } from "next-intl/server";
 import { StorefrontShell } from "@/components/storefront-shell";
 import { Button } from "@/components/ui/button";
+import type { Locale } from "@/i18n/routing";
 import { getCartSettings } from "@/lib/settings/cart-settings";
 
 export default async function ProductDetailPage({
   params
 }: {
-  params: Promise<{ slug: string }>;
+  params: Promise<{ locale: string; slug: string }>;
 }) {
-  const { slug } = await params;
-  const t = await getTranslations("productDetail");
+  const { locale, slug } = await params;
+  const t = await getTranslations({ locale, namespace: "productDetail" });
   const cartSettings = await getCartSettings();
 
   return (
-    <StorefrontShell>
+    <StorefrontShell locale={locale as Locale}>
       <section className="grid gap-8 py-10 md:grid-cols-2">
         <div className="aspect-square rounded-md border bg-muted" />
         <div className="space-y-4">
