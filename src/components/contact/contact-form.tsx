@@ -129,7 +129,7 @@ export function ContactForm() {
           </label>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-[minmax(220px,0.9fr)_minmax(140px,180px)_minmax(260px,1.2fr)]">
           <label className="block space-y-1 text-sm">
             <span>
               電子郵件
@@ -150,43 +150,48 @@ export function ContactForm() {
             />
           </label>
 
-          <div className="space-y-1 text-sm">
+          <label className="block space-y-1 text-sm">
+            <span>
+              國家 / 區號
+              <span className="ml-1 text-destructive">*</span>
+            </span>
+            <select
+              value={formState.phoneCountryCode}
+              onChange={(event) => {
+                setFormState((current) => ({
+                  ...current,
+                  phoneCountryCode: event.target.value
+                }));
+              }}
+              className="h-10 w-full rounded-md border bg-background px-3"
+              required
+            >
+              {countryOptions.map((option) => (
+                <option key={`${option.iso2}-${option.callingCode}`} value={option.callingCode}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="block space-y-1 text-sm">
             <span>
               電話號碼
               <span className="ml-1 text-destructive">*</span>
             </span>
-            <div className="grid gap-3 sm:grid-cols-[minmax(170px,220px)_minmax(0,1fr)]">
-              <select
-                value={formState.phoneCountryCode}
-                onChange={(event) => {
-                  setFormState((current) => ({
-                    ...current,
-                    phoneCountryCode: event.target.value
-                  }));
-                }}
-                className="h-10 w-full rounded-md border bg-background px-3"
-                required
-              >
-                {countryOptions.map((option) => (
-                  <option key={`${option.iso2}-${option.callingCode}`} value={option.callingCode}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-              <input
-                value={formState.phoneNumber}
-                onChange={(event) => {
-                  setFormState((current) => ({
-                    ...current,
-                    phoneNumber: event.target.value
-                  }));
-                }}
-                className="h-10 w-full rounded-md border bg-background px-3"
-                placeholder="請輸入電話號碼"
-                required
-              />
-            </div>
-          </div>
+            <input
+              value={formState.phoneNumber}
+              onChange={(event) => {
+                setFormState((current) => ({
+                  ...current,
+                  phoneNumber: event.target.value
+                }));
+              }}
+              className="h-10 w-full rounded-md border bg-background px-3"
+              placeholder="請輸入電話號碼"
+              required
+            />
+          </label>
         </div>
 
         <label className="block space-y-1 text-sm">

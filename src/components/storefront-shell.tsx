@@ -90,7 +90,7 @@ export async function StorefrontShell({
     <div className="min-h-screen overflow-x-hidden">
       <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
         <div
-          className={`${storefrontContainerClassName} grid min-h-20 grid-cols-[minmax(0,1fr)_auto] gap-3 py-3 lg:grid-cols-[minmax(360px,1fr)_420px_minmax(220px,auto)] lg:items-center`}
+          className={`${storefrontContainerClassName} grid min-h-20 grid-cols-[minmax(0,1fr)_auto] gap-3 py-3 lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)_220px] lg:items-center`}
         >
           <div className="col-start-1 row-start-1 flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 lg:col-auto lg:row-auto">
             <Link href="/" className="min-w-0 truncate text-lg font-semibold sm:max-w-none">
@@ -105,14 +105,14 @@ export async function StorefrontShell({
             </nav>
           </div>
 
-          <div className="col-span-2 min-w-0 lg:col-span-1 lg:w-[420px] lg:min-w-[420px] lg:max-w-[420px]">
+          <div className="col-span-2 min-w-0 lg:col-span-1">
             <HeaderSearchForm
               placeholder="搜尋產品或文章"
-              className="w-full lg:w-[420px] lg:min-w-[420px] lg:max-w-[420px]"
+              className="w-full"
             />
           </div>
 
-          <div className={`col-start-2 row-start-1 flex shrink-0 items-center justify-end gap-2 justify-self-end lg:col-auto lg:row-auto ${cartSettings.enabled ? "w-[216px] min-w-[216px] lg:w-[220px] lg:min-w-[220px]" : "w-auto min-w-0"}`}>
+          <div className="col-start-2 row-start-1 flex min-w-0 shrink-0 items-center justify-end gap-2 justify-self-end lg:col-auto lg:row-auto lg:w-[220px]">
             <CountryCurrencySelector />
             {cartSettings.enabled ? (
               <>
