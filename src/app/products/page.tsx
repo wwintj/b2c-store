@@ -49,7 +49,7 @@ export default async function ProductsPage({
 
   return (
     <StorefrontShell>
-      <section className="space-y-6 py-10">
+      <section className="space-y-6 py-12">
         <div className="grid gap-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
           <aside className="space-y-4 lg:w-64">
             <form action="/products">

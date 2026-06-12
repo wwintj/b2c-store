@@ -22,7 +22,7 @@ export default async function ContactUsPage() {
 
   return (
     <StorefrontShell>
-      <main className="grid gap-8 py-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(360px,1fr)]">
+      <main className="grid gap-8 py-12 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
         <section className="space-y-5">
           <div className="space-y-3">
             <p className="text-sm uppercase tracking-wide text-muted-foreground">聯絡我們</p>

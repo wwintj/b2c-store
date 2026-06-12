@@ -102,10 +102,10 @@ export async function submitContactMessage(formData: FormData) {
   const subject = readString(formData.get("subject"));
   const message = readString(formData.get("message"));
 
-  if (!name || !email || !message) {
+  if (!name || !email || !phoneCountryCode || !phoneNumber || !message) {
     return {
       ok: false,
-      message: "請填寫姓名、電子郵件與留言內容。"
+      message: "請填寫姓名、電子郵件、電話號碼與留言內容。"
     };
   }
 

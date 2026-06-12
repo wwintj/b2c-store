@@ -131,7 +131,10 @@ export function ContactForm() {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block space-y-1 text-sm">
-            <span>電子郵件</span>
+            <span>
+              電子郵件
+              <span className="ml-1 text-destructive">*</span>
+            </span>
             <input
               type="email"
               value={formState.email}
@@ -148,8 +151,11 @@ export function ContactForm() {
           </label>
 
           <div className="space-y-1 text-sm">
-            <span>電話號碼</span>
-            <div className="grid gap-3 sm:grid-cols-[150px_minmax(0,1fr)]">
+            <span>
+              電話號碼
+              <span className="ml-1 text-destructive">*</span>
+            </span>
+            <div className="grid gap-3 sm:grid-cols-[minmax(170px,220px)_minmax(0,1fr)]">
               <select
                 value={formState.phoneCountryCode}
                 onChange={(event) => {
@@ -159,6 +165,7 @@ export function ContactForm() {
                   }));
                 }}
                 className="h-10 w-full rounded-md border bg-background px-3"
+                required
               >
                 {countryOptions.map((option) => (
                   <option key={`${option.iso2}-${option.callingCode}`} value={option.callingCode}>
@@ -175,7 +182,8 @@ export function ContactForm() {
                   }));
                 }}
                 className="h-10 w-full rounded-md border bg-background px-3"
-                placeholder="選填"
+                placeholder="請輸入電話號碼"
+                required
               />
             </div>
           </div>
@@ -197,7 +205,10 @@ export function ContactForm() {
         </label>
 
         <label className="block space-y-1 text-sm">
-          <span>留言內容</span>
+          <span>
+            留言內容
+            <span className="ml-1 text-destructive">*</span>
+          </span>
           <textarea
             value={formState.message}
             onChange={(event) => {

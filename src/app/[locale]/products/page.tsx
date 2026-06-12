@@ -7,7 +7,7 @@ export default async function ProductsPage() {
 
   return (
     <StorefrontShell>
-      <section className="space-y-6 py-10">
+      <section className="space-y-6 py-12">
         <div>
           <h1 className="text-3xl font-semibold">{t("title")}</h1>
           <p className="mt-2 text-muted-foreground">{t("description")}</p>
