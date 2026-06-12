@@ -142,6 +142,26 @@ model ContactMessage {
   @@map("contact_messages")
 }
 
+model BlogPost {
+  id             String    @id @default(cuid())
+  slug           String    @unique
+  title          String
+  excerpt        String?   @db.Text
+  content        String    @db.LongText
+  coverImageUrl  String?   @map("cover_image_url")
+  status         String    @default("draft")
+  seoTitle       String?   @map("seo_title")
+  seoDescription String?   @db.Text @map("seo_description")
+  publishedAt    DateTime? @map("published_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@index([publishedAt])
+  @@index([createdAt])
+  @@map("blog_posts")
+}
+
 model Category {
   id           String                @id @default(cuid())
   slug         String                @unique
