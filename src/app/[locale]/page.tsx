@@ -8,7 +8,7 @@ export default async function HomePage() {
 
   return (
     <StorefrontShell>
-      <section className="grid gap-8 py-12 md:grid-cols-[1.2fr_0.8fr] md:items-center">
+      <section className="grid min-h-[calc(100vh-13rem)] gap-8 py-12 md:grid-cols-[1.2fr_0.8fr] md:items-center">
         <div className="space-y-5">
           <p className="text-sm font-medium uppercase tracking-wide text-primary">
             {t("eyebrow")}
