@@ -24,7 +24,7 @@ const placeholderPosts = [
 export default function BlogPage() {
   return (
     <StorefrontShell>
-      <main className="space-y-8 py-12">
+      <section className="min-h-[calc(100vh-13rem)] space-y-8 py-12">
         <section className="max-w-3xl space-y-3">
           <p className="text-sm uppercase tracking-wide text-muted-foreground">部落格</p>
           <h1 className="text-4xl font-semibold">文章與更新內容即將推出。</h1>
@@ -45,7 +45,7 @@ export default function BlogPage() {
         <p className="rounded-md border bg-muted/30 p-4 text-sm text-muted-foreground">
           更多文章內容即將開放。
         </p>
-      </main>
+      </section>
     </StorefrontShell>
   );
 }
