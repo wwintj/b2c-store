@@ -2,50 +2,91 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { localePathFor } from "@/i18n/locale-detection";
+import { isLocale, localeCookieName, type Locale } from "@/i18n/routing";
 
 const options = [
   {
     key: "us",
+    locale: "en",
     flag: "/flags/us.svg",
     country: "United States",
     currency: "USD"
   },
   {
     key: "cn",
+    locale: "zh",
     flag: "/flags/cn.svg",
     country: "中国",
     currency: "CNY"
   },
   {
     key: "es",
+    locale: "es",
     flag: "/flags/es.svg",
     country: "España",
     currency: "EUR"
   },
   {
     key: "fr",
+    locale: "fr",
     flag: "/flags/fr.svg",
     country: "France",
     currency: "EUR"
   },
   {
     key: "ru",
+    locale: "ru",
     flag: "/flags/ru.svg",
     country: "Россия",
     currency: "RUB"
   },
   {
     key: "sa",
+    locale: "ar",
     flag: "/flags/sa.svg",
     country: "السعودية",
     currency: "SAR"
   }
-];
+] satisfies Array<{
+  key: string;
+  locale: Locale;
+  flag: string;
+  country: string;
+  currency: string;
+}>;
+
+function readLocaleCookie() {
+  if (typeof document === "undefined") {
+    return null;
+  }
+
+  const cookie = document.cookie
+    .split(";")
+    .map((item) => item.trim())
+    .find((item) => item.startsWith(`${localeCookieName}=`));
+  const value = cookie ? decodeURIComponent(cookie.split("=")[1] ?? "") : undefined;
+  return isLocale(value) ? value : null;
+}
+
+function localeFromPathname(pathname: string) {
+  const [, firstSegment] = pathname.split("/");
+  return isLocale(firstSegment) ? firstSegment : "zh";
+}
 
 export function CountryCurrencySelector() {
   const [selected, setSelected] = useState(options[0]);
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  useEffect(() => {
+    const activeLocale = readLocaleCookie() ?? localeFromPathname(pathname);
+    setSelected(options.find((option) => option.locale === activeLocale) ?? options[0]);
+  }, [pathname]);
 
   useEffect(() => {
     function handlePointerDown(event: MouseEvent) {
@@ -68,6 +109,17 @@ export function CountryCurrencySelector() {
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, []);
+
+  function selectOption(option: (typeof options)[number]) {
+    setSelected(option);
+    setOpen(false);
+    document.cookie = `${localeCookieName}=${option.locale}; path=/; max-age=31536000; samesite=lax`;
+
+    const nextPathname = localePathFor(pathname, option.locale);
+    const query = searchParams.toString();
+    router.push(query ? `${nextPathname}?${query}` : nextPathname);
+    router.refresh();
+  }
 
   return (
     <div ref={containerRef} className="relative w-[120px] min-w-[120px]">
@@ -93,10 +145,7 @@ export function CountryCurrencySelector() {
               key={option.key}
               type="button"
               className="flex w-full items-center gap-2 rounded-sm px-2 py-2 text-left text-sm hover:bg-muted"
-              onClick={() => {
-                setSelected(option);
-                setOpen(false);
-              }}
+              onClick={() => selectOption(option)}
             >
               <img
                 src={option.flag}
