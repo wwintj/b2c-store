@@ -1,4 +1,5 @@
 import { unstable_noStore as noStore } from "next/cache";
+import type { Locale } from "@/i18n/routing";
 import { stripHtml } from "@/lib/html-sanitize";
 import { prisma } from "@/lib/prisma";
 
@@ -20,24 +21,38 @@ function readTranslation<
     shortDescription?: string | null;
     description?: string | null;
   }
->(translations: T[]) {
+>(translations: T[], locale: Locale = "zh") {
   return (
-    translations.find((item) => item.locale === "en") ??
+    translations.find((item) => item.locale === locale) ??
     translations.find((item) => item.locale === "zh") ??
+    translations.find((item) => item.locale === "en") ??
     translations[0]
   );
 }
 
-export function formatPrice(cents: bigint | number, currency: string) {
+function intlLocaleFor(locale: Locale = "zh") {
+  const localeMap: Record<Locale, string> = {
+    zh: "zh-CN",
+    en: "en-US",
+    es: "es-ES",
+    fr: "fr-FR",
+    ru: "ru-RU",
+    ar: "ar-SA"
+  };
+
+  return localeMap[locale];
+}
+
+export function formatPrice(cents: bigint | number, currency: string, locale: Locale = "zh") {
   const amount = Number(cents) / 100;
 
-  return new Intl.NumberFormat("en", {
+  return new Intl.NumberFormat(intlLocaleFor(locale), {
     style: "currency",
     currency
   }).format(amount);
 }
 
-export async function getActiveProducts(limit = 50) {
+export async function getActiveProducts(limit = 50, locale: Locale = "zh") {
   noStore();
 
   const products = await prisma.product.findMany({
@@ -66,9 +81,9 @@ export async function getActiveProducts(limit = 50) {
 
   return products
     .map((product) => {
-      const translation = readTranslation(product.translations);
+      const translation = readTranslation(product.translations, locale);
       const categoryTranslation = product.category
-        ? readTranslation(product.category.translations)
+        ? readTranslation(product.category.translations, locale)
         : null;
 
       return {
@@ -78,7 +93,7 @@ export async function getActiveProducts(limit = 50) {
         shortDescription: stripHtml(translation?.shortDescription ?? ""),
         description: translation?.description ?? "",
         type: product.type,
-        price: formatPrice(product.basePriceCents, product.currency),
+        price: formatPrice(product.basePriceCents, product.currency, locale),
         categoryName: categoryTranslation?.name ?? "",
         imageUrl: product.images[0]?.url ?? "",
         sortOrder: readSortOrder(product.metadata),
@@ -94,7 +109,7 @@ export async function getActiveProducts(limit = 50) {
     });
 }
 
-export async function getActiveCategories() {
+export async function getActiveCategories(locale: Locale = "zh") {
   noStore();
 
   const categories = await prisma.category.findMany({
@@ -108,7 +123,7 @@ export async function getActiveCategories() {
   });
 
   return categories.map((category) => {
-    const translation = readTranslation(category.translations);
+    const translation = readTranslation(category.translations, locale);
 
     return {
       id: category.id,
@@ -121,11 +136,15 @@ export async function getActiveCategories() {
 export async function getProductList({
   categorySlug,
   query,
+  sort,
+  locale = "zh",
   page,
   perPage
 }: {
   categorySlug?: string;
   query?: string;
+  sort?: "newest" | "price_asc" | "price_desc";
+  locale?: Locale;
   page: number;
   perPage: number;
 }) {
@@ -228,9 +247,9 @@ export async function getProductList({
 
   const sortedProducts = rows
     .map((product) => {
-      const translation = readTranslation(product.translations);
+      const translation = readTranslation(product.translations, locale);
       const categoryTranslation = product.category
-        ? readTranslation(product.category.translations)
+        ? readTranslation(product.category.translations, locale)
         : null;
 
       return {
@@ -239,7 +258,8 @@ export async function getProductList({
         title: translation?.name ?? product.slug,
         shortDescription: stripHtml(translation?.shortDescription ?? ""),
         type: product.type,
-        price: formatPrice(product.basePriceCents, product.currency),
+        price: formatPrice(product.basePriceCents, product.currency, locale),
+        basePriceCents: product.basePriceCents,
         categoryName: categoryTranslation?.name ?? "",
         imageUrl: product.images[0]?.url ?? "",
         sortOrder: readSortOrder(product.metadata),
@@ -247,6 +267,15 @@ export async function getProductList({
       };
     })
     .sort((left, right) => {
+      if (sort === "newest") {
+        return right.createdAt.getTime() - left.createdAt.getTime();
+      }
+      if (sort === "price_asc") {
+        return Number(left.basePriceCents) - Number(right.basePriceCents);
+      }
+      if (sort === "price_desc") {
+        return Number(right.basePriceCents) - Number(left.basePriceCents);
+      }
       if (left.sortOrder !== right.sortOrder) {
         return left.sortOrder - right.sortOrder;
       }
@@ -263,7 +292,7 @@ export async function getProductList({
   };
 }
 
-export async function getActiveProductBySlug(slug: string) {
+export async function getActiveProductBySlug(slug: string, locale: Locale = "zh") {
   noStore();
 
   const product = await prisma.product.findFirst({
@@ -290,9 +319,9 @@ export async function getActiveProductBySlug(slug: string) {
     return null;
   }
 
-  const translation = readTranslation(product.translations);
+  const translation = readTranslation(product.translations, locale);
   const categoryTranslation = product.category
-    ? readTranslation(product.category.translations)
+    ? readTranslation(product.category.translations, locale)
     : null;
 
   return {
@@ -302,7 +331,7 @@ export async function getActiveProductBySlug(slug: string) {
     shortDescription: translation?.shortDescription ?? "",
     description: translation?.description ?? "",
     type: product.type,
-    price: formatPrice(product.basePriceCents, product.currency),
+    price: formatPrice(product.basePriceCents, product.currency, locale),
     categoryName: categoryTranslation?.name ?? "",
     categorySlug: product.category?.slug ?? "",
     imageUrl: product.images[0]?.url ?? "",
