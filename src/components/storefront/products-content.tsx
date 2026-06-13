@@ -9,31 +9,20 @@ import { getActiveCategories, getProductList } from "@/lib/catalog";
 import { getCartSettings } from "@/lib/settings/cart-settings";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 
-type ProductSort = "newest" | "price_asc" | "price_desc";
-
-function readProductSort(value?: string): ProductSort | undefined {
-  return value === "newest" || value === "price_asc" || value === "price_desc"
-    ? value
-    : undefined;
-}
-
 function buildProductsHref({
   locale,
   category,
   query,
-  sort,
   page
 }: {
   locale: Locale;
   category?: string;
   query?: string;
-  sort?: ProductSort;
   page?: number;
 }) {
   const params = new URLSearchParams();
   if (category) params.set("category", category);
   if (query) params.set("q", query);
-  if (sort) params.set("sort", sort);
   if (page && page > 1) params.set("page", String(page));
 
   const queryString = params.toString();
@@ -51,7 +40,6 @@ export async function ProductsContent({
   const page = Math.max(1, Number(searchParams.page) || 1);
   const selectedCategory = searchParams.category?.trim() || undefined;
   const query = searchParams.q?.trim() || undefined;
-  const sort = readProductSort(searchParams.sort);
   const [settings, categories, cartSettings, t] = await Promise.all([
     getSiteSettings(),
     getActiveCategories(locale),
@@ -61,7 +49,6 @@ export async function ProductsContent({
   const { products, totalPages } = await getProductList({
     categorySlug: selectedCategory,
     query,
-    sort,
     locale,
     page,
     perPage: settings.productsPerPage
@@ -70,13 +57,7 @@ export async function ProductsContent({
 
   return (
     <section className="space-y-6 py-12">
-      <div className="space-y-2">
-        <p className="text-sm uppercase tracking-wide text-muted-foreground">
-          {t("title")}
-        </p>
-        <h1 className="text-3xl font-semibold">{t("allProducts")}</h1>
-        <p className="text-muted-foreground">{t("description")}</p>
-      </div>
+      <h1 className="text-3xl font-semibold">{t("title")}</h1>
 
       <div className="grid gap-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
         <aside className="space-y-4 lg:w-64">
@@ -91,23 +72,10 @@ export async function ProductsContent({
                 className="h-10 w-full rounded-md border bg-background px-3"
               />
             </label>
-            <label className="block space-y-1 text-sm">
-              <span className="font-medium">{t("sort")}</span>
-              <select
-                name="sort"
-                defaultValue={sort ?? ""}
-                className="h-10 w-full rounded-md border bg-background px-3"
-              >
-                <option value="">{t("defaultSort")}</option>
-                <option value="newest">{t("newest")}</option>
-                <option value="price_asc">{t("priceLowToHigh")}</option>
-                <option value="price_desc">{t("priceHighToLow")}</option>
-              </select>
-            </label>
             <Button type="submit" className="w-full" size="sm">
               {t("search")}
             </Button>
-            {selectedCategory || query || sort ? (
+            {selectedCategory || query ? (
               <Button asChild variant="outline" className="w-full" size="sm">
                 <Link href={productsPath}>{t("clearFilters")}</Link>
               </Button>
@@ -119,7 +87,7 @@ export async function ProductsContent({
               {t("category")}
             </h2>
             <Link
-              href={buildProductsHref({ locale, query, sort })}
+              href={buildProductsHref({ locale, query })}
               className={`block border-b px-3 py-3 text-sm ${!selectedCategory ? "bg-primary/10 font-medium text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
             >
               {t("allCategories")}
@@ -130,8 +98,7 @@ export async function ProductsContent({
                 href={buildProductsHref({
                   locale,
                   category: category.slug,
-                  query,
-                  sort
+                  query
                 })}
                 className={`block border-b px-3 py-3 text-sm last:border-b-0 ${selectedCategory === category.slug ? "bg-primary/10 font-medium text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
               >
@@ -217,7 +184,6 @@ export async function ProductsContent({
                       locale,
                       category: selectedCategory,
                       query,
-                      sort,
                       page: item
                     })}
                   >
