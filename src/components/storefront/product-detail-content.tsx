@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
+import { AddToCartButton } from "@/components/add-to-cart-button";
 import { ProductImageGallery } from "@/components/product-image-gallery";
 import { Button } from "@/components/ui/button";
 import { localePathFor } from "@/i18n/locale-detection";
@@ -90,17 +91,19 @@ export async function ProductDetailContent({
                   </p>
                   <p className="text-2xl font-semibold">{product.price}</p>
                 </div>
-                <Button disabled>{detailT("addToCart")}</Button>
-                <Button disabled variant="outline">{detailT("buyNow")}</Button>
+                <AddToCartButton
+                  productId={product.id}
+                  label={detailT("addToCart")}
+                  successLabel={productsT("addedToCart")}
+                  errorLabel={productsT("addToCartFailed")}
+                  quantityLabel={detailT("quantity")}
+                  showQuantity
+                />
               </div>
-              <p className="text-xs text-muted-foreground">
-                {productsT("cartUnavailable")}
-              </p>
             </div>
           ) : (
             <div className="rounded-md border bg-muted/30 p-4 text-sm text-muted-foreground">
               <p className="font-medium text-foreground">{productsT("buyingUnavailable")}</p>
-              <p className="mt-1">{productsT("priceHidden")}</p>
               <p className="mt-1">{productsT("contactForMore")}</p>
             </div>
           )}

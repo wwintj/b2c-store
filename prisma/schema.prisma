@@ -40,6 +40,7 @@ model User {
   status          UserStatus    @default(active)
   locale          String?
   accounts        AuthAccount[]
+  cart            Cart?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
@@ -208,6 +209,7 @@ model Product {
   translations   ProductTranslation[]
   variants       ProductVariant[]
   images         ProductImage[]
+  cartItems      CartItem[]
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
 
@@ -241,11 +243,43 @@ model ProductVariant {
   attributes     Json?
   isActive       Boolean  @default(true)
   product        Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  cartItems      CartItem[]
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
   @@index([productId])
   @@map("product_variants")
+}
+
+model Cart {
+  id        String     @id @default(cuid())
+  userId    String?    @unique
+  sessionId String?    @unique
+  user      User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items     CartItem[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@map("carts")
+}
+
+model CartItem {
+  id        String          @id @default(cuid())
+  cartId    String
+  productId String
+  variantId String?
+  quantity  Int             @default(1)
+  cart      Cart            @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product   Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variant   ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@unique([cartId, productId, variantId])
+  @@index([cartId])
+  @@index([productId])
+  @@index([variantId])
+  @@map("cart_items")
 }
 
 model ProductImage {

@@ -67,7 +67,9 @@
     "priceHidden": "الأسعار مخفية مؤقتًا",
     "buyingUnavailable": "الشراء غير متاح بعد",
     "contactForMore": "يرجى التواصل مع خدمة العملاء لمزيد من المعلومات",
-    "search": "بحث"
+    "search": "بحث",
+    "addedToCart": "تمت الإضافة إلى السلة",
+    "addToCartFailed": "تعذرت الإضافة إلى السلة. حاول لاحقًا."
   },
   "productDetail": {
     "placeholder": "تفاصيل المنتج",
@@ -158,12 +160,26 @@
   },
   "cart": {
     "title": "السلة",
-    "description": "ستتوفر تفاصيل السلة لاحقًا.",
-    "disabledTitle": "السلة والحساب غير مفعلين",
-    "disabledDescription": "المتجر يعمل حاليًا ككتالوج، لذلك السلة غير متاحة.",
+    "description": "اعرض وأدر المنتجات في سلة التسوق.",
+    "disabledTitle": "ميزات السلة والحساب غير مفعلة حاليًا",
+    "disabledDescription": "المتجر حاليًا للعرض فقط، لذلك صفحة السلة غير متاحة.",
     "loginRequiredTitle": "يرجى تسجيل الدخول أولًا",
     "loginRequiredDescription": "سجّل الدخول لعرض السلة وإدارتها.",
-    "loginAction": "تسجيل الدخول / التسجيل"
+    "loginAction": "تسجيل الدخول / التسجيل",
+    "emptyTitle": "سلة التسوق فارغة",
+    "emptyDescription": "لم تضف أي منتجات بعد.",
+    "continueShopping": "متابعة التسوق",
+    "checkout": "إتمام الشراء",
+    "remove": "حذف",
+    "quantity": "الكمية",
+    "unitPrice": "سعر الوحدة",
+    "subtotal": "المجموع الفرعي",
+    "total": "الإجمالي",
+    "update": "تحديث",
+    "clear": "إفراغ السلة",
+    "product": "المنتج",
+    "addedToCart": "تمت الإضافة إلى السلة",
+    "addToCartFailed": "تعذرت الإضافة إلى السلة. حاول لاحقًا."
   },
   "checkout": {
     "title": "結帳",

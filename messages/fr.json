@@ -67,7 +67,9 @@
     "priceHidden": "Les prix sont temporairement masqués",
     "buyingUnavailable": "L’achat n’est pas encore disponible",
     "contactForMore": "Contactez le service client pour plus d’informations",
-    "search": "Rechercher"
+    "search": "Rechercher",
+    "addedToCart": "Ajouté au panier",
+    "addToCartFailed": "Impossible d’ajouter au panier. Veuillez réessayer."
   },
   "productDetail": {
     "placeholder": "Détails du produit",
@@ -158,12 +160,26 @@
   },
   "cart": {
     "title": "Panier",
-    "description": "Les détails du panier seront disponibles plus tard.",
-    "disabledTitle": "Le panier et le compte sont désactivés",
-    "disabledDescription": "La boutique est en mode catalogue, le panier est indisponible.",
+    "description": "Consultez et gérez les articles de votre panier.",
+    "disabledTitle": "Les fonctions panier et compte sont désactivées",
+    "disabledDescription": "La boutique est actuellement en mode présentation, le panier n’est donc pas disponible.",
     "loginRequiredTitle": "Veuillez vous connecter",
     "loginRequiredDescription": "Connectez-vous pour voir et gérer votre panier.",
-    "loginAction": "Connexion / Inscription"
+    "loginAction": "Connexion / Inscription",
+    "emptyTitle": "Votre panier est vide",
+    "emptyDescription": "Vous n’avez encore ajouté aucun produit.",
+    "continueShopping": "Continuer vos achats",
+    "checkout": "Passer au paiement",
+    "remove": "Supprimer",
+    "quantity": "Quantité",
+    "unitPrice": "Prix unitaire",
+    "subtotal": "Sous-total",
+    "total": "Total",
+    "update": "Mettre à jour",
+    "clear": "Vider le panier",
+    "product": "Produit",
+    "addedToCart": "Ajouté au panier",
+    "addToCartFailed": "Impossible d’ajouter au panier. Veuillez réessayer."
   },
   "checkout": {
     "title": "結帳",

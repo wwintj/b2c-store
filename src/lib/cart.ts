@@ -1,0 +1,172 @@
+import { randomUUID } from "crypto";
+import { cookies } from "next/headers";
+import type { Locale } from "@/i18n/routing";
+import { formatPrice } from "@/lib/catalog";
+import { prisma } from "@/lib/prisma";
+
+export const cartSessionCookieName = "b2c_cart_session";
+
+const cartCookieMaxAge = 60 * 60 * 24 * 30;
+
+type Translation = {
+  locale: string;
+  name: string;
+};
+
+function readTranslation(translations: Translation[], locale: Locale = "zh") {
+  return (
+    translations.find((item) => item.locale === locale) ??
+    translations.find((item) => item.locale === "zh") ??
+    translations.find((item) => item.locale === "en") ??
+    translations[0]
+  );
+}
+
+async function getCartSessionId({ create }: { create: boolean }) {
+  const cookieStore = await cookies();
+  const existing = cookieStore.get(cartSessionCookieName)?.value;
+
+  if (existing || !create) {
+    return existing || null;
+  }
+
+  const sessionId = randomUUID();
+  cookieStore.set(cartSessionCookieName, sessionId, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: cartCookieMaxAge
+  });
+
+  return sessionId;
+}
+
+export async function getCurrentCartId({
+  userId,
+  create = false
+}: {
+  userId?: string | null;
+  create?: boolean;
+}) {
+  if (userId) {
+    const cart = create
+      ? await prisma.cart.upsert({
+          where: { userId },
+          create: { userId },
+          update: {},
+          select: { id: true }
+        })
+      : await prisma.cart.findUnique({
+          where: { userId },
+          select: { id: true }
+        });
+
+    return cart?.id ?? null;
+  }
+
+  const sessionId = await getCartSessionId({ create });
+  if (!sessionId) {
+    return null;
+  }
+
+  const cart = create
+    ? await prisma.cart.upsert({
+        where: { sessionId },
+        create: { sessionId },
+        update: {},
+        select: { id: true }
+      })
+    : await prisma.cart.findUnique({
+        where: { sessionId },
+        select: { id: true }
+      });
+
+  return cart?.id ?? null;
+}
+
+export async function getCartItemCount(userId?: string | null) {
+  const cartId = await getCurrentCartId({ userId, create: false });
+  if (!cartId) {
+    return 0;
+  }
+
+  const result = await prisma.cartItem.aggregate({
+    where: { cartId },
+    _sum: { quantity: true }
+  });
+
+  return result._sum.quantity ?? 0;
+}
+
+export async function getCartSummary({
+  userId,
+  locale = "zh"
+}: {
+  userId?: string | null;
+  locale?: Locale;
+}) {
+  const cartId = await getCurrentCartId({ userId, create: false });
+  if (!cartId) {
+    return {
+      cartId: null,
+      items: [],
+      itemCount: 0,
+      totalCents: BigInt(0),
+      currency: "USD",
+      formattedTotal: formatPrice(0, "USD", locale)
+    };
+  }
+
+  const items = await prisma.cartItem.findMany({
+    where: { cartId },
+    include: {
+      product: {
+        include: {
+          translations: true,
+          images: {
+            orderBy: { sortOrder: "asc" },
+            take: 1
+          }
+        }
+      },
+      variant: true
+    },
+    orderBy: { createdAt: "desc" }
+  });
+
+  const visibleItems = items.filter((item) => item.product.status === "ACTIVE");
+  const currency = visibleItems[0]?.product.currency ?? "USD";
+  const mappedItems = visibleItems.map((item) => {
+    const unitCents = item.variant?.priceCents ?? item.product.basePriceCents;
+    const subtotalCents = unitCents * BigInt(item.quantity);
+    const translation = readTranslation(item.product.translations, locale);
+
+    return {
+      id: item.id,
+      productId: item.productId,
+      slug: item.product.slug,
+      title: translation?.name ?? item.product.slug,
+      imageUrl: item.product.images[0]?.url ?? "",
+      quantity: item.quantity,
+      currency: item.product.currency,
+      unitPrice: formatPrice(unitCents, item.product.currency, locale),
+      subtotal: formatPrice(subtotalCents, item.product.currency, locale),
+      subtotalCents
+    };
+  });
+  const totalCents = mappedItems.reduce(
+    (sum, item) => sum + item.subtotalCents,
+    BigInt(0)
+  );
+  const itemCount = mappedItems.reduce((sum, item) => sum + item.quantity, 0);
+
+  return {
+    cartId,
+    items: mappedItems,
+    itemCount,
+    totalCents,
+    currency,
+    formattedTotal: formatPrice(totalCents, currency, locale)
+  };
+}

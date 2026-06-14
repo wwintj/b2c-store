@@ -1,6 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { AddToCartButton } from "@/components/add-to-cart-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { localePathFor } from "@/i18n/locale-detection";
@@ -144,22 +145,19 @@ export async function ProductsContent({
                             </Link>
                           </h2>
                         </div>
-                        <div className="mt-auto flex items-center justify-between gap-3">
-                          {cartSettings.enabled ? (
+                        {cartSettings.enabled ? (
+                          <div className="mt-auto flex items-center justify-between gap-3">
                             <span className="font-semibold" aria-label={t("price")}>
                               {product.price}
                             </span>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">
-                              {t("priceHidden")}
-                            </span>
-                          )}
-                          {cartSettings.enabled ? (
-                            <Button asChild size="sm">
-                              <Link href={detailHref}>{t("viewDetails")}</Link>
-                            </Button>
-                          ) : null}
-                        </div>
+                            <AddToCartButton
+                              productId={product.id}
+                              label={t("addToCart")}
+                              successLabel={t("addedToCart")}
+                              errorLabel={t("addToCartFailed")}
+                            />
+                          </div>
+                        ) : null}
                       </CardContent>
                     </div>
                   </Card>

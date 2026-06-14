@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { NextIntlClientProvider } from "next-intl";
 import { getTranslations } from "next-intl/server";
+import { ShoppingCart } from "lucide-react";
 import { auth } from "@/auth";
 import { AccountMenu, type AccountMenuItem } from "@/components/account-menu";
 import { CountryCurrencySelector } from "@/components/country-currency-selector";
@@ -8,6 +9,7 @@ import { FloatingContactButtons } from "@/components/floating-contact-buttons";
 import { HeaderSearchForm } from "@/components/header-search-form";
 import { SiteContainer } from "@/components/site-container";
 import { Button } from "@/components/ui/button";
+import { getCartItemCount } from "@/lib/cart";
 import { sanitizePhoneDigits } from "@/lib/country-calling-codes";
 import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
@@ -140,6 +142,9 @@ export async function StorefrontShell({
       label: headerT("myOrders")
     });
   }
+  const cartItemCount = cartSettings.enabled
+    ? await getCartItemCount(session?.user?.id)
+    : 0;
 
   return (
     <NextIntlClientProvider locale={locale} messages={messages}>
@@ -171,6 +176,17 @@ export async function StorefrontShell({
 
             <div className="col-start-2 row-start-1 flex min-w-0 shrink-0 items-center justify-end gap-3 justify-self-end lg:col-auto lg:row-auto">
               <CountryCurrencySelector locale={locale} />
+              {cartSettings.enabled ? (
+                <Button asChild variant="outline" size="sm" className="relative gap-2 px-3">
+                  <Link href={localePathFor("/cart", locale)} aria-label={headerT("cart")}>
+                    <ShoppingCart className="h-4 w-4" />
+                    <span className="hidden sm:inline">{headerT("cart")}</span>
+                    <span className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] leading-none text-primary-foreground">
+                      {cartItemCount}
+                    </span>
+                  </Link>
+                </Button>
+              ) : null}
               {accountMenuItems.length ? (
                 <AccountMenu
                   ariaLabel={headerT("myAccount")}

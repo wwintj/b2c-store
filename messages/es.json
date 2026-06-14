@@ -67,7 +67,9 @@
     "priceHidden": "Los precios están ocultos temporalmente",
     "buyingUnavailable": "La compra aún no está disponible",
     "contactForMore": "Contacte con atención al cliente para más información",
-    "search": "Buscar"
+    "search": "Buscar",
+    "addedToCart": "Añadido al carrito",
+    "addToCartFailed": "No se pudo añadir al carrito. Inténtalo de nuevo."
   },
   "productDetail": {
     "placeholder": "Detalles del producto",
@@ -158,12 +160,26 @@
   },
   "cart": {
     "title": "Carrito",
-    "description": "Los detalles del carrito estarán disponibles más adelante.",
-    "disabledTitle": "El carrito y la cuenta están desactivados",
-    "disabledDescription": "La tienda está en modo catálogo, por lo que el carrito no está disponible.",
+    "description": "Consulta y gestiona los productos de tu carrito.",
+    "disabledTitle": "Las funciones de carrito y cuenta están desactivadas",
+    "disabledDescription": "La tienda está en modo solo visualización, por lo que el carrito no está disponible.",
     "loginRequiredTitle": "Inicia sesión primero",
     "loginRequiredDescription": "Inicia sesión para ver y gestionar tu carrito.",
-    "loginAction": "Iniciar sesión / Registrarse"
+    "loginAction": "Iniciar sesión / Registrarse",
+    "emptyTitle": "Tu carrito está vacío",
+    "emptyDescription": "Aún no has añadido ningún producto.",
+    "continueShopping": "Seguir comprando",
+    "checkout": "Ir a pagar",
+    "remove": "Eliminar",
+    "quantity": "Cantidad",
+    "unitPrice": "Precio unitario",
+    "subtotal": "Subtotal",
+    "total": "Total",
+    "update": "Actualizar",
+    "clear": "Vaciar carrito",
+    "product": "Producto",
+    "addedToCart": "Añadido al carrito",
+    "addToCartFailed": "No se pudo añadir al carrito. Inténtalo de nuevo."
   },
   "checkout": {
     "title": "結帳",
