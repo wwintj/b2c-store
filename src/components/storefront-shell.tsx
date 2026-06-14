@@ -7,6 +7,7 @@ import { AccountMenu, type AccountMenuItem } from "@/components/account-menu";
 import { CountryCurrencySelector } from "@/components/country-currency-selector";
 import { FloatingContactButtons } from "@/components/floating-contact-buttons";
 import { HeaderSearchForm } from "@/components/header-search-form";
+import { SiteToastProvider } from "@/components/site-toast";
 import { SiteContainer } from "@/components/site-container";
 import { Button } from "@/components/ui/button";
 import { getCartItemCount } from "@/lib/cart";
@@ -148,8 +149,9 @@ export async function StorefrontShell({
 
   return (
     <NextIntlClientProvider locale={locale} messages={messages}>
+      <SiteToastProvider>
       <div className="min-h-screen overflow-x-hidden">
-        <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+        <header className="sticky top-0 z-50 border-b bg-background/95 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/85">
           <SiteContainer
             className="grid min-h-20 grid-cols-[minmax(0,1fr)_auto] gap-4 py-3 lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)_auto] lg:items-center lg:gap-5"
           >
@@ -256,6 +258,7 @@ export async function StorefrontShell({
           wechatQrUrl={shouldShowWechatButton ? contactSettings.wechatQrUrl : ""}
         />
       </div>
+      </SiteToastProvider>
     </NextIntlClientProvider>
   );
 }

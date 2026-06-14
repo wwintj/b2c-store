@@ -30,6 +30,7 @@ export async function ProductDetailContent({
   if (!product) {
     notFound();
   }
+  const cartPath = localePathFor("/cart", locale);
 
   return (
     <article className="space-y-10 py-10">
@@ -96,6 +97,8 @@ export async function ProductDetailContent({
                   label={detailT("addToCart")}
                   successLabel={productsT("addedToCart")}
                   errorLabel={productsT("addToCartFailed")}
+                  viewCartLabel={productsT("viewCart")}
+                  cartHref={cartPath}
                   quantityLabel={detailT("quantity")}
                   showQuantity
                 />

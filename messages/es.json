@@ -69,7 +69,8 @@
     "contactForMore": "Contacte con atención al cliente para más información",
     "search": "Buscar",
     "addedToCart": "Añadido al carrito",
-    "addToCartFailed": "No se pudo añadir al carrito. Inténtalo de nuevo."
+    "addToCartFailed": "No se pudo añadir al carrito. Inténtalo de nuevo.",
+    "viewCart": "Ver carrito"
   },
   "productDetail": {
     "placeholder": "Detalles del producto",
@@ -179,7 +180,8 @@
     "clear": "Vaciar carrito",
     "product": "Producto",
     "addedToCart": "Añadido al carrito",
-    "addToCartFailed": "No se pudo añadir al carrito. Inténtalo de nuevo."
+    "addToCartFailed": "No se pudo añadir al carrito. Inténtalo de nuevo.",
+    "viewCart": "Ver carrito"
   },
   "checkout": {
     "title": "結帳",
@@ -213,7 +215,9 @@
     "wechat": "WeChat",
     "address": "Address",
     "businessHours": "Business hours",
-    "email": "Email"
+    "email": "Email",
+    "success": "Correcto",
+    "error": "Error"
   },
   "header": {
     "searchPlaceholder": "Search products or articles",

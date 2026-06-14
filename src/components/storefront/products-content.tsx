@@ -55,6 +55,7 @@ export async function ProductsContent({
     perPage: settings.productsPerPage
   });
   const productsPath = localePathFor("/products", locale);
+  const cartPath = localePathFor("/cart", locale);
 
   return (
     <section className="space-y-6 py-12">
@@ -155,6 +156,8 @@ export async function ProductsContent({
                               label={t("addToCart")}
                               successLabel={t("addedToCart")}
                               errorLabel={t("addToCartFailed")}
+                              viewCartLabel={t("viewCart")}
+                              cartHref={cartPath}
                             />
                           </div>
                         ) : null}

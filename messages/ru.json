@@ -69,7 +69,8 @@
     "contactForMore": "Свяжитесь со службой поддержки для подробностей",
     "search": "Поиск",
     "addedToCart": "Добавлено в корзину",
-    "addToCartFailed": "Не удалось добавить в корзину. Попробуйте позже."
+    "addToCartFailed": "Не удалось добавить в корзину. Попробуйте позже.",
+    "viewCart": "Посмотреть корзину"
   },
   "productDetail": {
     "placeholder": "Описание товара",
@@ -179,7 +180,8 @@
     "clear": "Очистить корзину",
     "product": "Товар",
     "addedToCart": "Добавлено в корзину",
-    "addToCartFailed": "Не удалось добавить в корзину. Попробуйте позже."
+    "addToCartFailed": "Не удалось добавить в корзину. Попробуйте позже.",
+    "viewCart": "Посмотреть корзину"
   },
   "checkout": {
     "title": "結帳",
@@ -213,7 +215,9 @@
     "wechat": "WeChat",
     "address": "Address",
     "businessHours": "Business hours",
-    "email": "Email"
+    "email": "Email",
+    "success": "Успешно",
+    "error": "Ошибка"
   },
   "header": {
     "searchPlaceholder": "Search products or articles",
