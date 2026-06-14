@@ -151,7 +151,7 @@ export async function StorefrontShell({
     <NextIntlClientProvider locale={locale} messages={messages}>
       <SiteToastProvider>
       <div className="min-h-screen overflow-x-hidden">
-        <header className="sticky top-0 z-50 border-b bg-background/95 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/85">
+        <header className="fixed inset-x-0 top-0 z-50 border-b bg-background/95 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/85">
           <SiteContainer
             className="grid min-h-20 grid-cols-[minmax(0,1fr)_auto] gap-4 py-3 lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)_auto] lg:items-center lg:gap-5"
           >
@@ -207,7 +207,7 @@ export async function StorefrontShell({
           </SiteContainer>
         </header>
 
-        <SiteContainer as="main">{children}</SiteContainer>
+        <SiteContainer as="main" className="pt-32 lg:pt-20">{children}</SiteContainer>
 
         <footer className="mt-12 border-t bg-muted/30">
           <SiteContainer
