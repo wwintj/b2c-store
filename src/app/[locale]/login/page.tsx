@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { StorefrontShell } from "@/components/storefront-shell";
 import { LoginForm } from "@/components/login-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
 
 export const dynamic = "force-dynamic";
@@ -47,6 +48,7 @@ export default async function LocalizedLoginPage({
               submitLabel={t("loginSubmit")}
               invalidCredentialsLabel={t("invalidCredentials")}
               forbiddenLabel={t("forbidden")}
+              defaultRedirectUrl={localePathFor("/account", locale as Locale)}
             />
           </CardContent>
         </Card>

@@ -1,0 +1,91 @@
+"use client";
+
+import Link from "next/link";
+import { signOut } from "next-auth/react";
+import { useEffect, useRef, useState } from "react";
+import { Shield, User } from "lucide-react";
+import { Button } from "@/components/ui/button";
+
+export type AccountMenuItem = {
+  href: string;
+  label: string;
+  highlight?: boolean;
+};
+
+export function AccountMenu({
+  ariaLabel,
+  items,
+  logoutLabel
+}: {
+  ariaLabel: string;
+  items: AccountMenuItem[];
+  logoutLabel: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const hasAdminLink = items.some((item) => item.highlight);
+
+  useEffect(() => {
+    function handlePointerDown(event: MouseEvent) {
+      if (!containerRef.current?.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
+
+  return (
+    <div ref={containerRef} className="relative">
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        aria-label={ariaLabel}
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+      >
+        {hasAdminLink ? <Shield className="h-4 w-4" /> : <User className="h-4 w-4" />}
+      </Button>
+
+      {open ? (
+        <div className="absolute right-0 z-[80] mt-2 w-48 overflow-hidden rounded-md border bg-background p-1 text-sm shadow-lg">
+          {items.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`block rounded-sm px-3 py-2 hover:bg-muted ${
+                item.highlight ? "font-semibold text-primary" : "text-foreground"
+              }`}
+              onClick={() => setOpen(false)}
+            >
+              {item.label}
+            </Link>
+          ))}
+          <button
+            type="button"
+            className="block w-full rounded-sm px-3 py-2 text-left text-foreground hover:bg-muted"
+            onClick={() => {
+              setOpen(false);
+              void signOut({ callbackUrl: "/" });
+            }}
+          >
+            {logoutLabel}
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}

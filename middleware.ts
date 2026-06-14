@@ -20,7 +20,11 @@ const publicDefaultPathnames = new Set([
   "/products",
   "/about-us",
   "/blog",
-  "/contact-us"
+  "/contact-us",
+  "/account",
+  "/account/orders",
+  "/cart",
+  "/checkout"
 ]);
 
 function countryFromHeaders(request: NextRequest) {

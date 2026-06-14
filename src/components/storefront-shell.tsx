@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { NextIntlClientProvider } from "next-intl";
 import { getTranslations } from "next-intl/server";
-import { ShoppingCart, User } from "lucide-react";
+import { User } from "lucide-react";
+import { auth } from "@/auth";
+import { AccountMenu, type AccountMenuItem } from "@/components/account-menu";
 import { CountryCurrencySelector } from "@/components/country-currency-selector";
 import { FloatingContactButtons } from "@/components/floating-contact-buttons";
 import { HeaderSearchForm } from "@/components/header-search-form";
@@ -60,10 +62,11 @@ export async function StorefrontShell({
   children: React.ReactNode;
   locale?: Locale;
 }) {
-  const [settings, cartSettings, contactSettings] = await Promise.all([
+  const [settings, cartSettings, contactSettings, session] = await Promise.all([
     getSiteSettings(),
     getCartSettings(),
-    getContactSettings()
+    getContactSettings(),
+    auth()
   ]);
   const [messages, navT, headerT] = await Promise.all([
     import(`../../messages/${locale}.json`).then((module) => module.default),
@@ -94,6 +97,37 @@ export async function StorefrontShell({
   const shouldShowWechatButton =
     contactSettings.showFloatingWechat &&
     Boolean(contactSettings.wechatId || contactSettings.wechatQrUrl);
+  const isActiveAdmin =
+    session?.user?.role === "super_admin" && session.user.status === "active";
+  const accountMenuItems: AccountMenuItem[] = [];
+
+  if (isActiveAdmin) {
+    accountMenuItems.push({
+      href: "/admin",
+      label: headerT("adminDashboard"),
+      highlight: true
+    });
+    accountMenuItems.push({
+      href: localePathFor("/account", locale),
+      label: headerT("myAccount")
+    });
+  } else if (cartSettings.enabled && session?.user) {
+    accountMenuItems.push({
+      href: localePathFor("/account", locale),
+      label: headerT("myAccount")
+    });
+  }
+
+  if (cartSettings.enabled && session?.user) {
+    accountMenuItems.push({
+      href: localePathFor("/cart", locale),
+      label: headerT("myCart")
+    });
+    accountMenuItems.push({
+      href: localePathFor("/account/orders", locale),
+      label: headerT("myOrders")
+    });
+  }
 
   return (
     <NextIntlClientProvider locale={locale} messages={messages}>
@@ -125,16 +159,18 @@ export async function StorefrontShell({
 
             <div className="col-start-2 row-start-1 flex min-w-0 shrink-0 items-center justify-end gap-2 justify-self-end lg:col-auto lg:row-auto lg:w-[220px]">
               <CountryCurrencySelector locale={locale} />
-              {cartSettings.enabled ? (
+              {accountMenuItems.length ? (
+                <AccountMenu
+                  ariaLabel={headerT("myAccount")}
+                  items={accountMenuItems}
+                  logoutLabel={headerT("logout")}
+                />
+              ) : cartSettings.enabled ? (
                 <>
-                  <Button asChild variant="ghost" size="icon">
+                  <Button asChild variant="ghost" size="sm">
                     <Link href={localePathFor("/login", locale)} aria-label={headerT("login")}>
+                      <span className="hidden sm:inline">{headerT("loginRegister")}</span>
                       <User className="h-4 w-4" />
-                    </Link>
-                  </Button>
-                  <Button asChild variant="ghost" size="icon">
-                    <Link href={localePathFor("/cart", locale)} aria-label={headerT("cart")}>
-                      <ShoppingCart className="h-4 w-4" />
                     </Link>
                   </Button>
                 </>

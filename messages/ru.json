@@ -96,32 +96,58 @@
     "nextImage": "Следующее изображение"
   },
   "account": {
-    "title": "Member Center",
-    "description": "Account features will be expanded in a later phase."
+    "title": "Мой аккаунт",
+    "description": "Информация аккаунта и быстрые ссылки.",
+    "infoTitle": "Информация аккаунта",
+    "adminNotice": "Вы используете аккаунт администратора",
+    "adminDescription": "Администратор может перейти прямо в панель управления контентом, товарами и настройками.",
+    "enterAdmin": "Перейти в админку",
+    "email": "Эл. почта",
+    "name": "Имя",
+    "role": "Роль",
+    "registeredAt": "Дата регистрации",
+    "customerRole": "Покупатель",
+    "adminRole": "Администратор",
+    "notProvided": "Не указано",
+    "actionsTitle": "Быстрые ссылки",
+    "viewCart": "Открыть корзину",
+    "viewOrders": "Открыть заказы",
+    "editProfile": "Редактировать профиль",
+    "editProfileSoon": "Редактирование профиля скоро появится",
+    "loginRequiredTitle": "Сначала войдите",
+    "loginRequiredDescription": "Войдите, чтобы видеть аккаунт, корзину и заказы.",
+    "loginAction": "Войти / Регистрация",
+    "featureDisabledTitle": "Аккаунт временно недоступен",
+    "featureDisabledDescription": "Корзина и аккаунт сейчас отключены."
   },
   "auth": {
-    "loginTitle": "登入您的帳戶",
-    "loginDescription": "使用電子郵件和密碼登入，查看訂單、購物車和帳戶資訊。",
-    "emailLabel": "電子郵件",
-    "passwordLabel": "密碼",
-    "loginSubmit": "登入",
-    "invalidCredentials": "帳號或密碼錯誤，請稍後再試。",
-    "tooManyLoginAttempts": "登入嘗試過於頻繁，請稍後再試。",
-    "forbidden": "您沒有權限存取後台。",
-    "passwordChanged": "密碼修改成功，請重新登入。",
-    "registerTitle": "註冊",
-    "registerDescription": "註冊與電子郵件驗證會在後續階段實現。",
-    "adminCallbackNotice": "После входа администратор вернется в панель управления."
+    "loginTitle": "Войдите в аккаунт",
+    "loginDescription": "Войдите по email и паролю, чтобы просматривать заказы, корзину и аккаунт.",
+    "emailLabel": "Эл. почта",
+    "passwordLabel": "Пароль",
+    "loginSubmit": "Войти",
+    "invalidCredentials": "Неверная почта или пароль. Попробуйте снова.",
+    "tooManyLoginAttempts": "Слишком много попыток. Попробуйте позже.",
+    "forbidden": "У вас нет доступа к панели администратора.",
+    "passwordChanged": "Пароль изменен. Войдите снова.",
+    "registerTitle": "Регистрация",
+    "registerDescription": "Регистрация и подтверждение email будут добавлены позже.",
+    "adminCallbackNotice": "После входа администратор вернется в панель управления.",
+    "register": "Регистрация",
+    "loginRegister": "Войти / Регистрация"
   },
   "cartFeatureDisabled": {
     "title": "Cart and account features are currently disabled",
     "description": "The storefront is currently display-only, so prices and purchase-related features are hidden."
   },
   "cart": {
-    "title": "購物車",
-    "description": "購物車狀態與明細持久化尚未實現。",
-    "disabledTitle": "Cart and account features are currently disabled",
-    "disabledDescription": "The storefront is currently display-only, so the cart page is unavailable."
+    "title": "Корзина",
+    "description": "Детали корзины будут доступны позже.",
+    "disabledTitle": "Корзина и аккаунт отключены",
+    "disabledDescription": "Сайт сейчас работает как каталог, корзина недоступна.",
+    "loginRequiredTitle": "Сначала войдите",
+    "loginRequiredDescription": "Войдите, чтобы просматривать и управлять корзиной.",
+    "loginAction": "Войти / Регистрация"
   },
   "checkout": {
     "title": "結帳",
@@ -130,10 +156,15 @@
     "disabledDescription": "The storefront is currently display-only, so the checkout page is unavailable."
   },
   "orders": {
-    "title": "訂單",
-    "description": "訂單記錄會在結帳與訂單模型完成後實現。",
-    "disabledTitle": "Cart and account features are currently disabled",
-    "disabledDescription": "The storefront is currently display-only, so the orders page is unavailable."
+    "title": "Заказы",
+    "description": "Заказы появятся после завершения оформления.",
+    "disabledTitle": "Корзина и аккаунт отключены",
+    "disabledDescription": "Сайт сейчас работает как каталог, заказы недоступны.",
+    "comingSoonTitle": "Заказы скоро появятся",
+    "comingSoonDescription": "История заказов появится здесь после реализации оформления и заказов.",
+    "loginRequiredTitle": "Сначала войдите",
+    "loginRequiredDescription": "Войдите, чтобы просматривать заказы.",
+    "loginAction": "Войти / Регистрация"
   },
   "common": {
     "home": "Главная",
@@ -155,7 +186,13 @@
   "header": {
     "searchPlaceholder": "Search products or articles",
     "login": "Login",
-    "cart": "Cart"
+    "cart": "Cart",
+    "loginRegister": "Войти / Регистрация",
+    "adminDashboard": "Панель администратора",
+    "myAccount": "Мой аккаунт",
+    "myCart": "Моя корзина",
+    "myOrders": "Мои заказы",
+    "logout": "Выйти"
   },
   "footer": {
     "products": "Products",

@@ -96,32 +96,58 @@
     "nextImage": "Image suivante"
   },
   "account": {
-    "title": "Member Center",
-    "description": "Account features will be expanded in a later phase."
+    "title": "Mon compte",
+    "description": "Consultez vos informations et raccourcis.",
+    "infoTitle": "Informations du compte",
+    "adminNotice": "Vous utilisez actuellement un compte administrateur",
+    "adminDescription": "Les administrateurs peuvent accéder directement à l’administration pour gérer le contenu, les produits et les réglages.",
+    "enterAdmin": "Entrer dans l’administration",
+    "email": "E-mail",
+    "name": "Nom",
+    "role": "Rôle",
+    "registeredAt": "Date d’inscription",
+    "customerRole": "Client",
+    "adminRole": "Administrateur",
+    "notProvided": "Non renseigné",
+    "actionsTitle": "Raccourcis",
+    "viewCart": "Voir le panier",
+    "viewOrders": "Voir les commandes",
+    "editProfile": "Modifier le profil",
+    "editProfileSoon": "La modification du profil arrive bientôt",
+    "loginRequiredTitle": "Veuillez vous connecter",
+    "loginRequiredDescription": "Connectez-vous pour voir votre compte, panier et commandes.",
+    "loginAction": "Connexion / Inscription",
+    "featureDisabledTitle": "Fonction compte désactivée",
+    "featureDisabledDescription": "Le panier et le compte sont actuellement désactivés."
   },
   "auth": {
-    "loginTitle": "登入您的帳戶",
-    "loginDescription": "使用電子郵件和密碼登入，查看訂單、購物車和帳戶資訊。",
-    "emailLabel": "電子郵件",
-    "passwordLabel": "密碼",
-    "loginSubmit": "登入",
-    "invalidCredentials": "帳號或密碼錯誤，請稍後再試。",
-    "tooManyLoginAttempts": "登入嘗試過於頻繁，請稍後再試。",
-    "forbidden": "您沒有權限存取後台。",
-    "passwordChanged": "密碼修改成功，請重新登入。",
-    "registerTitle": "註冊",
-    "registerDescription": "註冊與電子郵件驗證會在後續階段實現。",
-    "adminCallbackNotice": "Après connexion, les administrateurs retourneront à l’administration."
+    "loginTitle": "Connectez-vous à votre compte",
+    "loginDescription": "Connectez-vous avec votre e-mail et mot de passe pour voir vos commandes, panier et compte.",
+    "emailLabel": "E-mail",
+    "passwordLabel": "Mot de passe",
+    "loginSubmit": "Connexion",
+    "invalidCredentials": "E-mail ou mot de passe incorrect. Veuillez réessayer.",
+    "tooManyLoginAttempts": "Trop de tentatives. Veuillez réessayer plus tard.",
+    "forbidden": "Vous n’avez pas accès à l’administration.",
+    "passwordChanged": "Mot de passe modifié. Veuillez vous reconnecter.",
+    "registerTitle": "Inscription",
+    "registerDescription": "L’inscription et la vérification e-mail seront ajoutées plus tard.",
+    "adminCallbackNotice": "Après connexion, les administrateurs retourneront à l’administration.",
+    "register": "Inscription",
+    "loginRegister": "Connexion / Inscription"
   },
   "cartFeatureDisabled": {
     "title": "Cart and account features are currently disabled",
     "description": "The storefront is currently display-only, so prices and purchase-related features are hidden."
   },
   "cart": {
-    "title": "購物車",
-    "description": "購物車狀態與明細持久化尚未實現。",
-    "disabledTitle": "Cart and account features are currently disabled",
-    "disabledDescription": "The storefront is currently display-only, so the cart page is unavailable."
+    "title": "Panier",
+    "description": "Les détails du panier seront disponibles plus tard.",
+    "disabledTitle": "Le panier et le compte sont désactivés",
+    "disabledDescription": "La boutique est en mode catalogue, le panier est indisponible.",
+    "loginRequiredTitle": "Veuillez vous connecter",
+    "loginRequiredDescription": "Connectez-vous pour voir et gérer votre panier.",
+    "loginAction": "Connexion / Inscription"
   },
   "checkout": {
     "title": "結帳",
@@ -130,10 +156,15 @@
     "disabledDescription": "The storefront is currently display-only, so the checkout page is unavailable."
   },
   "orders": {
-    "title": "訂單",
-    "description": "訂單記錄會在結帳與訂單模型完成後實現。",
-    "disabledTitle": "Cart and account features are currently disabled",
-    "disabledDescription": "The storefront is currently display-only, so the orders page is unavailable."
+    "title": "Commandes",
+    "description": "Les commandes apparaîtront après la finalisation du checkout.",
+    "disabledTitle": "Le panier et le compte sont désactivés",
+    "disabledDescription": "La boutique est en mode catalogue, les commandes sont indisponibles.",
+    "comingSoonTitle": "Les commandes arrivent bientôt",
+    "comingSoonDescription": "Votre historique de commandes apparaîtra ici lorsque le checkout sera terminé.",
+    "loginRequiredTitle": "Veuillez vous connecter",
+    "loginRequiredDescription": "Connectez-vous pour voir vos commandes.",
+    "loginAction": "Connexion / Inscription"
   },
   "common": {
     "home": "Accueil",
@@ -155,7 +186,13 @@
   "header": {
     "searchPlaceholder": "Search products or articles",
     "login": "Login",
-    "cart": "Cart"
+    "cart": "Cart",
+    "loginRegister": "Connexion / Inscription",
+    "adminDashboard": "Administration",
+    "myAccount": "Mon compte",
+    "myCart": "Mon panier",
+    "myOrders": "Mes commandes",
+    "logout": "Déconnexion"
   },
   "footer": {
     "products": "Products",

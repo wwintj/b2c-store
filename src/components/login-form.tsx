@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { signIn } from "next-auth/react";
+import { getSession, signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 
@@ -10,17 +10,19 @@ export function LoginForm({
   passwordLabel,
   submitLabel,
   invalidCredentialsLabel,
-  forbiddenLabel
+  forbiddenLabel,
+  defaultRedirectUrl = "/account"
 }: {
   emailLabel: string;
   passwordLabel: string;
   submitLabel: string;
   invalidCredentialsLabel: string;
   forbiddenLabel: string;
+  defaultRedirectUrl?: string;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") || "/";
+  const callbackUrl = searchParams.get("callbackUrl");
   const forbidden = searchParams.get("error") === "forbidden";
   const [error, setError] = useState(forbidden ? forbiddenLabel : "");
   const [pending, startTransition] = useTransition();
@@ -46,7 +48,13 @@ export function LoginForm({
             return;
           }
 
-          router.push(callbackUrl);
+          const session = await getSession();
+          const nextUrl =
+            callbackUrl ||
+            (session?.user?.role === "super_admin" && session.user.status === "active"
+              ? "/admin"
+              : defaultRedirectUrl);
+          router.push(nextUrl);
           router.refresh();
         });
       }}

@@ -96,8 +96,29 @@
     "nextImage": "下一张"
   },
   "account": {
-    "title": "會員中心",
-    "description": "會員中心功能會在後續階段逐步完善。"
+    "title": "我的账户",
+    "description": "查看你的账户信息和常用入口。",
+    "infoTitle": "账户信息",
+    "adminNotice": "你当前是管理员账户",
+    "adminDescription": "管理员可以直接进入后台管理站点内容、产品和设置。",
+    "enterAdmin": "进入管理后台",
+    "email": "用户邮箱",
+    "name": "用户名称",
+    "role": "用户角色",
+    "registeredAt": "注册时间",
+    "customerRole": "普通用户",
+    "adminRole": "管理员",
+    "notProvided": "未设置",
+    "actionsTitle": "快捷入口",
+    "viewCart": "查看购物车",
+    "viewOrders": "查看订单",
+    "editProfile": "编辑资料",
+    "editProfileSoon": "编辑资料功能即将开放",
+    "loginRequiredTitle": "请先登录",
+    "loginRequiredDescription": "登录后可以查看账户、购物车和订单信息。",
+    "loginAction": "登录 / 注册",
+    "featureDisabledTitle": "账户功能暂未开启",
+    "featureDisabledDescription": "购物车与会员功能暂未开启，普通账户入口暂不可用。"
   },
   "auth": {
     "loginTitle": "登入您的帳戶",
@@ -111,13 +132,18 @@
     "passwordChanged": "密碼修改成功，請重新登入。",
     "registerTitle": "註冊",
     "registerDescription": "註冊與電子郵件驗證會在後續階段實現。",
-    "adminCallbackNotice": "管理员登录后将返回后台。"
+    "adminCallbackNotice": "管理员登录后将返回后台。",
+    "register": "注册",
+    "loginRegister": "登录 / 注册"
   },
   "cart": {
     "title": "購物車",
     "description": "購物車狀態與明細持久化尚未實現。",
     "disabledTitle": "購物車與會員功能暫未開啟",
-    "disabledDescription": "目前站點僅展示商品與內容，購物車頁面暫未開放。"
+    "disabledDescription": "目前站點僅展示商品與內容，購物車頁面暫未開放。",
+    "loginRequiredTitle": "请先登录",
+    "loginRequiredDescription": "登录后可以查看和管理你的购物车。",
+    "loginAction": "登录 / 注册"
   },
   "checkout": {
     "title": "結帳",
@@ -129,7 +155,12 @@
     "title": "訂單",
     "description": "訂單記錄會在結帳與訂單模型完成後實現。",
     "disabledTitle": "購物車與會員功能暫未開啟",
-    "disabledDescription": "目前站點僅展示商品與內容，會員訂單頁面暫未開放。"
+    "disabledDescription": "目前站點僅展示商品與內容，會員訂單頁面暫未開放。",
+    "comingSoonTitle": "订单功能即将开放",
+    "comingSoonDescription": "订单记录会在结账与订单模型完成后显示在这里。",
+    "loginRequiredTitle": "请先登录",
+    "loginRequiredDescription": "登录后可以查看你的订单。",
+    "loginAction": "登录 / 注册"
   },
   "cartFeatureDisabled": {
     "title": "購物車與會員功能暫未開啟",
@@ -155,7 +186,13 @@
   "header": {
     "searchPlaceholder": "搜索产品或文章",
     "login": "登录",
-    "cart": "购物车"
+    "cart": "购物车",
+    "loginRegister": "登录 / 注册",
+    "adminDashboard": "管理后台",
+    "myAccount": "我的账户",
+    "myCart": "我的购物车",
+    "myOrders": "我的订单",
+    "logout": "退出登录"
   },
   "footer": {
     "products": "产品",

@@ -96,32 +96,58 @@
     "nextImage": "Next image"
   },
   "account": {
-    "title": "會員中心",
-    "description": "會員中心功能會在後續階段逐步完善。"
+    "title": "My Account",
+    "description": "View your account information and quick links.",
+    "infoTitle": "Account information",
+    "adminNotice": "You are currently using an administrator account",
+    "adminDescription": "Administrators can go directly to the admin dashboard to manage content, products, and settings.",
+    "enterAdmin": "Enter Admin Dashboard",
+    "email": "Email",
+    "name": "Name",
+    "role": "Role",
+    "registeredAt": "Registered at",
+    "customerRole": "Customer",
+    "adminRole": "Administrator",
+    "notProvided": "Not set",
+    "actionsTitle": "Quick links",
+    "viewCart": "View cart",
+    "viewOrders": "View orders",
+    "editProfile": "Edit profile",
+    "editProfileSoon": "Profile editing is coming soon",
+    "loginRequiredTitle": "Please sign in",
+    "loginRequiredDescription": "Sign in to view your account, cart, and order information.",
+    "loginAction": "Login / Register",
+    "featureDisabledTitle": "Account features are currently disabled",
+    "featureDisabledDescription": "Cart and account features are currently disabled, so customer account access is unavailable."
   },
   "auth": {
-    "loginTitle": "登入您的帳戶",
-    "loginDescription": "使用電子郵件和密碼登入，查看訂單、購物車和帳戶資訊。",
-    "emailLabel": "電子郵件",
-    "passwordLabel": "密碼",
-    "loginSubmit": "登入",
-    "invalidCredentials": "帳號或密碼錯誤，請稍後再試。",
-    "tooManyLoginAttempts": "登入嘗試過於頻繁，請稍後再試。",
-    "forbidden": "您沒有權限存取後台。",
-    "passwordChanged": "密碼修改成功，請重新登入。",
-    "registerTitle": "註冊",
-    "registerDescription": "註冊與電子郵件驗證會在後續階段實現。",
-    "adminCallbackNotice": "After signing in, administrators will return to the admin area."
+    "loginTitle": "Sign in to your account",
+    "loginDescription": "Sign in with email and password to view orders, cart, and account details.",
+    "emailLabel": "Email",
+    "passwordLabel": "Password",
+    "loginSubmit": "Sign in",
+    "invalidCredentials": "Invalid email or password. Please try again.",
+    "tooManyLoginAttempts": "Too many login attempts. Please try again later.",
+    "forbidden": "You do not have permission to access the admin area.",
+    "passwordChanged": "Password changed successfully. Please sign in again.",
+    "registerTitle": "Register",
+    "registerDescription": "Registration and email verification will be implemented in a later phase.",
+    "adminCallbackNotice": "After signing in, administrators will return to the admin area.",
+    "register": "Register",
+    "loginRegister": "Login / Register"
   },
   "cartFeatureDisabled": {
     "title": "購物車與會員功能暫未開啟",
     "description": "目前站點僅展示商品與內容，價格與購買相關功能已暫時隱藏。"
   },
   "cart": {
-    "title": "購物車",
-    "description": "購物車狀態與明細持久化尚未實現。",
-    "disabledTitle": "購物車與會員功能暫未開啟",
-    "disabledDescription": "目前站點僅展示商品與內容，購物車頁面暫未開放。"
+    "title": "Cart",
+    "description": "Your cart details will be available in a later phase.",
+    "disabledTitle": "Cart and account features are currently disabled",
+    "disabledDescription": "The storefront is currently display-only, so the cart page is unavailable.",
+    "loginRequiredTitle": "Please sign in",
+    "loginRequiredDescription": "Sign in to view and manage your cart.",
+    "loginAction": "Login / Register"
   },
   "checkout": {
     "title": "結帳",
@@ -130,10 +156,15 @@
     "disabledDescription": "目前站點僅展示商品與內容，結帳頁面暫未開放。"
   },
   "orders": {
-    "title": "訂單",
-    "description": "訂單記錄會在結帳與訂單模型完成後實現。",
-    "disabledTitle": "購物車與會員功能暫未開啟",
-    "disabledDescription": "目前站點僅展示商品與內容，會員訂單頁面暫未開放。"
+    "title": "Orders",
+    "description": "Order records will appear after checkout and order models are completed.",
+    "disabledTitle": "Cart and account features are currently disabled",
+    "disabledDescription": "The storefront is currently display-only, so the orders page is unavailable.",
+    "comingSoonTitle": "Orders are coming soon",
+    "comingSoonDescription": "Your order history will appear here after checkout and order features are completed.",
+    "loginRequiredTitle": "Please sign in",
+    "loginRequiredDescription": "Sign in to view your orders.",
+    "loginAction": "Login / Register"
   },
   "common": {
     "home": "Home",
@@ -155,7 +186,13 @@
   "header": {
     "searchPlaceholder": "Search products or articles",
     "login": "Login",
-    "cart": "Cart"
+    "cart": "Cart",
+    "loginRegister": "Login / Register",
+    "adminDashboard": "Admin Dashboard",
+    "myAccount": "My Account",
+    "myCart": "My Cart",
+    "myOrders": "My Orders",
+    "logout": "Sign out"
   },
   "footer": {
     "products": "Products",
