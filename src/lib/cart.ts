@@ -22,7 +22,7 @@ function readTranslation(translations: Translation[], locale: Locale = "zh") {
   );
 }
 
-async function getCartSessionId({ create }: { create: boolean }) {
+export async function getCartSessionId({ create }: { create: boolean }) {
   const cookieStore = await cookies();
   const existing = cookieStore.get(cartSessionCookieName)?.value;
 

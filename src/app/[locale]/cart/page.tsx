@@ -2,11 +2,11 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { auth } from "@/auth";
 import { StorefrontFeatureDisabledState } from "@/components/storefront-feature-disabled-state";
+import { CartClearButton, CartQuantityControls } from "@/components/site-cart";
 import { StorefrontShell } from "@/components/storefront-shell";
 import { Button } from "@/components/ui/button";
 import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
-import { clearCart, removeCartItem, updateCartItemQuantity } from "@/lib/cart-actions";
 import { getCartSummary } from "@/lib/cart";
 import { getCartSettings } from "@/lib/settings/cart-settings";
 
@@ -82,29 +82,36 @@ export default async function CartPage({
                     </td>
                     <td className="px-3 py-4">{item.unitPrice}</td>
                     <td className="px-3 py-4">
-                      <form action={updateCartItemQuantity} className="flex items-center gap-2">
-                        <input type="hidden" name="itemId" value={item.id} />
-                        <input
-                          name="quantity"
-                          type="number"
-                          min={1}
-                          max={99}
-                          defaultValue={item.quantity}
-                          className="h-9 w-20 rounded-md border bg-background px-2"
-                        />
-                        <Button type="submit" size="sm" variant="outline">
-                          {t("update")}
-                        </Button>
-                      </form>
+                      <CartQuantityControls
+                        itemId={item.id}
+                        quantity={item.quantity}
+                        showRemove={false}
+                        labels={{
+                          quantity: t("quantity"),
+                          remove: t("remove"),
+                          itemRemoved: t("itemRemoved"),
+                          quantityUpdated: t("quantityUpdated"),
+                          failedUpdate: t("failedUpdate"),
+                          failedRemove: t("failedRemove")
+                        }}
+                      />
                     </td>
                     <td className="px-3 py-4 font-medium">{item.subtotal}</td>
                     <td className="px-3 py-4">
-                      <form action={removeCartItem}>
-                        <input type="hidden" name="itemId" value={item.id} />
-                        <Button type="submit" size="sm" variant="outline">
-                          {t("remove")}
-                        </Button>
-                      </form>
+                      <CartQuantityControls
+                        itemId={item.id}
+                        quantity={item.quantity}
+                        compact
+                        showQuantity={false}
+                        labels={{
+                          quantity: t("quantity"),
+                          remove: t("remove"),
+                          itemRemoved: t("itemRemoved"),
+                          quantityUpdated: t("quantityUpdated"),
+                          failedUpdate: t("failedUpdate"),
+                          failedRemove: t("failedRemove")
+                        }}
+                      />
                     </td>
                   </tr>
                 ))}
@@ -117,11 +124,11 @@ export default async function CartPage({
               <Button asChild variant="outline">
                 <Link href={productsPath}>{t("continueShopping")}</Link>
               </Button>
-              <form action={clearCart}>
-                <Button type="submit" variant="outline">
-                  {t("clear")}
-                </Button>
-              </form>
+              <CartClearButton
+                label={t("clear")}
+                successLabel={t("cartCleared")}
+                errorLabel={t("failedUpdate")}
+              />
             </div>
 
             <div className="rounded-md border bg-card p-5">

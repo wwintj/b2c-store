@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { addToCart } from "@/lib/cart-actions";
 import { Button } from "@/components/ui/button";
+import { useSiteCart } from "@/components/site-cart";
 import { useSiteToast } from "@/components/site-toast";
 
 export function AddToCartButton({
@@ -26,6 +27,7 @@ export function AddToCartButton({
   showQuantity?: boolean;
 }) {
   const router = useRouter();
+  const { openCartDrawer, refreshCart } = useSiteCart();
   const { showToast } = useSiteToast();
   const [quantity, setQuantity] = useState(1);
   const [pending, startTransition] = useTransition();
@@ -79,6 +81,8 @@ export function AddToCartButton({
                   href: cartHref
                 }
               });
+              await refreshCart();
+              openCartDrawer();
               router.refresh();
             });
           }}

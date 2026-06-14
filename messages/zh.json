@@ -177,7 +177,12 @@
     "product": "商品",
     "addedToCart": "已加入购物车",
     "addToCartFailed": "加入失败，请稍后再试",
-    "viewCart": "查看购物车"
+    "viewCart": "查看购物车",
+    "itemRemoved": "商品已移除",
+    "quantityUpdated": "数量已更新",
+    "cartCleared": "购物车已清空",
+    "failedUpdate": "更新购物车失败，请稍后再试。",
+    "failedRemove": "移除商品失败，请稍后再试。"
   },
   "checkout": {
     "title": "結帳",

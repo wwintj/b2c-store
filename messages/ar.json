@@ -181,7 +181,12 @@
     "product": "المنتج",
     "addedToCart": "تمت الإضافة إلى السلة",
     "addToCartFailed": "تعذرت الإضافة إلى السلة. حاول لاحقًا.",
-    "viewCart": "عرض السلة"
+    "viewCart": "عرض السلة",
+    "itemRemoved": "تم حذف المنتج",
+    "quantityUpdated": "تم تحديث الكمية",
+    "cartCleared": "تم إفراغ السلة",
+    "failedUpdate": "تعذر تحديث السلة. حاول لاحقًا.",
+    "failedRemove": "تعذر حذف المنتج. حاول لاحقًا."
   },
   "checkout": {
     "title": "結帳",

@@ -181,7 +181,12 @@
     "product": "Producto",
     "addedToCart": "Añadido al carrito",
     "addToCartFailed": "No se pudo añadir al carrito. Inténtalo de nuevo.",
-    "viewCart": "Ver carrito"
+    "viewCart": "Ver carrito",
+    "itemRemoved": "Producto eliminado",
+    "quantityUpdated": "Cantidad actualizada",
+    "cartCleared": "Carrito vaciado",
+    "failedUpdate": "No se pudo actualizar el carrito. Inténtalo de nuevo.",
+    "failedRemove": "No se pudo eliminar el producto. Inténtalo de nuevo."
   },
   "checkout": {
     "title": "結帳",

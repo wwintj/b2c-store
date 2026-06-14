@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { NextIntlClientProvider } from "next-intl";
 import { getTranslations } from "next-intl/server";
-import { ShoppingCart } from "lucide-react";
 import { auth } from "@/auth";
 import { AccountMenu, type AccountMenuItem } from "@/components/account-menu";
+import { CartHeaderButton, SiteCartProvider } from "@/components/site-cart";
 import { CountryCurrencySelector } from "@/components/country-currency-selector";
 import { FloatingContactButtons } from "@/components/floating-contact-buttons";
 import { HeaderSearchForm } from "@/components/header-search-form";
@@ -82,10 +82,12 @@ export async function StorefrontShell({
     getContactSettings(),
     auth()
   ]);
-  const [messages, navT, headerT] = await Promise.all([
+  const [messages, navT, headerT, cartT, commonT] = await Promise.all([
     import(`../../messages/${locale}.json`).then((module) => module.default),
     getTranslations({ locale, namespace: "nav" }),
-    getTranslations({ locale, namespace: "header" })
+    getTranslations({ locale, namespace: "header" }),
+    getTranslations({ locale, namespace: "cart" }),
+    getTranslations({ locale, namespace: "common" })
   ]);
   const footer = settings.footerSettings;
   const navigationItems = settings.headerNavigationItems
@@ -150,6 +152,36 @@ export async function StorefrontShell({
   return (
     <NextIntlClientProvider locale={locale} messages={messages}>
       <SiteToastProvider>
+      <SiteCartProvider
+        enabled={cartSettings.enabled}
+        initialCount={cartItemCount}
+        locale={locale}
+        paths={{
+          cart: localePathFor("/cart", locale),
+          checkout: localePathFor("/checkout", locale),
+          products: localePathFor("/products", locale)
+        }}
+        labels={{
+          title: cartT("title"),
+          emptyTitle: cartT("emptyTitle"),
+          emptyDescription: cartT("emptyDescription"),
+          viewCart: cartT("viewCart"),
+          checkout: cartT("checkout"),
+          continueShopping: cartT("continueShopping"),
+          quantity: cartT("quantity"),
+          unitPrice: cartT("unitPrice"),
+          subtotal: cartT("subtotal"),
+          total: cartT("total"),
+          remove: cartT("remove"),
+          clear: cartT("clear"),
+          itemRemoved: cartT("itemRemoved"),
+          quantityUpdated: cartT("quantityUpdated"),
+          cartCleared: cartT("cartCleared"),
+          failedUpdate: cartT("failedUpdate"),
+          failedRemove: cartT("failedRemove"),
+          close: commonT("close")
+        }}
+      >
       <div className="min-h-screen overflow-x-hidden">
         <header className="fixed inset-x-0 top-0 z-50 border-b bg-background/95 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/85">
           <SiteContainer
@@ -179,15 +211,7 @@ export async function StorefrontShell({
             <div className="col-start-2 row-start-1 flex min-w-0 shrink-0 items-center justify-end gap-3 justify-self-end lg:col-auto lg:row-auto">
               <CountryCurrencySelector locale={locale} />
               {cartSettings.enabled ? (
-                <Button asChild variant="outline" size="sm" className="relative gap-2 px-3">
-                  <Link href={localePathFor("/cart", locale)} aria-label={headerT("cart")}>
-                    <ShoppingCart className="h-4 w-4" />
-                    <span className="hidden sm:inline">{headerT("cart")}</span>
-                    <span className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] leading-none text-primary-foreground">
-                      {cartItemCount}
-                    </span>
-                  </Link>
-                </Button>
+                <CartHeaderButton label={headerT("cart")} />
               ) : null}
               {accountMenuItems.length ? (
                 <AccountMenu
@@ -258,6 +282,7 @@ export async function StorefrontShell({
           wechatQrUrl={shouldShowWechatButton ? contactSettings.wechatQrUrl : ""}
         />
       </div>
+      </SiteCartProvider>
       </SiteToastProvider>
     </NextIntlClientProvider>
   );

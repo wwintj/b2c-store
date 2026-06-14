@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { mergeGuestCartIntoUserCart } from "@/lib/cart-actions";
 
 function getSafeCallbackUrl(callbackUrl: string | null) {
   if (!callbackUrl || !callbackUrl.startsWith("/") || callbackUrl.startsWith("//")) {
@@ -56,6 +57,7 @@ export function LoginForm({
             return;
           }
 
+          await mergeGuestCartIntoUserCart();
           router.push(callbackUrl ?? defaultRedirectUrl);
           router.refresh();
         });
