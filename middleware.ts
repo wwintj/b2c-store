@@ -47,7 +47,7 @@ function detectLocale(request: NextRequest): Locale {
     request.headers.get("accept-language")
   );
 
-  return browserLocale ?? defaultPathLocale;
+  return browserLocale ?? routing.defaultLocale;
 }
 
 function shouldSkipLocaleMiddleware(pathname: string) {

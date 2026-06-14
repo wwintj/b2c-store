@@ -10,7 +10,7 @@ export default async function LocalizedProductsPage({
   searchParams
 }: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ category?: string; page?: string; q?: string; sort?: string }>;
+  searchParams: Promise<{ category?: string; page?: string; q?: string }>;
 }) {
   const [{ locale }, query] = await Promise.all([params, searchParams]);
 

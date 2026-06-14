@@ -7,7 +7,7 @@ export const revalidate = 0;
 export default async function ProductsPage({
   searchParams
 }: {
-  searchParams: Promise<{ category?: string; page?: string; q?: string; sort?: string }>;
+  searchParams: Promise<{ category?: string; page?: string; q?: string }>;
 }) {
   const params = await searchParams;
 

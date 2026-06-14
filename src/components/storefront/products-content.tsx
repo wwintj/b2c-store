@@ -35,7 +35,7 @@ export async function ProductsContent({
   searchParams
 }: {
   locale?: Locale;
-  searchParams: { category?: string; page?: string; q?: string; sort?: string };
+  searchParams: { category?: string; page?: string; q?: string };
 }) {
   const page = Math.max(1, Number(searchParams.page) || 1);
   const selectedCategory = searchParams.category?.trim() || undefined;
@@ -57,14 +57,12 @@ export async function ProductsContent({
 
   return (
     <section className="space-y-6 py-12">
-      <h1 className="text-3xl font-semibold">{t("title")}</h1>
-
       <div className="grid gap-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
         <aside className="space-y-4 lg:w-64">
           <form action={productsPath} className="space-y-3">
             {selectedCategory ? <input type="hidden" name="category" value={selectedCategory} /> : null}
             <label className="block space-y-1 text-sm">
-              <span className="font-medium">{t("search")}</span>
+              <span className="sr-only">{t("search")}</span>
               <input
                 name="q"
                 defaultValue={query ?? ""}
@@ -72,7 +70,7 @@ export async function ProductsContent({
                 className="h-10 w-full rounded-md border bg-background px-3"
               />
             </label>
-            <Button type="submit" className="w-full" size="sm">
+            <Button type="submit" className="sr-only">
               {t("search")}
             </Button>
             {selectedCategory || query ? (
@@ -83,7 +81,7 @@ export async function ProductsContent({
           </form>
 
           <div className="overflow-hidden rounded-md border bg-card">
-            <h2 className="border-b bg-muted/40 px-3 py-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+            <h2 className="sr-only">
               {t("category")}
             </h2>
             <Link

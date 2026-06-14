@@ -124,7 +124,7 @@ export async function StorefrontShell({
             </div>
 
             <div className="col-start-2 row-start-1 flex min-w-0 shrink-0 items-center justify-end gap-2 justify-self-end lg:col-auto lg:row-auto lg:w-[220px]">
-              <CountryCurrencySelector />
+              <CountryCurrencySelector locale={locale} />
               {cartSettings.enabled ? (
                 <>
                   <Button asChild variant="ghost" size="icon">

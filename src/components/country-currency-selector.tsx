@@ -4,21 +4,21 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { localePathFor } from "@/i18n/locale-detection";
-import { isLocale, localeCookieName, type Locale } from "@/i18n/routing";
+import { isLocale, localeCookieName, routing, type Locale } from "@/i18n/routing";
 
 const options = [
   {
     key: "us",
     locale: "en",
     flag: "/flags/us.svg",
-    country: "United States",
+    country: "English",
     currency: "USD"
   },
   {
     key: "cn",
     locale: "zh",
     flag: "/flags/cn.svg",
-    country: "中国",
+    country: "中文",
     currency: "CNY"
   },
   {
@@ -32,7 +32,7 @@ const options = [
     key: "fr",
     locale: "fr",
     flag: "/flags/fr.svg",
-    country: "France",
+    country: "Français",
     currency: "EUR"
   },
   {
@@ -72,11 +72,17 @@ function readLocaleCookie() {
 
 function localeFromPathname(pathname: string) {
   const [, firstSegment] = pathname.split("/");
-  return isLocale(firstSegment) ? firstSegment : "zh";
+  return isLocale(firstSegment) ? firstSegment : routing.defaultLocale;
 }
 
-export function CountryCurrencySelector() {
-  const [selected, setSelected] = useState(options[0]);
+export function CountryCurrencySelector({
+  locale = routing.defaultLocale
+}: {
+  locale?: Locale;
+}) {
+  const [selected, setSelected] = useState(
+    options.find((option) => option.locale === locale) ?? options[0]
+  );
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
@@ -84,9 +90,11 @@ export function CountryCurrencySelector() {
   const searchParams = useSearchParams();
 
   useEffect(() => {
-    const activeLocale = readLocaleCookie() ?? localeFromPathname(pathname);
+    const activeLocale = isLocale(locale)
+      ? locale
+      : readLocaleCookie() ?? localeFromPathname(pathname);
     setSelected(options.find((option) => option.locale === activeLocale) ?? options[0]);
-  }, [pathname]);
+  }, [locale, pathname]);
 
   useEffect(() => {
     function handlePointerDown(event: MouseEvent) {
