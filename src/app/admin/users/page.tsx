@@ -2,7 +2,9 @@ import Link from "next/link";
 import { unstable_noStore as noStore } from "next/cache";
 import type { Prisma } from "@prisma/client";
 import { AdminShell } from "@/components/admin-shell";
+import { DeleteUserButton } from "@/components/admin/delete-user-button";
 import { Button } from "@/components/ui/button";
+import { requireSuperAdmin } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
 
 function formatDate(date: Date) {
@@ -34,11 +36,12 @@ function buildUsersHref(params: { q?: string; role?: string }) {
 export default async function AdminUsersPage({
   searchParams
 }: {
-  searchParams: Promise<{ q?: string; role?: string }>;
+  searchParams: Promise<{ q?: string; role?: string; error?: string; deleted?: string }>;
 }) {
   noStore();
 
-  const { q = "", role = "all" } = await searchParams;
+  const session = await requireSuperAdmin("/admin/users");
+  const { q = "", role = "all", error, deleted } = await searchParams;
   const keyword = q.trim();
   const where: Prisma.UserWhereInput = {};
 
@@ -75,10 +78,27 @@ export default async function AdminUsersPage({
   return (
     <AdminShell
       title="用戶管理"
-      description="查看註冊用戶、管理員與帳戶狀態。角色第一版僅做只讀展示。"
+      description="查看、建立、編輯與刪除系統用戶。敏感密碼與 token 不會顯示。"
       callbackUrl="/admin/users"
     >
       <div className="space-y-5">
+        <div className="flex justify-end">
+          <Button asChild>
+            <Link href="/admin/users/new">新增用戶</Link>
+          </Button>
+        </div>
+
+        {deleted ? (
+          <p className="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700">
+            用戶已刪除。
+          </p>
+        ) : null}
+        {error ? (
+          <p className="rounded-md border bg-muted p-3 text-sm text-muted-foreground">
+            操作失敗：{error}
+          </p>
+        ) : null}
+
         <form
           action="/admin/users"
           className="grid gap-3 rounded-md border bg-card p-4 md:grid-cols-[minmax(220px,1fr)_180px_auto] md:items-end"
@@ -157,9 +177,15 @@ export default async function AdminUsersPage({
                     <td className="px-3 py-3">{formatDate(user.createdAt)}</td>
                     <td className="px-3 py-3">{formatDate(user.updatedAt)}</td>
                     <td className="px-3 py-3">
+                      <div className="flex flex-wrap gap-2">
                       <Button asChild variant="outline" size="sm">
-                        <Link href={`/admin/users/${user.id}`}>查看詳情</Link>
+                        <Link href={`/admin/users/${user.id}`}>查看 / 編輯</Link>
                       </Button>
+                      <DeleteUserButton
+                        id={user.id}
+                        disabled={user.id === session.user.id}
+                      />
+                      </div>
                     </td>
                   </tr>
                 ))
