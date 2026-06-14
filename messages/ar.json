@@ -131,10 +131,22 @@
     "forbidden": "ليست لديك صلاحية دخول لوحة الإدارة.",
     "passwordChanged": "تم تغيير كلمة المرور. يرجى تسجيل الدخول مجددًا.",
     "registerTitle": "التسجيل",
-    "registerDescription": "سيتم تنفيذ التسجيل وتأكيد البريد لاحقًا.",
+    "registerDescription": "أنشئ حساب عميل للوصول إلى حسابك وطلباتك وسلة التسوق.",
     "adminCallbackNotice": "بعد تسجيل الدخول، سيعود المسؤولون إلى لوحة الإدارة.",
     "register": "التسجيل",
-    "loginRegister": "تسجيل الدخول / التسجيل"
+    "loginRegister": "تسجيل الدخول / التسجيل",
+    "nameLabel": "الاسم",
+    "confirmPasswordLabel": "تأكيد كلمة المرور",
+    "createAccount": "إنشاء حساب",
+    "creatingAccount": "جارٍ الإنشاء...",
+    "alreadyHaveAccount": "لديك حساب بالفعل؟",
+    "signIn": "تسجيل الدخول",
+    "registrationSuccessful": "تم التسجيل بنجاح",
+    "emailAlreadyExists": "هذا البريد الإلكتروني مسجل بالفعل.",
+    "passwordsDoNotMatch": "كلمتا المرور غير متطابقتين.",
+    "passwordTooShort": "يجب أن تكون كلمة المرور 8 أحرف على الأقل.",
+    "invalidEmail": "يرجى إدخال بريد إلكتروني صالح.",
+    "registrationFailed": "فشل التسجيل. حاول لاحقًا."
   },
   "cartFeatureDisabled": {
     "title": "Cart and account features are currently disabled",
@@ -185,14 +197,15 @@
   },
   "header": {
     "searchPlaceholder": "Search products or articles",
-    "login": "Login",
+    "login": "تسجيل الدخول",
     "cart": "Cart",
     "loginRegister": "تسجيل الدخول / التسجيل",
     "adminDashboard": "لوحة الإدارة",
     "myAccount": "حسابي",
     "myCart": "سلتي",
     "myOrders": "طلباتي",
-    "logout": "تسجيل الخروج"
+    "logout": "تسجيل الخروج",
+    "register": "إنشاء حساب"
   },
   "footer": {
     "products": "Products",

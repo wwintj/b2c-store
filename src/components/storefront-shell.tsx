@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { NextIntlClientProvider } from "next-intl";
 import { getTranslations } from "next-intl/server";
-import { User } from "lucide-react";
 import { auth } from "@/auth";
 import { AccountMenu, type AccountMenuItem } from "@/components/account-menu";
 import { CountryCurrencySelector } from "@/components/country-currency-selector";
@@ -168,9 +167,13 @@ export async function StorefrontShell({
               ) : cartSettings.enabled ? (
                 <>
                   <Button asChild variant="ghost" size="sm">
-                    <Link href={localePathFor("/login", locale)} aria-label={headerT("login")}>
-                      <span className="hidden sm:inline">{headerT("loginRegister")}</span>
-                      <User className="h-4 w-4" />
+                    <Link href={localePathFor("/login", locale)}>
+                      {headerT("login")}
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline" size="sm">
+                    <Link href={localePathFor("/register", locale)}>
+                      {headerT("register")}
                     </Link>
                   </Button>
                 </>

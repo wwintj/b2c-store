@@ -131,10 +131,22 @@
     "forbidden": "У вас нет доступа к панели администратора.",
     "passwordChanged": "Пароль изменен. Войдите снова.",
     "registerTitle": "Регистрация",
-    "registerDescription": "Регистрация и подтверждение email будут добавлены позже.",
+    "registerDescription": "Создайте аккаунт клиента, чтобы открыть личный кабинет, заказы и корзину.",
     "adminCallbackNotice": "После входа администратор вернется в панель управления.",
     "register": "Регистрация",
-    "loginRegister": "Войти / Регистрация"
+    "loginRegister": "Войти / Регистрация",
+    "nameLabel": "Имя",
+    "confirmPasswordLabel": "Подтвердите пароль",
+    "createAccount": "Создать аккаунт",
+    "creatingAccount": "Создание...",
+    "alreadyHaveAccount": "Уже есть аккаунт?",
+    "signIn": "Войти",
+    "registrationSuccessful": "Регистрация успешна",
+    "emailAlreadyExists": "Этот email уже зарегистрирован.",
+    "passwordsDoNotMatch": "Пароли не совпадают.",
+    "passwordTooShort": "Пароль должен быть не короче 8 символов.",
+    "invalidEmail": "Введите действительный email.",
+    "registrationFailed": "Не удалось зарегистрироваться. Попробуйте позже."
   },
   "cartFeatureDisabled": {
     "title": "Cart and account features are currently disabled",
@@ -185,14 +197,15 @@
   },
   "header": {
     "searchPlaceholder": "Search products or articles",
-    "login": "Login",
+    "login": "Войти",
     "cart": "Cart",
     "loginRegister": "Войти / Регистрация",
     "adminDashboard": "Панель администратора",
     "myAccount": "Мой аккаунт",
     "myCart": "Моя корзина",
     "myOrders": "Мои заказы",
-    "logout": "Выйти"
+    "logout": "Выйти",
+    "register": "Регистрация"
   },
   "footer": {
     "products": "Products",

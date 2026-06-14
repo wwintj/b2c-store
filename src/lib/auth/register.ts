@@ -1,0 +1,76 @@
+"use server";
+
+import { Prisma } from "@prisma/client";
+import { hashPassword } from "@/lib/auth/password";
+import { prisma } from "@/lib/prisma";
+
+export type RegisterCustomerErrorCode =
+  | "invalid_email"
+  | "password_too_short"
+  | "password_mismatch"
+  | "email_exists"
+  | "registration_failed";
+
+export type RegisterCustomerResult =
+  | { ok: true; email: string }
+  | { ok: false; code: RegisterCustomerErrorCode };
+
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function readField(formData: FormData, key: string) {
+  return String(formData.get(key) ?? "").trim();
+}
+
+export async function registerCustomer(
+  formData: FormData
+): Promise<RegisterCustomerResult> {
+  const name = readField(formData, "name");
+  const email = readField(formData, "email").toLowerCase();
+  const password = String(formData.get("password") ?? "");
+  const confirmPassword = String(formData.get("confirmPassword") ?? "");
+
+  if (!emailPattern.test(email)) {
+    return { ok: false, code: "invalid_email" };
+  }
+
+  if (password.length < 8) {
+    return { ok: false, code: "password_too_short" };
+  }
+
+  if (password !== confirmPassword) {
+    return { ok: false, code: "password_mismatch" };
+  }
+
+  try {
+    const existingUser = await prisma.user.findUnique({
+      where: { email },
+      select: { id: true }
+    });
+
+    if (existingUser) {
+      return { ok: false, code: "email_exists" };
+    }
+
+    await prisma.user.create({
+      data: {
+        email,
+        name: name || null,
+        passwordHash: await hashPassword(password),
+        role: "customer",
+        status: "active"
+      }
+    });
+
+    return { ok: true, email };
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      return { ok: false, code: "email_exists" };
+    }
+
+    console.error("Customer registration failed", error);
+    return { ok: false, code: "registration_failed" };
+  }
+}

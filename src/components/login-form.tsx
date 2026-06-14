@@ -1,9 +1,17 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { getSession, signIn } from "next-auth/react";
+import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
+
+function getSafeCallbackUrl(callbackUrl: string | null) {
+  if (!callbackUrl || !callbackUrl.startsWith("/") || callbackUrl.startsWith("//")) {
+    return null;
+  }
+
+  return callbackUrl;
+}
 
 export function LoginForm({
   emailLabel,
@@ -22,7 +30,7 @@ export function LoginForm({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl");
+  const callbackUrl = getSafeCallbackUrl(searchParams.get("callbackUrl"));
   const forbidden = searchParams.get("error") === "forbidden";
   const [error, setError] = useState(forbidden ? forbiddenLabel : "");
   const [pending, startTransition] = useTransition();
@@ -48,13 +56,7 @@ export function LoginForm({
             return;
           }
 
-          const session = await getSession();
-          const nextUrl =
-            callbackUrl ||
-            (session?.user?.role === "super_admin" && session.user.status === "active"
-              ? "/admin"
-              : defaultRedirectUrl);
-          router.push(nextUrl);
+          router.push(callbackUrl ?? defaultRedirectUrl);
           router.refresh();
         });
       }}

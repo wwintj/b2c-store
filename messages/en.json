@@ -131,10 +131,22 @@
     "forbidden": "You do not have permission to access the admin area.",
     "passwordChanged": "Password changed successfully. Please sign in again.",
     "registerTitle": "Register",
-    "registerDescription": "Registration and email verification will be implemented in a later phase.",
+    "registerDescription": "Create a customer account to access your account center, orders, and cart.",
     "adminCallbackNotice": "After signing in, administrators will return to the admin area.",
     "register": "Register",
-    "loginRegister": "Login / Register"
+    "loginRegister": "Login / Register",
+    "nameLabel": "Name",
+    "confirmPasswordLabel": "Confirm password",
+    "createAccount": "Create account",
+    "creatingAccount": "Creating...",
+    "alreadyHaveAccount": "Already have an account?",
+    "signIn": "Sign in",
+    "registrationSuccessful": "Registration successful",
+    "emailAlreadyExists": "This email is already registered.",
+    "passwordsDoNotMatch": "Passwords do not match.",
+    "passwordTooShort": "Password must be at least 8 characters.",
+    "invalidEmail": "Please enter a valid email address.",
+    "registrationFailed": "Registration failed. Please try again later."
   },
   "cartFeatureDisabled": {
     "title": "購物車與會員功能暫未開啟",
@@ -192,7 +204,8 @@
     "myAccount": "My Account",
     "myCart": "My Cart",
     "myOrders": "My Orders",
-    "logout": "Sign out"
+    "logout": "Sign out",
+    "register": "Register"
   },
   "footer": {
     "products": "Products",

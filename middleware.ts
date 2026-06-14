@@ -16,6 +16,7 @@ const intlMiddleware = createMiddleware({
 
 const publicDefaultPathnames = new Set([
   "/login",
+  "/register",
   "/search",
   "/products",
   "/about-us",

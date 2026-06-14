@@ -131,10 +131,22 @@
     "forbidden": "您沒有權限存取後台。",
     "passwordChanged": "密碼修改成功，請重新登入。",
     "registerTitle": "註冊",
-    "registerDescription": "註冊與電子郵件驗證會在後續階段實現。",
+    "registerDescription": "创建普通客户账户，用于访问账户中心、订单和购物车。",
     "adminCallbackNotice": "管理员登录后将返回后台。",
     "register": "注册",
-    "loginRegister": "登录 / 注册"
+    "loginRegister": "登录 / 注册",
+    "nameLabel": "姓名",
+    "confirmPasswordLabel": "确认密码",
+    "createAccount": "创建账户",
+    "creatingAccount": "创建中...",
+    "alreadyHaveAccount": "已有账户？",
+    "signIn": "登录",
+    "registrationSuccessful": "注册成功",
+    "emailAlreadyExists": "该邮箱已注册。",
+    "passwordsDoNotMatch": "两次输入的密码不一致。",
+    "passwordTooShort": "密码至少需要 8 位。",
+    "invalidEmail": "请输入有效的邮箱地址。",
+    "registrationFailed": "注册失败，请稍后再试。"
   },
   "cart": {
     "title": "購物車",
@@ -192,7 +204,8 @@
     "myAccount": "我的账户",
     "myCart": "我的购物车",
     "myOrders": "我的订单",
-    "logout": "退出登录"
+    "logout": "退出登录",
+    "register": "注册"
   },
   "footer": {
     "products": "产品",

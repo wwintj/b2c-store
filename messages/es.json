@@ -131,10 +131,22 @@
     "forbidden": "No tienes permiso para acceder al panel de administración.",
     "passwordChanged": "Contraseña actualizada. Inicia sesión de nuevo.",
     "registerTitle": "Registro",
-    "registerDescription": "El registro y la verificación por correo se implementarán más adelante.",
+    "registerDescription": "Crea una cuenta de cliente para acceder a tu cuenta, pedidos y carrito.",
     "adminCallbackNotice": "Después de iniciar sesión, los administradores volverán al panel de administración.",
     "register": "Registrarse",
-    "loginRegister": "Iniciar sesión / Registrarse"
+    "loginRegister": "Iniciar sesión / Registrarse",
+    "nameLabel": "Nombre",
+    "confirmPasswordLabel": "Confirmar contraseña",
+    "createAccount": "Crear cuenta",
+    "creatingAccount": "Creando...",
+    "alreadyHaveAccount": "¿Ya tienes cuenta?",
+    "signIn": "Iniciar sesión",
+    "registrationSuccessful": "Registro exitoso",
+    "emailAlreadyExists": "Este correo ya está registrado.",
+    "passwordsDoNotMatch": "Las contraseñas no coinciden.",
+    "passwordTooShort": "La contraseña debe tener al menos 8 caracteres.",
+    "invalidEmail": "Introduce un correo electrónico válido.",
+    "registrationFailed": "No se pudo registrar. Inténtalo más tarde."
   },
   "cartFeatureDisabled": {
     "title": "Cart and account features are currently disabled",
@@ -185,14 +197,15 @@
   },
   "header": {
     "searchPlaceholder": "Search products or articles",
-    "login": "Login",
+    "login": "Iniciar sesión",
     "cart": "Cart",
     "loginRegister": "Iniciar sesión / Registrarse",
     "adminDashboard": "Panel de administración",
     "myAccount": "Mi cuenta",
     "myCart": "Mi carrito",
     "myOrders": "Mis pedidos",
-    "logout": "Cerrar sesión"
+    "logout": "Cerrar sesión",
+    "register": "Registrarse"
   },
   "footer": {
     "products": "Products",
