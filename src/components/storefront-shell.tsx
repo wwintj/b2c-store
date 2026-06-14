@@ -33,6 +33,18 @@ function isExternalHref(href: string) {
   return href.startsWith("http://") || href.startsWith("https://");
 }
 
+function accountDisplayName(user: {
+  name?: string | null;
+  email?: string | null;
+}) {
+  if (user.name?.trim()) {
+    return user.name.trim();
+  }
+
+  const emailPrefix = user.email?.split("@")[0]?.trim();
+  return emailPrefix || "";
+}
+
 function FooterLinks({ title, links }: { title: string; links: FooterLink[] }) {
   return (
     <div className="min-w-0">
@@ -98,6 +110,7 @@ export async function StorefrontShell({
     Boolean(contactSettings.wechatId || contactSettings.wechatQrUrl);
   const isActiveAdmin =
     session?.user?.role === "super_admin" && session.user.status === "active";
+  const displayName = session?.user ? accountDisplayName(session.user) : "";
   const accountMenuItems: AccountMenuItem[] = [];
 
   if (isActiveAdmin) {
@@ -133,7 +146,7 @@ export async function StorefrontShell({
       <div className="min-h-screen overflow-x-hidden">
         <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
           <SiteContainer
-            className="grid min-h-20 grid-cols-[minmax(0,1fr)_auto] gap-3 py-3 lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)_220px] lg:items-center"
+            className="grid min-h-20 grid-cols-[minmax(0,1fr)_auto] gap-4 py-3 lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)_auto] lg:items-center lg:gap-5"
           >
             <div className="col-start-1 row-start-1 flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 lg:col-auto lg:row-auto">
               <Link href={localePathFor("/", locale)} className="min-w-0 truncate text-lg font-semibold sm:max-w-none">
@@ -156,27 +169,21 @@ export async function StorefrontShell({
               />
             </div>
 
-            <div className="col-start-2 row-start-1 flex min-w-0 shrink-0 items-center justify-end gap-2 justify-self-end lg:col-auto lg:row-auto lg:w-[220px]">
+            <div className="col-start-2 row-start-1 flex min-w-0 shrink-0 items-center justify-end gap-3 justify-self-end lg:col-auto lg:row-auto">
               <CountryCurrencySelector locale={locale} />
               {accountMenuItems.length ? (
                 <AccountMenu
                   ariaLabel={headerT("myAccount")}
                   items={accountMenuItems}
                   logoutLabel={headerT("logout")}
+                  displayName={displayName}
                 />
               ) : cartSettings.enabled ? (
-                <>
-                  <Button asChild variant="ghost" size="sm">
-                    <Link href={localePathFor("/login", locale)}>
-                      {headerT("login")}
-                    </Link>
-                  </Button>
-                  <Button asChild variant="outline" size="sm">
-                    <Link href={localePathFor("/register", locale)}>
-                      {headerT("register")}
-                    </Link>
-                  </Button>
-                </>
+                <Button asChild size="sm" className="px-4 shadow-sm">
+                  <Link href={localePathFor("/login", locale)}>
+                    {headerT("login")}
+                  </Link>
+                </Button>
               ) : null}
             </div>
           </SiteContainer>

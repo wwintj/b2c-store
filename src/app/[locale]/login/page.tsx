@@ -1,4 +1,5 @@
 import { unstable_noStore as noStore } from "next/cache";
+import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { StorefrontShell } from "@/components/storefront-shell";
 import { LoginForm } from "@/components/login-form";
@@ -50,6 +51,15 @@ export default async function LocalizedLoginPage({
               forbiddenLabel={t("forbidden")}
               defaultRedirectUrl={localePathFor("/account", locale as Locale)}
             />
+            <p className="text-center text-sm text-muted-foreground">
+              {t("noAccount")}{" "}
+              <Link
+                href={localePathFor("/register", locale as Locale)}
+                className="font-medium text-foreground underline-offset-4 hover:underline"
+              >
+                {t("createOne")}
+              </Link>
+            </p>
           </CardContent>
         </Card>
       </section>

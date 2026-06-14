@@ -15,11 +15,13 @@ export type AccountMenuItem = {
 export function AccountMenu({
   ariaLabel,
   items,
-  logoutLabel
+  logoutLabel,
+  displayName
 }: {
   ariaLabel: string;
   items: AccountMenuItem[];
   logoutLabel: string;
+  displayName?: string;
 }) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -52,12 +54,16 @@ export function AccountMenu({
       <Button
         type="button"
         variant="ghost"
-        size="icon"
+        size={displayName ? "sm" : "icon"}
+        className={displayName ? "gap-2 px-2 sm:px-3" : undefined}
         aria-label={ariaLabel}
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
       >
         {hasAdminLink ? <Shield className="h-4 w-4" /> : <User className="h-4 w-4" />}
+        {displayName ? (
+          <span className="hidden max-w-24 truncate sm:inline">{displayName}</span>
+        ) : null}
       </Button>
 
       {open ? (

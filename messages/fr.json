@@ -118,7 +118,8 @@
     "loginRequiredDescription": "Connectez-vous pour voir votre compte, panier et commandes.",
     "loginAction": "Connexion / Inscription",
     "featureDisabledTitle": "Fonction compte désactivée",
-    "featureDisabledDescription": "Le panier et le compte sont actuellement désactivés."
+    "featureDisabledDescription": "Le panier et le compte sont actuellement désactivés.",
+    "userManagement": "Gestion des utilisateurs"
   },
   "auth": {
     "loginTitle": "Connectez-vous à votre compte",
@@ -146,7 +147,10 @@
     "passwordsDoNotMatch": "Les mots de passe ne correspondent pas.",
     "passwordTooShort": "Le mot de passe doit contenir au moins 8 caractères.",
     "invalidEmail": "Veuillez saisir une adresse e-mail valide.",
-    "registrationFailed": "Échec de l’inscription. Veuillez réessayer plus tard."
+    "registrationFailed": "Échec de l’inscription. Veuillez réessayer plus tard.",
+    "noAccount": "Vous n’avez pas de compte ?",
+    "createOne": "Créez-en un",
+    "pleaseSignIn": "Veuillez vous connecter"
   },
   "cartFeatureDisabled": {
     "title": "Cart and account features are currently disabled",

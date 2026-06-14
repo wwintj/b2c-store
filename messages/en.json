@@ -118,7 +118,8 @@
     "loginRequiredDescription": "Sign in to view your account, cart, and order information.",
     "loginAction": "Login / Register",
     "featureDisabledTitle": "Account features are currently disabled",
-    "featureDisabledDescription": "Cart and account features are currently disabled, so customer account access is unavailable."
+    "featureDisabledDescription": "Cart and account features are currently disabled, so customer account access is unavailable.",
+    "userManagement": "User Management"
   },
   "auth": {
     "loginTitle": "Sign in to your account",
@@ -146,7 +147,10 @@
     "passwordsDoNotMatch": "Passwords do not match.",
     "passwordTooShort": "Password must be at least 8 characters.",
     "invalidEmail": "Please enter a valid email address.",
-    "registrationFailed": "Registration failed. Please try again later."
+    "registrationFailed": "Registration failed. Please try again later.",
+    "noAccount": "Don't have an account?",
+    "createOne": "Create one",
+    "pleaseSignIn": "Please sign in"
   },
   "cartFeatureDisabled": {
     "title": "購物車與會員功能暫未開啟",

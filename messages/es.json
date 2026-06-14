@@ -118,7 +118,8 @@
     "loginRequiredDescription": "Inicia sesión para ver tu cuenta, carrito y pedidos.",
     "loginAction": "Iniciar sesión / Registrarse",
     "featureDisabledTitle": "La cuenta no está activada",
-    "featureDisabledDescription": "El carrito y la cuenta están desactivados temporalmente."
+    "featureDisabledDescription": "El carrito y la cuenta están desactivados temporalmente.",
+    "userManagement": "Gestión de usuarios"
   },
   "auth": {
     "loginTitle": "Inicia sesión en tu cuenta",
@@ -146,7 +147,10 @@
     "passwordsDoNotMatch": "Las contraseñas no coinciden.",
     "passwordTooShort": "La contraseña debe tener al menos 8 caracteres.",
     "invalidEmail": "Introduce un correo electrónico válido.",
-    "registrationFailed": "No se pudo registrar. Inténtalo más tarde."
+    "registrationFailed": "No se pudo registrar. Inténtalo más tarde.",
+    "noAccount": "¿No tienes cuenta?",
+    "createOne": "Crea una",
+    "pleaseSignIn": "Inicia sesión"
   },
   "cartFeatureDisabled": {
     "title": "Cart and account features are currently disabled",

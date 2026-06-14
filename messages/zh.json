@@ -118,7 +118,8 @@
     "loginRequiredDescription": "登录后可以查看账户、购物车和订单信息。",
     "loginAction": "登录 / 注册",
     "featureDisabledTitle": "账户功能暂未开启",
-    "featureDisabledDescription": "购物车与会员功能暂未开启，普通账户入口暂不可用。"
+    "featureDisabledDescription": "购物车与会员功能暂未开启，普通账户入口暂不可用。",
+    "userManagement": "用户管理"
   },
   "auth": {
     "loginTitle": "登入您的帳戶",
@@ -146,7 +147,10 @@
     "passwordsDoNotMatch": "两次输入的密码不一致。",
     "passwordTooShort": "密码至少需要 8 位。",
     "invalidEmail": "请输入有效的邮箱地址。",
-    "registrationFailed": "注册失败，请稍后再试。"
+    "registrationFailed": "注册失败，请稍后再试。",
+    "noAccount": "还没有账号？",
+    "createOne": "注册新用户",
+    "pleaseSignIn": "请先登录"
   },
   "cart": {
     "title": "購物車",

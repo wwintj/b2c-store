@@ -58,6 +58,15 @@ export default async function LoginPage({
                 invalidCredentialsLabel={t.invalidCredentials}
                 forbiddenLabel={t.forbidden}
               />
+              <p className="text-center text-sm text-muted-foreground">
+                {t.noAccount}{" "}
+                <Link
+                  href="/register"
+                  className="font-medium text-foreground underline-offset-4 hover:underline"
+                >
+                  {t.createOne}
+                </Link>
+              </p>
             </CardContent>
           </Card>
         </section>

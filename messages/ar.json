@@ -118,7 +118,8 @@
     "loginRequiredDescription": "سجّل الدخول لعرض الحساب والسلة والطلبات.",
     "loginAction": "تسجيل الدخول / التسجيل",
     "featureDisabledTitle": "ميزة الحساب غير مفعلة",
-    "featureDisabledDescription": "السلة والحساب غير مفعلين حاليًا."
+    "featureDisabledDescription": "السلة والحساب غير مفعلين حاليًا.",
+    "userManagement": "إدارة المستخدمين"
   },
   "auth": {
     "loginTitle": "تسجيل الدخول إلى حسابك",
@@ -146,7 +147,10 @@
     "passwordsDoNotMatch": "كلمتا المرور غير متطابقتين.",
     "passwordTooShort": "يجب أن تكون كلمة المرور 8 أحرف على الأقل.",
     "invalidEmail": "يرجى إدخال بريد إلكتروني صالح.",
-    "registrationFailed": "فشل التسجيل. حاول لاحقًا."
+    "registrationFailed": "فشل التسجيل. حاول لاحقًا.",
+    "noAccount": "ليس لديك حساب؟",
+    "createOne": "أنشئ حسابًا",
+    "pleaseSignIn": "يرجى تسجيل الدخول"
   },
   "cartFeatureDisabled": {
     "title": "Cart and account features are currently disabled",

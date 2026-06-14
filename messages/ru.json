@@ -118,7 +118,8 @@
     "loginRequiredDescription": "Войдите, чтобы видеть аккаунт, корзину и заказы.",
     "loginAction": "Войти / Регистрация",
     "featureDisabledTitle": "Аккаунт временно недоступен",
-    "featureDisabledDescription": "Корзина и аккаунт сейчас отключены."
+    "featureDisabledDescription": "Корзина и аккаунт сейчас отключены.",
+    "userManagement": "Управление пользователями"
   },
   "auth": {
     "loginTitle": "Войдите в аккаунт",
@@ -146,7 +147,10 @@
     "passwordsDoNotMatch": "Пароли не совпадают.",
     "passwordTooShort": "Пароль должен быть не короче 8 символов.",
     "invalidEmail": "Введите действительный email.",
-    "registrationFailed": "Не удалось зарегистрироваться. Попробуйте позже."
+    "registrationFailed": "Не удалось зарегистрироваться. Попробуйте позже.",
+    "noAccount": "Нет аккаунта?",
+    "createOne": "Создайте его",
+    "pleaseSignIn": "Пожалуйста, войдите"
   },
   "cartFeatureDisabled": {
     "title": "Cart and account features are currently disabled",
