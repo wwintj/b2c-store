@@ -35,6 +35,7 @@ export type NotificationSettings = {
   notifyNewUserRegistration: boolean;
   notifyOrderStatusChanged: boolean;
   notifyPaymentStatusChanged: boolean;
+  notifyShipmentUpdated: boolean;
 };
 
 export const defaultNotificationSettings: NotificationSettings = {
@@ -66,7 +67,8 @@ export const defaultNotificationSettings: NotificationSettings = {
   notifyNewContactMessage: true,
   notifyNewUserRegistration: false,
   notifyOrderStatusChanged: true,
-  notifyPaymentStatusChanged: true
+  notifyPaymentStatusChanged: true,
+  notifyShipmentUpdated: true
 };
 
 function readString(value: unknown) {
@@ -135,14 +137,16 @@ function normalizeNotificationSettings(
     notifyNewContactMessage: readBoolean(record, "notifyNewContactMessage"),
     notifyNewUserRegistration: readBoolean(record, "notifyNewUserRegistration"),
     notifyOrderStatusChanged: readBoolean(record, "notifyOrderStatusChanged"),
-    notifyPaymentStatusChanged: readBoolean(record, "notifyPaymentStatusChanged")
+    notifyPaymentStatusChanged: readBoolean(record, "notifyPaymentStatusChanged"),
+    notifyShipmentUpdated: readBoolean(record, "notifyShipmentUpdated")
   };
 }
 
 export type PublicNotificationSettings = Omit<
   NotificationSettings,
-  "smtpPassword" | "gmailClientSecret" | "gmailRefreshToken"
+  "telegramBotToken" | "smtpPassword" | "gmailClientSecret" | "gmailRefreshToken"
 > & {
+  hasTelegramBotToken: boolean;
   hasSmtpPassword: boolean;
   hasGmailClientSecret: boolean;
   hasGmailRefreshToken: boolean;
@@ -151,10 +155,11 @@ export type PublicNotificationSettings = Omit<
 export function toPublicNotificationSettings(
   settings: NotificationSettings
 ): PublicNotificationSettings {
-  const { smtpPassword, gmailClientSecret, gmailRefreshToken, ...rest } = settings;
+  const { telegramBotToken, smtpPassword, gmailClientSecret, gmailRefreshToken, ...rest } = settings;
 
   return {
     ...rest,
+    hasTelegramBotToken: Boolean(telegramBotToken),
     hasSmtpPassword: Boolean(smtpPassword),
     hasGmailClientSecret: Boolean(gmailClientSecret),
     hasGmailRefreshToken: Boolean(gmailRefreshToken)

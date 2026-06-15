@@ -1,14 +1,65 @@
 "use client";
 
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useState, useTransition } from "react";
 import { AdminToast } from "@/components/admin/admin-toast";
 import { Button } from "@/components/ui/button";
 import {
-  sendTestEmailNotification,
-  sendTelegramTestNotification,
-  updateNotificationSettings
+  saveGmailNotificationSettings,
+  saveNotificationEventSettings,
+  saveSmtpNotificationSettings,
+  saveTelegramNotificationSettings,
+  sendGmailTestNotification,
+  sendSmtpTestNotification,
+  sendTelegramTestNotification
 } from "@/lib/settings/notification-settings-actions";
 import type { PublicNotificationSettings } from "@/lib/settings/notification-settings";
+
+type Status = "idle" | "success" | "error" | "test-success" | "test-error";
+
+const notificationTabs = [
+  { href: "/admin/notifications/telegram", label: "Telegram 通知" },
+  { href: "/admin/notifications/smtp", label: "SMTP 通知" },
+  { href: "/admin/notifications/gmail", label: "Gmail API 通知" },
+  { href: "/admin/notifications/events", label: "通知事件設置" }
+];
+
+function useAdminFeedback({
+  successMessage,
+  testSuccessMessage
+}: {
+  successMessage: string;
+  testSuccessMessage?: string;
+}) {
+  const [status, setStatus] = useState<Status>("idle");
+  const [message, setMessage] = useState("");
+  const [pending, startTransition] = useTransition();
+  const [testing, startTesting] = useTransition();
+  const toastMessage =
+    status === "success"
+      ? successMessage
+      : status === "test-success"
+        ? testSuccessMessage || "測試發送成功。"
+        : status === "error" || status === "test-error"
+          ? message || "操作失敗，請稍後再試。"
+          : "";
+
+  return {
+    pending,
+    testing,
+    startTransition,
+    startTesting,
+    setStatus,
+    setMessage,
+    toast: (
+      <AdminToast
+        type={status === "error" || status === "test-error" ? "error" : "success"}
+        message={toastMessage}
+      />
+    )
+  };
+}
 
 function ToggleField({
   name,
@@ -38,505 +89,483 @@ function ToggleField({
   );
 }
 
-export function NotificationSettingsForm({
+function Field({
+  label,
+  children,
+  hint
+}: {
+  label: string;
+  children: React.ReactNode;
+  hint?: string;
+}) {
+  return (
+    <label className="block space-y-2 text-sm">
+      <span className="font-medium">{label}</span>
+      {children}
+      {hint ? <span className="block text-xs text-muted-foreground">{hint}</span> : null}
+    </label>
+  );
+}
+
+function inputClass() {
+  return "h-10 w-full rounded-md border bg-background px-3";
+}
+
+function textareaClass() {
+  return "min-h-24 w-full rounded-md border bg-background px-3 py-2";
+}
+
+function formErrorMessage(error: string | undefined) {
+  if (error === "invalid_token") return "Telegram Bot Token 格式不正確。";
+  if (error === "invalid_chat_id") return "Telegram Chat ID 格式不正確。";
+  if (error === "invalid_admin_email") return "管理員通知郵箱格式不正確。";
+  if (error === "invalid_from_email") return "發件人郵箱格式不正確。";
+  if (error === "invalid_gmail_sender") return "Gmail 發件郵箱格式不正確。";
+  if (error === "invalid_smtp_port") return "SMTP Port 必須是數字。";
+  if (error === "missing_crypto_secret") {
+    return "服務器缺少加密密鑰，無法保存敏感配置。請先配置 AUTH_SECRET 或 NEXTAUTH_SECRET。";
+  }
+
+  return error || "保存失敗，請稍後再試。";
+}
+
+export function NotificationSubnav() {
+  const pathname = usePathname();
+
+  return (
+    <nav className="mb-6 flex flex-wrap gap-2 rounded-md border bg-card p-2 text-sm">
+      {notificationTabs.map((tab) => {
+        const active = pathname === tab.href;
+        return (
+          <Link
+            key={tab.href}
+            href={tab.href}
+            className={`rounded-md px-3 py-2 transition ${
+              active
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+            }`}
+          >
+            {tab.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+export function TelegramNotificationForm({
   settings,
   maskedToken
 }: {
   settings: PublicNotificationSettings;
   maskedToken: string;
 }) {
-  const [status, setStatus] = useState<
-    "idle" | "saved" | "error" | "telegram-sent" | "telegram-error" | "email-sent" | "email-error"
-  >("idle");
-  const [errorMessage, setErrorMessage] = useState("");
-  const [pending, startTransition] = useTransition();
-  const [testingTelegram, startTestingTelegram] = useTransition();
-  const [testingEmail, startTestingEmail] = useTransition();
-  const toastMessage =
-    status === "saved"
-      ? "通知設定已保存。"
-      : status === "error"
-        ? errorMessage || "保存失敗，請稍後再試。"
-        : status === "telegram-sent"
-          ? "測試通知發送成功。"
-          : status === "telegram-error"
-            ? errorMessage || "測試通知發送失敗，請檢查 Bot Token 和 Chat ID。"
-            : status === "email-sent"
-              ? "測試郵件發送成功。"
-              : status === "email-error"
-                ? errorMessage || "測試郵件發送失敗，請檢查 SMTP 配置。"
-                : "";
+  const feedback = useAdminFeedback({
+    successMessage: "Telegram 設置已保存。",
+    testSuccessMessage: "Telegram 測試通知發送成功。"
+  });
 
   return (
     <div className="space-y-6">
-      <AdminToast
-        type={status === "error" || status === "telegram-error" || status === "email-error" ? "error" : "success"}
-        message={toastMessage}
-      />
+      {feedback.toast}
+      <form
+        className="space-y-4 rounded-md border bg-card p-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          feedback.setStatus("idle");
+          const formData = new FormData(event.currentTarget);
+          feedback.startTransition(async () => {
+            try {
+              const result = await saveTelegramNotificationSettings(formData);
+              if (!result.ok) feedback.setMessage(formErrorMessage(result.error));
+              feedback.setStatus(result.ok ? "success" : "error");
+            } catch {
+              feedback.setStatus("error");
+            }
+          });
+        }}
+      >
+        <ToggleField
+          name="telegramEnabled"
+          title="啟用 Telegram 通知"
+          description="開啟後，已啟用的 Telegram 事件會嘗試發送通知。"
+          defaultChecked={settings.telegramEnabled}
+        />
+        <Field
+          label="Telegram Bot Token"
+          hint="保存和發送時會自動去除前後空格；留空則保留已保存 Token。"
+        >
+          {maskedToken ? (
+            <span className="mb-2 block rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+              目前保存：{maskedToken}
+            </span>
+          ) : null}
+          <input
+            name="telegramBotToken"
+            type="password"
+            autoComplete="off"
+            placeholder={maskedToken ? "留空則保留目前 Token" : "例如 123456:ABC..."}
+            className={inputClass()}
+          />
+        </Field>
+        <ToggleField
+          name="clearTelegramBotToken"
+          title="清除目前 Telegram Bot Token"
+          description="勾選後保存會移除已保存的 Token。"
+          defaultChecked={false}
+        />
+        <Field label="Telegram Chat ID">
+          <input
+            name="telegramChatId"
+            defaultValue={settings.telegramChatId}
+            placeholder="支持 -100xxxxxxxxxx"
+            className={inputClass()}
+          />
+        </Field>
+        <Button type="submit" disabled={feedback.pending}>
+          {feedback.pending ? "保存中..." : "保存 Telegram 設置"}
+        </Button>
+      </form>
 
+      <form
+        className="space-y-4 rounded-md border bg-card p-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          feedback.setStatus("idle");
+          const formData = new FormData(event.currentTarget);
+          feedback.startTesting(async () => {
+            try {
+              const result = await sendTelegramTestNotification(formData);
+              if (!result.ok) feedback.setMessage(result.error || "Telegram 測試通知發送失敗。");
+              feedback.setStatus(result.ok ? "test-success" : "test-error");
+            } catch {
+              feedback.setStatus("test-error");
+            }
+          });
+        }}
+      >
+        <Field label="測試消息內容">
+          <textarea name="testMessage" defaultValue="desinged by T" className={textareaClass()} />
+        </Field>
+        <Button type="submit" variant="outline" disabled={feedback.testing}>
+          {feedback.testing ? "發送中..." : "發送 Telegram 測試通知"}
+        </Button>
+      </form>
+    </div>
+  );
+}
+
+export function SmtpNotificationForm({ settings }: { settings: PublicNotificationSettings }) {
+  const feedback = useAdminFeedback({
+    successMessage: "SMTP 設置已保存。",
+    testSuccessMessage: "SMTP 測試郵件發送成功。"
+  });
+
+  return (
+    <div className="space-y-6">
+      {feedback.toast}
+      <form
+        className="space-y-4 rounded-md border bg-card p-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          feedback.setStatus("idle");
+          const formData = new FormData(event.currentTarget);
+          feedback.startTransition(async () => {
+            try {
+              const result = await saveSmtpNotificationSettings(formData);
+              if (!result.ok) feedback.setMessage(formErrorMessage(result.error));
+              feedback.setStatus(result.ok ? "success" : "error");
+            } catch {
+              feedback.setStatus("error");
+            }
+          });
+        }}
+      >
+        <ToggleField
+          name="smtpEnabled"
+          title="啟用 SMTP 郵件通知"
+          description="保存本頁只會更新 SMTP 相關配置，不會改動 Telegram 或 Gmail API。"
+          defaultChecked={settings.emailEnabled && settings.emailProvider === "smtp"}
+        />
+        <div className="grid gap-4 md:grid-cols-[1fr_140px]">
+          <Field label="SMTP Host">
+            <input name="smtpHost" defaultValue={settings.smtpHost} placeholder="smtp.gmail.com" className={inputClass()} />
+          </Field>
+          <Field label="SMTP Port">
+            <input name="smtpPort" defaultValue={settings.smtpPort} inputMode="numeric" placeholder="465" className={inputClass()} />
+          </Field>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field label="SMTP User">
+            <input name="smtpUser" defaultValue={settings.smtpUser} placeholder="your@gmail.com" className={inputClass()} />
+          </Field>
+          <Field
+            label="SMTP Password"
+            hint="密碼不會明文顯示；留空則保留已保存密碼。Gmail 請使用 App Password。"
+          >
+            {settings.hasSmtpPassword ? (
+              <span className="mb-2 block rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+                目前已保存 SMTP 密碼。
+              </span>
+            ) : null}
+            <input
+              name="smtpPassword"
+              type="password"
+              autoComplete="new-password"
+              placeholder={settings.hasSmtpPassword ? "留空保留已保存密碼" : "輸入 SMTP 密碼"}
+              className={inputClass()}
+            />
+          </Field>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field label="發件人名稱">
+            <input name="emailFromName" defaultValue={settings.emailFromName} placeholder="B2C Store" className={inputClass()} />
+          </Field>
+          <Field label="發件人郵箱">
+            <input
+              name="emailFromAddress"
+              type="email"
+              defaultValue={settings.emailFromAddress}
+              placeholder="your@gmail.com"
+              className={inputClass()}
+            />
+          </Field>
+        </div>
+        <Field label="管理員通知郵箱" hint="多個郵箱請用英文逗號分隔。">
+          <input
+            name="adminNotificationEmail"
+            defaultValue={settings.adminNotificationEmail}
+            placeholder="admin@example.com, ops@example.com"
+            className={inputClass()}
+          />
+        </Field>
+        <div className="grid gap-3 md:grid-cols-2">
+          <ToggleField
+            name="smtpSecure"
+            title="使用 SSL / TLS"
+            description="端口 465 通常需要開啟。"
+            defaultChecked={settings.smtpSecure}
+          />
+          <ToggleField
+            name="clearSmtpPassword"
+            title="清除已保存 SMTP 密碼"
+            description="勾選後保存會移除已保存密碼。"
+            defaultChecked={false}
+          />
+        </div>
+        <Button type="submit" disabled={feedback.pending}>
+          {feedback.pending ? "保存中..." : "保存 SMTP 設置"}
+        </Button>
+      </form>
+
+      <form
+        className="space-y-4 rounded-md border bg-card p-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          feedback.setStatus("idle");
+          const formData = new FormData(event.currentTarget);
+          feedback.startTesting(async () => {
+            try {
+              const result = await sendSmtpTestNotification(formData);
+              if (!result.ok) feedback.setMessage(result.error || "SMTP 測試郵件發送失敗。");
+              feedback.setStatus(result.ok ? "test-success" : "test-error");
+            } catch {
+              feedback.setStatus("test-error");
+            }
+          });
+        }}
+      >
+        <Field label="測試收件郵箱" hint="留空則使用已保存的管理員通知郵箱。">
+          <input name="testEmail" defaultValue={settings.adminNotificationEmail} className={inputClass()} />
+        </Field>
+        <Field label="測試郵件內容">
+          <textarea name="testMessage" defaultValue="desinged by T" className={textareaClass()} />
+        </Field>
+        <Button type="submit" variant="outline" disabled={feedback.testing}>
+          {feedback.testing ? "發送中..." : "發送 SMTP 測試郵件"}
+        </Button>
+      </form>
+    </div>
+  );
+}
+
+export function GmailNotificationForm({ settings }: { settings: PublicNotificationSettings }) {
+  const feedback = useAdminFeedback({
+    successMessage: "Gmail API 設置已保存。",
+    testSuccessMessage: "Gmail API 測試郵件發送成功。"
+  });
+
+  return (
+    <div className="space-y-6">
+      {feedback.toast}
+      <form
+        className="space-y-4 rounded-md border bg-card p-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          feedback.setStatus("idle");
+          const formData = new FormData(event.currentTarget);
+          feedback.startTransition(async () => {
+            try {
+              const result = await saveGmailNotificationSettings(formData);
+              if (!result.ok) feedback.setMessage(formErrorMessage(result.error));
+              feedback.setStatus(result.ok ? "success" : "error");
+            } catch {
+              feedback.setStatus("error");
+            }
+          });
+        }}
+      >
+        <ToggleField
+          name="gmailEnabled"
+          title="啟用 Gmail API 郵件通知"
+          description="保存本頁只會更新 Gmail API 相關配置，不會改動 Telegram 或 SMTP。"
+          defaultChecked={settings.emailEnabled && settings.emailProvider === "gmail_api"}
+        />
+        <div className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+          OAuth Redirect URI：<code>/api/admin/notifications/gmail/callback</code>
+          <span className="ml-2">目前先支持手動填寫 Refresh Token。</span>
+        </div>
+        <Field label="Google OAuth Client ID">
+          <input name="gmailClientId" defaultValue={settings.gmailClientId} placeholder="Client ID" className={inputClass()} />
+        </Field>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field label="Google OAuth Client Secret" hint="留空則保留已保存密鑰。">
+            {settings.hasGmailClientSecret ? (
+              <span className="mb-2 block rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+                目前已保存 Client Secret。
+              </span>
+            ) : null}
+            <input
+              name="gmailClientSecret"
+              type="password"
+              autoComplete="new-password"
+              placeholder={settings.hasGmailClientSecret ? "留空保留已保存密鑰" : "輸入 Client Secret"}
+              className={inputClass()}
+            />
+          </Field>
+          <Field label="Gmail Sender Email">
+            <input
+              name="gmailSenderEmail"
+              type="email"
+              defaultValue={settings.gmailSenderEmail}
+              placeholder="your@gmail.com"
+              className={inputClass()}
+            />
+          </Field>
+        </div>
+        <Field label="Gmail Refresh Token" hint="留空則保留已保存 Refresh Token。">
+          {settings.hasGmailRefreshToken ? (
+            <span className="mb-2 block rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+              目前已連接 Gmail{settings.gmailSenderEmail ? `：${settings.gmailSenderEmail}` : ""}。
+              {settings.gmailConnectedAt ? ` 連接時間：${settings.gmailConnectedAt}` : ""}
+            </span>
+          ) : null}
+          <textarea
+            name="gmailRefreshToken"
+            placeholder={settings.hasGmailRefreshToken ? "留空保留已保存 Refresh Token" : "輸入 Refresh Token"}
+            className={textareaClass()}
+          />
+        </Field>
+        <div className="grid gap-3 md:grid-cols-2">
+          <ToggleField
+            name="clearGmailClientSecret"
+            title="清除 Gmail Client Secret"
+            description="勾選後保存會移除已保存密鑰。"
+            defaultChecked={false}
+          />
+          <ToggleField
+            name="clearGmailRefreshToken"
+            title="斷開 Gmail / 清除 Refresh Token"
+            description="勾選後保存會清除 Gmail API 授權。"
+            defaultChecked={false}
+          />
+        </div>
+        <Button type="submit" disabled={feedback.pending}>
+          {feedback.pending ? "保存中..." : "保存 Gmail API 設置"}
+        </Button>
+      </form>
+
+      <form
+        className="space-y-4 rounded-md border bg-card p-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          feedback.setStatus("idle");
+          const formData = new FormData(event.currentTarget);
+          feedback.startTesting(async () => {
+            try {
+              const result = await sendGmailTestNotification(formData);
+              if (!result.ok) feedback.setMessage(result.error || "Gmail API 測試郵件發送失敗。");
+              feedback.setStatus(result.ok ? "test-success" : "test-error");
+            } catch {
+              feedback.setStatus("test-error");
+            }
+          });
+        }}
+      >
+        <Field label="測試收件郵箱" hint="留空則使用已保存的管理員通知郵箱。">
+          <input name="testEmail" defaultValue={settings.adminNotificationEmail} className={inputClass()} />
+        </Field>
+        <Field label="測試郵件內容">
+          <textarea name="testMessage" defaultValue="desinged by T" className={textareaClass()} />
+        </Field>
+        <Button type="submit" variant="outline" disabled={feedback.testing}>
+          {feedback.testing ? "發送中..." : "發送 Gmail API 測試郵件"}
+        </Button>
+      </form>
+    </div>
+  );
+}
+
+export function NotificationEventsForm({ settings }: { settings: PublicNotificationSettings }) {
+  const feedback = useAdminFeedback({ successMessage: "通知事件設置已保存。" });
+
+  return (
+    <div className="space-y-6">
+      {feedback.toast}
       <form
         className="space-y-6"
         onSubmit={(event) => {
           event.preventDefault();
-          setStatus("idle");
-          setErrorMessage("");
+          feedback.setStatus("idle");
           const formData = new FormData(event.currentTarget);
-
-          startTransition(async () => {
+          feedback.startTransition(async () => {
             try {
-              const result = await updateNotificationSettings(formData);
-              if (!result.ok) {
-                setErrorMessage(
-                  result.error === "invalid_token"
-                    ? "Telegram Bot Token 格式不正確。"
-                    : result.error === "invalid_chat_id"
-                      ? "Telegram Chat ID 格式不正確。"
-                      : result.error === "invalid_admin_email"
-                        ? "管理員通知郵箱格式不正確。"
-                        : result.error === "invalid_from_email"
-                          ? "發件人郵箱格式不正確。"
-                          : result.error === "invalid_gmail_sender"
-                            ? "Gmail 發件郵箱格式不正確。"
-                            : result.error === "missing_crypto_secret"
-                              ? "服務器缺少加密密鑰，無法保存 SMTP/Gmail 敏感配置。請先配置 AUTH_SECRET 或 NEXTAUTH_SECRET。"
-                              : "保存失敗，請稍後再試。"
-                );
-              }
-              setStatus(result.ok ? "saved" : "error");
+              const result = await saveNotificationEventSettings(formData);
+              if (!result.ok) feedback.setMessage(formErrorMessage(result.error));
+              feedback.setStatus(result.ok ? "success" : "error");
             } catch {
-              setStatus("error");
+              feedback.setStatus("error");
             }
           });
         }}
       >
         <section className="space-y-4 rounded-md border bg-card p-4">
-          <div>
-            <h2 className="text-lg font-semibold">郵件通知配置</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              郵件通知和 Telegram 通知相互獨立。敏感配置會加密保存，頁面不會顯示已保存的密碼或 Token 明文。
-            </p>
-          </div>
-
-          <ToggleField
-            name="emailEnabled"
-            title="啟用郵件通知"
-            description="開啟後，已啟用的郵件事件會嘗試發送郵件通知。"
-            defaultChecked={settings.emailEnabled}
-          />
-
-          <label className="block space-y-2 text-sm">
-            <span className="font-medium">郵件發送方式</span>
-            <select
-              name="emailProvider"
-              defaultValue={settings.emailProvider}
-              className="h-10 w-full rounded-md border bg-background px-3"
-            >
-              <option value="disabled">停用郵件通知</option>
-              <option value="smtp">SMTP / Gmail App Password</option>
-              <option value="gmail_api">Gmail API OAuth</option>
-            </select>
-            <span className="block text-xs text-muted-foreground">
-              選擇 SMTP 時可使用 Gmail App Password；選擇 Gmail API 時使用 OAuth Client 和 Refresh Token。
-            </span>
-          </label>
-
-          <label className="block space-y-2 text-sm">
-            <span className="font-medium">管理員通知郵箱</span>
-            <input
-              name="adminNotificationEmail"
-              defaultValue={settings.adminNotificationEmail}
-              placeholder="admin@example.com, ops@example.com"
-              className="h-10 w-full rounded-md border bg-background px-3"
-            />
-            <span className="block text-xs text-muted-foreground">
-              多個郵箱請用英文逗號分隔。
-            </span>
-          </label>
-
-          <div className="grid gap-4 md:grid-cols-2">
-            <label className="block space-y-2 text-sm">
-              <span className="font-medium">發件人名稱</span>
-              <input
-                name="emailFromName"
-                defaultValue={settings.emailFromName}
-                placeholder="B2C Store"
-                className="h-10 w-full rounded-md border bg-background px-3"
-              />
-            </label>
-            <label className="block space-y-2 text-sm">
-              <span className="font-medium">發件人郵箱</span>
-              <input
-                name="emailFromAddress"
-                type="email"
-                defaultValue={settings.emailFromAddress}
-                placeholder="留空則使用 MAIL_FROM"
-                className="h-10 w-full rounded-md border bg-background px-3"
-              />
-            </label>
-          </div>
-
-          <div className="space-y-4 rounded-md border bg-muted/20 p-4">
-            <div>
-              <h3 className="text-sm font-semibold">SMTP / Gmail App Password</h3>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Gmail SMTP 通常使用 smtp.gmail.com、465、SSL，密碼請使用 Gmail App Password。
-              </p>
-            </div>
-            <div className="grid gap-4 md:grid-cols-[1fr_140px]">
-              <label className="block space-y-2 text-sm">
-                <span className="font-medium">SMTP 主機</span>
-                <input
-                  name="smtpHost"
-                  defaultValue={settings.smtpHost}
-                  placeholder="smtp.gmail.com"
-                  className="h-10 w-full rounded-md border bg-background px-3"
-                />
-              </label>
-              <label className="block space-y-2 text-sm">
-                <span className="font-medium">端口</span>
-                <input
-                  name="smtpPort"
-                  defaultValue={settings.smtpPort}
-                  inputMode="numeric"
-                  placeholder="465"
-                  className="h-10 w-full rounded-md border bg-background px-3"
-                />
-              </label>
-            </div>
-            <div className="grid gap-4 md:grid-cols-2">
-              <label className="block space-y-2 text-sm">
-                <span className="font-medium">SMTP 賬號</span>
-                <input
-                  name="smtpUser"
-                  defaultValue={settings.smtpUser}
-                  placeholder="your@gmail.com"
-                  className="h-10 w-full rounded-md border bg-background px-3"
-                />
-              </label>
-              <label className="block space-y-2 text-sm">
-                <span className="font-medium">SMTP 密碼 / Gmail App Password</span>
-                {settings.hasSmtpPassword ? (
-                  <span className="block rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
-                    目前已保存 SMTP 密碼。留空則保留已保存密碼。
-                  </span>
-                ) : null}
-                <input
-                  name="smtpPassword"
-                  type="password"
-                  autoComplete="new-password"
-                  placeholder={settings.hasSmtpPassword ? "留空保留已保存密碼" : "輸入 SMTP 密碼"}
-                  className="h-10 w-full rounded-md border bg-background px-3"
-                />
-              </label>
-            </div>
-            <div className="grid gap-3 md:grid-cols-2">
-              <label className="flex items-start gap-3 rounded-md border bg-background p-4 text-sm">
-                <input
-                  type="checkbox"
-                  name="smtpSecure"
-                  value="true"
-                  defaultChecked={settings.smtpSecure}
-                  className="mt-1 h-4 w-4"
-                />
-                <span>
-                  <span className="block font-medium">使用 SSL / TLS</span>
-                  <span className="block text-muted-foreground">端口 465 通常需要開啟。</span>
-                </span>
-              </label>
-              <label className="flex items-start gap-3 rounded-md border bg-background p-4 text-sm">
-                <input type="checkbox" name="clearSmtpPassword" value="true" className="mt-1 h-4 w-4" />
-                <span>
-                  <span className="block font-medium">清除已保存 SMTP 密碼</span>
-                  <span className="block text-muted-foreground">勾選後保存會移除已保存密碼。</span>
-                </span>
-              </label>
-            </div>
-          </div>
-
-          <div className="space-y-4 rounded-md border bg-muted/20 p-4">
-            <div>
-              <h3 className="text-sm font-semibold">Gmail API OAuth</h3>
-              <p className="mt-1 text-xs text-muted-foreground">
-                用於 Gmail API 發信。Refresh Token 只在服務端加密保存；本頁不會顯示已保存 Token 明文。
-              </p>
-            </div>
-            <div className="rounded-md bg-background px-3 py-2 text-xs text-muted-foreground">
-              OAuth Redirect URI：<code>/api/admin/notifications/gmail/callback</code>
-              <span className="ml-2">（第一版支持手動填寫 Refresh Token，OAuth 連接流程可後續接入。）</span>
-            </div>
-            <label className="block space-y-2 text-sm">
-              <span className="font-medium">Gmail Client ID</span>
-              <input
-                name="gmailClientId"
-                defaultValue={settings.gmailClientId}
-                placeholder="Google OAuth Client ID"
-                className="h-10 w-full rounded-md border bg-background px-3"
-              />
-            </label>
-            <div className="grid gap-4 md:grid-cols-2">
-              <label className="block space-y-2 text-sm">
-                <span className="font-medium">Gmail Client Secret</span>
-                {settings.hasGmailClientSecret ? (
-                  <span className="block rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
-                    目前已保存 Client Secret。留空則保留已保存密鑰。
-                  </span>
-                ) : null}
-                <input
-                  name="gmailClientSecret"
-                  type="password"
-                  autoComplete="new-password"
-                  placeholder={settings.hasGmailClientSecret ? "留空保留已保存密鑰" : "輸入 Client Secret"}
-                  className="h-10 w-full rounded-md border bg-background px-3"
-                />
-              </label>
-              <label className="block space-y-2 text-sm">
-                <span className="font-medium">Gmail 發件郵箱</span>
-                <input
-                  name="gmailSenderEmail"
-                  type="email"
-                  defaultValue={settings.gmailSenderEmail}
-                  placeholder="your@gmail.com"
-                  className="h-10 w-full rounded-md border bg-background px-3"
-                />
-              </label>
-            </div>
-            <label className="block space-y-2 text-sm">
-              <span className="font-medium">Gmail Refresh Token</span>
-              {settings.hasGmailRefreshToken ? (
-                <span className="block rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
-                  目前已連接 Gmail{settings.gmailSenderEmail ? `：${settings.gmailSenderEmail}` : ""}。
-                  {settings.gmailConnectedAt ? ` 連接時間：${settings.gmailConnectedAt}` : ""}
-                </span>
-              ) : null}
-              <textarea
-                name="gmailRefreshToken"
-                placeholder={settings.hasGmailRefreshToken ? "留空保留已保存 Refresh Token" : "輸入 Refresh Token"}
-                className="min-h-24 w-full rounded-md border bg-background px-3 py-2"
-              />
-            </label>
-            <div className="grid gap-3 md:grid-cols-2">
-              <label className="flex items-start gap-3 rounded-md border bg-background p-4 text-sm">
-                <input type="checkbox" name="clearGmailClientSecret" value="true" className="mt-1 h-4 w-4" />
-                <span>
-                  <span className="block font-medium">清除 Gmail Client Secret</span>
-                  <span className="block text-muted-foreground">勾選後保存會移除已保存密鑰。</span>
-                </span>
-              </label>
-              <label className="flex items-start gap-3 rounded-md border bg-background p-4 text-sm">
-                <input type="checkbox" name="clearGmailRefreshToken" value="true" className="mt-1 h-4 w-4" />
-                <span>
-                  <span className="block font-medium">斷開 Gmail / 清除 Refresh Token</span>
-                  <span className="block text-muted-foreground">勾選後保存會清除 Gmail API 授權。</span>
-                </span>
-              </label>
-            </div>
-          </div>
-        </section>
-
-        <section className="space-y-4 rounded-md border bg-card p-4">
-          <div>
-            <h2 className="text-lg font-semibold">Telegram 通知配置</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Bot Token 只在服務端保存和使用。頁面只顯示脫敏後的 Token。
-            </p>
-          </div>
-
-          <ToggleField
-            name="telegramEnabled"
-            title="啟用 Telegram 通知"
-            description="開啟後，已啟用的事件會嘗試發送 Telegram 通知。"
-            defaultChecked={settings.telegramEnabled}
-          />
-
-          <label className="block space-y-2 text-sm">
-            <span className="font-medium">Telegram Bot Token</span>
-            {maskedToken ? (
-              <span className="block rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
-                目前保存：{maskedToken}
-              </span>
-            ) : null}
-            <input
-              name="telegramBotToken"
-              type="password"
-              autoComplete="off"
-              placeholder={maskedToken ? "留空則保留目前 Token" : "例如 123456:ABC..."}
-              className="h-10 w-full rounded-md border bg-background px-3"
-            />
-            <span className="block text-xs text-muted-foreground">
-              保存時會自動去除前後空格；留空則保留已保存 Token。
-            </span>
-          </label>
-
-          <label className="flex items-start gap-3 rounded-md border bg-muted/30 p-4 text-sm">
-            <input type="checkbox" name="clearTelegramBotToken" value="true" className="mt-1 h-4 w-4" />
-            <span>
-              <span className="block font-medium">清除目前 Telegram Bot Token</span>
-              <span className="block text-muted-foreground">勾選後保存會移除已保存的 Token。</span>
-            </span>
-          </label>
-
-          <label className="block space-y-2 text-sm">
-            <span className="font-medium">Telegram Chat ID</span>
-            <input
-              name="telegramChatId"
-              defaultValue={settings.telegramChatId}
-              placeholder="支持個人、群組或頻道 Chat ID，例如 -100xxxxxxxxxx"
-              className="h-10 w-full rounded-md border bg-background px-3"
-            />
-          </label>
-        </section>
-
-        <section className="space-y-4 rounded-md border bg-card p-4">
-          <div>
-            <h2 className="text-lg font-semibold">通知事件開關</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              關閉某個事件後，郵件和 Telegram 都不會為該事件發送管理員通知。
-            </p>
-          </div>
-
-          <div className="space-y-3">
-            <h3 className="text-sm font-semibold">郵件事件</h3>
-            <div className="grid gap-3 md:grid-cols-2">
-              <ToggleField name="emailNotifyNewOrder" title="新訂單郵件" defaultChecked={settings.emailNotifyNewOrder} />
-              <ToggleField
-                name="emailNotifyNewContactMessage"
-                title="新留言郵件"
-                defaultChecked={settings.emailNotifyNewContactMessage}
-              />
-              <ToggleField
-                name="emailNotifyNewUserRegistration"
-                title="新用戶註冊郵件"
-                defaultChecked={settings.emailNotifyNewUserRegistration}
-              />
-              <ToggleField
-                name="emailNotifyOrderStatusChanged"
-                title="訂單狀態變化郵件"
-                defaultChecked={settings.emailNotifyOrderStatusChanged}
-              />
-              <ToggleField
-                name="emailNotifyPaymentStatusChanged"
-                title="支付狀態變化郵件"
-                defaultChecked={settings.emailNotifyPaymentStatusChanged}
-              />
-              <ToggleField
-                name="emailNotifyShipmentUpdated"
-                title="發貨通知郵件"
-                defaultChecked={settings.emailNotifyShipmentUpdated}
-              />
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            <h3 className="text-sm font-semibold">Telegram 事件</h3>
+          <h2 className="text-lg font-semibold">Telegram 事件</h2>
           <div className="grid gap-3 md:grid-cols-2">
             <ToggleField name="notifyNewOrder" title="新訂單通知" defaultChecked={settings.notifyNewOrder} />
-            <ToggleField
-              name="notifyNewContactMessage"
-              title="新留言通知"
-              defaultChecked={settings.notifyNewContactMessage}
-            />
-            <ToggleField
-              name="notifyNewUserRegistration"
-              title="新用戶註冊通知"
-              defaultChecked={settings.notifyNewUserRegistration}
-            />
-            <ToggleField
-              name="notifyOrderStatusChanged"
-              title="訂單狀態變化通知"
-              defaultChecked={settings.notifyOrderStatusChanged}
-            />
-            <ToggleField
-              name="notifyPaymentStatusChanged"
-              title="支付狀態變化通知"
-              defaultChecked={settings.notifyPaymentStatusChanged}
-            />
-          </div>
+            <ToggleField name="notifyNewContactMessage" title="新留言通知" defaultChecked={settings.notifyNewContactMessage} />
+            <ToggleField name="notifyNewUserRegistration" title="新用戶註冊通知" defaultChecked={settings.notifyNewUserRegistration} />
+            <ToggleField name="notifyOrderStatusChanged" title="訂單狀態變化通知" defaultChecked={settings.notifyOrderStatusChanged} />
+            <ToggleField name="notifyPaymentStatusChanged" title="支付狀態變化通知" defaultChecked={settings.notifyPaymentStatusChanged} />
+            <ToggleField name="notifyShipmentUpdated" title="發貨 / 履約更新通知" defaultChecked={settings.notifyShipmentUpdated} />
           </div>
         </section>
 
-        <Button type="submit" disabled={pending}>
-          {pending ? "保存中..." : "保存通知設定"}
-        </Button>
-      </form>
+        <section className="space-y-4 rounded-md border bg-card p-4">
+          <h2 className="text-lg font-semibold">郵件事件</h2>
+          <div className="grid gap-3 md:grid-cols-2">
+            <ToggleField name="emailNotifyNewOrder" title="新訂單郵件" defaultChecked={settings.emailNotifyNewOrder} />
+            <ToggleField name="emailNotifyNewContactMessage" title="新留言郵件" defaultChecked={settings.emailNotifyNewContactMessage} />
+            <ToggleField name="emailNotifyNewUserRegistration" title="新用戶註冊郵件" defaultChecked={settings.emailNotifyNewUserRegistration} />
+            <ToggleField name="emailNotifyOrderStatusChanged" title="訂單狀態變化郵件" defaultChecked={settings.emailNotifyOrderStatusChanged} />
+            <ToggleField name="emailNotifyPaymentStatusChanged" title="支付狀態變化郵件" defaultChecked={settings.emailNotifyPaymentStatusChanged} />
+            <ToggleField name="emailNotifyShipmentUpdated" title="發貨 / 履約更新郵件" defaultChecked={settings.emailNotifyShipmentUpdated} />
+          </div>
+        </section>
 
-      <form
-        className="space-y-4 rounded-md border bg-card p-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          setStatus("idle");
-          setErrorMessage("");
-          const formData = new FormData(event.currentTarget);
-
-          startTestingTelegram(async () => {
-            try {
-              const result = await sendTelegramTestNotification(formData);
-              if (!result.ok) {
-                setErrorMessage(result.error || "測試通知發送失敗，請檢查 Bot Token 和 Chat ID。");
-              }
-              setStatus(result.ok ? "telegram-sent" : "telegram-error");
-            } catch {
-              setStatus("telegram-error");
-            }
-          });
-        }}
-      >
-        <div>
-          <h2 className="text-lg font-semibold">Telegram 測試通知</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            請先保存 Bot Token 和 Chat ID，再發送測試通知。
-          </p>
-        </div>
-        <label className="block space-y-2 text-sm">
-          <span className="font-medium">測試消息內容</span>
-          <textarea
-            name="testMessage"
-            defaultValue="desinged by T"
-            className="min-h-24 w-full rounded-md border bg-background px-3 py-2"
-          />
-        </label>
-        <Button type="submit" variant="outline" disabled={testingTelegram}>
-          {testingTelegram ? "發送中..." : "發送測試通知"}
-        </Button>
-      </form>
-
-      <form
-        className="space-y-4 rounded-md border bg-card p-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          setStatus("idle");
-          setErrorMessage("");
-          const formData = new FormData(event.currentTarget);
-
-          startTestingEmail(async () => {
-            try {
-              const result = await sendTestEmailNotification(formData);
-              if (!result.ok) {
-                setErrorMessage(result.error || "測試郵件發送失敗，請檢查 SMTP 配置。");
-              }
-              setStatus(result.ok ? "email-sent" : "email-error");
-            } catch {
-              setStatus("email-error");
-            }
-          });
-        }}
-      >
-        <div>
-          <h2 className="text-lg font-semibold">郵件測試通知</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            請先保存管理員通知郵箱，再發送測試郵件。默認內容為 desinged by T。
-          </p>
-        </div>
-        <label className="block space-y-2 text-sm">
-          <span className="font-medium">測試收件郵箱</span>
-          <input
-            name="testEmail"
-            defaultValue={settings.adminNotificationEmail}
-            placeholder="留空則使用已保存的管理員通知郵箱"
-            className="h-10 w-full rounded-md border bg-background px-3"
-          />
-        </label>
-        <Button type="submit" variant="outline" disabled={testingEmail}>
-          {testingEmail ? "發送中..." : "發送測試郵件"}
+        <Button type="submit" disabled={feedback.pending}>
+          {feedback.pending ? "保存中..." : "保存通知事件設置"}
         </Button>
       </form>
     </div>

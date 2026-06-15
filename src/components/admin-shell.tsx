@@ -9,7 +9,16 @@ const adminNav = [
   { href: "/admin/cart-settings", label: "購物車設定" },
   { href: "/admin/about", label: "關於我們" },
   { href: "/admin/contact", label: "聯絡我們" },
-  { href: "/admin/notifications", label: "通知管理" },
+  {
+    href: "/admin/notifications",
+    label: "通知管理",
+    children: [
+      { href: "/admin/notifications/telegram", label: "Telegram 通知" },
+      { href: "/admin/notifications/smtp", label: "SMTP 通知" },
+      { href: "/admin/notifications/gmail", label: "Gmail API 通知" },
+      { href: "/admin/notifications/events", label: "通知事件設置" }
+    ]
+  },
   { href: "/admin/blog", label: "部落格管理" },
   { href: "/admin/users", label: "用戶管理" },
   { href: "/admin/orders", label: "訂單管理" },

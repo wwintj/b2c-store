@@ -24,7 +24,7 @@ const eventSettingKey: Record<NotifyEvent, keyof NotificationSettings> = {
   new_user_registration: "notifyNewUserRegistration",
   order_status_changed: "notifyOrderStatusChanged",
   payment_status_changed: "notifyPaymentStatusChanged",
-  shipment_updated: "notifyOrderStatusChanged"
+  shipment_updated: "notifyShipmentUpdated"
 };
 
 const emailEventSettingKey: Record<NotifyEvent, keyof NotificationSettings> = {
