@@ -346,15 +346,27 @@ model OrderItem {
   productId   String?
   productName String
   productSlug String?
+  productType String   @default("physical")
   imageUrl    String?
   quantity    Int
   unitPrice   Decimal  @db.Decimal(10, 2)
   totalPrice  Decimal  @db.Decimal(10, 2)
+  digitalDeliveryStatus String? @default("pending")
+  digitalDownloadUrl    String?
+  digitalLicenseKey     String? @db.Text
+  digitalExpiresAt      DateTime?
+  digitalDeliveredAt    DateTime?
+  digitalDeliveryNote   String? @db.Text
+  serviceStatus      String? @default("pending")
+  serviceScheduledAt DateTime?
+  serviceCompletedAt DateTime?
+  serviceNote        String? @db.Text
   order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product     Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
   createdAt   DateTime @default(now())
 
   @@index([orderId])
   @@index([productId])
+  @@index([productType])
   @@map("order_items")
 }

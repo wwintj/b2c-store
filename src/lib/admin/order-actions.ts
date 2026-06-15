@@ -32,6 +32,20 @@ function readDateTime(value: string) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+function isDigitalDeliveryStatus(value: string) {
+  return value === "pending" || value === "delivered" || value === "cancelled";
+}
+
+function isServiceStatus(value: string) {
+  return (
+    value === "pending" ||
+    value === "scheduled" ||
+    value === "in_progress" ||
+    value === "completed" ||
+    value === "cancelled"
+  );
+}
+
 export async function updateAdminOrderStatus(formData: FormData) {
   await requireSuperAdmin("/admin/orders");
 
@@ -145,4 +159,81 @@ export async function deleteAdminOrder(formData: FormData) {
   revalidatePath("/account/orders");
 
   redirect(ordersPath({ deletedSuccess: "1" }));
+}
+
+export async function updateAdminOrderItemFulfillment(formData: FormData) {
+  await requireSuperAdmin("/admin/orders");
+
+  const id = text(formData.get("id"));
+  const itemId = text(formData.get("itemId"));
+  const fulfillmentType = text(formData.get("fulfillmentType"));
+
+  if (!id || !itemId) {
+    redirect(id ? orderDetailPath(id, { error: "invalid_fields" }) : ordersPath({ error: "invalid_fields" }));
+  }
+
+  const item = await prisma.orderItem.findFirst({
+    where: {
+      id: itemId,
+      orderId: id
+    },
+    include: {
+      order: {
+        select: {
+          id: true,
+          deletedAt: true
+        }
+      }
+    }
+  });
+
+  if (!item) {
+    redirect(orderDetailPath(id, { error: "not_found" }));
+  }
+
+  if (item.order.deletedAt) {
+    redirect(orderDetailPath(id, { error: "deleted_order" }));
+  }
+
+  if (fulfillmentType === "digital") {
+    const digitalDeliveryStatus = text(formData.get("digitalDeliveryStatus"));
+    if (!isDigitalDeliveryStatus(digitalDeliveryStatus)) {
+      redirect(orderDetailPath(id, { error: "invalid_fulfillment" }));
+    }
+
+    await prisma.orderItem.update({
+      where: { id: itemId },
+      data: {
+        digitalDeliveryStatus,
+        digitalDownloadUrl: text(formData.get("digitalDownloadUrl")) || null,
+        digitalLicenseKey: text(formData.get("digitalLicenseKey")) || null,
+        digitalExpiresAt: readDateTime(text(formData.get("digitalExpiresAt"))),
+        digitalDeliveredAt: readDateTime(text(formData.get("digitalDeliveredAt"))),
+        digitalDeliveryNote: text(formData.get("digitalDeliveryNote")) || null
+      }
+    });
+  } else if (fulfillmentType === "service") {
+    const serviceStatus = text(formData.get("serviceStatus"));
+    if (!isServiceStatus(serviceStatus)) {
+      redirect(orderDetailPath(id, { error: "invalid_fulfillment" }));
+    }
+
+    await prisma.orderItem.update({
+      where: { id: itemId },
+      data: {
+        serviceStatus,
+        serviceScheduledAt: readDateTime(text(formData.get("serviceScheduledAt"))),
+        serviceCompletedAt: readDateTime(text(formData.get("serviceCompletedAt"))),
+        serviceNote: text(formData.get("serviceNote")) || null
+      }
+    });
+  } else {
+    redirect(orderDetailPath(id, { error: "invalid_fulfillment" }));
+  }
+
+  revalidatePath("/admin/orders");
+  revalidatePath(`/admin/orders/${id}`);
+  revalidatePath("/account/orders");
+
+  redirect(orderDetailPath(id, { saved: fulfillmentType }));
 }

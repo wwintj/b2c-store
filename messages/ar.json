@@ -297,7 +297,28 @@
     "trackingNumber": "رقم التتبع",
     "trackingLink": "رابط التتبع",
     "shippedAt": "وقت الشحن",
-    "openTracking": "فتح التتبع"
+    "openTracking": "فتح التتبع",
+    "fulfillmentInformation": "معلومات التنفيذ",
+    "digitalDelivery": "التسليم الرقمي",
+    "downloadLink": "رابط التنزيل",
+    "licenseKey": "مفتاح الترخيص",
+    "expiresAt": "ينتهي في",
+    "deliveredAt": "وقت التسليم",
+    "deliveryNote": "ملاحظة التسليم",
+    "digitalPreparing": "هذا المنتج الرقمي قيد التجهيز.",
+    "serviceInformation": "معلومات الخدمة",
+    "serviceStatus": "حالة الخدمة",
+    "scheduledAt": "موعد الحجز",
+    "completedAt": "وقت الإكمال",
+    "serviceNote": "ملاحظة الخدمة",
+    "serviceConfirming": "يتم تأكيد هذه الخدمة.",
+    "serviceStatuses": {
+      "pending": "قيد الانتظار",
+      "scheduled": "مجدول",
+      "in_progress": "قيد التنفيذ",
+      "completed": "مكتمل",
+      "cancelled": "ملغي"
+    }
   },
   "common": {
     "home": "الرئيسية",

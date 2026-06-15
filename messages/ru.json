@@ -269,7 +269,7 @@
     "orderDetails": "Детали заказа",
     "backToOrders": "Назад к заказам",
     "customerInformation": "Данные клиента",
-    "shippingInformation": "Доставка",
+    "shippingInformation": "Информация о доставке",
     "items": "Товары",
     "name": "Имя",
     "email": "Электронная почта",
@@ -297,7 +297,28 @@
     "trackingNumber": "Номер отслеживания",
     "trackingLink": "Ссылка для отслеживания",
     "shippedAt": "Дата отправки",
-    "openTracking": "Открыть отслеживание"
+    "openTracking": "Открыть отслеживание",
+    "fulfillmentInformation": "Информация о выполнении",
+    "digitalDelivery": "Цифровая доставка",
+    "downloadLink": "Ссылка для скачивания",
+    "licenseKey": "Лицензионный ключ",
+    "expiresAt": "Действует до",
+    "deliveredAt": "Доставлено",
+    "deliveryNote": "Примечание к доставке",
+    "digitalPreparing": "Этот цифровой товар готовится.",
+    "serviceInformation": "Информация об услуге",
+    "serviceStatus": "Статус услуги",
+    "scheduledAt": "Запланировано",
+    "completedAt": "Завершено",
+    "serviceNote": "Примечание к услуге",
+    "serviceConfirming": "Эта услуга подтверждается.",
+    "serviceStatuses": {
+      "pending": "В ожидании",
+      "scheduled": "Запланировано",
+      "in_progress": "В процессе",
+      "completed": "Завершено",
+      "cancelled": "Отменено"
+    }
   },
   "common": {
     "home": "Главная",

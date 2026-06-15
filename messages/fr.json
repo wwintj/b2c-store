@@ -297,7 +297,28 @@
     "trackingNumber": "Numéro de suivi",
     "trackingLink": "Lien de suivi",
     "shippedAt": "Date d’expédition",
-    "openTracking": "Ouvrir le suivi"
+    "openTracking": "Ouvrir le suivi",
+    "fulfillmentInformation": "Informations de traitement",
+    "digitalDelivery": "Livraison numérique",
+    "downloadLink": "Lien de téléchargement",
+    "licenseKey": "Clé de licence",
+    "expiresAt": "Expire le",
+    "deliveredAt": "Livré le",
+    "deliveryNote": "Note de livraison",
+    "digitalPreparing": "Cet article numérique est en préparation.",
+    "serviceInformation": "Informations de service",
+    "serviceStatus": "Statut du service",
+    "scheduledAt": "Planifié le",
+    "completedAt": "Terminé le",
+    "serviceNote": "Note de service",
+    "serviceConfirming": "Ce service est en cours de confirmation.",
+    "serviceStatuses": {
+      "pending": "En attente",
+      "scheduled": "Planifié",
+      "in_progress": "En cours",
+      "completed": "Terminé",
+      "cancelled": "Annulé"
+    }
   },
   "common": {
     "home": "Accueil",

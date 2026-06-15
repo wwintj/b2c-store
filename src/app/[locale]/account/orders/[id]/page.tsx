@@ -44,6 +44,9 @@ export default async function OrderDetailPage({
   if (!order) {
     notFound();
   }
+  const physicalItems = order.items.filter((item) => item.productType === "physical");
+  const digitalItems = order.items.filter((item) => item.productType === "digital");
+  const serviceItems = order.items.filter((item) => item.productType === "service");
 
   return (
     <StorefrontShell locale={currentLocale}>
@@ -155,7 +158,7 @@ export default async function OrderDetailPage({
               </dl>
             </div>
 
-            {order.trackingCarrier || order.trackingNumber || order.trackingUrl || order.shippedAt ? (
+            {physicalItems.length && (order.trackingCarrier || order.trackingNumber || order.trackingUrl || order.shippedAt) ? (
               <div className="rounded-xl border bg-card p-5">
                 <h2 className="text-xl font-semibold">{t("trackingInformation")}</h2>
                 <dl className="mt-4 space-y-3 text-sm">
@@ -193,6 +196,108 @@ export default async function OrderDetailPage({
                     </div>
                   ) : null}
                 </dl>
+              </div>
+            ) : null}
+
+            {digitalItems.length ? (
+              <div className="rounded-xl border bg-card p-5">
+                <h2 className="text-xl font-semibold">{t("digitalDelivery")}</h2>
+                <div className="mt-4 space-y-4 text-sm">
+                  {digitalItems.map((item) => (
+                    <div key={item.id} className="rounded-md border p-3">
+                      <p className="font-medium">{item.productName}</p>
+                      {item.digitalDeliveryStatus === "delivered" ? (
+                        <dl className="mt-3 space-y-3">
+                          {item.digitalDownloadUrl ? (
+                            <div>
+                              <dt className="text-muted-foreground">{t("downloadLink")}</dt>
+                              <dd>
+                                <Link
+                                  href={item.digitalDownloadUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="font-medium text-primary hover:underline"
+                                >
+                                  {t("downloadLink")}
+                                </Link>
+                              </dd>
+                            </div>
+                          ) : null}
+                          {item.digitalLicenseKey ? (
+                            <div>
+                              <dt className="text-muted-foreground">{t("licenseKey")}</dt>
+                              <dd className="whitespace-pre-wrap break-words font-mono text-xs">
+                                {item.digitalLicenseKey}
+                              </dd>
+                            </div>
+                          ) : null}
+                          {item.digitalExpiresAt ? (
+                            <div>
+                              <dt className="text-muted-foreground">{t("expiresAt")}</dt>
+                              <dd className="font-medium">{formatOrderDate(item.digitalExpiresAt, currentLocale)}</dd>
+                            </div>
+                          ) : null}
+                          {item.digitalDeliveredAt ? (
+                            <div>
+                              <dt className="text-muted-foreground">{t("deliveredAt")}</dt>
+                              <dd className="font-medium">{formatOrderDate(item.digitalDeliveredAt, currentLocale)}</dd>
+                            </div>
+                          ) : null}
+                          {item.digitalDeliveryNote ? (
+                            <div>
+                              <dt className="text-muted-foreground">{t("deliveryNote")}</dt>
+                              <dd className="whitespace-pre-wrap font-medium">{item.digitalDeliveryNote}</dd>
+                            </div>
+                          ) : null}
+                        </dl>
+                      ) : (
+                        <p className="mt-2 text-muted-foreground">{t("digitalPreparing")}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {serviceItems.length ? (
+              <div className="rounded-xl border bg-card p-5">
+                <h2 className="text-xl font-semibold">{t("serviceInformation")}</h2>
+                <div className="mt-4 space-y-4 text-sm">
+                  {serviceItems.map((item) => (
+                    <div key={item.id} className="rounded-md border p-3">
+                      <p className="font-medium">{item.productName}</p>
+                      <dl className="mt-3 space-y-3">
+                        <div>
+                          <dt className="text-muted-foreground">{t("serviceStatus")}</dt>
+                          <dd className="font-medium">
+                            {t(`serviceStatuses.${item.serviceStatus || "pending"}`)}
+                          </dd>
+                        </div>
+                        {item.serviceScheduledAt ? (
+                          <div>
+                            <dt className="text-muted-foreground">{t("scheduledAt")}</dt>
+                            <dd className="font-medium">{formatOrderDate(item.serviceScheduledAt, currentLocale)}</dd>
+                          </div>
+                        ) : null}
+                        {item.serviceCompletedAt ? (
+                          <div>
+                            <dt className="text-muted-foreground">{t("completedAt")}</dt>
+                            <dd className="font-medium">{formatOrderDate(item.serviceCompletedAt, currentLocale)}</dd>
+                          </div>
+                        ) : null}
+                        {item.serviceNote ? (
+                          <div>
+                            <dt className="text-muted-foreground">{t("serviceNote")}</dt>
+                            <dd className="whitespace-pre-wrap font-medium">{item.serviceNote}</dd>
+                          </div>
+                        ) : null}
+                      </dl>
+                      {!item.serviceScheduledAt && (item.serviceStatus || "pending") === "pending" ? (
+                        <p className="mt-2 text-muted-foreground">{t("serviceConfirming")}</p>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
               </div>
             ) : null}
 

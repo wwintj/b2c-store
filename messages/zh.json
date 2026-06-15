@@ -265,7 +265,7 @@
     "orderDetails": "订单详情",
     "backToOrders": "返回订单列表",
     "customerInformation": "客户信息",
-    "shippingInformation": "收货信息",
+    "shippingInformation": "收货 / 物流信息",
     "items": "商品明细",
     "name": "姓名",
     "email": "电子邮件",
@@ -293,7 +293,28 @@
     "trackingNumber": "物流单号",
     "trackingLink": "物流追踪链接",
     "shippedAt": "发货时间",
-    "openTracking": "打开物流追踪"
+    "openTracking": "打开物流追踪",
+    "fulfillmentInformation": "履约信息",
+    "digitalDelivery": "数字交付",
+    "downloadLink": "下载链接",
+    "licenseKey": "激活码 / 授权码",
+    "expiresAt": "有效期至",
+    "deliveredAt": "交付时间",
+    "deliveryNote": "交付备注",
+    "digitalPreparing": "该虚拟商品正在准备中，请稍后查看。",
+    "serviceInformation": "服务信息",
+    "serviceStatus": "服务状态",
+    "scheduledAt": "预约时间",
+    "completedAt": "完成时间",
+    "serviceNote": "服务说明",
+    "serviceConfirming": "服务正在确认中，我们会尽快联系您。",
+    "serviceStatuses": {
+      "pending": "待确认",
+      "scheduled": "已预约",
+      "in_progress": "进行中",
+      "completed": "已完成",
+      "cancelled": "已取消"
+    }
   },
   "cartFeatureDisabled": {
     "title": "購物車與會員功能暫未開啟",

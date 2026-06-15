@@ -7,6 +7,7 @@ import { DeleteOrderButton } from "@/components/admin/delete-order-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
+  updateAdminOrderItemFulfillment,
   updateAdminOrderManagement,
   updateAdminOrderStatus
 } from "@/lib/admin/order-actions";
@@ -61,12 +62,19 @@ export default async function AdminOrderDetailPage({
   };
   const savedMessages: Record<string, string> = {
     status: "訂單狀態已保存。",
-    management: "訂單備註與物流資訊已保存。"
+    management: "訂單備註與物流資訊已保存。",
+    digital: "數字交付信息已保存。",
+    service: "服務信息已保存。"
   };
   const isDeleted = Boolean(order.deletedAt);
   const shippedAtValue = order.shippedAt
     ? order.shippedAt.toISOString().slice(0, 16)
     : "";
+  const dateInputValue = (date: Date | null) =>
+    date ? date.toISOString().slice(0, 16) : "";
+  const physicalItems = order.items.filter((item) => item.productType === "physical");
+  const digitalItems = order.items.filter((item) => item.productType === "digital");
+  const serviceItems = order.items.filter((item) => item.productType === "service");
 
   return (
     <AdminShell
@@ -149,6 +157,7 @@ export default async function AdminOrderDetailPage({
                     <thead className="bg-muted/50">
                       <tr>
                         <th className="px-3 py-2 font-medium">商品</th>
+                        <th className="px-3 py-2 font-medium">類型</th>
                         <th className="px-3 py-2 font-medium">Slug</th>
                         <th className="px-3 py-2 font-medium">數量</th>
                         <th className="px-3 py-2 font-medium">單價</th>
@@ -172,6 +181,13 @@ export default async function AdminOrderDetailPage({
                               )}
                               <span className="font-medium">{item.productName}</span>
                             </div>
+                          </td>
+                          <td className="px-3 py-3">
+                            {item.productType === "digital"
+                              ? "虛擬商品"
+                              : item.productType === "service"
+                                ? "服務商品"
+                                : "實物商品"}
                           </td>
                           <td className="px-3 py-3">{item.productSlug || "-"}</td>
                           <td className="px-3 py-3">{item.quantity}</td>
@@ -240,71 +256,251 @@ export default async function AdminOrderDetailPage({
               </CardContent>
             </Card>
 
-            <Card>
-              <CardHeader>
-                <CardTitle>發貨信息</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <form action={updateAdminOrderManagement} className="space-y-4">
-                  <input type="hidden" name="id" value={order.id} />
-                  <input type="hidden" name="adminNote" value={order.adminNote || ""} />
-                  <label className="block space-y-2 text-sm">
-                    <span className="font-medium">物流承運商</span>
-                    <input
-                      name="trackingCarrier"
-                      defaultValue={order.trackingCarrier || ""}
-                      disabled={isDeleted}
-                      placeholder="DHL / FedEx / UPS / 順豐"
-                      className="h-10 w-full rounded-md border bg-background px-3"
-                    />
-                  </label>
+            {physicalItems.length ? (
+              <Card>
+                <CardHeader>
+                  <CardTitle>物流 / 發貨信息</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <form action={updateAdminOrderManagement} className="space-y-4">
+                    <input type="hidden" name="id" value={order.id} />
+                    <input type="hidden" name="adminNote" value={order.adminNote || ""} />
+                    <label className="block space-y-2 text-sm">
+                      <span className="font-medium">物流承運商</span>
+                      <input
+                        name="trackingCarrier"
+                        defaultValue={order.trackingCarrier || ""}
+                        disabled={isDeleted}
+                        placeholder="DHL / FedEx / UPS / 順豐"
+                        className="h-10 w-full rounded-md border bg-background px-3"
+                      />
+                    </label>
 
-                  <label className="block space-y-2 text-sm">
-                    <span className="font-medium">物流單號</span>
-                    <input
-                      name="trackingNumber"
-                      defaultValue={order.trackingNumber || ""}
-                      disabled={isDeleted}
-                      className="h-10 w-full rounded-md border bg-background px-3"
-                    />
-                  </label>
+                    <label className="block space-y-2 text-sm">
+                      <span className="font-medium">物流單號</span>
+                      <input
+                        name="trackingNumber"
+                        defaultValue={order.trackingNumber || ""}
+                        disabled={isDeleted}
+                        className="h-10 w-full rounded-md border bg-background px-3"
+                      />
+                    </label>
 
-                  <label className="block space-y-2 text-sm">
-                    <span className="font-medium">物流追蹤連結</span>
-                    <input
-                      name="trackingUrl"
-                      type="url"
-                      defaultValue={order.trackingUrl || ""}
-                      disabled={isDeleted}
-                      className="h-10 w-full rounded-md border bg-background px-3"
-                    />
-                  </label>
+                    <label className="block space-y-2 text-sm">
+                      <span className="font-medium">物流追蹤連結</span>
+                      <input
+                        name="trackingUrl"
+                        type="url"
+                        defaultValue={order.trackingUrl || ""}
+                        disabled={isDeleted}
+                        className="h-10 w-full rounded-md border bg-background px-3"
+                      />
+                    </label>
 
-                  <label className="block space-y-2 text-sm">
-                    <span className="font-medium">發貨時間</span>
-                    <input
-                      name="shippedAt"
-                      type="datetime-local"
-                      defaultValue={shippedAtValue}
-                      disabled={isDeleted}
-                      className="h-10 w-full rounded-md border bg-background px-3"
-                    />
-                  </label>
+                    <label className="block space-y-2 text-sm">
+                      <span className="font-medium">發貨時間</span>
+                      <input
+                        name="shippedAt"
+                        type="datetime-local"
+                        defaultValue={shippedAtValue}
+                        disabled={isDeleted}
+                        className="h-10 w-full rounded-md border bg-background px-3"
+                      />
+                    </label>
 
-                  {order.trackingUrl ? (
-                    <Button asChild variant="outline" className="w-full">
-                      <a href={order.trackingUrl} target="_blank" rel="noopener noreferrer">
-                        打開物流追蹤
-                      </a>
+                    {order.trackingUrl ? (
+                      <Button asChild variant="outline" className="w-full">
+                        <a href={order.trackingUrl} target="_blank" rel="noopener noreferrer">
+                          打開物流追蹤
+                        </a>
+                      </Button>
+                    ) : null}
+
+                    <Button type="submit" className="w-full" disabled={isDeleted}>
+                      保存發貨信息與備註
                     </Button>
-                  ) : null}
+                  </form>
+                </CardContent>
+              </Card>
+            ) : null}
 
-                  <Button type="submit" className="w-full" disabled={isDeleted}>
-                    保存發貨信息與備註
-                  </Button>
-                </form>
-              </CardContent>
-            </Card>
+            {digitalItems.length ? (
+              <Card>
+                <CardHeader>
+                  <CardTitle>數字交付信息</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-5">
+                  {digitalItems.map((item) => (
+                    <form
+                      key={item.id}
+                      action={updateAdminOrderItemFulfillment}
+                      className="space-y-4 rounded-md border p-4"
+                    >
+                      <input type="hidden" name="id" value={order.id} />
+                      <input type="hidden" name="itemId" value={item.id} />
+                      <input type="hidden" name="fulfillmentType" value="digital" />
+                      <div>
+                        <p className="font-medium">{item.productName}</p>
+                        <p className="text-xs text-muted-foreground">虛擬商品</p>
+                      </div>
+
+                      <label className="block space-y-2 text-sm">
+                        <span className="font-medium">交付狀態</span>
+                        <select
+                          name="digitalDeliveryStatus"
+                          defaultValue={item.digitalDeliveryStatus || "pending"}
+                          disabled={isDeleted}
+                          className="h-10 w-full rounded-md border bg-background px-3"
+                        >
+                          <option value="pending">準備中</option>
+                          <option value="delivered">已交付</option>
+                          <option value="cancelled">已取消</option>
+                        </select>
+                      </label>
+
+                      <label className="block space-y-2 text-sm">
+                        <span className="font-medium">下載連結</span>
+                        <input
+                          name="digitalDownloadUrl"
+                          type="url"
+                          defaultValue={item.digitalDownloadUrl || ""}
+                          disabled={isDeleted}
+                          className="h-10 w-full rounded-md border bg-background px-3"
+                        />
+                      </label>
+
+                      <label className="block space-y-2 text-sm">
+                        <span className="font-medium">激活碼 / 授權碼</span>
+                        <textarea
+                          name="digitalLicenseKey"
+                          defaultValue={item.digitalLicenseKey || ""}
+                          disabled={isDeleted}
+                          rows={3}
+                          className="w-full rounded-md border bg-background px-3 py-2"
+                        />
+                      </label>
+
+                      <div className="grid gap-4 md:grid-cols-2">
+                        <label className="block space-y-2 text-sm">
+                          <span className="font-medium">過期時間</span>
+                          <input
+                            name="digitalExpiresAt"
+                            type="datetime-local"
+                            defaultValue={dateInputValue(item.digitalExpiresAt)}
+                            disabled={isDeleted}
+                            className="h-10 w-full rounded-md border bg-background px-3"
+                          />
+                        </label>
+                        <label className="block space-y-2 text-sm">
+                          <span className="font-medium">交付時間</span>
+                          <input
+                            name="digitalDeliveredAt"
+                            type="datetime-local"
+                            defaultValue={dateInputValue(item.digitalDeliveredAt)}
+                            disabled={isDeleted}
+                            className="h-10 w-full rounded-md border bg-background px-3"
+                          />
+                        </label>
+                      </div>
+
+                      <label className="block space-y-2 text-sm">
+                        <span className="font-medium">交付備註</span>
+                        <textarea
+                          name="digitalDeliveryNote"
+                          defaultValue={item.digitalDeliveryNote || ""}
+                          disabled={isDeleted}
+                          rows={3}
+                          className="w-full rounded-md border bg-background px-3 py-2"
+                        />
+                      </label>
+
+                      <Button type="submit" className="w-full" disabled={isDeleted}>
+                        保存數字交付
+                      </Button>
+                    </form>
+                  ))}
+                </CardContent>
+              </Card>
+            ) : null}
+
+            {serviceItems.length ? (
+              <Card>
+                <CardHeader>
+                  <CardTitle>服務信息</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-5">
+                  {serviceItems.map((item) => (
+                    <form
+                      key={item.id}
+                      action={updateAdminOrderItemFulfillment}
+                      className="space-y-4 rounded-md border p-4"
+                    >
+                      <input type="hidden" name="id" value={order.id} />
+                      <input type="hidden" name="itemId" value={item.id} />
+                      <input type="hidden" name="fulfillmentType" value="service" />
+                      <div>
+                        <p className="font-medium">{item.productName}</p>
+                        <p className="text-xs text-muted-foreground">服務商品</p>
+                      </div>
+
+                      <label className="block space-y-2 text-sm">
+                        <span className="font-medium">服務狀態</span>
+                        <select
+                          name="serviceStatus"
+                          defaultValue={item.serviceStatus || "pending"}
+                          disabled={isDeleted}
+                          className="h-10 w-full rounded-md border bg-background px-3"
+                        >
+                          <option value="pending">待確認</option>
+                          <option value="scheduled">已預約</option>
+                          <option value="in_progress">進行中</option>
+                          <option value="completed">已完成</option>
+                          <option value="cancelled">已取消</option>
+                        </select>
+                      </label>
+
+                      <div className="grid gap-4 md:grid-cols-2">
+                        <label className="block space-y-2 text-sm">
+                          <span className="font-medium">預約時間</span>
+                          <input
+                            name="serviceScheduledAt"
+                            type="datetime-local"
+                            defaultValue={dateInputValue(item.serviceScheduledAt)}
+                            disabled={isDeleted}
+                            className="h-10 w-full rounded-md border bg-background px-3"
+                          />
+                        </label>
+                        <label className="block space-y-2 text-sm">
+                          <span className="font-medium">完成時間</span>
+                          <input
+                            name="serviceCompletedAt"
+                            type="datetime-local"
+                            defaultValue={dateInputValue(item.serviceCompletedAt)}
+                            disabled={isDeleted}
+                            className="h-10 w-full rounded-md border bg-background px-3"
+                          />
+                        </label>
+                      </div>
+
+                      <label className="block space-y-2 text-sm">
+                        <span className="font-medium">服務備註</span>
+                        <textarea
+                          name="serviceNote"
+                          defaultValue={item.serviceNote || ""}
+                          disabled={isDeleted}
+                          rows={3}
+                          className="w-full rounded-md border bg-background px-3 py-2"
+                        />
+                      </label>
+
+                      <Button type="submit" className="w-full" disabled={isDeleted}>
+                        保存服務信息
+                      </Button>
+                    </form>
+                  ))}
+                </CardContent>
+              </Card>
+            ) : null}
 
             <Card>
               <CardHeader>

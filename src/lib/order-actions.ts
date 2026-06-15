@@ -48,6 +48,15 @@ function buildOrderNumber() {
   return `ORD-${date}-${randomInt(100000, 999999)}`;
 }
 
+function orderProductType(type: string) {
+  const value = type.toLowerCase();
+  if (value === "digital" || value === "service") {
+    return value;
+  }
+
+  return "physical";
+}
+
 function checkoutPath(locale: Locale, error: string) {
   return `${localePathFor("/checkout", locale)}?error=${encodeURIComponent(error)}`;
 }
@@ -133,6 +142,7 @@ export async function createCheckoutOrder(formData: FormData) {
       productId: item.productId,
       productName: translation?.name ?? item.product.slug,
       productSlug: item.product.slug,
+      productType: orderProductType(item.product.type),
       imageUrl: item.product.images[0]?.url ?? null,
       quantity: item.quantity,
       unitPrice: centsToDecimal(unitPriceCents),
@@ -174,6 +184,7 @@ export async function createCheckoutOrder(formData: FormData) {
               productId: item.productId,
               productName: item.productName,
               productSlug: item.productSlug,
+              productType: item.productType,
               imageUrl: item.imageUrl,
               quantity: item.quantity,
               unitPrice: item.unitPrice,

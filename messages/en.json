@@ -297,7 +297,28 @@
     "trackingNumber": "Tracking number",
     "trackingLink": "Tracking link",
     "shippedAt": "Shipped at",
-    "openTracking": "Open tracking"
+    "openTracking": "Open tracking",
+    "fulfillmentInformation": "Fulfillment information",
+    "digitalDelivery": "Digital delivery",
+    "downloadLink": "Download link",
+    "licenseKey": "License key",
+    "expiresAt": "Expires at",
+    "deliveredAt": "Delivered at",
+    "deliveryNote": "Delivery note",
+    "digitalPreparing": "This digital item is being prepared.",
+    "serviceInformation": "Service information",
+    "serviceStatus": "Service status",
+    "scheduledAt": "Scheduled at",
+    "completedAt": "Completed at",
+    "serviceNote": "Service note",
+    "serviceConfirming": "This service is being confirmed.",
+    "serviceStatuses": {
+      "pending": "Pending",
+      "scheduled": "Scheduled",
+      "in_progress": "In progress",
+      "completed": "Completed",
+      "cancelled": "Cancelled"
+    }
   },
   "common": {
     "home": "Home",
