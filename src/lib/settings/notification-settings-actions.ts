@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireSuperAdmin } from "@/lib/auth/guards";
 import { sendTelegramMessage } from "@/lib/notifications";
+import { sendMail } from "@/lib/mail-adapter";
 import { prisma } from "@/lib/prisma";
 import { getNotificationSettings } from "@/lib/settings/notification-settings";
 
@@ -20,6 +21,25 @@ function isLikelyTelegramBotToken(value: string) {
 
 function isLikelyTelegramChatId(value: string) {
   return !value || /^-?\d+$|^@[A-Za-z0-9_]{5,}$/.test(value);
+}
+
+function isEmail(value: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
+function parseEmailList(value: string) {
+  return value
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function formatFromAddress(name: string, address: string) {
+  const trimmedAddress = address.trim();
+  const trimmedName = name.trim();
+
+  if (!trimmedAddress) return "";
+  return trimmedName ? `${trimmedName} <${trimmedAddress}>` : trimmedAddress;
 }
 
 function telegramTestErrorMessage(error: string | undefined) {
@@ -46,6 +66,10 @@ export async function updateNotificationSettings(formData: FormData) {
   const telegramBotToken = rawToken || current.telegramBotToken;
   const clearTelegramBotToken = readBoolean(formData, "clearTelegramBotToken");
   const telegramChatId = readString(formData.get("telegramChatId"));
+  const adminNotificationEmail = readString(formData.get("adminNotificationEmail"));
+  const emailFromName = readString(formData.get("emailFromName")) || "B2C Store";
+  const emailFromAddress = readString(formData.get("emailFromAddress"));
+  const adminEmails = parseEmailList(adminNotificationEmail);
 
   if (!clearTelegramBotToken && !isLikelyTelegramBotToken(telegramBotToken)) {
     return { ok: false, error: "invalid_token" };
@@ -55,7 +79,25 @@ export async function updateNotificationSettings(formData: FormData) {
     return { ok: false, error: "invalid_chat_id" };
   }
 
+  if (adminEmails.some((email) => !isEmail(email))) {
+    return { ok: false, error: "invalid_admin_email" };
+  }
+
+  if (emailFromAddress && !isEmail(emailFromAddress)) {
+    return { ok: false, error: "invalid_from_email" };
+  }
+
   const settings = {
+    emailEnabled: readBoolean(formData, "emailEnabled"),
+    adminNotificationEmail,
+    emailFromName,
+    emailFromAddress,
+    emailNotifyNewOrder: readBoolean(formData, "emailNotifyNewOrder"),
+    emailNotifyNewContactMessage: readBoolean(formData, "emailNotifyNewContactMessage"),
+    emailNotifyNewUserRegistration: readBoolean(formData, "emailNotifyNewUserRegistration"),
+    emailNotifyOrderStatusChanged: readBoolean(formData, "emailNotifyOrderStatusChanged"),
+    emailNotifyPaymentStatusChanged: readBoolean(formData, "emailNotifyPaymentStatusChanged"),
+    emailNotifyShipmentUpdated: readBoolean(formData, "emailNotifyShipmentUpdated"),
     telegramEnabled: readBoolean(formData, "telegramEnabled"),
     telegramBotToken: clearTelegramBotToken ? "" : telegramBotToken,
     telegramChatId,
@@ -101,4 +143,34 @@ export async function sendTelegramTestNotification(formData: FormData) {
   });
 
   return result.ok ? { ok: true } : { ok: false, error: telegramTestErrorMessage(result.error) };
+}
+
+export async function sendTestEmailNotification(formData: FormData) {
+  await requireSuperAdmin("/admin/notifications");
+
+  const settings = await getNotificationSettings();
+  const submittedEmail = readString(formData.get("testEmail"));
+  const recipients = parseEmailList(submittedEmail || settings.adminNotificationEmail);
+
+  if (!recipients.length) {
+    return { ok: false, error: "請先填寫管理員通知郵箱。" };
+  }
+
+  if (recipients.some((email) => !isEmail(email))) {
+    return { ok: false, error: "管理員通知郵箱格式不正確。" };
+  }
+
+  const result = await sendMail({
+    to: recipients,
+    from: formatFromAddress(settings.emailFromName, settings.emailFromAddress) || undefined,
+    subject: "Test email from B2C Store",
+    text: "desinged by T",
+    html: "<p>desinged by T</p>"
+  });
+
+  if (!result.ok && result.error === "smtp_not_configured") {
+    return { ok: false, error: "SMTP 尚未配置，請檢查服務器環境變量。" };
+  }
+
+  return result.ok ? { ok: true } : { ok: false, error: "測試郵件發送失敗，請檢查 SMTP 配置。" };
 }

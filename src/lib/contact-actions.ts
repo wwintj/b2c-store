@@ -9,6 +9,7 @@ import {
   sanitizeDialCode
 } from "@/lib/country-calling-codes";
 import { adminUrl, notifyAdmin } from "@/lib/notifications";
+import { adminContactMessageEmail } from "@/lib/notifications/email-templates";
 import { prisma } from "@/lib/prisma";
 import {
   contactMessageStatuses,
@@ -123,8 +124,20 @@ export async function submitContactMessage(formData: FormData) {
       }
     });
 
+    const contactAdminUrl = adminUrl(`/admin/contact/${contactMessage.id}`);
+    const adminEmail = adminContactMessageEmail({
+      siteName: "B2C Store",
+      name,
+      companyName,
+      email,
+      phone,
+      subject,
+      message,
+      adminUrl: contactAdminUrl
+    });
+
     await notifyAdmin("new_contact_message", {
-      subject: subject ? `新聯絡留言：${subject}` : "新聯絡留言通知",
+      subject: adminEmail.subject,
       text: [
         "📩 收到新留言",
         "",
@@ -137,10 +150,11 @@ export async function submitContactMessage(formData: FormData) {
         "留言：",
         message,
         "",
-        `後台查看：${adminUrl(`/admin/contact/${contactMessage.id}`)}`
+        `後台查看：${contactAdminUrl}`
       ]
         .filter(Boolean)
-        .join("\n")
+        .join("\n"),
+      html: adminEmail.html
     });
 
     revalidatePath("/admin/contact");

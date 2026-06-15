@@ -9,7 +9,13 @@ import {
   paymentStatusLabels
 } from "@/lib/admin/order-status";
 import { requireSuperAdmin } from "@/lib/auth/guards";
-import { adminUrl, notifyAdmin } from "@/lib/notifications";
+import { adminUrl, notifyAdmin, notifyCustomer, storefrontUrl } from "@/lib/notifications";
+import {
+  orderStatusUpdatedEmail,
+  paymentStatusUpdatedEmail,
+  shipmentUpdatedEmail
+} from "@/lib/notifications/email-templates";
+import { formatOrderDate } from "@/lib/order-format";
 import { prisma } from "@/lib/prisma";
 
 function text(value: FormDataEntryValue | null) {
@@ -65,6 +71,7 @@ export async function updateAdminOrderStatus(formData: FormData) {
     select: {
       id: true,
       orderNumber: true,
+      email: true,
       status: true,
       paymentStatus: true,
       deletedAt: true
@@ -88,6 +95,16 @@ export async function updateAdminOrderStatus(formData: FormData) {
   });
 
   if (order.status !== status) {
+    const customerEmail = orderStatusUpdatedEmail({
+      siteName: "B2C Store",
+      orderNumber: order.orderNumber,
+      status: orderStatusLabels[status as keyof typeof orderStatusLabels] ?? status,
+      orderUrl: storefrontUrl(`/account/orders/${order.id}`)
+    });
+    await notifyCustomer("order_status_changed", {
+      to: order.email,
+      ...customerEmail
+    });
     await notifyAdmin("order_status_changed", {
       subject: `訂單狀態已更新：${order.orderNumber}`,
       text: [
@@ -104,6 +121,16 @@ export async function updateAdminOrderStatus(formData: FormData) {
   }
 
   if (order.paymentStatus !== paymentStatus) {
+    const customerEmail = paymentStatusUpdatedEmail({
+      siteName: "B2C Store",
+      orderNumber: order.orderNumber,
+      paymentStatus: paymentStatusLabels[paymentStatus as keyof typeof paymentStatusLabels] ?? paymentStatus,
+      orderUrl: storefrontUrl(`/account/orders/${order.id}`)
+    });
+    await notifyCustomer("payment_status_changed", {
+      to: order.email,
+      ...customerEmail
+    });
     await notifyAdmin("payment_status_changed", {
       subject: `支付狀態已更新：${order.orderNumber}`,
       text: [
@@ -142,7 +169,16 @@ export async function updateAdminOrderManagement(formData: FormData) {
 
   const order = await prisma.order.findUnique({
     where: { id },
-    select: { id: true, deletedAt: true }
+    select: {
+      id: true,
+      orderNumber: true,
+      email: true,
+      trackingCarrier: true,
+      trackingNumber: true,
+      trackingUrl: true,
+      shippedAt: true,
+      deletedAt: true
+    }
   });
 
   if (!order) {
@@ -153,7 +189,7 @@ export async function updateAdminOrderManagement(formData: FormData) {
     redirect(orderDetailPath(id, { error: "deleted_order" }));
   }
 
-  await prisma.order.update({
+  const updatedOrder = await prisma.order.update({
     where: { id },
     data: {
       adminNote: adminNote || null,
@@ -161,8 +197,39 @@ export async function updateAdminOrderManagement(formData: FormData) {
       trackingNumber: trackingNumber || null,
       trackingUrl: trackingUrl || null,
       shippedAt
+    },
+    select: {
+      id: true,
+      orderNumber: true,
+      email: true,
+      trackingCarrier: true,
+      trackingNumber: true,
+      trackingUrl: true,
+      shippedAt: true
     }
   });
+
+  const shipmentChanged =
+    order.trackingCarrier !== updatedOrder.trackingCarrier ||
+    order.trackingNumber !== updatedOrder.trackingNumber ||
+    order.trackingUrl !== updatedOrder.trackingUrl ||
+    order.shippedAt?.getTime() !== updatedOrder.shippedAt?.getTime();
+
+  if (shipmentChanged && (updatedOrder.trackingCarrier || updatedOrder.trackingNumber || updatedOrder.trackingUrl || updatedOrder.shippedAt)) {
+    const customerEmail = shipmentUpdatedEmail({
+      siteName: "B2C Store",
+      orderNumber: updatedOrder.orderNumber,
+      carrier: updatedOrder.trackingCarrier || "",
+      trackingNumber: updatedOrder.trackingNumber || "",
+      trackingUrl: updatedOrder.trackingUrl || "",
+      shippedAt: updatedOrder.shippedAt ? formatOrderDate(updatedOrder.shippedAt, "en") : "",
+      orderUrl: storefrontUrl(`/account/orders/${updatedOrder.id}`)
+    });
+    await notifyCustomer("shipment_updated", {
+      to: updatedOrder.email,
+      ...customerEmail
+    });
+  }
 
   revalidatePath("/admin/orders");
   revalidatePath(`/admin/orders/${id}`);

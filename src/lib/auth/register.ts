@@ -2,7 +2,8 @@
 
 import { Prisma } from "@prisma/client";
 import { hashPassword } from "@/lib/auth/password";
-import { notifyAdmin } from "@/lib/notifications";
+import { notifyAdmin, notifyCustomer, storefrontUrl } from "@/lib/notifications";
+import { welcomeEmail } from "@/lib/notifications/email-templates";
 import { prisma } from "@/lib/prisma";
 
 export type RegisterCustomerErrorCode =
@@ -66,6 +67,16 @@ export async function registerCustomer(
         role: true,
         createdAt: true
       }
+    });
+
+    await notifyCustomer("new_user_registration", {
+      to: user.email,
+      ...welcomeEmail({
+        siteName: "B2C Store",
+        name: user.name || "",
+        loginUrl: storefrontUrl("/login"),
+        accountUrl: storefrontUrl("/account")
+      })
     });
 
     await notifyAdmin("new_user_registration", {

@@ -4,18 +4,19 @@ import {
   getNotificationSettings,
   type NotificationSettings
 } from "@/lib/settings/notification-settings";
-import { getContactSettings } from "@/lib/settings/contact-settings";
 
 type NotifyEvent =
   | "new_order"
   | "new_contact_message"
   | "new_user_registration"
   | "order_status_changed"
-  | "payment_status_changed";
+  | "payment_status_changed"
+  | "shipment_updated";
 
 type NotifyPayload = {
   subject: string;
   text: string;
+  html?: string;
 };
 
 const eventSettingKey: Record<NotifyEvent, keyof NotificationSettings> = {
@@ -23,7 +24,17 @@ const eventSettingKey: Record<NotifyEvent, keyof NotificationSettings> = {
   new_contact_message: "notifyNewContactMessage",
   new_user_registration: "notifyNewUserRegistration",
   order_status_changed: "notifyOrderStatusChanged",
-  payment_status_changed: "notifyPaymentStatusChanged"
+  payment_status_changed: "notifyPaymentStatusChanged",
+  shipment_updated: "notifyOrderStatusChanged"
+};
+
+const emailEventSettingKey: Record<NotifyEvent, keyof NotificationSettings> = {
+  new_order: "emailNotifyNewOrder",
+  new_contact_message: "emailNotifyNewContactMessage",
+  new_user_registration: "emailNotifyNewUserRegistration",
+  order_status_changed: "emailNotifyOrderStatusChanged",
+  payment_status_changed: "emailNotifyPaymentStatusChanged",
+  shipment_updated: "emailNotifyShipmentUpdated"
 };
 
 function appUrl() {
@@ -32,6 +43,29 @@ function appUrl() {
 
 export function adminUrl(path: string) {
   return `${appUrl()}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+export function storefrontUrl(path: string) {
+  return `${appUrl()}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+function isEmail(value: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
+function parseEmailList(value: string) {
+  return value
+    .split(",")
+    .map((item) => item.trim())
+    .filter((item) => item && isEmail(item));
+}
+
+function formatFromAddress(settings: NotificationSettings) {
+  const address = settings.emailFromAddress.trim();
+  const name = settings.emailFromName.trim();
+
+  if (!address) return undefined;
+  return name ? `${name} <${address}>` : address;
 }
 
 export async function sendTelegramMessage({
@@ -88,25 +122,29 @@ export async function sendTelegramMessage({
   }
 }
 
-async function maybeSendAdminEmail(payload: NotifyPayload) {
-  const [mailConfig, contactSettings] = await Promise.all([
-    Promise.resolve(getMailConfig()),
-    getContactSettings()
-  ]);
+async function maybeSendAdminEmail(
+  event: NotifyEvent,
+  payload: NotifyPayload,
+  settings: NotificationSettings
+) {
+  const mailConfig = getMailConfig();
+  const recipients = parseEmailList(settings.adminNotificationEmail);
 
-  if (!contactSettings.notificationEnabled || !contactSettings.recipientEmail) {
+  if (!settings.emailEnabled || !settings[emailEventSettingKey[event]] || !recipients.length) {
     return;
   }
 
-  if (!mailConfig.user || !mailConfig.from || !process.env.GMAIL_APP_PASSWORD) {
+  if (!mailConfig.user || !mailConfig.from || !mailConfig.password) {
     return;
   }
 
   try {
     await sendMail({
-      to: contactSettings.recipientEmail,
+      to: recipients,
+      from: formatFromAddress(settings),
       subject: payload.subject,
-      text: payload.text
+      text: payload.text,
+      html: payload.html
     });
   } catch (error) {
     console.error("Admin email notification failed", error);
@@ -121,7 +159,7 @@ export async function notifyAdmin(event: NotifyEvent, payload: NotifyPayload) {
     }
 
     await Promise.allSettled([
-      maybeSendAdminEmail(payload),
+      maybeSendAdminEmail(event, payload, settings),
       settings.telegramEnabled
         ? sendTelegramMessage({
             botToken: settings.telegramBotToken,
@@ -136,5 +174,41 @@ export async function notifyAdmin(event: NotifyEvent, payload: NotifyPayload) {
     ]);
   } catch (error) {
     console.error("Admin notification failed", error);
+  }
+}
+
+export async function notifyCustomer(
+  event: NotifyEvent,
+  payload: NotifyPayload & { to: string }
+) {
+  try {
+    const settings = await getNotificationSettings();
+    const mailConfig = getMailConfig();
+    const customerEventEnabled =
+      event === "new_order" || event === "new_user_registration"
+        ? true
+        : settings[emailEventSettingKey[event]];
+
+    if (!settings.emailEnabled || !customerEventEnabled) {
+      return;
+    }
+
+    if (!isEmail(payload.to) || !mailConfig.user || !mailConfig.from || !mailConfig.password) {
+      return;
+    }
+
+    const result = await sendMail({
+      to: payload.to,
+      from: formatFromAddress(settings),
+      subject: payload.subject,
+      text: payload.text,
+      html: payload.html
+    });
+
+    if (!result.ok) {
+      console.error("Customer email notification failed", result.error);
+    }
+  } catch (error) {
+    console.error("Customer notification failed", error);
   }
 }

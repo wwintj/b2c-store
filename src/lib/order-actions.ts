@@ -7,8 +7,12 @@ import { auth } from "@/auth";
 import { getCurrentCartId } from "@/lib/cart";
 import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
-import { adminUrl, notifyAdmin } from "@/lib/notifications";
-import { formatOrderAmount } from "@/lib/order-format";
+import { adminUrl, notifyAdmin, notifyCustomer, storefrontUrl } from "@/lib/notifications";
+import {
+  adminNewOrderEmail,
+  orderConfirmationEmail
+} from "@/lib/notifications/email-templates";
+import { formatOrderAmount, formatOrderDate } from "@/lib/order-format";
 import { prisma } from "@/lib/prisma";
 import { getCartSettings } from "@/lib/settings/cart-settings";
 
@@ -206,7 +210,9 @@ export async function createCheckoutOrder(formData: FormData) {
           status: true,
           paymentStatus: true,
           currency: true,
-          totalAmount: true
+          totalAmount: true,
+          phone: true,
+          createdAt: true
         }
       });
 
@@ -218,8 +224,41 @@ export async function createCheckoutOrder(formData: FormData) {
     });
 
     revalidateOrderPaths(locale, order.id);
+    const orderAdminUrl = adminUrl(`/admin/orders/${order.id}`);
+    const orderAccountUrl = storefrontUrl(localePathFor(`/account/orders/${order.id}`, locale));
+    const emailItems = orderItems.map((item) => ({
+      name: item.productName,
+      quantity: item.quantity,
+      unitPrice: formatOrderAmount(item.unitPrice, currency, "en"),
+      totalPrice: formatOrderAmount(item.totalPrice, currency, "en")
+    }));
+    const customerEmail = orderConfirmationEmail({
+      siteName: "B2C Store",
+      orderNumber: order.orderNumber,
+      customerName: order.name,
+      createdAt: formatOrderDate(order.createdAt, "en"),
+      items: emailItems,
+      total: formatOrderAmount(order.totalAmount, order.currency, "en"),
+      status: order.status,
+      paymentStatus: order.paymentStatus,
+      orderUrl: orderAccountUrl
+    });
+    const adminEmail = adminNewOrderEmail({
+      siteName: "B2C Store",
+      orderNumber: order.orderNumber,
+      customerName: order.name,
+      email: order.email,
+      phone: order.phone || "",
+      total: formatOrderAmount(order.totalAmount, order.currency, "en"),
+      adminUrl: orderAdminUrl
+    });
+
+    await notifyCustomer("new_order", {
+      to: order.email,
+      ...customerEmail
+    });
     await notifyAdmin("new_order", {
-      subject: `收到新訂單：${order.orderNumber}`,
+      subject: adminEmail.subject,
       text: [
         "🛒 收到新訂單",
         "",
@@ -230,8 +269,9 @@ export async function createCheckoutOrder(formData: FormData) {
         `訂單狀態：${order.status}`,
         `支付狀態：${order.paymentStatus}`,
         "",
-        `後台查看：${adminUrl(`/admin/orders/${order.id}`)}`
-      ].join("\n")
+        `後台查看：${orderAdminUrl}`
+      ].join("\n"),
+      html: adminEmail.html
     });
     redirectTo = `${localePathFor("/checkout/success", locale)}?order=${encodeURIComponent(order.id)}`;
   } catch (error) {
