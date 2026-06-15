@@ -43,33 +43,48 @@ export async function sendTelegramMessage({
   chatId: string;
   message: string;
 }): Promise<{ ok: boolean; error?: string }> {
-  if (!botToken || !chatId) {
+  const trimmedBotToken = botToken.trim();
+  const trimmedChatId = chatId.trim();
+  const trimmedMessage = message.trim();
+
+  if (!trimmedBotToken || !trimmedChatId) {
     return { ok: false, error: "missing_config" };
   }
 
   try {
+    const body = new URLSearchParams({
+      chat_id: trimmedChatId,
+      text: trimmedMessage || "desinged by T",
+      disable_web_page_preview: "true"
+    });
     const response = await fetch(
-      `https://api.telegram.org/bot${botToken}/sendMessage`,
+      `https://api.telegram.org/bot${trimmedBotToken}/sendMessage`,
       {
         method: "POST",
-        headers: { "content-type": "application/json" },
-        signal: AbortSignal.timeout(5000),
-        body: JSON.stringify({
-          chat_id: chatId,
-          text: message,
-          disable_web_page_preview: true
-        })
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        signal: AbortSignal.timeout(15000),
+        body
       }
     );
+    const result = (await response.json().catch(() => null)) as
+      | { ok?: boolean; description?: string }
+      | null;
 
     if (!response.ok) {
-      return { ok: false, error: `telegram_${response.status}` };
+      return {
+        ok: false,
+        error: result?.description || `telegram_${response.status}`
+      };
     }
 
-    const result = (await response.json().catch(() => null)) as { ok?: boolean } | null;
-    return result?.ok === false ? { ok: false, error: "telegram_rejected" } : { ok: true };
-  } catch {
-    return { ok: false, error: "telegram_failed" };
+    return result?.ok === false
+      ? { ok: false, error: result.description || "telegram_rejected" }
+      : { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error && error.name === "TimeoutError" ? "telegram_timeout" : "telegram_failed"
+    };
   }
 }
 

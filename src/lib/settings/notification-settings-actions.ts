@@ -22,6 +22,22 @@ function isLikelyTelegramChatId(value: string) {
   return !value || /^-?\d+$|^@[A-Za-z0-9_]{5,}$/.test(value);
 }
 
+function telegramTestErrorMessage(error: string | undefined) {
+  if (!error || error === "send_failed") {
+    return "測試通知發送失敗，請檢查 Bot Token 和 Chat ID。";
+  }
+
+  if (error === "missing_config") {
+    return "請先保存 Telegram Bot Token 和 Chat ID。";
+  }
+
+  if (error === "telegram_timeout") {
+    return "Telegram 連線逾時，請稍後再試或檢查 VPS 是否能連線 Telegram。";
+  }
+
+  return error;
+}
+
 export async function updateNotificationSettings(formData: FormData) {
   await requireSuperAdmin("/admin/notifications");
 
@@ -72,10 +88,10 @@ export async function sendTelegramTestNotification(formData: FormData) {
 
   const settings = await getNotificationSettings();
   const message =
-    readString(formData.get("testMessage")) || "SSR China Telegram notification test";
+    readString(formData.get("testMessage")) || "desinged by T";
 
   if (!settings.telegramBotToken || !settings.telegramChatId) {
-    return { ok: false, error: "missing_config" };
+    return { ok: false, error: telegramTestErrorMessage("missing_config") };
   }
 
   const result = await sendTelegramMessage({
@@ -84,5 +100,5 @@ export async function sendTelegramTestNotification(formData: FormData) {
     message
   });
 
-  return result.ok ? { ok: true } : { ok: false, error: "send_failed" };
+  return result.ok ? { ok: true } : { ok: false, error: telegramTestErrorMessage(result.error) };
 }

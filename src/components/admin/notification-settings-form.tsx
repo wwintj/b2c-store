@@ -45,17 +45,18 @@ export function NotificationSettingsForm({
   maskedToken: string;
 }) {
   const [status, setStatus] = useState<"idle" | "saved" | "error" | "test-sent" | "test-error">("idle");
+  const [errorMessage, setErrorMessage] = useState("");
   const [pending, startTransition] = useTransition();
   const [testing, startTesting] = useTransition();
   const toastMessage =
     status === "saved"
       ? "通知設定已保存。"
       : status === "error"
-        ? "保存失敗，請稍後再試。"
+        ? errorMessage || "保存失敗，請稍後再試。"
         : status === "test-sent"
           ? "測試通知發送成功。"
           : status === "test-error"
-            ? "測試通知發送失敗，請檢查 Bot Token 和 Chat ID。"
+            ? errorMessage || "測試通知發送失敗，請檢查 Bot Token 和 Chat ID。"
             : "";
 
   return (
@@ -70,11 +71,21 @@ export function NotificationSettingsForm({
         onSubmit={(event) => {
           event.preventDefault();
           setStatus("idle");
+          setErrorMessage("");
           const formData = new FormData(event.currentTarget);
 
           startTransition(async () => {
             try {
               const result = await updateNotificationSettings(formData);
+              if (!result.ok) {
+                setErrorMessage(
+                  result.error === "invalid_token"
+                    ? "Telegram Bot Token 格式不正確。"
+                    : result.error === "invalid_chat_id"
+                      ? "Telegram Chat ID 格式不正確。"
+                      : "保存失敗，請稍後再試。"
+                );
+              }
               setStatus(result.ok ? "saved" : "error");
             } catch {
               setStatus("error");
@@ -111,6 +122,9 @@ export function NotificationSettingsForm({
               placeholder={maskedToken ? "留空則保留目前 Token" : "例如 123456:ABC..."}
               className="h-10 w-full rounded-md border bg-background px-3"
             />
+            <span className="block text-xs text-muted-foreground">
+              保存時會自動去除前後空格；留空則保留已保存 Token。
+            </span>
           </label>
 
           <label className="flex items-start gap-3 rounded-md border bg-muted/30 p-4 text-sm">
@@ -175,11 +189,15 @@ export function NotificationSettingsForm({
         onSubmit={(event) => {
           event.preventDefault();
           setStatus("idle");
+          setErrorMessage("");
           const formData = new FormData(event.currentTarget);
 
           startTesting(async () => {
             try {
               const result = await sendTelegramTestNotification(formData);
+              if (!result.ok) {
+                setErrorMessage(result.error || "測試通知發送失敗，請檢查 Bot Token 和 Chat ID。");
+              }
               setStatus(result.ok ? "test-sent" : "test-error");
             } catch {
               setStatus("test-error");
@@ -197,7 +215,7 @@ export function NotificationSettingsForm({
           <span className="font-medium">測試消息內容</span>
           <textarea
             name="testMessage"
-            defaultValue="SSR China Telegram notification test"
+            defaultValue="desinged by T"
             className="min-h-24 w-full rounded-md border bg-background px-3 py-2"
           />
         </label>
