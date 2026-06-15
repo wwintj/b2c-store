@@ -238,9 +238,11 @@
     "errors": {
       "missingFields": "请填写所有必填信息。",
       "invalidEmail": "请输入有效的电子邮件地址。",
-      "missingPostalCode": "请填写邮政编码。"
+      "missingPostalCode": "请填写邮政编码。",
+      "missingPhone": "请填写电话号码。"
     },
-    "selectCountry": "请选择国家 / 地区"
+    "selectCountry": "请选择国家 / 地区",
+    "lastOrderPrefillNotice": "已为你填入上次订单的联系信息，你可以随时修改。"
   },
   "orders": {
     "title": "我的订单",
@@ -314,7 +316,9 @@
       "in_progress": "进行中",
       "completed": "已完成",
       "cancelled": "已取消"
-    }
+    },
+    "deleted": "已删除",
+    "deletedOrders": "已删除订单"
   },
   "cartFeatureDisabled": {
     "title": "購物車與會員功能暫未開啟",

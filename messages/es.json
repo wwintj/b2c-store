@@ -242,9 +242,11 @@
     "errors": {
       "missingFields": "Completa todos los campos obligatorios.",
       "invalidEmail": "Introduce un correo electrónico válido.",
-      "missingPostalCode": "Introduce tu código postal."
+      "missingPostalCode": "Introduce tu código postal.",
+      "missingPhone": "Introduce tu número de teléfono."
     },
-    "selectCountry": "Selecciona tu país o región."
+    "selectCountry": "Selecciona tu país o región.",
+    "lastOrderPrefillNotice": "Hemos completado tus datos de contacto del último pedido. Puedes modificarlos cuando quieras."
   },
   "orders": {
     "title": "Mis pedidos",
@@ -318,7 +320,9 @@
       "in_progress": "En curso",
       "completed": "Completado",
       "cancelled": "Cancelado"
-    }
+    },
+    "deleted": "Eliminado",
+    "deletedOrders": "Pedidos eliminados"
   },
   "common": {
     "home": "Inicio",

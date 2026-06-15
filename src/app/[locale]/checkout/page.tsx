@@ -10,6 +10,7 @@ import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
 import { getCartSummary } from "@/lib/cart";
 import { getCountryOptions } from "@/lib/countries";
+import { prisma } from "@/lib/prisma";
 import { getCartSettings } from "@/lib/settings/cart-settings";
 
 export const dynamic = "force-dynamic";
@@ -53,6 +54,52 @@ export default async function CheckoutPage({
         locale: currentLocale
       })
     : null;
+  const recentOrder = session?.user?.id
+    ? await prisma.order.findFirst({
+        where: {
+          userId: session.user.id,
+          deletedAt: null
+        },
+        orderBy: {
+          createdAt: "desc"
+        },
+        select: {
+          name: true,
+          email: true,
+          phone: true,
+          shippingName: true,
+          shippingPhone: true,
+          shippingCountry: true,
+          shippingState: true,
+          shippingCity: true,
+          shippingAddress: true,
+          shippingZip: true
+        }
+      })
+    : null;
+  const checkoutDefaults = {
+    name: recentOrder?.shippingName ?? recentOrder?.name ?? session?.user?.name ?? "",
+    email: session?.user?.email ?? recentOrder?.email ?? "",
+    phone: recentOrder?.shippingPhone ?? recentOrder?.phone ?? "",
+    country: recentOrder?.shippingCountry ?? "",
+    state: recentOrder?.shippingState ?? "",
+    city: recentOrder?.shippingCity ?? "",
+    address: recentOrder?.shippingAddress ?? "",
+    postalCode: recentOrder?.shippingZip ?? ""
+  };
+  const hasPreviousCountryOption = countryOptions.some(
+    (country) => country.label === checkoutDefaults.country
+  );
+  const hasPrefilledCheckoutDetails = Boolean(
+    recentOrder &&
+      (checkoutDefaults.name ||
+        checkoutDefaults.email ||
+        checkoutDefaults.phone ||
+        checkoutDefaults.country ||
+        checkoutDefaults.city ||
+        checkoutDefaults.address ||
+        checkoutDefaults.postalCode)
+  );
 
   return (
     <StorefrontShell locale={currentLocale}>
@@ -61,6 +108,7 @@ export default async function CheckoutPage({
         messages={{
           missing_fields: t("errors.missingFields"),
           invalid_email: t("errors.invalidEmail"),
+          missing_phone: t("errors.missingPhone"),
           missing_postal_code: t("errors.missingPostalCode"),
           empty_cart: t("emptyCart"),
           cart_disabled: t("disabledTitle"),
@@ -86,13 +134,18 @@ export default async function CheckoutPage({
 
               <div>
                 <h2 className="text-xl font-semibold">{t("contactInformation")}</h2>
+                {hasPrefilledCheckoutDetails ? (
+                  <p className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                    {t("lastOrderPrefillNotice")}
+                  </p>
+                ) : null}
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
                   <label className="text-sm font-medium">
                     {required(t("name"))}
                     <input
                       name="name"
                       required
-                      defaultValue={session?.user?.name ?? ""}
+                      defaultValue={checkoutDefaults.name}
                       className={inputClass}
                       autoComplete="name"
                     />
@@ -103,15 +156,17 @@ export default async function CheckoutPage({
                       name="email"
                       type="email"
                       required
-                      defaultValue={session?.user?.email ?? ""}
+                      defaultValue={checkoutDefaults.email}
                       className={inputClass}
                       autoComplete="email"
                     />
                   </label>
                   <label className="text-sm font-medium sm:col-span-2">
-                    {t("phone")}
+                    {required(t("phone"))}
                     <input
                       name="phone"
+                      required
+                      defaultValue={checkoutDefaults.phone}
                       className={inputClass}
                       autoComplete="tel"
                     />
@@ -128,11 +183,14 @@ export default async function CheckoutPage({
                       name="shippingCountry"
                       required
                       className={inputClass}
-                      defaultValue=""
+                      defaultValue={checkoutDefaults.country}
                     >
                       <option value="" disabled>
                         {t("selectCountry")}
                       </option>
+                      {checkoutDefaults.country && !hasPreviousCountryOption ? (
+                        <option value={checkoutDefaults.country}>{checkoutDefaults.country}</option>
+                      ) : null}
                       {countryOptions.map((country) => (
                         <option key={country.iso2} value={country.label}>
                           {country.label}
@@ -144,6 +202,7 @@ export default async function CheckoutPage({
                     {t("state")}
                     <input
                       name="shippingState"
+                      defaultValue={checkoutDefaults.state}
                       className={inputClass}
                       autoComplete="address-level1"
                     />
@@ -153,6 +212,7 @@ export default async function CheckoutPage({
                     <input
                       name="shippingCity"
                       required
+                      defaultValue={checkoutDefaults.city}
                       className={inputClass}
                       autoComplete="address-level2"
                     />
@@ -162,6 +222,7 @@ export default async function CheckoutPage({
                     <input
                       name="shippingZip"
                       required
+                      defaultValue={checkoutDefaults.postalCode}
                       className={inputClass}
                       autoComplete="postal-code"
                     />
@@ -171,6 +232,7 @@ export default async function CheckoutPage({
                     <input
                       name="shippingAddress"
                       required
+                      defaultValue={checkoutDefaults.address}
                       className={inputClass}
                       autoComplete="street-address"
                     />

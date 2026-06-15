@@ -242,9 +242,11 @@
     "errors": {
       "missingFields": "يرجى ملء جميع الحقول المطلوبة.",
       "invalidEmail": "يرجى إدخال بريد إلكتروني صالح.",
-      "missingPostalCode": "يرجى إدخال الرمز البريدي."
+      "missingPostalCode": "يرجى إدخال الرمز البريدي.",
+      "missingPhone": "يرجى إدخال رقم الهاتف."
     },
-    "selectCountry": "يرجى اختيار الدولة أو المنطقة."
+    "selectCountry": "يرجى اختيار الدولة أو المنطقة.",
+    "lastOrderPrefillNotice": "أضفنا بيانات الاتصال من طلبك السابق. يمكنك تعديلها في أي وقت."
   },
   "orders": {
     "title": "طلباتي",
@@ -318,7 +320,9 @@
       "in_progress": "قيد التنفيذ",
       "completed": "مكتمل",
       "cancelled": "ملغي"
-    }
+    },
+    "deleted": "محذوف",
+    "deletedOrders": "الطلبات المحذوفة"
   },
   "common": {
     "home": "الرئيسية",

@@ -189,25 +189,37 @@ export default async function AdminOrdersPage({
         </form>
 
         <div className="flex flex-wrap gap-2 text-sm">
-          {[{ value: "all", label: "全部" }, ...orderStatusOptions].map((item) => (
-            <Button
-              key={item.value}
-              asChild
-              size="sm"
-              variant={status === item.value ? "default" : "outline"}
-            >
-              <Link
-                href={buildOrdersHref({
-                  q: keyword,
-                  status: item.value,
-                  paymentStatus,
-                  deleted
-                })}
+          {[
+            { value: "all", label: "全部" },
+            ...orderStatusOptions,
+            { value: "deleted", label: "已删除" }
+          ].map((item) => {
+            const isDeletedFilter = item.value === "deleted";
+            const isActive =
+              isDeletedFilter
+                ? deleted === "deleted"
+                : deleted !== "deleted" && status === item.value;
+
+            return (
+              <Button
+                key={item.value}
+                asChild
+                size="sm"
+                variant={isActive ? "default" : "outline"}
               >
-                {item.label}
-              </Link>
-            </Button>
-          ))}
+                <Link
+                  href={buildOrdersHref({
+                    q: keyword,
+                    status: isDeletedFilter ? "all" : item.value,
+                    paymentStatus,
+                    deleted: isDeletedFilter ? "deleted" : "active"
+                  })}
+                >
+                  {item.label}
+                </Link>
+              </Button>
+            );
+          })}
         </div>
 
         <div className="overflow-x-auto rounded-md border">
@@ -236,7 +248,7 @@ export default async function AdminOrdersPage({
                     <td className="px-3 py-3">
                       {order.deletedAt ? (
                         <span className="rounded-full bg-red-50 px-2 py-1 text-xs text-red-700">
-                          已刪除
+                          已删除
                         </span>
                       ) : (
                         <span className="rounded-full bg-green-50 px-2 py-1 text-xs text-green-700">
