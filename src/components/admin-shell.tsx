@@ -9,6 +9,7 @@ const adminNav = [
   { href: "/admin/cart-settings", label: "購物車設定" },
   { href: "/admin/about", label: "關於我們" },
   { href: "/admin/contact", label: "聯絡我們" },
+  { href: "/admin/notifications", label: "通知管理" },
   { href: "/admin/blog", label: "部落格管理" },
   { href: "/admin/users", label: "用戶管理" },
   { href: "/admin/orders", label: "訂單管理" },

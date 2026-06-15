@@ -7,6 +7,8 @@ import { auth } from "@/auth";
 import { getCurrentCartId } from "@/lib/cart";
 import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
+import { adminUrl, notifyAdmin } from "@/lib/notifications";
+import { formatOrderAmount } from "@/lib/order-format";
 import { prisma } from "@/lib/prisma";
 import { getCartSettings } from "@/lib/settings/cart-settings";
 
@@ -197,7 +199,14 @@ export async function createCheckoutOrder(formData: FormData) {
           }
         },
         select: {
-          id: true
+          id: true,
+          orderNumber: true,
+          email: true,
+          name: true,
+          status: true,
+          paymentStatus: true,
+          currency: true,
+          totalAmount: true
         }
       });
 
@@ -209,6 +218,21 @@ export async function createCheckoutOrder(formData: FormData) {
     });
 
     revalidateOrderPaths(locale, order.id);
+    await notifyAdmin("new_order", {
+      subject: `收到新訂單：${order.orderNumber}`,
+      text: [
+        "🛒 收到新訂單",
+        "",
+        `訂單號：${order.orderNumber}`,
+        `客戶：${order.name}`,
+        `郵箱：${order.email}`,
+        `金額：${formatOrderAmount(order.totalAmount, order.currency, "zh")}`,
+        `訂單狀態：${order.status}`,
+        `支付狀態：${order.paymentStatus}`,
+        "",
+        `後台查看：${adminUrl(`/admin/orders/${order.id}`)}`
+      ].join("\n")
+    });
     redirectTo = `${localePathFor("/checkout/success", locale)}?order=${encodeURIComponent(order.id)}`;
   } catch (error) {
     console.error("Failed to create checkout order", error);

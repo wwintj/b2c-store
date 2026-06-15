@@ -2,6 +2,7 @@
 
 import { Prisma } from "@prisma/client";
 import { hashPassword } from "@/lib/auth/password";
+import { notifyAdmin } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 
 export type RegisterCustomerErrorCode =
@@ -51,14 +52,32 @@ export async function registerCustomer(
       return { ok: false, code: "email_exists" };
     }
 
-    await prisma.user.create({
+    const user = await prisma.user.create({
       data: {
         email,
         name: name || null,
         passwordHash: await hashPassword(password),
         role: "customer",
         status: "active"
+      },
+      select: {
+        email: true,
+        name: true,
+        role: true,
+        createdAt: true
       }
+    });
+
+    await notifyAdmin("new_user_registration", {
+      subject: `新用戶註冊：${user.email}`,
+      text: [
+        "👤 新用戶註冊",
+        "",
+        `姓名：${user.name || "-"}`,
+        `郵箱：${user.email}`,
+        `角色：${user.role}`,
+        `註冊時間：${user.createdAt.toISOString()}`
+      ].join("\n")
     });
 
     return { ok: true, email };

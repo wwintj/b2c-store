@@ -4,9 +4,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
   isOrderStatus,
-  isPaymentStatus
+  isPaymentStatus,
+  orderStatusLabels,
+  paymentStatusLabels
 } from "@/lib/admin/order-status";
 import { requireSuperAdmin } from "@/lib/auth/guards";
+import { adminUrl, notifyAdmin } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 
 function text(value: FormDataEntryValue | null) {
@@ -59,7 +62,13 @@ export async function updateAdminOrderStatus(formData: FormData) {
 
   const order = await prisma.order.findUnique({
     where: { id },
-    select: { id: true, deletedAt: true }
+    select: {
+      id: true,
+      orderNumber: true,
+      status: true,
+      paymentStatus: true,
+      deletedAt: true
+    }
   });
 
   if (!order) {
@@ -77,6 +86,38 @@ export async function updateAdminOrderStatus(formData: FormData) {
       paymentStatus
     }
   });
+
+  if (order.status !== status) {
+    await notifyAdmin("order_status_changed", {
+      subject: `訂單狀態已更新：${order.orderNumber}`,
+      text: [
+        "🔄 訂單狀態已更新",
+        "",
+        `訂單號：${order.orderNumber}`,
+        `原狀態：${orderStatusLabels[order.status as keyof typeof orderStatusLabels] ?? order.status}`,
+        `新狀態：${orderStatusLabels[status as keyof typeof orderStatusLabels] ?? status}`,
+        `操作時間：${new Date().toISOString()}`,
+        "",
+        `後台查看：${adminUrl(`/admin/orders/${order.id}`)}`
+      ].join("\n")
+    });
+  }
+
+  if (order.paymentStatus !== paymentStatus) {
+    await notifyAdmin("payment_status_changed", {
+      subject: `支付狀態已更新：${order.orderNumber}`,
+      text: [
+        "💳 支付狀態已更新",
+        "",
+        `訂單號：${order.orderNumber}`,
+        `原支付狀態：${paymentStatusLabels[order.paymentStatus as keyof typeof paymentStatusLabels] ?? order.paymentStatus}`,
+        `新支付狀態：${paymentStatusLabels[paymentStatus as keyof typeof paymentStatusLabels] ?? paymentStatus}`,
+        `操作時間：${new Date().toISOString()}`,
+        "",
+        `後台查看：${adminUrl(`/admin/orders/${order.id}`)}`
+      ].join("\n")
+    });
+  }
 
   revalidatePath("/admin/orders");
   revalidatePath(`/admin/orders/${id}`);

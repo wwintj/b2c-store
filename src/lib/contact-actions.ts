@@ -8,8 +8,7 @@ import {
   getCountryNameByCallingCode,
   sanitizeDialCode
 } from "@/lib/country-calling-codes";
-import { sendMail } from "@/lib/mail-adapter";
-import { getMailConfig } from "@/lib/mail";
+import { adminUrl, notifyAdmin } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import {
   contactMessageStatuses,
@@ -54,54 +53,6 @@ function getSuccessMessage(settingsMessage: string, copy: ContactActionCopy) {
   }
 
   return settingsMessage;
-}
-
-async function maybeSendContactNotification({
-  recipientEmail,
-  name,
-  companyName,
-  email,
-  phone,
-  subject,
-  message
-}: {
-  recipientEmail: string;
-  name: string;
-  companyName: string;
-  email: string;
-  phone: string;
-  subject: string;
-  message: string;
-}) {
-  const mailConfig = getMailConfig();
-
-  if (!mailConfig.user || !mailConfig.from || !process.env.GMAIL_APP_PASSWORD) {
-    return { queued: false, reason: "missing_mail_env" as const };
-  }
-
-  try {
-    await sendMail({
-      to: recipientEmail,
-      subject: subject ? `新聯絡留言：${subject}` : "新聯絡留言通知",
-      text: [
-        `姓名：${name}`,
-        companyName ? `公司名稱：${companyName}` : "",
-        `電子郵件：${email}`,
-        phone ? `電話：${phone}` : "",
-        subject ? `主題：${subject}` : "",
-        "",
-        "留言內容：",
-        message
-      ]
-        .filter(Boolean)
-        .join("\n")
-    });
-
-    return { queued: true as const };
-  } catch (error) {
-    console.error("Failed to send contact notification", error);
-    return { queued: false, reason: "send_failed" as const };
-  }
 }
 
 export async function submitContactMessage(formData: FormData) {
@@ -154,7 +105,7 @@ export async function submitContactMessage(formData: FormData) {
     const ipAddress = getClientIp(requestHeaders);
     const userAgent = getUserAgent(requestHeaders);
 
-    await prisma.contactMessage.create({
+    const contactMessage = await prisma.contactMessage.create({
       data: {
         name,
         companyName: companyName || null,
@@ -172,17 +123,25 @@ export async function submitContactMessage(formData: FormData) {
       }
     });
 
-    if (settings.notificationEnabled && settings.recipientEmail) {
-      await maybeSendContactNotification({
-        recipientEmail: settings.recipientEmail,
-        name,
-        companyName,
-        email,
-        phone,
-        subject,
-        message
-      });
-    }
+    await notifyAdmin("new_contact_message", {
+      subject: subject ? `新聯絡留言：${subject}` : "新聯絡留言通知",
+      text: [
+        "📩 收到新留言",
+        "",
+        `姓名：${name}`,
+        companyName ? `公司：${companyName}` : "",
+        `郵箱：${email}`,
+        phone ? `電話：${phone}` : "",
+        subject ? `主題：${subject}` : "",
+        "",
+        "留言：",
+        message,
+        "",
+        `後台查看：${adminUrl(`/admin/contact/${contactMessage.id}`)}`
+      ]
+        .filter(Boolean)
+        .join("\n")
+    });
 
     revalidatePath("/admin/contact");
 
