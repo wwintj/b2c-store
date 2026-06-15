@@ -287,7 +287,13 @@
       "unpaid": "未支付",
       "paid": "已支付",
       "refunded": "已退款"
-    }
+    },
+    "trackingInformation": "物流信息",
+    "trackingCarrier": "物流承运商",
+    "trackingNumber": "物流单号",
+    "trackingLink": "物流追踪链接",
+    "shippedAt": "发货时间",
+    "openTracking": "打开物流追踪"
   },
   "cartFeatureDisabled": {
     "title": "購物車與會員功能暫未開啟",

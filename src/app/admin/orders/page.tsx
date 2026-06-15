@@ -2,6 +2,8 @@ import Link from "next/link";
 import { unstable_noStore as noStore } from "next/cache";
 import type { Prisma } from "@prisma/client";
 import { AdminShell } from "@/components/admin-shell";
+import { AdminToast } from "@/components/admin/admin-toast";
+import { DeleteOrderButton } from "@/components/admin/delete-order-button";
 import { Button } from "@/components/ui/button";
 import {
   isOrderStatus,
@@ -19,6 +21,7 @@ function buildOrdersHref(params: {
   q?: string;
   status?: string;
   paymentStatus?: string;
+  deleted?: string;
 }) {
   const query = new URLSearchParams();
 
@@ -26,6 +29,9 @@ function buildOrdersHref(params: {
   if (params.status && params.status !== "all") query.set("status", params.status);
   if (params.paymentStatus && params.paymentStatus !== "all") {
     query.set("paymentStatus", params.paymentStatus);
+  }
+  if (params.deleted && params.deleted !== "active") {
+    query.set("deleted", params.deleted);
   }
 
   const value = query.toString();
@@ -39,7 +45,9 @@ export default async function AdminOrdersPage({
     q?: string;
     status?: string;
     paymentStatus?: string;
+    deleted?: string;
     error?: string;
+    deletedSuccess?: string;
   }>;
 }) {
   noStore();
@@ -49,7 +57,9 @@ export default async function AdminOrdersPage({
     q = "",
     status = "all",
     paymentStatus = "all",
-    error
+    deleted = "active",
+    error,
+    deletedSuccess
   } = await searchParams;
   const keyword = q.trim();
   const where: Prisma.OrderWhereInput = {};
@@ -70,6 +80,12 @@ export default async function AdminOrdersPage({
     where.paymentStatus = paymentStatus;
   }
 
+  if (deleted === "deleted") {
+    where.deletedAt = { not: null };
+  } else if (deleted !== "all") {
+    where.deletedAt = null;
+  }
+
   const orders = await prisma.order.findMany({
     where,
     orderBy: { createdAt: "desc" },
@@ -82,7 +98,8 @@ export default async function AdminOrdersPage({
       paymentStatus: true,
       totalAmount: true,
       currency: true,
-      createdAt: true
+      createdAt: true,
+      deletedAt: true
     },
     take: 200
   });
@@ -93,6 +110,10 @@ export default async function AdminOrdersPage({
       description="查看前台訂單、篩選狀態並進入詳情修改訂單與支付狀態。"
       callbackUrl="/admin/orders"
     >
+      <AdminToast
+        type={error ? "error" : "success"}
+        message={error ? `操作失敗：${error}` : deletedSuccess ? "訂單已刪除。" : ""}
+      />
       <div className="space-y-5">
         {error ? (
           <p className="rounded-md border bg-muted p-3 text-sm text-muted-foreground">
@@ -102,7 +123,7 @@ export default async function AdminOrdersPage({
 
         <form
           action="/admin/orders"
-          className="grid gap-3 rounded-md border bg-card p-4 lg:grid-cols-[minmax(220px,1fr)_180px_180px_auto] lg:items-end"
+          className="grid gap-3 rounded-md border bg-card p-4 lg:grid-cols-[minmax(220px,1fr)_180px_180px_180px_auto] lg:items-end"
         >
           <label className="space-y-2 text-sm">
             <span className="font-medium">搜尋</span>
@@ -146,6 +167,19 @@ export default async function AdminOrdersPage({
             </select>
           </label>
 
+          <label className="space-y-2 text-sm">
+            <span className="font-medium">刪除狀態</span>
+            <select
+              name="deleted"
+              defaultValue={deleted}
+              className="h-10 w-full rounded-md border bg-background px-3"
+            >
+              <option value="active">正常訂單</option>
+              <option value="deleted">已刪除訂單</option>
+              <option value="all">全部訂單</option>
+            </select>
+          </label>
+
           <div className="flex gap-2">
             <Button type="submit">篩選</Button>
             <Button asChild variant="outline">
@@ -166,7 +200,8 @@ export default async function AdminOrdersPage({
                 href={buildOrdersHref({
                   q: keyword,
                   status: item.value,
-                  paymentStatus
+                  paymentStatus,
+                  deleted
                 })}
               >
                 {item.label}
@@ -176,13 +211,14 @@ export default async function AdminOrdersPage({
         </div>
 
         <div className="overflow-x-auto rounded-md border">
-          <table className="min-w-[980px] w-full text-left text-sm">
+          <table className="min-w-[1080px] w-full text-left text-sm">
             <thead className="bg-muted/50">
               <tr>
                 <th className="px-3 py-2 font-medium">訂單號</th>
                 <th className="px-3 py-2 font-medium">客戶姓名</th>
                 <th className="px-3 py-2 font-medium">客戶 Email</th>
                 <th className="px-3 py-2 font-medium">下單時間</th>
+                <th className="px-3 py-2 font-medium">刪除狀態</th>
                 <th className="px-3 py-2 font-medium">訂單狀態</th>
                 <th className="px-3 py-2 font-medium">支付狀態</th>
                 <th className="px-3 py-2 font-medium">總金額</th>
@@ -198,6 +234,17 @@ export default async function AdminOrdersPage({
                     <td className="px-3 py-3">{order.email}</td>
                     <td className="px-3 py-3">{formatOrderDate(order.createdAt, "zh")}</td>
                     <td className="px-3 py-3">
+                      {order.deletedAt ? (
+                        <span className="rounded-full bg-red-50 px-2 py-1 text-xs text-red-700">
+                          已刪除
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-green-50 px-2 py-1 text-xs text-green-700">
+                          正常
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-3 py-3">
                       {orderStatusLabels[order.status as keyof typeof orderStatusLabels] ?? order.status}
                     </td>
                     <td className="px-3 py-3">
@@ -207,15 +254,20 @@ export default async function AdminOrdersPage({
                       {formatOrderAmount(order.totalAmount, order.currency, "zh")}
                     </td>
                     <td className="px-3 py-3">
-                      <Button asChild size="sm" variant="outline">
-                        <Link href={`/admin/orders/${order.id}`}>查看詳情</Link>
-                      </Button>
+                      <div className="flex flex-wrap gap-2">
+                        <Button asChild size="sm" variant="outline">
+                          <Link href={`/admin/orders/${order.id}`}>查看詳情</Link>
+                        </Button>
+                        {!order.deletedAt ? (
+                          <DeleteOrderButton id={order.id} />
+                        ) : null}
+                      </div>
                     </td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td colSpan={8} className="px-3 py-8 text-center text-muted-foreground">
+                  <td colSpan={9} className="px-3 py-8 text-center text-muted-foreground">
                     暫無符合條件的訂單
                   </td>
                 </tr>

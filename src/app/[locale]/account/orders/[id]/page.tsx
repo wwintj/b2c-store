@@ -31,7 +31,8 @@ export default async function OrderDetailPage({
   const order = await prisma.order.findFirst({
     where: {
       id,
-      userId: session.user.id
+      userId: session.user.id,
+      deletedAt: null
     },
     include: {
       items: {
@@ -153,6 +154,47 @@ export default async function OrderDetailPage({
                 ) : null}
               </dl>
             </div>
+
+            {order.trackingCarrier || order.trackingNumber || order.trackingUrl || order.shippedAt ? (
+              <div className="rounded-xl border bg-card p-5">
+                <h2 className="text-xl font-semibold">{t("trackingInformation")}</h2>
+                <dl className="mt-4 space-y-3 text-sm">
+                  {order.trackingCarrier ? (
+                    <div>
+                      <dt className="text-muted-foreground">{t("trackingCarrier")}</dt>
+                      <dd className="font-medium">{order.trackingCarrier}</dd>
+                    </div>
+                  ) : null}
+                  {order.trackingNumber ? (
+                    <div>
+                      <dt className="text-muted-foreground">{t("trackingNumber")}</dt>
+                      <dd className="font-medium">{order.trackingNumber}</dd>
+                    </div>
+                  ) : null}
+                  {order.trackingUrl ? (
+                    <div>
+                      <dt className="text-muted-foreground">{t("trackingLink")}</dt>
+                      <dd>
+                        <Link
+                          href={order.trackingUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-medium text-primary hover:underline"
+                        >
+                          {t("openTracking")}
+                        </Link>
+                      </dd>
+                    </div>
+                  ) : null}
+                  {order.shippedAt ? (
+                    <div>
+                      <dt className="text-muted-foreground">{t("shippedAt")}</dt>
+                      <dd className="font-medium">{formatOrderDate(order.shippedAt, currentLocale)}</dd>
+                    </div>
+                  ) : null}
+                </dl>
+              </div>
+            ) : null}
 
             <div className="rounded-xl border bg-card p-5">
               <div className="flex justify-between text-sm">

@@ -3,9 +3,13 @@ import { notFound } from "next/navigation";
 import { unstable_noStore as noStore } from "next/cache";
 import { AdminShell } from "@/components/admin-shell";
 import { AdminToast } from "@/components/admin/admin-toast";
+import { DeleteOrderButton } from "@/components/admin/delete-order-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { updateAdminOrderStatus } from "@/lib/admin/order-actions";
+import {
+  updateAdminOrderManagement,
+  updateAdminOrderStatus
+} from "@/lib/admin/order-actions";
 import {
   orderStatusLabels,
   orderStatusOptions,
@@ -52,8 +56,17 @@ export default async function AdminOrderDetailPage({
 
   const errorMessages: Record<string, string> = {
     invalid_status: "請選擇有效的訂單狀態與支付狀態。",
+    deleted_order: "此訂單已刪除，不能再修改狀態、備註或物流資訊。",
     not_found: "訂單不存在。"
   };
+  const savedMessages: Record<string, string> = {
+    status: "訂單狀態已保存。",
+    management: "訂單備註與物流資訊已保存。"
+  };
+  const isDeleted = Boolean(order.deletedAt);
+  const shippedAtValue = order.shippedAt
+    ? order.shippedAt.toISOString().slice(0, 16)
+    : "";
 
   return (
     <AdminShell
@@ -63,13 +76,22 @@ export default async function AdminOrderDetailPage({
     >
       <AdminToast
         type={error ? "error" : "success"}
-        message={error ? errorMessages[error] ?? "操作失敗，請稍後再試。" : saved ? "訂單狀態已保存。" : ""}
+        message={error ? errorMessages[error] ?? "操作失敗，請稍後再試。" : saved ? savedMessages[saved] ?? "訂單已保存。" : ""}
       />
 
       <div className="space-y-5">
-        <Button asChild variant="outline">
-          <Link href="/admin/orders">返回訂單列表</Link>
-        </Button>
+        <div className="flex flex-wrap justify-between gap-3">
+          <Button asChild variant="outline">
+            <Link href="/admin/orders">返回訂單列表</Link>
+          </Button>
+          {!isDeleted ? <DeleteOrderButton id={order.id} label="刪除訂單" /> : null}
+        </div>
+
+        {isDeleted ? (
+          <div className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            此訂單已刪除，刪除時間：{order.deletedAt ? formatOrderDate(order.deletedAt, "zh") : "-"}
+          </div>
+        ) : null}
 
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div className="space-y-5">
@@ -107,6 +129,12 @@ export default async function AdminOrderDetailPage({
                 <p>
                   <span className="font-medium">更新時間：</span>
                   <span className="text-muted-foreground">{formatOrderDate(order.updatedAt, "zh")}</span>
+                </p>
+                <p>
+                  <span className="font-medium">刪除狀態：</span>
+                  <span className={isDeleted ? "text-red-700" : "text-muted-foreground"}>
+                    {isDeleted ? "已刪除" : "正常"}
+                  </span>
                 </p>
               </CardContent>
             </Card>
@@ -175,6 +203,7 @@ export default async function AdminOrderDetailPage({
                     <select
                       name="status"
                       defaultValue={order.status}
+                      disabled={isDeleted}
                       className="h-10 w-full rounded-md border bg-background px-3"
                     >
                       {orderStatusOptions.map((item) => (
@@ -190,6 +219,7 @@ export default async function AdminOrderDetailPage({
                     <select
                       name="paymentStatus"
                       defaultValue={order.paymentStatus}
+                      disabled={isDeleted}
                       className="h-10 w-full rounded-md border bg-background px-3"
                     >
                       {paymentStatusOptions.map((item) => (
@@ -200,7 +230,104 @@ export default async function AdminOrderDetailPage({
                     </select>
                   </label>
 
-                  <Button type="submit" className="w-full">保存狀態</Button>
+                  <Button type="submit" className="w-full" disabled={isDeleted}>
+                    保存狀態
+                  </Button>
+                  {isDeleted ? (
+                    <p className="text-xs text-muted-foreground">已刪除訂單不能修改狀態。</p>
+                  ) : null}
+                </form>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>發貨信息</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <form action={updateAdminOrderManagement} className="space-y-4">
+                  <input type="hidden" name="id" value={order.id} />
+                  <input type="hidden" name="adminNote" value={order.adminNote || ""} />
+                  <label className="block space-y-2 text-sm">
+                    <span className="font-medium">物流承運商</span>
+                    <input
+                      name="trackingCarrier"
+                      defaultValue={order.trackingCarrier || ""}
+                      disabled={isDeleted}
+                      placeholder="DHL / FedEx / UPS / 順豐"
+                      className="h-10 w-full rounded-md border bg-background px-3"
+                    />
+                  </label>
+
+                  <label className="block space-y-2 text-sm">
+                    <span className="font-medium">物流單號</span>
+                    <input
+                      name="trackingNumber"
+                      defaultValue={order.trackingNumber || ""}
+                      disabled={isDeleted}
+                      className="h-10 w-full rounded-md border bg-background px-3"
+                    />
+                  </label>
+
+                  <label className="block space-y-2 text-sm">
+                    <span className="font-medium">物流追蹤連結</span>
+                    <input
+                      name="trackingUrl"
+                      type="url"
+                      defaultValue={order.trackingUrl || ""}
+                      disabled={isDeleted}
+                      className="h-10 w-full rounded-md border bg-background px-3"
+                    />
+                  </label>
+
+                  <label className="block space-y-2 text-sm">
+                    <span className="font-medium">發貨時間</span>
+                    <input
+                      name="shippedAt"
+                      type="datetime-local"
+                      defaultValue={shippedAtValue}
+                      disabled={isDeleted}
+                      className="h-10 w-full rounded-md border bg-background px-3"
+                    />
+                  </label>
+
+                  {order.trackingUrl ? (
+                    <Button asChild variant="outline" className="w-full">
+                      <a href={order.trackingUrl} target="_blank" rel="noopener noreferrer">
+                        打開物流追蹤
+                      </a>
+                    </Button>
+                  ) : null}
+
+                  <Button type="submit" className="w-full" disabled={isDeleted}>
+                    保存發貨信息與備註
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>管理員備註</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <form action={updateAdminOrderManagement} className="space-y-4">
+                  <input type="hidden" name="id" value={order.id} />
+                  <input type="hidden" name="trackingCarrier" value={order.trackingCarrier || ""} />
+                  <input type="hidden" name="trackingNumber" value={order.trackingNumber || ""} />
+                  <input type="hidden" name="trackingUrl" value={order.trackingUrl || ""} />
+                  <input type="hidden" name="shippedAt" value={shippedAtValue} />
+                  <textarea
+                    name="adminNote"
+                    defaultValue={order.adminNote || ""}
+                    disabled={isDeleted}
+                    rows={5}
+                    placeholder="此備註僅後台可見，前台客戶不可見。"
+                    className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                  />
+                  <Button type="submit" className="w-full" disabled={isDeleted}>
+                    保存管理員備註
+                  </Button>
                 </form>
               </CardContent>
             </Card>

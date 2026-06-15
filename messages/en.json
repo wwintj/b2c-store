@@ -291,7 +291,13 @@
       "unpaid": "Unpaid",
       "paid": "Paid",
       "refunded": "Refunded"
-    }
+    },
+    "trackingInformation": "Tracking information",
+    "trackingCarrier": "Tracking carrier",
+    "trackingNumber": "Tracking number",
+    "trackingLink": "Tracking link",
+    "shippedAt": "Shipped at",
+    "openTracking": "Open tracking"
   },
   "common": {
     "home": "Home",

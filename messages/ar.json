@@ -291,7 +291,13 @@
       "unpaid": "غير مدفوع",
       "paid": "مدفوع",
       "refunded": "مسترد"
-    }
+    },
+    "trackingInformation": "معلومات التتبع",
+    "trackingCarrier": "شركة الشحن",
+    "trackingNumber": "رقم التتبع",
+    "trackingLink": "رابط التتبع",
+    "shippedAt": "وقت الشحن",
+    "openTracking": "فتح التتبع"
   },
   "common": {
     "home": "الرئيسية",

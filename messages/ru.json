@@ -291,7 +291,13 @@
       "unpaid": "Не оплачен",
       "paid": "Оплачен",
       "refunded": "Возвращён"
-    }
+    },
+    "trackingInformation": "Информация об отслеживании",
+    "trackingCarrier": "Перевозчик",
+    "trackingNumber": "Номер отслеживания",
+    "trackingLink": "Ссылка для отслеживания",
+    "shippedAt": "Дата отправки",
+    "openTracking": "Открыть отслеживание"
   },
   "common": {
     "home": "Главная",

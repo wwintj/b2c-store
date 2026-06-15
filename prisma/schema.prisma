@@ -321,6 +321,12 @@ model Order {
   shippingAddress String?
   shippingZip     String?
   customerNote    String?     @db.Text
+  adminNote       String?     @db.Text
+  trackingCarrier String?
+  trackingNumber  String?
+  trackingUrl     String?
+  shippedAt       DateTime?
+  deletedAt       DateTime?
   user            User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
   items           OrderItem[]
   createdAt       DateTime    @default(now())
@@ -330,6 +336,7 @@ model Order {
   @@index([status])
   @@index([paymentStatus])
   @@index([createdAt])
+  @@index([deletedAt])
   @@map("orders")
 }
 

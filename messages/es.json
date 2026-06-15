@@ -291,7 +291,13 @@
       "unpaid": "No pagado",
       "paid": "Pagado",
       "refunded": "Reembolsado"
-    }
+    },
+    "trackingInformation": "Información de seguimiento",
+    "trackingCarrier": "Transportista",
+    "trackingNumber": "Número de seguimiento",
+    "trackingLink": "Enlace de seguimiento",
+    "shippedAt": "Fecha de envío",
+    "openTracking": "Abrir seguimiento"
   },
   "common": {
     "home": "Inicio",

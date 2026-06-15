@@ -30,7 +30,10 @@ export default async function OrdersPage({
 
   const orders = session?.user?.id
     ? await prisma.order.findMany({
-        where: { userId: session.user.id },
+        where: {
+          userId: session.user.id,
+          deletedAt: null
+        },
         orderBy: { createdAt: "desc" },
         select: {
           id: true,
