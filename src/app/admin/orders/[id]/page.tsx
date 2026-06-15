@@ -21,6 +21,19 @@ import { requireSuperAdmin } from "@/lib/auth/guards";
 import { formatOrderAmount, formatOrderDate } from "@/lib/order-format";
 import { prisma } from "@/lib/prisma";
 
+function paymentProviderLabel(provider: string | null) {
+  if (provider === "stripe") return "Stripe";
+  if (provider === "paypal") return "PayPal";
+  if (provider === "alipay") return "支付寶";
+  if (provider === "wechat_pay") return "微信支付";
+  return "-";
+}
+
+function paymentReferenceLabel(reference: string | null) {
+  if (reference === "manual_qr") return "掃碼支付 / 手動確認";
+  return reference || "-";
+}
+
 export default async function AdminOrderDetailPage({
   params,
   searchParams
@@ -132,11 +145,11 @@ export default async function AdminOrderDetailPage({
                 </p>
                 <p>
                   <span className="font-medium">支付方式：</span>
-                  <span className="text-muted-foreground">{order.paymentProvider || "-"}</span>
+                  <span className="text-muted-foreground">{paymentProviderLabel(order.paymentProvider)}</span>
                 </p>
                 <p>
                   <span className="font-medium">支付流水：</span>
-                  <span className="text-muted-foreground">{order.paymentReference || "-"}</span>
+                  <span className="text-muted-foreground">{paymentReferenceLabel(order.paymentReference)}</span>
                 </p>
                 <p>
                   <span className="font-medium">支付時間：</span>
@@ -264,6 +277,11 @@ export default async function AdminOrderDetailPage({
                   {order.paymentProvider === "stripe" || order.paymentProvider === "paypal" ? (
                     <p className="text-xs text-amber-700">
                       此訂單由在線支付更新，請謹慎手動修改支付狀態。
+                    </p>
+                  ) : null}
+                  {order.paymentReference === "manual_qr" ? (
+                    <p className="text-xs text-amber-700">
+                      該訂單使用掃碼支付，請核對到賬後再標記為已支付。
                     </p>
                   ) : null}
                   {isDeleted ? (

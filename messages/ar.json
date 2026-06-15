@@ -256,7 +256,14 @@
     "paymentCancelled": "تم إلغاء الدفع",
     "returnToPayment": "العودة إلى الدفع",
     "createdButUnpaid": "تم إنشاء طلبك لكنه لم يُدفع بعد.",
-    "paymentStartFailed": "تعذر بدء الدفع. يرجى المحاولة مرة أخرى."
+    "paymentStartFailed": "تعذر بدء الدفع. يرجى المحاولة مرة أخرى.",
+    "alipay": "Alipay",
+    "wechatPay": "WeChat Pay",
+    "scanToPay": "امسح للدفع",
+    "scanPaymentNotice": "يرجى مسح رمز QR لإكمال الدفع.",
+    "manualConfirmationRequired": "بعد الدفع، سيؤكد المسؤول طلبك يدوياً.",
+    "paymentInstructions": "تعليمات الدفع",
+    "paymentMethodComingSoon": "ستتوفر طريقة الدفع هذه قريباً."
   },
   "orders": {
     "title": "طلباتي",

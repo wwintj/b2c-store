@@ -5,6 +5,8 @@ import { requireSuperAdmin } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
 import {
   getPaymentSettings,
+  type ChinaPayEnvironment,
+  type ChinaPayMode,
   type PaymentSettings,
   type PaypalMode,
   type StripeMode
@@ -36,13 +38,27 @@ function paypalMode(value: string): PaypalMode {
   return value === "live" ? "live" : "sandbox";
 }
 
+function chinaPayMode(value: string): ChinaPayMode {
+  return value === "disabled" || value === "api" ? value : "manual_qr";
+}
+
+function chinaPayEnvironment(value: string): ChinaPayEnvironment {
+  return value === "sandbox" ? "sandbox" : "production";
+}
+
 async function save(settings: PaymentSettings) {
-  if (
-    (settings.stripe.secretKey ||
+  const hasSensitiveSettings = Boolean(
+    settings.stripe.secretKey ||
       settings.stripe.webhookSecret ||
-      settings.paypal.clientSecret) &&
-    !canEncryptSecrets()
-  ) {
+      settings.paypal.clientSecret ||
+      settings.alipay.appPrivateKey ||
+      settings.alipay.alipayPublicKey ||
+      settings.wechatPay.apiV3Key ||
+      settings.wechatPay.merchantPrivateKey ||
+      settings.wechatPay.platformCertificate
+  );
+
+  if (hasSensitiveSettings && !canEncryptSecrets()) {
     return { ok: false, error: "missing_crypto_secret" };
   }
 
@@ -58,6 +74,17 @@ async function save(settings: PaymentSettings) {
         paypal: {
           ...settings.paypal,
           clientSecret: encrypt(settings.paypal.clientSecret)
+        },
+        alipay: {
+          ...settings.alipay,
+          appPrivateKey: encrypt(settings.alipay.appPrivateKey),
+          alipayPublicKey: encrypt(settings.alipay.alipayPublicKey)
+        },
+        wechatPay: {
+          ...settings.wechatPay,
+          apiV3Key: encrypt(settings.wechatPay.apiV3Key),
+          merchantPrivateKey: encrypt(settings.wechatPay.merchantPrivateKey),
+          platformCertificate: encrypt(settings.wechatPay.platformCertificate)
         }
       },
       description: "Controls Stripe and PayPal payment settings."
@@ -73,6 +100,17 @@ async function save(settings: PaymentSettings) {
         paypal: {
           ...settings.paypal,
           clientSecret: encrypt(settings.paypal.clientSecret)
+        },
+        alipay: {
+          ...settings.alipay,
+          appPrivateKey: encrypt(settings.alipay.appPrivateKey),
+          alipayPublicKey: encrypt(settings.alipay.alipayPublicKey)
+        },
+        wechatPay: {
+          ...settings.wechatPay,
+          apiV3Key: encrypt(settings.wechatPay.apiV3Key),
+          merchantPrivateKey: encrypt(settings.wechatPay.merchantPrivateKey),
+          platformCertificate: encrypt(settings.wechatPay.platformCertificate)
         }
       },
       description: "Controls Stripe and PayPal payment settings."
@@ -82,6 +120,8 @@ async function save(settings: PaymentSettings) {
   revalidatePath("/admin/payments");
   revalidatePath("/admin/payments/stripe");
   revalidatePath("/admin/payments/paypal");
+  revalidatePath("/admin/payments/alipay");
+  revalidatePath("/admin/payments/wechat-pay");
 
   return { ok: true };
 }
@@ -143,6 +183,82 @@ export async function savePaypalPaymentSettings(formData: FormData) {
   });
 }
 
+export async function saveAlipayPaymentSettings(formData: FormData) {
+  await requireSuperAdmin("/admin/payments/alipay");
+
+  const current = await getPaymentSettings();
+  const currency = (text(formData.get("currency")) || "CNY").toUpperCase();
+
+  if (!/^[A-Z]{3}$/.test(currency)) {
+    return { ok: false, error: "invalid_currency" };
+  }
+
+  return save({
+    ...current,
+    alipay: {
+      enabled: bool(formData, "enabled"),
+      mode: chinaPayMode(text(formData.get("mode"))),
+      environment: chinaPayEnvironment(text(formData.get("environment"))),
+      appId: text(formData.get("appId")),
+      appPrivateKey: finalSecret(
+        text(formData.get("appPrivateKey")),
+        current.alipay.appPrivateKey,
+        bool(formData, "clearAppPrivateKey")
+      ),
+      alipayPublicKey: finalSecret(
+        text(formData.get("alipayPublicKey")),
+        current.alipay.alipayPublicKey,
+        bool(formData, "clearAlipayPublicKey")
+      ),
+      gatewayUrl: text(formData.get("gatewayUrl")),
+      currency,
+      qrCodeUrl: text(formData.get("qrCodeUrl")),
+      paymentInstructions: text(formData.get("paymentInstructions"))
+    }
+  });
+}
+
+export async function saveWechatPayPaymentSettings(formData: FormData) {
+  await requireSuperAdmin("/admin/payments/wechat-pay");
+
+  const current = await getPaymentSettings();
+  const currency = (text(formData.get("currency")) || "CNY").toUpperCase();
+
+  if (!/^[A-Z]{3}$/.test(currency)) {
+    return { ok: false, error: "invalid_currency" };
+  }
+
+  return save({
+    ...current,
+    wechatPay: {
+      enabled: bool(formData, "enabled"),
+      mode: chinaPayMode(text(formData.get("mode"))),
+      environment: chinaPayEnvironment(text(formData.get("environment"))),
+      appId: text(formData.get("appId")),
+      mchId: text(formData.get("mchId")),
+      apiV3Key: finalSecret(
+        text(formData.get("apiV3Key")),
+        current.wechatPay.apiV3Key,
+        bool(formData, "clearApiV3Key")
+      ),
+      merchantPrivateKey: finalSecret(
+        text(formData.get("merchantPrivateKey")),
+        current.wechatPay.merchantPrivateKey,
+        bool(formData, "clearMerchantPrivateKey")
+      ),
+      merchantCertificateSerial: text(formData.get("merchantCertificateSerial")),
+      platformCertificate: finalSecret(
+        text(formData.get("platformCertificate")),
+        current.wechatPay.platformCertificate,
+        bool(formData, "clearPlatformCertificate")
+      ),
+      currency,
+      qrCodeUrl: text(formData.get("qrCodeUrl")),
+      paymentInstructions: text(formData.get("paymentInstructions"))
+    }
+  });
+}
+
 export async function testStripeConnection() {
   await requireSuperAdmin("/admin/payments/stripe");
 
@@ -193,4 +309,14 @@ export async function testPaypalConnection() {
   } catch {
     return { ok: false, error: "PayPal 連線測試失敗。" };
   }
+}
+
+export async function testAlipayConnection() {
+  await requireSuperAdmin("/admin/payments/alipay");
+  return { ok: false, error: "支付宝 API 测试暂未启用；manual_qr 模式可直接保存二维码配置。" };
+}
+
+export async function testWechatPayConnection() {
+  await requireSuperAdmin("/admin/payments/wechat-pay");
+  return { ok: false, error: "微信支付 API 测试暂未启用；manual_qr 模式可直接保存二维码配置。" };
 }

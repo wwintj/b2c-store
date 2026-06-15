@@ -17,6 +17,18 @@ export default async function AdminPaymentsPage() {
       href: "/admin/payments/paypal",
       enabled: settings.paypal.enabled,
       configured: settings.paypal.clientId && settings.paypal.hasClientSecret
+    },
+    {
+      title: "支付寶",
+      href: "/admin/payments/alipay",
+      enabled: settings.alipay.enabled,
+      configured: settings.alipay.mode === "manual_qr" ? Boolean(settings.alipay.qrCodeUrl) : Boolean(settings.alipay.appId)
+    },
+    {
+      title: "微信支付",
+      href: "/admin/payments/wechat-pay",
+      enabled: settings.wechatPay.enabled,
+      configured: settings.wechatPay.mode === "manual_qr" ? Boolean(settings.wechatPay.qrCodeUrl) : Boolean(settings.wechatPay.appId && settings.wechatPay.mchId)
     }
   ];
 

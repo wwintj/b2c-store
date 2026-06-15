@@ -38,6 +38,14 @@ function buildOrdersHref(params: {
   return `/admin/orders${value ? `?${value}` : ""}`;
 }
 
+function paymentProviderLabel(provider: string | null) {
+  if (provider === "stripe") return "Stripe";
+  if (provider === "paypal") return "PayPal";
+  if (provider === "alipay") return "支付寶";
+  if (provider === "wechat_pay") return "微信支付";
+  return "-";
+}
+
 export default async function AdminOrdersPage({
   searchParams
 }: {
@@ -264,7 +272,7 @@ export default async function AdminOrdersPage({
                     <td className="px-3 py-3">
                       {paymentStatusLabels[order.paymentStatus as keyof typeof paymentStatusLabels] ?? order.paymentStatus}
                     </td>
-                    <td className="px-3 py-3">{order.paymentProvider || "-"}</td>
+                    <td className="px-3 py-3">{paymentProviderLabel(order.paymentProvider)}</td>
                     <td className="px-3 py-3">
                       {formatOrderAmount(order.totalAmount, order.currency, "zh")}
                     </td>

@@ -7,6 +7,10 @@ import { AdminToast } from "@/components/admin/admin-toast";
 import { Button } from "@/components/ui/button";
 import {
   savePaypalPaymentSettings,
+  saveAlipayPaymentSettings,
+  saveWechatPayPaymentSettings,
+  testAlipayConnection,
+  testWechatPayConnection,
   saveStripePaymentSettings,
   testPaypalConnection,
   testStripeConnection
@@ -17,7 +21,9 @@ type Status = "idle" | "saved" | "error" | "tested" | "test-error";
 
 const tabs = [
   { href: "/admin/payments/stripe", label: "Stripe" },
-  { href: "/admin/payments/paypal", label: "PayPal" }
+  { href: "/admin/payments/paypal", label: "PayPal" },
+  { href: "/admin/payments/alipay", label: "支付寶" },
+  { href: "/admin/payments/wechat-pay", label: "微信支付" }
 ];
 
 function inputClass() {
@@ -234,6 +240,212 @@ export function PaypalPaymentSettingsForm({ settings }: { settings: PublicPaymen
         }}
       >
         {feedback.testing ? "測試中..." : "測試 PayPal 連線"}
+      </Button>
+    </div>
+  );
+}
+
+function ChinaPayModeFields({
+  defaultMode,
+  defaultEnvironment
+}: {
+  defaultMode: string;
+  defaultEnvironment: string;
+}) {
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      <label className="space-y-2 text-sm">
+        <span className="font-medium">支付模式</span>
+        <select name="mode" defaultValue={defaultMode} className={inputClass()}>
+          <option value="disabled">disabled</option>
+          <option value="manual_qr">manual_qr</option>
+          <option value="api">api</option>
+        </select>
+      </label>
+      <label className="space-y-2 text-sm">
+        <span className="font-medium">環境</span>
+        <select name="environment" defaultValue={defaultEnvironment} className={inputClass()}>
+          <option value="sandbox">sandbox</option>
+          <option value="production">production</option>
+        </select>
+      </label>
+    </div>
+  );
+}
+
+export function AlipayPaymentSettingsForm({ settings }: { settings: PublicPaymentSettings["alipay"] }) {
+  const feedback = useFeedback();
+
+  return (
+    <div className="space-y-6">
+      <AdminToast
+        type={feedback.status === "error" || feedback.status === "test-error" ? "error" : "success"}
+        message={messageFor(feedback.status, feedback.message)}
+      />
+      <form
+        className="space-y-4 rounded-md border bg-card p-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          feedback.setStatus("idle");
+          const formData = new FormData(event.currentTarget);
+          feedback.startTransition(async () => {
+            const result = await saveAlipayPaymentSettings(formData);
+            if (!result.ok) feedback.setMessage(errorText(result.error));
+            feedback.setStatus(result.ok ? "saved" : "error");
+          });
+        }}
+      >
+        <Toggle name="enabled" title="啟用支付寶" defaultChecked={settings.enabled} />
+        <ChinaPayModeFields defaultMode={settings.mode} defaultEnvironment={settings.environment} />
+        <div className="grid gap-4 md:grid-cols-2">
+          <label className="space-y-2 text-sm">
+            <span className="font-medium">支付寶 App ID</span>
+            <input name="appId" defaultValue={settings.appId} className={inputClass()} />
+          </label>
+          <label className="space-y-2 text-sm">
+            <span className="font-medium">默認幣種</span>
+            <input name="currency" defaultValue={settings.currency} className={inputClass()} />
+          </label>
+        </div>
+        <label className="block space-y-2 text-sm">
+          <span className="font-medium">支付寶應用私鑰</span>
+          {settings.hasAppPrivateKey ? <span className="block rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">已保存私鑰，留空則保留。</span> : null}
+          <textarea name="appPrivateKey" className="min-h-28 w-full rounded-md border bg-background px-3 py-2" />
+        </label>
+        <label className="block space-y-2 text-sm">
+          <span className="font-medium">支付寶公鑰</span>
+          {settings.hasAlipayPublicKey ? <span className="block rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">已保存公鑰，留空則保留。</span> : null}
+          <textarea name="alipayPublicKey" className="min-h-28 w-full rounded-md border bg-background px-3 py-2" />
+        </label>
+        <label className="block space-y-2 text-sm">
+          <span className="font-medium">支付寶網關地址</span>
+          <input name="gatewayUrl" defaultValue={settings.gatewayUrl} className={inputClass()} />
+        </label>
+        <label className="block space-y-2 text-sm">
+          <span className="font-medium">支付寶收款二維碼圖片 URL</span>
+          <input name="qrCodeUrl" defaultValue={settings.qrCodeUrl} className={inputClass()} />
+        </label>
+        <label className="block space-y-2 text-sm">
+          <span className="font-medium">支付說明</span>
+          <textarea name="paymentInstructions" defaultValue={settings.paymentInstructions} className="min-h-24 w-full rounded-md border bg-background px-3 py-2" />
+        </label>
+        <div className="grid gap-3 md:grid-cols-2">
+          <Toggle name="clearAppPrivateKey" title="清除應用私鑰" defaultChecked={false} />
+          <Toggle name="clearAlipayPublicKey" title="清除支付寶公鑰" defaultChecked={false} />
+        </div>
+        <p className="rounded-md border bg-muted/40 p-3 text-sm text-muted-foreground">
+          manual_qr 模式會在 Checkout 顯示二維碼；api 模式僅預留配置，正式 API 支付將在後續版本接入。
+        </p>
+        <Button type="submit" disabled={feedback.pending}>{feedback.pending ? "保存中..." : "保存支付寶設置"}</Button>
+      </form>
+      <Button
+        variant="outline"
+        disabled={feedback.testing}
+        onClick={() => {
+          feedback.setStatus("idle");
+          feedback.startTesting(async () => {
+            const result = await testAlipayConnection();
+            feedback.setMessage(result.error || "支付寶 API 測試暫未啟用。");
+            feedback.setStatus(result.ok ? "tested" : "test-error");
+          });
+        }}
+      >
+        {feedback.testing ? "測試中..." : "測試支付寶配置"}
+      </Button>
+    </div>
+  );
+}
+
+export function WechatPayPaymentSettingsForm({ settings }: { settings: PublicPaymentSettings["wechatPay"] }) {
+  const feedback = useFeedback();
+
+  return (
+    <div className="space-y-6">
+      <AdminToast
+        type={feedback.status === "error" || feedback.status === "test-error" ? "error" : "success"}
+        message={messageFor(feedback.status, feedback.message)}
+      />
+      <form
+        className="space-y-4 rounded-md border bg-card p-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          feedback.setStatus("idle");
+          const formData = new FormData(event.currentTarget);
+          feedback.startTransition(async () => {
+            const result = await saveWechatPayPaymentSettings(formData);
+            if (!result.ok) feedback.setMessage(errorText(result.error));
+            feedback.setStatus(result.ok ? "saved" : "error");
+          });
+        }}
+      >
+        <Toggle name="enabled" title="啟用微信支付" defaultChecked={settings.enabled} />
+        <ChinaPayModeFields defaultMode={settings.mode} defaultEnvironment={settings.environment} />
+        <div className="grid gap-4 md:grid-cols-2">
+          <label className="space-y-2 text-sm">
+            <span className="font-medium">微信支付 App ID</span>
+            <input name="appId" defaultValue={settings.appId} className={inputClass()} />
+          </label>
+          <label className="space-y-2 text-sm">
+            <span className="font-medium">商戶號 Mch ID</span>
+            <input name="mchId" defaultValue={settings.mchId} className={inputClass()} />
+          </label>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <label className="space-y-2 text-sm">
+            <span className="font-medium">商戶證書序列號</span>
+            <input name="merchantCertificateSerial" defaultValue={settings.merchantCertificateSerial} className={inputClass()} />
+          </label>
+          <label className="space-y-2 text-sm">
+            <span className="font-medium">默認幣種</span>
+            <input name="currency" defaultValue={settings.currency} className={inputClass()} />
+          </label>
+        </div>
+        <label className="block space-y-2 text-sm">
+          <span className="font-medium">API v3 Key</span>
+          {settings.hasApiV3Key ? <span className="block rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">已保存 API v3 Key，留空則保留。</span> : null}
+          <input name="apiV3Key" type="password" autoComplete="new-password" className={inputClass()} />
+        </label>
+        <label className="block space-y-2 text-sm">
+          <span className="font-medium">商戶私鑰</span>
+          {settings.hasMerchantPrivateKey ? <span className="block rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">已保存商戶私鑰，留空則保留。</span> : null}
+          <textarea name="merchantPrivateKey" className="min-h-28 w-full rounded-md border bg-background px-3 py-2" />
+        </label>
+        <label className="block space-y-2 text-sm">
+          <span className="font-medium">微信支付平台證書</span>
+          {settings.hasPlatformCertificate ? <span className="block rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">已保存平台證書，留空則保留。</span> : null}
+          <textarea name="platformCertificate" className="min-h-28 w-full rounded-md border bg-background px-3 py-2" />
+        </label>
+        <label className="block space-y-2 text-sm">
+          <span className="font-medium">微信收款二維碼圖片 URL</span>
+          <input name="qrCodeUrl" defaultValue={settings.qrCodeUrl} className={inputClass()} />
+        </label>
+        <label className="block space-y-2 text-sm">
+          <span className="font-medium">支付說明</span>
+          <textarea name="paymentInstructions" defaultValue={settings.paymentInstructions} className="min-h-24 w-full rounded-md border bg-background px-3 py-2" />
+        </label>
+        <div className="grid gap-3 md:grid-cols-3">
+          <Toggle name="clearApiV3Key" title="清除 API v3 Key" defaultChecked={false} />
+          <Toggle name="clearMerchantPrivateKey" title="清除商戶私鑰" defaultChecked={false} />
+          <Toggle name="clearPlatformCertificate" title="清除平台證書" defaultChecked={false} />
+        </div>
+        <p className="rounded-md border bg-muted/40 p-3 text-sm text-muted-foreground">
+          manual_qr 模式會在 Checkout 顯示二維碼；api 模式僅預留配置，微信支付 API 將在後續版本接入。
+        </p>
+        <Button type="submit" disabled={feedback.pending}>{feedback.pending ? "保存中..." : "保存微信支付設置"}</Button>
+      </form>
+      <Button
+        variant="outline"
+        disabled={feedback.testing}
+        onClick={() => {
+          feedback.setStatus("idle");
+          feedback.startTesting(async () => {
+            const result = await testWechatPayConnection();
+            feedback.setMessage(result.error || "微信支付 API 測試暫未啟用。");
+            feedback.setStatus(result.ok ? "tested" : "test-error");
+          });
+        }}
+      >
+        {feedback.testing ? "測試中..." : "測試微信支付配置"}
       </Button>
     </div>
   );

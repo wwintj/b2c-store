@@ -256,7 +256,14 @@
     "paymentCancelled": "Paiement annulé",
     "returnToPayment": "Retour au paiement",
     "createdButUnpaid": "Votre commande a été créée mais n’est pas encore payée.",
-    "paymentStartFailed": "Impossible de démarrer le paiement. Veuillez réessayer."
+    "paymentStartFailed": "Impossible de démarrer le paiement. Veuillez réessayer.",
+    "alipay": "Alipay",
+    "wechatPay": "WeChat Pay",
+    "scanToPay": "Scanner pour payer",
+    "scanPaymentNotice": "Veuillez scanner le QR code pour finaliser le paiement.",
+    "manualConfirmationRequired": "Après le paiement, l’administrateur confirmera votre commande manuellement.",
+    "paymentInstructions": "Instructions de paiement",
+    "paymentMethodComingSoon": "Ce mode de paiement sera bientôt disponible."
   },
   "orders": {
     "title": "Mes commandes",

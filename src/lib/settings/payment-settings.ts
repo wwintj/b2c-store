@@ -5,6 +5,8 @@ import { prisma } from "@/lib/prisma";
 
 export type StripeMode = "test" | "live";
 export type PaypalMode = "sandbox" | "live";
+export type ChinaPayMode = "disabled" | "manual_qr" | "api";
+export type ChinaPayEnvironment = "sandbox" | "production";
 
 export type PaymentSettings = {
   stripe: {
@@ -21,6 +23,32 @@ export type PaymentSettings = {
     clientId: string;
     clientSecret: string;
     currency: string;
+  };
+  alipay: {
+    enabled: boolean;
+    mode: ChinaPayMode;
+    environment: ChinaPayEnvironment;
+    appId: string;
+    appPrivateKey: string;
+    alipayPublicKey: string;
+    gatewayUrl: string;
+    currency: string;
+    qrCodeUrl: string;
+    paymentInstructions: string;
+  };
+  wechatPay: {
+    enabled: boolean;
+    mode: ChinaPayMode;
+    environment: ChinaPayEnvironment;
+    appId: string;
+    mchId: string;
+    apiV3Key: string;
+    merchantPrivateKey: string;
+    merchantCertificateSerial: string;
+    platformCertificate: string;
+    currency: string;
+    qrCodeUrl: string;
+    paymentInstructions: string;
   };
 };
 
@@ -39,6 +67,32 @@ export const defaultPaymentSettings: PaymentSettings = {
     clientId: "",
     clientSecret: "",
     currency: "USD"
+  },
+  alipay: {
+    enabled: false,
+    mode: "manual_qr",
+    environment: "production",
+    appId: "",
+    appPrivateKey: "",
+    alipayPublicKey: "",
+    gatewayUrl: "https://openapi.alipay.com/gateway.do",
+    currency: "CNY",
+    qrCodeUrl: "",
+    paymentInstructions: ""
+  },
+  wechatPay: {
+    enabled: false,
+    mode: "manual_qr",
+    environment: "production",
+    appId: "",
+    mchId: "",
+    apiV3Key: "",
+    merchantPrivateKey: "",
+    merchantCertificateSerial: "",
+    platformCertificate: "",
+    currency: "CNY",
+    qrCodeUrl: "",
+    paymentInstructions: ""
   }
 };
 
@@ -65,6 +119,14 @@ function readPaypalMode(value: unknown): PaypalMode {
   return value === "live" ? "live" : "sandbox";
 }
 
+function readChinaPayMode(value: unknown): ChinaPayMode {
+  return value === "disabled" || value === "api" ? value : "manual_qr";
+}
+
+function readChinaPayEnvironment(value: unknown): ChinaPayEnvironment {
+  return value === "sandbox" ? "sandbox" : "production";
+}
+
 function normalizePaymentSettings(value: Prisma.JsonValue | undefined): PaymentSettings {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return defaultPaymentSettings;
@@ -76,6 +138,12 @@ function normalizePaymentSettings(value: Prisma.JsonValue | undefined): PaymentS
     : {};
   const paypal = typeof record.paypal === "object" && record.paypal && !Array.isArray(record.paypal)
     ? (record.paypal as Record<string, unknown>)
+    : {};
+  const alipay = typeof record.alipay === "object" && record.alipay && !Array.isArray(record.alipay)
+    ? (record.alipay as Record<string, unknown>)
+    : {};
+  const wechatPay = typeof record.wechatPay === "object" && record.wechatPay && !Array.isArray(record.wechatPay)
+    ? (record.wechatPay as Record<string, unknown>)
     : {};
 
   return {
@@ -93,6 +161,32 @@ function normalizePaymentSettings(value: Prisma.JsonValue | undefined): PaymentS
       clientId: readString(paypal.clientId),
       clientSecret: readSecret(paypal.clientSecret),
       currency: readString(paypal.currency).toUpperCase() || "USD"
+    },
+    alipay: {
+      enabled: typeof alipay.enabled === "boolean" ? alipay.enabled : false,
+      mode: readChinaPayMode(alipay.mode),
+      environment: readChinaPayEnvironment(alipay.environment),
+      appId: readString(alipay.appId),
+      appPrivateKey: readSecret(alipay.appPrivateKey),
+      alipayPublicKey: readSecret(alipay.alipayPublicKey),
+      gatewayUrl: readString(alipay.gatewayUrl) || defaultPaymentSettings.alipay.gatewayUrl,
+      currency: readString(alipay.currency).toUpperCase() || "CNY",
+      qrCodeUrl: readString(alipay.qrCodeUrl),
+      paymentInstructions: readString(alipay.paymentInstructions)
+    },
+    wechatPay: {
+      enabled: typeof wechatPay.enabled === "boolean" ? wechatPay.enabled : false,
+      mode: readChinaPayMode(wechatPay.mode),
+      environment: readChinaPayEnvironment(wechatPay.environment),
+      appId: readString(wechatPay.appId),
+      mchId: readString(wechatPay.mchId),
+      apiV3Key: readSecret(wechatPay.apiV3Key),
+      merchantPrivateKey: readSecret(wechatPay.merchantPrivateKey),
+      merchantCertificateSerial: readString(wechatPay.merchantCertificateSerial),
+      platformCertificate: readSecret(wechatPay.platformCertificate),
+      currency: readString(wechatPay.currency).toUpperCase() || "CNY",
+      qrCodeUrl: readString(wechatPay.qrCodeUrl),
+      paymentInstructions: readString(wechatPay.paymentInstructions)
     }
   };
 }
@@ -104,6 +198,15 @@ export type PublicPaymentSettings = {
   };
   paypal: Omit<PaymentSettings["paypal"], "clientSecret"> & {
     hasClientSecret: boolean;
+  };
+  alipay: Omit<PaymentSettings["alipay"], "appPrivateKey" | "alipayPublicKey"> & {
+    hasAppPrivateKey: boolean;
+    hasAlipayPublicKey: boolean;
+  };
+  wechatPay: Omit<PaymentSettings["wechatPay"], "apiV3Key" | "merchantPrivateKey" | "platformCertificate"> & {
+    hasApiV3Key: boolean;
+    hasMerchantPrivateKey: boolean;
+    hasPlatformCertificate: boolean;
   };
 };
 
@@ -123,6 +226,32 @@ export function toPublicPaymentSettings(settings: PaymentSettings): PublicPaymen
       clientId: settings.paypal.clientId,
       currency: settings.paypal.currency,
       hasClientSecret: Boolean(settings.paypal.clientSecret)
+    },
+    alipay: {
+      enabled: settings.alipay.enabled,
+      mode: settings.alipay.mode,
+      environment: settings.alipay.environment,
+      appId: settings.alipay.appId,
+      gatewayUrl: settings.alipay.gatewayUrl,
+      currency: settings.alipay.currency,
+      qrCodeUrl: settings.alipay.qrCodeUrl,
+      paymentInstructions: settings.alipay.paymentInstructions,
+      hasAppPrivateKey: Boolean(settings.alipay.appPrivateKey),
+      hasAlipayPublicKey: Boolean(settings.alipay.alipayPublicKey)
+    },
+    wechatPay: {
+      enabled: settings.wechatPay.enabled,
+      mode: settings.wechatPay.mode,
+      environment: settings.wechatPay.environment,
+      appId: settings.wechatPay.appId,
+      mchId: settings.wechatPay.mchId,
+      merchantCertificateSerial: settings.wechatPay.merchantCertificateSerial,
+      currency: settings.wechatPay.currency,
+      qrCodeUrl: settings.wechatPay.qrCodeUrl,
+      paymentInstructions: settings.wechatPay.paymentInstructions,
+      hasApiV3Key: Boolean(settings.wechatPay.apiV3Key),
+      hasMerchantPrivateKey: Boolean(settings.wechatPay.merchantPrivateKey),
+      hasPlatformCertificate: Boolean(settings.wechatPay.platformCertificate)
     }
   };
 }

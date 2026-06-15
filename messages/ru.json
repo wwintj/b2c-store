@@ -256,7 +256,14 @@
     "paymentCancelled": "Оплата отменена",
     "returnToPayment": "Вернуться к оплате",
     "createdButUnpaid": "Ваш заказ создан, но пока не оплачен.",
-    "paymentStartFailed": "Не удалось начать оплату. Попробуйте еще раз."
+    "paymentStartFailed": "Не удалось начать оплату. Попробуйте еще раз.",
+    "alipay": "Alipay",
+    "wechatPay": "WeChat Pay",
+    "scanToPay": "Сканируйте для оплаты",
+    "scanPaymentNotice": "Отсканируйте QR-код, чтобы завершить оплату.",
+    "manualConfirmationRequired": "После оплаты администратор вручную подтвердит ваш заказ.",
+    "paymentInstructions": "Инструкции по оплате",
+    "paymentMethodComingSoon": "Этот способ оплаты скоро будет доступен."
   },
   "orders": {
     "title": "Мои заказы",

@@ -252,7 +252,14 @@
     "paymentCancelled": "支付已取消",
     "returnToPayment": "返回支付",
     "createdButUnpaid": "你的订单已创建，但尚未支付。",
-    "paymentStartFailed": "无法发起支付，请稍后再试。"
+    "paymentStartFailed": "无法发起支付，请稍后再试。",
+    "alipay": "支付宝",
+    "wechatPay": "微信支付",
+    "scanToPay": "扫码支付",
+    "scanPaymentNotice": "请扫码完成付款，付款后管理员会确认订单支付状态。",
+    "manualConfirmationRequired": "需要管理员手动确认到账。",
+    "paymentInstructions": "支付说明",
+    "paymentMethodComingSoon": "该支付方式 API 接入即将开放。"
   },
   "orders": {
     "title": "我的订单",

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
 import { formatOrderAmount } from "@/lib/order-format";
-import { startPaypalCheckout, startStripeCheckout } from "@/lib/payment-actions";
+import { selectManualQrPayment, startPaypalCheckout, startStripeCheckout } from "@/lib/payment-actions";
 import { prisma } from "@/lib/prisma";
 import { getPaymentSettings } from "@/lib/settings/payment-settings";
 
@@ -24,6 +24,7 @@ export default async function CheckoutPaymentPage({
   const [{ locale }, query] = await Promise.all([params, searchParams]);
   const currentLocale = locale as Locale;
   const orderId = first(query.order);
+  const selectedMethod = first(query.method);
   const [t, settings] = await Promise.all([
     getTranslations({ locale, namespace: "checkout" }),
     getPaymentSettings()
@@ -69,7 +70,39 @@ export default async function CheckoutPaymentPage({
                 {t("viewOrder")}
               </Link>
             </Button>
-          ) : settings.stripe.enabled || settings.paypal.enabled ? (
+          ) : selectedMethod === "alipay" && settings.alipay.enabled && settings.alipay.mode === "manual_qr" ? (
+            <div className="mt-6 rounded-xl border bg-muted/30 p-5 text-center">
+              <h2 className="text-xl font-semibold">{t("alipay")}</h2>
+              <p className="mt-2 text-sm text-muted-foreground">{t("scanToPay")}</p>
+              {settings.alipay.qrCodeUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={settings.alipay.qrCodeUrl} alt={t("alipay")} className="mx-auto mt-4 h-56 w-56 rounded-md border bg-white object-contain p-2" />
+              ) : null}
+              <p className="mt-4 text-sm">{t("scanPaymentNotice")}</p>
+              {settings.alipay.paymentInstructions ? (
+                <p className="mt-3 rounded-md bg-background p-3 text-sm text-muted-foreground">
+                  {settings.alipay.paymentInstructions}
+                </p>
+              ) : null}
+              <p className="mt-3 text-xs text-muted-foreground">{t("manualConfirmationRequired")}</p>
+            </div>
+          ) : selectedMethod === "wechat_pay" && settings.wechatPay.enabled && settings.wechatPay.mode === "manual_qr" ? (
+            <div className="mt-6 rounded-xl border bg-muted/30 p-5 text-center">
+              <h2 className="text-xl font-semibold">{t("wechatPay")}</h2>
+              <p className="mt-2 text-sm text-muted-foreground">{t("scanToPay")}</p>
+              {settings.wechatPay.qrCodeUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={settings.wechatPay.qrCodeUrl} alt={t("wechatPay")} className="mx-auto mt-4 h-56 w-56 rounded-md border bg-white object-contain p-2" />
+              ) : null}
+              <p className="mt-4 text-sm">{t("scanPaymentNotice")}</p>
+              {settings.wechatPay.paymentInstructions ? (
+                <p className="mt-3 rounded-md bg-background p-3 text-sm text-muted-foreground">
+                  {settings.wechatPay.paymentInstructions}
+                </p>
+              ) : null}
+              <p className="mt-3 text-xs text-muted-foreground">{t("manualConfirmationRequired")}</p>
+            </div>
+          ) : settings.stripe.enabled || settings.paypal.enabled || settings.alipay.enabled || settings.wechatPay.enabled ? (
             <div className="mt-6 grid gap-3">
               {settings.stripe.enabled ? (
                 <form action={startStripeCheckout}>
@@ -84,6 +117,30 @@ export default async function CheckoutPaymentPage({
                   <input type="hidden" name="locale" value={currentLocale} />
                   <Button type="submit" className="w-full" variant="outline">{t("payWithPayPal")}</Button>
                 </form>
+              ) : null}
+              {settings.alipay.enabled && settings.alipay.mode === "manual_qr" ? (
+                <form action={selectManualQrPayment}>
+                  <input type="hidden" name="orderId" value={order.id} />
+                  <input type="hidden" name="locale" value={currentLocale} />
+                  <input type="hidden" name="provider" value="alipay" />
+                  <Button type="submit" className="w-full" variant="outline">{t("alipay")}</Button>
+                </form>
+              ) : settings.alipay.enabled && settings.alipay.mode === "api" ? (
+                <p className="rounded-md border bg-muted/40 p-3 text-sm text-muted-foreground">
+                  {t("alipay")}: {t("paymentMethodComingSoon")}
+                </p>
+              ) : null}
+              {settings.wechatPay.enabled && settings.wechatPay.mode === "manual_qr" ? (
+                <form action={selectManualQrPayment}>
+                  <input type="hidden" name="orderId" value={order.id} />
+                  <input type="hidden" name="locale" value={currentLocale} />
+                  <input type="hidden" name="provider" value="wechat_pay" />
+                  <Button type="submit" className="w-full" variant="outline">{t("wechatPay")}</Button>
+                </form>
+              ) : settings.wechatPay.enabled && settings.wechatPay.mode === "api" ? (
+                <p className="rounded-md border bg-muted/40 p-3 text-sm text-muted-foreground">
+                  {t("wechatPay")}: {t("paymentMethodComingSoon")}
+                </p>
               ) : null}
             </div>
           ) : (

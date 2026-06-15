@@ -27,7 +27,9 @@ const adminNav = [
     label: "支付設置",
     children: [
       { href: "/admin/payments/stripe", label: "Stripe" },
-      { href: "/admin/payments/paypal", label: "PayPal" }
+      { href: "/admin/payments/paypal", label: "PayPal" },
+      { href: "/admin/payments/alipay", label: "支付寶" },
+      { href: "/admin/payments/wechat-pay", label: "微信支付" }
     ]
   },
   { href: "/admin/media", label: "媒體" },

@@ -256,7 +256,14 @@
     "paymentCancelled": "Payment cancelled",
     "returnToPayment": "Return to payment",
     "createdButUnpaid": "Your order has been created but not paid yet.",
-    "paymentStartFailed": "Could not start payment. Please try again."
+    "paymentStartFailed": "Could not start payment. Please try again.",
+    "alipay": "Alipay",
+    "wechatPay": "WeChat Pay",
+    "scanToPay": "Scan to pay",
+    "scanPaymentNotice": "Please scan the QR code to complete payment.",
+    "manualConfirmationRequired": "After payment, the administrator will confirm your order manually.",
+    "paymentInstructions": "Payment instructions",
+    "paymentMethodComingSoon": "This payment method will be available soon."
   },
   "orders": {
     "title": "My orders",
