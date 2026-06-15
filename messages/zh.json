@@ -200,7 +200,7 @@
     "state": "州 / 省",
     "city": "城市",
     "address": "详细地址",
-    "postalCode": "邮编",
+    "postalCode": "邮政编码",
     "orderNote": "订单备注",
     "placeOrder": "提交订单",
     "placingOrder": "正在提交订单...",
@@ -224,15 +224,23 @@
     "notCalculated": "暂未计算",
     "awaitingPaymentNote": "当前订单尚未接入在线支付，请等待后续付款指引。",
     "statuses": {
-      "pending": "待处理"
+      "pending": "待处理",
+      "confirmed": "已确认",
+      "shipped": "已发货",
+      "completed": "已完成",
+      "cancelled": "已取消"
     },
     "paymentStatuses": {
-      "unpaid": "未支付"
+      "unpaid": "未支付",
+      "paid": "已支付",
+      "refunded": "已退款"
     },
     "errors": {
       "missingFields": "请填写所有必填信息。",
-      "invalidEmail": "请输入有效的电子邮件地址。"
-    }
+      "invalidEmail": "请输入有效的电子邮件地址。",
+      "missingPostalCode": "请填写邮政编码。"
+    },
+    "selectCountry": "请选择国家 / 地区"
   },
   "orders": {
     "title": "我的订单",
@@ -269,10 +277,16 @@
     "shipping": "运费",
     "tax": "税费",
     "statuses": {
-      "pending": "待处理"
+      "pending": "待处理",
+      "confirmed": "已确认",
+      "shipped": "已发货",
+      "completed": "已完成",
+      "cancelled": "已取消"
     },
     "paymentStatuses": {
-      "unpaid": "未支付"
+      "unpaid": "未支付",
+      "paid": "已支付",
+      "refunded": "已退款"
     }
   },
   "cartFeatureDisabled": {

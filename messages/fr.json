@@ -228,15 +228,23 @@
     "notCalculated": "Non calculé",
     "awaitingPaymentNote": "Le paiement en ligne n’est pas encore connecté. Cette commande attend le paiement.",
     "statuses": {
-      "pending": "En attente"
+      "pending": "En attente",
+      "confirmed": "Confirmée",
+      "shipped": "Expédiée",
+      "completed": "Terminée",
+      "cancelled": "Annulée"
     },
     "paymentStatuses": {
-      "unpaid": "Non payé"
+      "unpaid": "Non payé",
+      "paid": "Payé",
+      "refunded": "Remboursé"
     },
     "errors": {
       "missingFields": "Veuillez remplir tous les champs obligatoires.",
-      "invalidEmail": "Veuillez saisir une adresse e-mail valide."
-    }
+      "invalidEmail": "Veuillez saisir une adresse e-mail valide.",
+      "missingPostalCode": "Veuillez saisir votre code postal."
+    },
+    "selectCountry": "Veuillez sélectionner votre pays ou région."
   },
   "orders": {
     "title": "Mes commandes",
@@ -273,10 +281,16 @@
     "shipping": "Livraison",
     "tax": "Taxes",
     "statuses": {
-      "pending": "En attente"
+      "pending": "En attente",
+      "confirmed": "Confirmée",
+      "shipped": "Expédiée",
+      "completed": "Terminée",
+      "cancelled": "Annulée"
     },
     "paymentStatuses": {
-      "unpaid": "Non payé"
+      "unpaid": "Non payé",
+      "paid": "Payé",
+      "refunded": "Remboursé"
     }
   },
   "common": {

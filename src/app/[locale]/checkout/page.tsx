@@ -9,6 +9,7 @@ import { createCheckoutOrder } from "@/lib/order-actions";
 import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
 import { getCartSummary } from "@/lib/cart";
+import { getCountryOptions } from "@/lib/countries";
 import { getCartSettings } from "@/lib/settings/cart-settings";
 
 export const dynamic = "force-dynamic";
@@ -45,6 +46,7 @@ export default async function CheckoutPage({
     auth()
   ]);
   const productsPath = localePathFor("/products", currentLocale);
+  const countryOptions = getCountryOptions(currentLocale);
   const cart = cartSettings.enabled
     ? await getCartSummary({
         userId: session?.user?.id,
@@ -59,6 +61,7 @@ export default async function CheckoutPage({
         messages={{
           missing_fields: t("errors.missingFields"),
           invalid_email: t("errors.invalidEmail"),
+          missing_postal_code: t("errors.missingPostalCode"),
           empty_cart: t("emptyCart"),
           cart_disabled: t("disabledTitle"),
           failed: t("failedToPlaceOrder")
@@ -121,12 +124,21 @@ export default async function CheckoutPage({
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
                   <label className="text-sm font-medium">
                     {required(t("country"))}
-                    <input
+                    <select
                       name="shippingCountry"
                       required
                       className={inputClass}
-                      autoComplete="country-name"
-                    />
+                      defaultValue=""
+                    >
+                      <option value="" disabled>
+                        {t("selectCountry")}
+                      </option>
+                      {countryOptions.map((country) => (
+                        <option key={country.iso2} value={country.label}>
+                          {country.label}
+                        </option>
+                      ))}
+                    </select>
                   </label>
                   <label className="text-sm font-medium">
                     {t("state")}
@@ -146,9 +158,10 @@ export default async function CheckoutPage({
                     />
                   </label>
                   <label className="text-sm font-medium">
-                    {t("postalCode")}
+                    {required(t("postalCode"))}
                     <input
                       name="shippingZip"
+                      required
                       className={inputClass}
                       autoComplete="postal-code"
                     />

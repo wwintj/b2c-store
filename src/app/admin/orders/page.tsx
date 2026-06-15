@@ -1,0 +1,229 @@
+import Link from "next/link";
+import { unstable_noStore as noStore } from "next/cache";
+import type { Prisma } from "@prisma/client";
+import { AdminShell } from "@/components/admin-shell";
+import { Button } from "@/components/ui/button";
+import {
+  isOrderStatus,
+  isPaymentStatus,
+  orderStatusLabels,
+  orderStatusOptions,
+  paymentStatusLabels,
+  paymentStatusOptions
+} from "@/lib/admin/order-status";
+import { requireSuperAdmin } from "@/lib/auth/guards";
+import { formatOrderAmount, formatOrderDate } from "@/lib/order-format";
+import { prisma } from "@/lib/prisma";
+
+function buildOrdersHref(params: {
+  q?: string;
+  status?: string;
+  paymentStatus?: string;
+}) {
+  const query = new URLSearchParams();
+
+  if (params.q) query.set("q", params.q);
+  if (params.status && params.status !== "all") query.set("status", params.status);
+  if (params.paymentStatus && params.paymentStatus !== "all") {
+    query.set("paymentStatus", params.paymentStatus);
+  }
+
+  const value = query.toString();
+  return `/admin/orders${value ? `?${value}` : ""}`;
+}
+
+export default async function AdminOrdersPage({
+  searchParams
+}: {
+  searchParams: Promise<{
+    q?: string;
+    status?: string;
+    paymentStatus?: string;
+    error?: string;
+  }>;
+}) {
+  noStore();
+  await requireSuperAdmin("/admin/orders");
+
+  const {
+    q = "",
+    status = "all",
+    paymentStatus = "all",
+    error
+  } = await searchParams;
+  const keyword = q.trim();
+  const where: Prisma.OrderWhereInput = {};
+
+  if (keyword) {
+    where.OR = [
+      { orderNumber: { contains: keyword } },
+      { email: { contains: keyword } },
+      { name: { contains: keyword } }
+    ];
+  }
+
+  if (status !== "all" && isOrderStatus(status)) {
+    where.status = status;
+  }
+
+  if (paymentStatus !== "all" && isPaymentStatus(paymentStatus)) {
+    where.paymentStatus = paymentStatus;
+  }
+
+  const orders = await prisma.order.findMany({
+    where,
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      orderNumber: true,
+      name: true,
+      email: true,
+      status: true,
+      paymentStatus: true,
+      totalAmount: true,
+      currency: true,
+      createdAt: true
+    },
+    take: 200
+  });
+
+  return (
+    <AdminShell
+      title="訂單管理"
+      description="查看前台訂單、篩選狀態並進入詳情修改訂單與支付狀態。"
+      callbackUrl="/admin/orders"
+    >
+      <div className="space-y-5">
+        {error ? (
+          <p className="rounded-md border bg-muted p-3 text-sm text-muted-foreground">
+            操作失敗：{error}
+          </p>
+        ) : null}
+
+        <form
+          action="/admin/orders"
+          className="grid gap-3 rounded-md border bg-card p-4 lg:grid-cols-[minmax(220px,1fr)_180px_180px_auto] lg:items-end"
+        >
+          <label className="space-y-2 text-sm">
+            <span className="font-medium">搜尋</span>
+            <input
+              name="q"
+              defaultValue={keyword}
+              placeholder="訂單號、客戶姓名或 Email"
+              className="h-10 w-full rounded-md border bg-background px-3"
+            />
+          </label>
+
+          <label className="space-y-2 text-sm">
+            <span className="font-medium">訂單狀態</span>
+            <select
+              name="status"
+              defaultValue={status}
+              className="h-10 w-full rounded-md border bg-background px-3"
+            >
+              <option value="all">全部</option>
+              {orderStatusOptions.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="space-y-2 text-sm">
+            <span className="font-medium">支付狀態</span>
+            <select
+              name="paymentStatus"
+              defaultValue={paymentStatus}
+              className="h-10 w-full rounded-md border bg-background px-3"
+            >
+              <option value="all">全部</option>
+              {paymentStatusOptions.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <div className="flex gap-2">
+            <Button type="submit">篩選</Button>
+            <Button asChild variant="outline">
+              <Link href="/admin/orders">清除</Link>
+            </Button>
+          </div>
+        </form>
+
+        <div className="flex flex-wrap gap-2 text-sm">
+          {[{ value: "all", label: "全部" }, ...orderStatusOptions].map((item) => (
+            <Button
+              key={item.value}
+              asChild
+              size="sm"
+              variant={status === item.value ? "default" : "outline"}
+            >
+              <Link
+                href={buildOrdersHref({
+                  q: keyword,
+                  status: item.value,
+                  paymentStatus
+                })}
+              >
+                {item.label}
+              </Link>
+            </Button>
+          ))}
+        </div>
+
+        <div className="overflow-x-auto rounded-md border">
+          <table className="min-w-[980px] w-full text-left text-sm">
+            <thead className="bg-muted/50">
+              <tr>
+                <th className="px-3 py-2 font-medium">訂單號</th>
+                <th className="px-3 py-2 font-medium">客戶姓名</th>
+                <th className="px-3 py-2 font-medium">客戶 Email</th>
+                <th className="px-3 py-2 font-medium">下單時間</th>
+                <th className="px-3 py-2 font-medium">訂單狀態</th>
+                <th className="px-3 py-2 font-medium">支付狀態</th>
+                <th className="px-3 py-2 font-medium">總金額</th>
+                <th className="px-3 py-2 font-medium">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {orders.length ? (
+                orders.map((order) => (
+                  <tr key={order.id} className="border-t">
+                    <td className="px-3 py-3 font-medium">{order.orderNumber}</td>
+                    <td className="px-3 py-3">{order.name}</td>
+                    <td className="px-3 py-3">{order.email}</td>
+                    <td className="px-3 py-3">{formatOrderDate(order.createdAt, "zh")}</td>
+                    <td className="px-3 py-3">
+                      {orderStatusLabels[order.status as keyof typeof orderStatusLabels] ?? order.status}
+                    </td>
+                    <td className="px-3 py-3">
+                      {paymentStatusLabels[order.paymentStatus as keyof typeof paymentStatusLabels] ?? order.paymentStatus}
+                    </td>
+                    <td className="px-3 py-3">
+                      {formatOrderAmount(order.totalAmount, order.currency, "zh")}
+                    </td>
+                    <td className="px-3 py-3">
+                      <Button asChild size="sm" variant="outline">
+                        <Link href={`/admin/orders/${order.id}`}>查看詳情</Link>
+                      </Button>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={8} className="px-3 py-8 text-center text-muted-foreground">
+                    暫無符合條件的訂單
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </AdminShell>
+  );
+}

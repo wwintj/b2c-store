@@ -200,7 +200,7 @@
     "name": "Name",
     "email": "Email",
     "phone": "Phone",
-    "country": "Country",
+    "country": "Country / Region",
     "state": "State / Province",
     "city": "City",
     "address": "Address",
@@ -228,15 +228,23 @@
     "notCalculated": "Not calculated",
     "awaitingPaymentNote": "Online payment is not connected yet. This order is awaiting payment.",
     "statuses": {
-      "pending": "Pending"
+      "pending": "Pending",
+      "confirmed": "Confirmed",
+      "shipped": "Shipped",
+      "completed": "Completed",
+      "cancelled": "Cancelled"
     },
     "paymentStatuses": {
-      "unpaid": "Unpaid"
+      "unpaid": "Unpaid",
+      "paid": "Paid",
+      "refunded": "Refunded"
     },
     "errors": {
       "missingFields": "Please fill in all required fields.",
-      "invalidEmail": "Please enter a valid email address."
-    }
+      "invalidEmail": "Please enter a valid email address.",
+      "missingPostalCode": "Please enter your postal code."
+    },
+    "selectCountry": "Please select your country or region."
   },
   "orders": {
     "title": "My orders",
@@ -273,10 +281,16 @@
     "shipping": "Shipping",
     "tax": "Tax",
     "statuses": {
-      "pending": "Pending"
+      "pending": "Pending",
+      "confirmed": "Confirmed",
+      "shipped": "Shipped",
+      "completed": "Completed",
+      "cancelled": "Cancelled"
     },
     "paymentStatuses": {
-      "unpaid": "Unpaid"
+      "unpaid": "Unpaid",
+      "paid": "Paid",
+      "refunded": "Refunded"
     }
   },
   "common": {

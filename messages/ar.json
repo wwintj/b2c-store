@@ -228,15 +228,23 @@
     "notCalculated": "غير محسوب",
     "awaitingPaymentNote": "الدفع الإلكتروني غير متصل بعد. هذا الطلب بانتظار الدفع.",
     "statuses": {
-      "pending": "قيد الانتظار"
+      "pending": "قيد الانتظار",
+      "confirmed": "تم التأكيد",
+      "shipped": "تم الشحن",
+      "completed": "مكتمل",
+      "cancelled": "ملغي"
     },
     "paymentStatuses": {
-      "unpaid": "غير مدفوع"
+      "unpaid": "غير مدفوع",
+      "paid": "مدفوع",
+      "refunded": "مسترد"
     },
     "errors": {
       "missingFields": "يرجى ملء جميع الحقول المطلوبة.",
-      "invalidEmail": "يرجى إدخال بريد إلكتروني صالح."
-    }
+      "invalidEmail": "يرجى إدخال بريد إلكتروني صالح.",
+      "missingPostalCode": "يرجى إدخال الرمز البريدي."
+    },
+    "selectCountry": "يرجى اختيار الدولة أو المنطقة."
   },
   "orders": {
     "title": "طلباتي",
@@ -273,10 +281,16 @@
     "shipping": "الشحن",
     "tax": "الضريبة",
     "statuses": {
-      "pending": "قيد الانتظار"
+      "pending": "قيد الانتظار",
+      "confirmed": "تم التأكيد",
+      "shipped": "تم الشحن",
+      "completed": "مكتمل",
+      "cancelled": "ملغي"
     },
     "paymentStatuses": {
-      "unpaid": "غير مدفوع"
+      "unpaid": "غير مدفوع",
+      "paid": "مدفوع",
+      "refunded": "مسترد"
     }
   },
   "common": {

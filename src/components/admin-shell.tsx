@@ -11,6 +11,7 @@ const adminNav = [
   { href: "/admin/contact", label: "聯絡我們" },
   { href: "/admin/blog", label: "部落格管理" },
   { href: "/admin/users", label: "用戶管理" },
+  { href: "/admin/orders", label: "訂單管理" },
   { href: "/admin/media", label: "媒體" },
   {
     href: "/admin/products",

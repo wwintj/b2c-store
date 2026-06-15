@@ -228,15 +228,23 @@
     "notCalculated": "Не рассчитано",
     "awaitingPaymentNote": "Онлайн-оплата пока не подключена. Этот заказ ожидает оплаты.",
     "statuses": {
-      "pending": "В ожидании"
+      "pending": "В ожидании",
+      "confirmed": "Подтверждён",
+      "shipped": "Отправлен",
+      "completed": "Завершён",
+      "cancelled": "Отменён"
     },
     "paymentStatuses": {
-      "unpaid": "Не оплачен"
+      "unpaid": "Не оплачен",
+      "paid": "Оплачен",
+      "refunded": "Возвращён"
     },
     "errors": {
       "missingFields": "Заполните все обязательные поля.",
-      "invalidEmail": "Введите корректный адрес электронной почты."
-    }
+      "invalidEmail": "Введите корректный адрес электронной почты.",
+      "missingPostalCode": "Введите почтовый индекс."
+    },
+    "selectCountry": "Выберите страну или регион."
   },
   "orders": {
     "title": "Мои заказы",
@@ -273,10 +281,16 @@
     "shipping": "Доставка",
     "tax": "Налог",
     "statuses": {
-      "pending": "В ожидании"
+      "pending": "В ожидании",
+      "confirmed": "Подтверждён",
+      "shipped": "Отправлен",
+      "completed": "Завершён",
+      "cancelled": "Отменён"
     },
     "paymentStatuses": {
-      "unpaid": "Не оплачен"
+      "unpaid": "Не оплачен",
+      "paid": "Оплачен",
+      "refunded": "Возвращён"
     }
   },
   "common": {

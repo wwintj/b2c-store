@@ -82,6 +82,10 @@ export async function createCheckoutOrder(formData: FormData) {
     redirect(checkoutPath(locale, "invalid_email"));
   }
 
+  if (!shippingZip) {
+    redirect(checkoutPath(locale, "missing_postal_code"));
+  }
+
   const cartSettings = await getCartSettings();
   if (!cartSettings.enabled) {
     redirect(checkoutPath(locale, "cart_disabled"));
