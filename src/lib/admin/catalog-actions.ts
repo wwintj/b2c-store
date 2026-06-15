@@ -24,6 +24,11 @@ function parsePriceCents(value: FormDataEntryValue | null) {
   return BigInt(Math.max(0, Math.round((Number.isFinite(amount) ? amount : 0) * 100)));
 }
 
+function parseNonNegativeInt(value: FormDataEntryValue | null, fallback = 0) {
+  const parsed = Number(text(value));
+  return Number.isFinite(parsed) ? Math.max(0, Math.floor(parsed)) : fallback;
+}
+
 type ProductMetadata = {
   [key: string]: unknown;
   sortOrder?: number;
@@ -340,6 +345,10 @@ export async function saveProduct(formData: FormData) {
   const seoDescription = text(formData.get("seoDescription"));
   const seoFocusKeyword = text(formData.get("seoFocusKeyword"));
   const seoTags = parseTags(text(formData.get("seoTags")));
+  const stockQuantity = parseNonNegativeInt(formData.get("stockQuantity"));
+  const trackInventory = text(formData.get("trackInventory")) === "on";
+  const allowBackorder = text(formData.get("allowBackorder")) === "on";
+  const lowStockThreshold = parseNonNegativeInt(formData.get("lowStockThreshold"), 5);
 
   if (!title || !slug || !["PHYSICAL", "DIGITAL", "SERVICE"].includes(type)) {
     redirectWithError("/admin/products", "missing_required_fields");
@@ -401,6 +410,10 @@ export async function saveProduct(formData: FormData) {
               status: status === "ACTIVE" || status === "ARCHIVED" ? status : "DRAFT",
               basePriceCents,
               currency,
+              stockQuantity,
+              trackInventory,
+              allowBackorder,
+              lowStockThreshold,
               metadata: metadata as Prisma.InputJsonValue
             }
           })
@@ -412,6 +425,10 @@ export async function saveProduct(formData: FormData) {
               status: status === "ACTIVE" || status === "ARCHIVED" ? status : "DRAFT",
               basePriceCents,
               currency,
+              stockQuantity,
+              trackInventory,
+              allowBackorder,
+              lowStockThreshold,
               metadata: metadata as Prisma.InputJsonValue
             }
           });

@@ -70,7 +70,13 @@
     "search": "Rechercher",
     "addedToCart": "Ajouté au panier",
     "addToCartFailed": "Impossible d’ajouter au panier. Veuillez réessayer.",
-    "viewCart": "Voir le panier"
+    "viewCart": "Voir le panier",
+    "lowStock": "Stock faible",
+    "notEnoughStock": "Stock disponible insuffisant.",
+    "onlyLeft": "Il ne reste que {count} en stock.",
+    "backorderAvailable": "Précommande disponible",
+    "unavailable": "Cet article est actuellement indisponible.",
+    "adjustCartQuantity": "Veuillez ajuster la quantité du panier."
   },
   "productDetail": {
     "placeholder": "Détails du produit",
@@ -186,7 +192,8 @@
     "quantityUpdated": "Quantité mise à jour",
     "cartCleared": "Panier vidé",
     "failedUpdate": "Impossible de mettre à jour le panier. Veuillez réessayer.",
-    "failedRemove": "Impossible de supprimer l’article. Veuillez réessayer."
+    "failedRemove": "Impossible de supprimer l’article. Veuillez réessayer.",
+    "notEnoughStock": "Stock insuffisant. Veuillez ajuster la quantité du panier."
   },
   "checkout": {
     "title": "Paiement",
@@ -243,7 +250,8 @@
       "missingFields": "Veuillez remplir tous les champs obligatoires.",
       "invalidEmail": "Veuillez saisir une adresse e-mail valide.",
       "missingPostalCode": "Veuillez saisir votre code postal.",
-      "missingPhone": "Veuillez saisir votre numéro de téléphone."
+      "missingPhone": "Veuillez saisir votre numéro de téléphone.",
+      "stock": "Stock insuffisant pour {product}. Il ne reste que {count}."
     },
     "selectCountry": "Veuillez sélectionner votre pays ou région.",
     "lastOrderPrefillNotice": "Nous avons rempli vos coordonnées à partir de votre dernière commande. Vous pouvez les modifier à tout moment.",

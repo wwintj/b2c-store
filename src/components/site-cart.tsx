@@ -48,6 +48,7 @@ type CartLabels = {
   cartCleared: string;
   failedUpdate: string;
   failedRemove: string;
+  notEnoughStock: string;
   close: string;
 };
 
@@ -122,7 +123,11 @@ export function SiteCartProvider({
   async function updateQuantity(itemId: string, quantity: number) {
     setPendingItemId(itemId);
     try {
-      await setCartItemQuantity({ itemId, quantity });
+      const result = await setCartItemQuantity({ itemId, quantity });
+      if (!result.ok) {
+        showToast({ type: "error", title: result.message === "not_enough_stock" ? labels.notEnoughStock : labels.failedUpdate });
+        return;
+      }
       await refreshCart();
       router.refresh();
       showToast({ type: "success", title: labels.quantityUpdated });
@@ -239,7 +244,7 @@ export function CartQuantityControls({
 }: {
   itemId: string;
   quantity: number;
-  labels: Pick<CartLabels, "quantity" | "remove" | "itemRemoved" | "quantityUpdated" | "failedUpdate" | "failedRemove">;
+  labels: Pick<CartLabels, "quantity" | "remove" | "itemRemoved" | "quantityUpdated" | "failedUpdate" | "failedRemove" | "notEnoughStock">;
   compact?: boolean;
   showRemove?: boolean;
   showQuantity?: boolean;
@@ -252,10 +257,14 @@ export function CartQuantityControls({
   function updateQuantity(nextQuantity: number) {
     startTransition(async () => {
       try {
-        await setCartItemQuantity({
+        const result = await setCartItemQuantity({
           itemId,
           quantity: nextQuantity
         });
+        if (!result.ok) {
+          showToast({ type: "error", title: result.message === "not_enough_stock" ? labels.notEnoughStock : labels.failedUpdate });
+          return;
+        }
         await refreshCart();
         router.refresh();
         showToast({ type: "success", title: labels.quantityUpdated });

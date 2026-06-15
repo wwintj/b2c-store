@@ -10,6 +10,7 @@ import {
   getCurrentCartId
 } from "@/lib/cart";
 import type { Locale } from "@/i18n/routing";
+import { canAddInventoryQuantity } from "@/lib/inventory";
 import { prisma } from "@/lib/prisma";
 import { getCartSettings } from "@/lib/settings/cart-settings";
 
@@ -48,7 +49,14 @@ export async function addToCart(input: {
       id: productId,
       status: "ACTIVE"
     },
-    select: { id: true }
+    select: {
+      id: true,
+      slug: true,
+      stockQuantity: true,
+      trackInventory: true,
+      allowBackorder: true,
+      lowStockThreshold: true
+    }
   });
 
   if (!product) {
@@ -77,11 +85,17 @@ export async function addToCart(input: {
     }
   });
 
+  const nextQuantity = existing ? existing.quantity + quantity : quantity;
+  const inventoryCheck = canAddInventoryQuantity({ product }, nextQuantity);
+  if (!inventoryCheck.ok) {
+    return { ok: false, message: "not_enough_stock", available: inventoryCheck.available };
+  }
+
   if (existing) {
     await prisma.cartItem.update({
       where: { id: existing.id },
       data: {
-        quantity: Math.min(99, existing.quantity + quantity)
+        quantity: Math.min(99, nextQuantity)
       }
     });
   } else {
@@ -133,6 +147,41 @@ export async function setCartItemQuantity(input: {
   const quantity = clampQuantity(input.quantity);
 
   if (cartId && itemId) {
+    const item = await prisma.cartItem.findFirst({
+      where: { id: itemId, cartId },
+      include: {
+        product: {
+          select: {
+            id: true,
+            slug: true,
+            stockQuantity: true,
+            trackInventory: true,
+            allowBackorder: true,
+            lowStockThreshold: true
+          }
+        },
+        variant: {
+          select: {
+            id: true,
+            productId: true,
+            stockQuantity: true,
+            trackInventory: true,
+            allowBackorder: true,
+            lowStockThreshold: true
+          }
+        }
+      }
+    });
+
+    if (!item) {
+      return { ok: false, message: "not_found" };
+    }
+
+    const inventoryCheck = canAddInventoryQuantity(item, quantity);
+    if (!inventoryCheck.ok) {
+      return { ok: false, message: "not_enough_stock", available: inventoryCheck.available };
+    }
+
     await prisma.cartItem.updateMany({
       where: {
         id: itemId,

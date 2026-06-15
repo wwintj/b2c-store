@@ -205,6 +205,10 @@ model Product {
   status         ProductStatus        @default(DRAFT)
   basePriceCents BigInt
   currency       String               @default("USD")
+  stockQuantity  Int                  @default(0)
+  trackInventory Boolean              @default(true)
+  allowBackorder Boolean              @default(false)
+  lowStockThreshold Int               @default(5)
   metadata       Json?
   category       Category?            @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   translations   ProductTranslation[]
@@ -242,6 +246,9 @@ model ProductVariant {
   sku            String   @unique
   priceCents     BigInt?
   stockQuantity  Int      @default(0)
+  trackInventory Boolean  @default(true)
+  allowBackorder Boolean  @default(false)
+  lowStockThreshold Int   @default(5)
   attributes     Json?
   isActive       Boolean  @default(true)
   product        Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
@@ -317,6 +324,7 @@ model Order {
   paymentReviewStatus  String?   @default("none")
   paymentReviewedAt    DateTime?
   paymentReviewNote    String?   @db.Text
+  inventoryDeductedAt DateTime?
   currency        String      @default("USD")
   subtotalAmount  Decimal     @db.Decimal(10, 2)
   shippingAmount  Decimal     @default(0) @db.Decimal(10, 2)

@@ -70,7 +70,13 @@
     "search": "Search",
     "addedToCart": "Added to cart",
     "addToCartFailed": "Could not add to cart. Please try again.",
-    "viewCart": "View cart"
+    "viewCart": "View cart",
+    "lowStock": "Low stock",
+    "notEnoughStock": "Not enough stock available.",
+    "onlyLeft": "Only {count} left in stock.",
+    "backorderAvailable": "Backorder available",
+    "unavailable": "This item is currently unavailable.",
+    "adjustCartQuantity": "Please adjust your cart quantity."
   },
   "productDetail": {
     "placeholder": "Product details",
@@ -186,7 +192,8 @@
     "quantityUpdated": "Quantity updated",
     "cartCleared": "Cart cleared",
     "failedUpdate": "Failed to update cart. Please try again.",
-    "failedRemove": "Failed to remove item. Please try again."
+    "failedRemove": "Failed to remove item. Please try again.",
+    "notEnoughStock": "Not enough stock available. Please adjust your cart quantity."
   },
   "checkout": {
     "title": "Checkout",
@@ -243,7 +250,8 @@
       "missingFields": "Please fill in all required fields.",
       "invalidEmail": "Please enter a valid email address.",
       "missingPostalCode": "Please enter your postal code.",
-      "missingPhone": "Please enter your phone number."
+      "missingPhone": "Please enter your phone number.",
+      "stock": "{product} does not have enough stock. Only {count} left."
     },
     "selectCountry": "Please select your country or region.",
     "lastOrderPrefillNotice": "We filled in your contact details from your last order. You can edit them anytime.",

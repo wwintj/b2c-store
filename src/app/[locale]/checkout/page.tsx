@@ -112,6 +112,7 @@ export default async function CheckoutPage({
           missing_postal_code: t("errors.missingPostalCode"),
           empty_cart: t("emptyCart"),
           cart_disabled: t("disabledTitle"),
+          stock: t("errors.stock"),
           failed: t("failedToPlaceOrder")
         }}
       />

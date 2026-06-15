@@ -70,7 +70,13 @@
     "search": "搜索",
     "addedToCart": "已加入购物车",
     "addToCartFailed": "加入失败，请稍后再试",
-    "viewCart": "查看购物车"
+    "viewCart": "查看购物车",
+    "lowStock": "库存不足",
+    "notEnoughStock": "库存不足",
+    "onlyLeft": "仅剩 {count} 件库存",
+    "backorderAvailable": "可缺货下单",
+    "unavailable": "该商品当前不可购买",
+    "adjustCartQuantity": "该商品库存不足，请调整数量。"
   },
   "productDetail": {
     "placeholder": "产品详情",
@@ -182,7 +188,8 @@
     "quantityUpdated": "数量已更新",
     "cartCleared": "购物车已清空",
     "failedUpdate": "更新购物车失败，请稍后再试。",
-    "failedRemove": "移除商品失败，请稍后再试。"
+    "failedRemove": "移除商品失败，请稍后再试。",
+    "notEnoughStock": "库存不足，请调整购物车数量。"
   },
   "checkout": {
     "title": "结账",
@@ -239,7 +246,8 @@
       "missingFields": "请填写所有必填信息。",
       "invalidEmail": "请输入有效的电子邮件地址。",
       "missingPostalCode": "请填写邮政编码。",
-      "missingPhone": "请填写电话号码。"
+      "missingPhone": "请填写电话号码。",
+      "stock": "{product} 库存不足，仅剩 {count} 件。"
     },
     "selectCountry": "请选择国家 / 地区",
     "lastOrderPrefillNotice": "已为你填入上次订单的联系信息，你可以随时修改。",

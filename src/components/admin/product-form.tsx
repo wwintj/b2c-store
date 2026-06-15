@@ -49,6 +49,10 @@ export type ProductFormValue = {
   seoDescription?: string;
   seoFocusKeyword?: string;
   seoTags?: string;
+  stockQuantity?: number;
+  trackInventory?: boolean;
+  allowBackorder?: boolean;
+  lowStockThreshold?: number;
   images?: Array<{ id: string; url: string; alt: string | null }>;
   media?: ProductMediaItem[];
 };
@@ -136,6 +140,59 @@ export function ProductForm({
               <span className="block text-xs text-muted-foreground">
                 可輸入 HTML 內容；禁止 script、iframe、事件屬性和 javascript: 連結。
               </span>
+            </label>
+          </div>
+        </section>
+
+        <section className="rounded-md border bg-card p-5">
+          <h2 className="text-lg font-semibold">庫存設定</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            啟用庫存追蹤後，系統會在加入購物車、下單和支付確認時校驗庫存。不允許缺貨下單時，庫存不足的商品不能購買。
+          </p>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <label className="flex items-center gap-3 rounded-md border bg-background p-3 text-sm">
+              <input
+                name="trackInventory"
+                type="checkbox"
+                defaultChecked={product?.trackInventory ?? true}
+                className="h-4 w-4"
+              />
+              <span>
+                <span className="block font-medium">追蹤庫存</span>
+                <span className="text-xs text-muted-foreground">虛擬商品和服務商品可按需要關閉。</span>
+              </span>
+            </label>
+            <label className="flex items-center gap-3 rounded-md border bg-background p-3 text-sm">
+              <input
+                name="allowBackorder"
+                type="checkbox"
+                defaultChecked={product?.allowBackorder ?? false}
+                className="h-4 w-4"
+              />
+              <span>
+                <span className="block font-medium">允許缺貨下單</span>
+                <span className="text-xs text-muted-foreground">開啟後庫存不足仍可購買。</span>
+              </span>
+            </label>
+            <label className="space-y-2 text-sm">
+              <span className="font-medium">庫存數量</span>
+              <input
+                name="stockQuantity"
+                type="number"
+                min="0"
+                defaultValue={product?.stockQuantity ?? 0}
+                className="h-10 w-full rounded-md border bg-background px-3"
+              />
+            </label>
+            <label className="space-y-2 text-sm">
+              <span className="font-medium">低庫存閾值</span>
+              <input
+                name="lowStockThreshold"
+                type="number"
+                min="0"
+                defaultValue={product?.lowStockThreshold ?? 5}
+                className="h-10 w-full rounded-md border bg-background px-3"
+              />
             </label>
           </div>
         </section>

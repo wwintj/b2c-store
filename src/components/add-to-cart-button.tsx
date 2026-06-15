@@ -12,19 +12,27 @@ export function AddToCartButton({
   label,
   successLabel,
   errorLabel,
+  stockErrorLabel,
   viewCartLabel,
   cartHref,
   quantityLabel,
-  showQuantity = false
+  showQuantity = false,
+  disabled = false,
+  disabledLabel,
+  maxQuantity = 99
 }: {
   productId: string;
   label: string;
   successLabel: string;
   errorLabel: string;
+  stockErrorLabel?: string;
   viewCartLabel: string;
   cartHref: string;
   quantityLabel?: string;
   showQuantity?: boolean;
+  disabled?: boolean;
+  disabledLabel?: string;
+  maxQuantity?: number;
 }) {
   const router = useRouter();
   const { refreshCart } = useSiteCart();
@@ -43,12 +51,14 @@ export function AddToCartButton({
             <input
               type="number"
               min={1}
-              max={99}
+              max={maxQuantity}
               value={quantity}
               onChange={(event) => {
                 const nextQuantity = Number(event.target.value);
-                setQuantity(Number.isFinite(nextQuantity) ? nextQuantity : 1);
+                const normalized = Number.isFinite(nextQuantity) ? nextQuantity : 1;
+                setQuantity(Math.max(1, Math.min(maxQuantity, normalized)));
               }}
+              disabled={disabled}
               className="h-10 w-24 rounded-md border bg-background px-3"
             />
           </label>
@@ -57,7 +67,7 @@ export function AddToCartButton({
         <Button
           type="button"
           size={showQuantity ? "default" : "sm"}
-          disabled={pending}
+          disabled={pending || disabled}
           onClick={() => {
             startTransition(async () => {
               const result = await addToCart({
@@ -68,7 +78,7 @@ export function AddToCartButton({
               if (!result.ok) {
                 showToast({
                   type: "error",
-                  title: errorLabel
+                  title: result.message === "not_enough_stock" && stockErrorLabel ? stockErrorLabel : errorLabel
                 });
                 return;
               }
@@ -86,7 +96,7 @@ export function AddToCartButton({
             });
           }}
         >
-          {pending ? "..." : label}
+          {pending ? "..." : disabled && disabledLabel ? disabledLabel : label}
         </Button>
       </div>
     </div>

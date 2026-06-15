@@ -184,6 +184,12 @@ export default async function AdminOrderDetailPage({
                   </span>
                 </p>
                 <p>
+                  <span className="font-medium">庫存扣減：</span>
+                  <span className={order.inventoryDeductedAt ? "text-green-700" : "text-muted-foreground"}>
+                    {order.inventoryDeductedAt ? `已扣減（${formatOrderDate(order.inventoryDeductedAt, "zh")}）` : "未扣減 / 已恢復"}
+                  </span>
+                </p>
+                <p>
                   <span className="font-medium">下單時間：</span>
                   <span className="text-muted-foreground">{formatOrderDate(order.createdAt, "zh")}</span>
                 </p>

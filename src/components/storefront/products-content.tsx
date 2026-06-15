@@ -31,6 +31,13 @@ function buildProductsHref({
   return `${pathname}${queryString ? `?${queryString}` : ""}`;
 }
 
+function inventoryLabel(status: string, t: Awaited<ReturnType<typeof getTranslations>>) {
+  if (status === "out_of_stock") return t("outOfStock");
+  if (status === "low_stock") return t("lowStock");
+  if (status === "backorder") return t("backorderAvailable");
+  return "";
+}
+
 export async function ProductsContent({
   locale = "zh",
   searchParams
@@ -148,16 +155,27 @@ export async function ProductsContent({
                         </div>
                         {cartSettings.enabled ? (
                           <div className="mt-auto flex items-center justify-between gap-3">
-                            <span className="font-semibold" aria-label={t("price")}>
-                              {product.price}
-                            </span>
+                            <div>
+                              <span className="font-semibold" aria-label={t("price")}>
+                                {product.price}
+                              </span>
+                              {inventoryLabel(product.inventoryStatus, t) ? (
+                                <p className={`mt-1 text-xs ${product.inventoryStatus === "out_of_stock" ? "text-red-600" : "text-amber-600"}`}>
+                                  {inventoryLabel(product.inventoryStatus, t)}
+                                </p>
+                              ) : null}
+                            </div>
                             <AddToCartButton
                               productId={product.id}
                               label={t("addToCart")}
                               successLabel={t("addedToCart")}
                               errorLabel={t("addToCartFailed")}
+                              stockErrorLabel={t("notEnoughStock")}
                               viewCartLabel={t("viewCart")}
                               cartHref={cartPath}
+                              disabled={product.inventoryStatus === "out_of_stock"}
+                              disabledLabel={t("outOfStock")}
+                              maxQuantity={product.availableStock}
                             />
                           </div>
                         ) : null}

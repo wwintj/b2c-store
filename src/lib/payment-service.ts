@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "crypto";
 import { revalidatePath } from "next/cache";
 import { adminUrl, notifyAdmin, notifyCustomer, storefrontUrl } from "@/lib/notifications";
 import { paymentStatusLabels } from "@/lib/admin/order-status";
+import { deductInventoryForOrder } from "@/lib/inventory";
 import { paymentStatusUpdatedEmail } from "@/lib/notifications/email-templates";
 import { formatOrderAmount } from "@/lib/order-format";
 import { prisma } from "@/lib/prisma";
@@ -80,14 +81,17 @@ export async function markOrderPaid({
     return;
   }
 
-  await prisma.order.update({
-    where: { id: orderId },
-    data: {
-      paymentStatus: "paid",
-      paymentProvider: provider,
-      paymentReference: reference,
-      paidAt: new Date()
-    }
+  await prisma.$transaction(async (tx) => {
+    await tx.order.update({
+      where: { id: orderId },
+      data: {
+        paymentStatus: "paid",
+        paymentProvider: provider,
+        paymentReference: reference,
+        paidAt: new Date()
+      }
+    });
+    await deductInventoryForOrder(tx, orderId);
   });
 
   revalidatePath("/admin/orders");

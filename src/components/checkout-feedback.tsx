@@ -19,6 +19,18 @@ export function CheckoutErrorToast({
       return;
     }
 
+    if (error.startsWith("stock:")) {
+      const [, productName = "", count = "0"] = error.split(":");
+      const template = messages.stock || messages.failed;
+      showToast({
+        type: "error",
+        title: template
+          .replace("{product}", decodeURIComponent(productName))
+          .replace("{count}", decodeURIComponent(count))
+      });
+      return;
+    }
+
     showToast({
       type: "error",
       title: messages[error] ?? messages.failed

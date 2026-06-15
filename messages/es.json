@@ -62,7 +62,7 @@
     "viewDetails": "Ver detalles",
     "price": "Precio",
     "stock": "Stock",
-    "inStock": "Disponible",
+    "inStock": "En stock",
     "outOfStock": "Agotado",
     "priceHidden": "Los precios están ocultos temporalmente",
     "buyingUnavailable": "La compra aún no está disponible",
@@ -70,7 +70,13 @@
     "search": "Buscar",
     "addedToCart": "Añadido al carrito",
     "addToCartFailed": "No se pudo añadir al carrito. Inténtalo de nuevo.",
-    "viewCart": "Ver carrito"
+    "viewCart": "Ver carrito",
+    "lowStock": "Pocas unidades",
+    "notEnoughStock": "No hay suficiente stock disponible.",
+    "onlyLeft": "Solo quedan {count} en stock.",
+    "backorderAvailable": "Pedido pendiente disponible",
+    "unavailable": "Este artículo no está disponible actualmente.",
+    "adjustCartQuantity": "Ajusta la cantidad del carrito."
   },
   "productDetail": {
     "placeholder": "Detalles del producto",
@@ -186,7 +192,8 @@
     "quantityUpdated": "Cantidad actualizada",
     "cartCleared": "Carrito vaciado",
     "failedUpdate": "No se pudo actualizar el carrito. Inténtalo de nuevo.",
-    "failedRemove": "No se pudo eliminar el producto. Inténtalo de nuevo."
+    "failedRemove": "No se pudo eliminar el producto. Inténtalo de nuevo.",
+    "notEnoughStock": "No hay suficiente stock. Ajusta la cantidad del carrito."
   },
   "checkout": {
     "title": "Checkout",
@@ -243,7 +250,8 @@
       "missingFields": "Completa todos los campos obligatorios.",
       "invalidEmail": "Introduce un correo electrónico válido.",
       "missingPostalCode": "Introduce tu código postal.",
-      "missingPhone": "Introduce tu número de teléfono."
+      "missingPhone": "Introduce tu número de teléfono.",
+      "stock": "No hay suficiente stock para {product}. Solo quedan {count}."
     },
     "selectCountry": "Selecciona tu país o región.",
     "lastOrderPrefillNotice": "Hemos completado tus datos de contacto del último pedido. Puedes modificarlos cuando quieras.",

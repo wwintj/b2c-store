@@ -1,5 +1,6 @@
 import { unstable_noStore as noStore } from "next/cache";
 import type { Locale } from "@/i18n/routing";
+import { getAvailableStock, getInventoryStatus } from "@/lib/inventory";
 import { stripHtml } from "@/lib/html-sanitize";
 import { prisma } from "@/lib/prisma";
 
@@ -94,6 +95,10 @@ export async function getActiveProducts(limit = 50, locale: Locale = "zh") {
         description: translation?.description ?? "",
         type: product.type,
         price: formatPrice(product.basePriceCents, product.currency, locale),
+        inventoryStatus: getInventoryStatus({ product }),
+        availableStock: getAvailableStock({ product }),
+        stockQuantity: product.stockQuantity,
+        allowBackorder: product.allowBackorder,
         categoryName: categoryTranslation?.name ?? "",
         imageUrl: product.images[0]?.url ?? "",
         sortOrder: readSortOrder(product.metadata),
@@ -260,6 +265,10 @@ export async function getProductList({
         type: product.type,
         price: formatPrice(product.basePriceCents, product.currency, locale),
         basePriceCents: product.basePriceCents,
+        inventoryStatus: getInventoryStatus({ product }),
+        availableStock: getAvailableStock({ product }),
+        stockQuantity: product.stockQuantity,
+        allowBackorder: product.allowBackorder,
         categoryName: categoryTranslation?.name ?? "",
         imageUrl: product.images[0]?.url ?? "",
         sortOrder: readSortOrder(product.metadata),
@@ -335,6 +344,10 @@ export async function getActiveProductBySlug(slug: string, locale: Locale = "zh"
     categoryName: categoryTranslation?.name ?? "",
     categorySlug: product.category?.slug ?? "",
     imageUrl: product.images[0]?.url ?? "",
+    inventoryStatus: getInventoryStatus({ product }),
+    availableStock: getAvailableStock({ product }),
+    stockQuantity: product.stockQuantity,
+    allowBackorder: product.allowBackorder,
     images: product.images.map((image) => ({
       id: image.id,
       url: image.url,

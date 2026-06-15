@@ -10,6 +10,7 @@ import {
 } from "@/lib/admin/order-status";
 import { requireSuperAdmin } from "@/lib/auth/guards";
 import { adminUrl, notifyAdmin, notifyCustomer, storefrontUrl } from "@/lib/notifications";
+import { deductInventoryForOrder, restoreInventoryForOrder } from "@/lib/inventory";
 import {
   orderStatusUpdatedEmail,
   paymentStatusUpdatedEmail,
@@ -94,11 +95,21 @@ export async function updateAdminOrderStatus(formData: FormData) {
     redirect(orderDetailPath(id, { error: "deleted_order" }));
   }
 
-  await prisma.order.update({
-    where: { id },
-    data: {
-      status,
-      paymentStatus
+  await prisma.$transaction(async (tx) => {
+    await tx.order.update({
+      where: { id },
+      data: {
+        status,
+        paymentStatus
+      }
+    });
+
+    if (order.paymentStatus !== "paid" && paymentStatus === "paid") {
+      await deductInventoryForOrder(tx, id);
+    }
+
+    if (order.status !== "cancelled" && status === "cancelled") {
+      await restoreInventoryForOrder(tx, id);
     }
   });
 
@@ -404,14 +415,20 @@ export async function reviewManualPaymentProof(formData: FormData) {
   const now = new Date();
   const isApproved = decision === "approved";
 
-  await prisma.order.update({
-    where: { id },
-    data: {
-      paymentReviewStatus: decision,
-      paymentReviewedAt: now,
-      paymentReviewNote: paymentReviewNote || null,
-      paymentStatus: isApproved ? "paid" : "unpaid",
-      paidAt: isApproved ? now : null
+  await prisma.$transaction(async (tx) => {
+    await tx.order.update({
+      where: { id },
+      data: {
+        paymentReviewStatus: decision,
+        paymentReviewedAt: now,
+        paymentReviewNote: paymentReviewNote || null,
+        paymentStatus: isApproved ? "paid" : "unpaid",
+        paidAt: isApproved ? now : null
+      }
+    });
+
+    if (isApproved) {
+      await deductInventoryForOrder(tx, id);
     }
   });
 

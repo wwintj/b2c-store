@@ -70,7 +70,13 @@
     "search": "بحث",
     "addedToCart": "تمت الإضافة إلى السلة",
     "addToCartFailed": "تعذرت الإضافة إلى السلة. حاول لاحقًا.",
-    "viewCart": "عرض السلة"
+    "viewCart": "عرض السلة",
+    "lowStock": "كمية منخفضة",
+    "notEnoughStock": "الكمية المتوفرة غير كافية.",
+    "onlyLeft": "تبقى {count} فقط في المخزون.",
+    "backorderAvailable": "الطلب المسبق متاح",
+    "unavailable": "هذا المنتج غير متاح حالياً.",
+    "adjustCartQuantity": "يرجى تعديل كمية السلة."
   },
   "productDetail": {
     "placeholder": "تفاصيل المنتج",
@@ -186,7 +192,8 @@
     "quantityUpdated": "تم تحديث الكمية",
     "cartCleared": "تم إفراغ السلة",
     "failedUpdate": "تعذر تحديث السلة. حاول لاحقًا.",
-    "failedRemove": "تعذر حذف المنتج. حاول لاحقًا."
+    "failedRemove": "تعذر حذف المنتج. حاول لاحقًا.",
+    "notEnoughStock": "الكمية المتوفرة غير كافية. يرجى تعديل كمية السلة."
   },
   "checkout": {
     "title": "إتمام الطلب",
@@ -243,7 +250,8 @@
       "missingFields": "يرجى ملء جميع الحقول المطلوبة.",
       "invalidEmail": "يرجى إدخال بريد إلكتروني صالح.",
       "missingPostalCode": "يرجى إدخال الرمز البريدي.",
-      "missingPhone": "يرجى إدخال رقم الهاتف."
+      "missingPhone": "يرجى إدخال رقم الهاتف.",
+      "stock": "الكمية غير كافية للمنتج {product}. المتبقي {count}."
     },
     "selectCountry": "يرجى اختيار الدولة أو المنطقة.",
     "lastOrderPrefillNotice": "أضفنا بيانات الاتصال من طلبك السابق. يمكنك تعديلها في أي وقت.",

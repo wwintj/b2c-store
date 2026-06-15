@@ -179,6 +179,7 @@ export async function StorefrontShell({
           cartCleared: cartT("cartCleared"),
           failedUpdate: cartT("failedUpdate"),
           failedRemove: cartT("failedRemove"),
+          notEnoughStock: cartT("notEnoughStock"),
           close: commonT("close")
         }}
       >

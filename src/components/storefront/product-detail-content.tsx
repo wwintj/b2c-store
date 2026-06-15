@@ -31,6 +31,17 @@ export async function ProductDetailContent({
     notFound();
   }
   const cartPath = localePathFor("/cart", locale);
+  const isOutOfStock = product.inventoryStatus === "out_of_stock";
+  const stockLabel =
+    product.inventoryStatus === "out_of_stock"
+      ? productsT("outOfStock")
+      : product.inventoryStatus === "low_stock"
+        ? productsT("lowStock")
+        : product.inventoryStatus === "backorder"
+          ? productsT("backorderAvailable")
+          : product.inventoryStatus === "not_tracked"
+            ? ""
+            : productsT("inStock");
 
   return (
     <article className="space-y-10 py-10">
@@ -92,15 +103,34 @@ export async function ProductDetailContent({
                   </p>
                   <p className="text-2xl font-semibold">{product.price}</p>
                 </div>
+                {stockLabel ? (
+                  <div>
+                    <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                      {detailT("stock")}
+                    </p>
+                    <p className={`text-sm font-medium ${isOutOfStock ? "text-red-600" : product.inventoryStatus === "low_stock" ? "text-amber-600" : "text-green-700"}`}>
+                      {stockLabel}
+                    </p>
+                    {product.inventoryStatus === "low_stock" ? (
+                      <p className="text-xs text-muted-foreground">
+                        {productsT("onlyLeft", { count: product.stockQuantity })}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
                 <AddToCartButton
                   productId={product.id}
                   label={detailT("addToCart")}
                   successLabel={productsT("addedToCart")}
                   errorLabel={productsT("addToCartFailed")}
+                  stockErrorLabel={productsT("notEnoughStock")}
                   viewCartLabel={productsT("viewCart")}
                   cartHref={cartPath}
                   quantityLabel={detailT("quantity")}
                   showQuantity
+                  disabled={isOutOfStock}
+                  disabledLabel={productsT("outOfStock")}
+                  maxQuantity={product.availableStock}
                 />
               </div>
             </div>

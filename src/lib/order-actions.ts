@@ -9,6 +9,7 @@ import { auth } from "@/auth";
 import { getCurrentCartId } from "@/lib/cart";
 import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
+import { validateCartInventory } from "@/lib/inventory";
 import { adminUrl, notifyAdmin, notifyCustomer, storefrontUrl } from "@/lib/notifications";
 import {
   adminNewOrderEmail,
@@ -168,6 +169,11 @@ export async function createCheckoutOrder(formData: FormData) {
 
   if (!cartId) {
     redirect(checkoutPath(locale, "empty_cart"));
+  }
+
+  const inventoryCheck = await validateCartInventory(prisma, cartId);
+  if (!inventoryCheck.ok) {
+    redirect(checkoutPath(locale, `stock:${inventoryCheck.productName}:${inventoryCheck.available}`));
   }
 
   const cartItems = await prisma.cartItem.findMany({

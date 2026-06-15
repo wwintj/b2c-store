@@ -23,6 +23,18 @@ function statusLabel(status: string) {
   return "封存";
 }
 
+function inventoryStatus(product: {
+  stockQuantity: number;
+  trackInventory: boolean;
+  allowBackorder: boolean;
+  lowStockThreshold: number;
+}) {
+  if (!product.trackInventory) return { label: "不追蹤", className: "bg-muted text-muted-foreground" };
+  if (product.stockQuantity <= 0 && !product.allowBackorder) return { label: "缺貨", className: "bg-red-50 text-red-700" };
+  if (product.stockQuantity <= product.lowStockThreshold) return { label: "低庫存", className: "bg-amber-50 text-amber-700" };
+  return { label: "有庫存", className: "bg-green-50 text-green-700" };
+}
+
 export default async function AdminProductsPage({
   searchParams
 }: {
@@ -70,6 +82,7 @@ export default async function AdminProductsPage({
                   <th className="px-3 py-2 font-medium">產品形態</th>
                   <th className="px-3 py-2 font-medium">分類</th>
                   <th className="px-3 py-2 font-medium">價格</th>
+                  <th className="px-3 py-2 font-medium">庫存</th>
                   <th className="px-3 py-2 font-medium">狀態</th>
                   <th className="px-3 py-2 font-medium">建立時間</th>
                   <th className="px-3 py-2 font-medium">操作</th>
@@ -89,6 +102,16 @@ export default async function AdminProductsPage({
                       <td className="px-3 py-3">{product.type.toLowerCase()}</td>
                       <td className="px-3 py-3">{categoryTranslation?.name ?? "-"}</td>
                       <td className="px-3 py-3">{formatPrice(product.basePriceCents, product.currency)}</td>
+                      <td className="px-3 py-3">
+                        <div className="space-y-1">
+                          <span className={`inline-flex rounded-full px-2 py-1 text-xs ${inventoryStatus(product).className}`}>
+                            {inventoryStatus(product).label}
+                          </span>
+                          <p className="text-xs text-muted-foreground">
+                            {product.trackInventory ? `庫存 ${product.stockQuantity}` : "未追蹤"}
+                          </p>
+                        </div>
+                      </td>
                       <td className="px-3 py-3">{statusLabel(product.status)}</td>
                       <td className="px-3 py-3">{product.createdAt.toLocaleString("zh-TW")}</td>
                       <td className="space-y-2 px-3 py-3">

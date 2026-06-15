@@ -92,7 +92,8 @@ export default async function CartPage({
                           itemRemoved: t("itemRemoved"),
                           quantityUpdated: t("quantityUpdated"),
                           failedUpdate: t("failedUpdate"),
-                          failedRemove: t("failedRemove")
+                          failedRemove: t("failedRemove"),
+                          notEnoughStock: t("notEnoughStock")
                         }}
                       />
                     </td>
@@ -109,7 +110,8 @@ export default async function CartPage({
                           itemRemoved: t("itemRemoved"),
                           quantityUpdated: t("quantityUpdated"),
                           failedUpdate: t("failedUpdate"),
-                          failedRemove: t("failedRemove")
+                          failedRemove: t("failedRemove"),
+                          notEnoughStock: t("notEnoughStock")
                         }}
                       />
                     </td>
