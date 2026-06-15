@@ -246,7 +246,17 @@
       "missingPhone": "Введите номер телефона."
     },
     "selectCountry": "Выберите страну или регион.",
-    "lastOrderPrefillNotice": "Мы заполнили контактные данные из вашего последнего заказа. Вы можете изменить их в любой момент."
+    "lastOrderPrefillNotice": "Мы заполнили контактные данные из вашего последнего заказа. Вы можете изменить их в любой момент.",
+    "paymentMethod": "Способ оплаты",
+    "payWithStripe": "Оплатить через Stripe",
+    "payWithPayPal": "Оплатить через PayPal",
+    "onlinePaymentUnavailable": "Онлайн-оплата сейчас недоступна.",
+    "proceedToPayment": "Перейти к оплате",
+    "paymentSuccessful": "Оплата прошла успешно",
+    "paymentCancelled": "Оплата отменена",
+    "returnToPayment": "Вернуться к оплате",
+    "createdButUnpaid": "Ваш заказ создан, но пока не оплачен.",
+    "paymentStartFailed": "Не удалось начать оплату. Попробуйте еще раз."
   },
   "orders": {
     "title": "Мои заказы",

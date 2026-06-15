@@ -242,7 +242,17 @@
       "missingPhone": "请填写电话号码。"
     },
     "selectCountry": "请选择国家 / 地区",
-    "lastOrderPrefillNotice": "已为你填入上次订单的联系信息，你可以随时修改。"
+    "lastOrderPrefillNotice": "已为你填入上次订单的联系信息，你可以随时修改。",
+    "paymentMethod": "支付方式",
+    "payWithStripe": "使用 Stripe 支付",
+    "payWithPayPal": "使用 PayPal 支付",
+    "onlinePaymentUnavailable": "当前暂未开放在线支付。",
+    "proceedToPayment": "前往支付",
+    "paymentSuccessful": "支付成功",
+    "paymentCancelled": "支付已取消",
+    "returnToPayment": "返回支付",
+    "createdButUnpaid": "你的订单已创建，但尚未支付。",
+    "paymentStartFailed": "无法发起支付，请稍后再试。"
   },
   "orders": {
     "title": "我的订单",

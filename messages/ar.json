@@ -246,7 +246,17 @@
       "missingPhone": "يرجى إدخال رقم الهاتف."
     },
     "selectCountry": "يرجى اختيار الدولة أو المنطقة.",
-    "lastOrderPrefillNotice": "أضفنا بيانات الاتصال من طلبك السابق. يمكنك تعديلها في أي وقت."
+    "lastOrderPrefillNotice": "أضفنا بيانات الاتصال من طلبك السابق. يمكنك تعديلها في أي وقت.",
+    "paymentMethod": "طريقة الدفع",
+    "payWithStripe": "الدفع عبر Stripe",
+    "payWithPayPal": "الدفع عبر PayPal",
+    "onlinePaymentUnavailable": "الدفع الإلكتروني غير متاح حالياً.",
+    "proceedToPayment": "المتابعة إلى الدفع",
+    "paymentSuccessful": "تم الدفع بنجاح",
+    "paymentCancelled": "تم إلغاء الدفع",
+    "returnToPayment": "العودة إلى الدفع",
+    "createdButUnpaid": "تم إنشاء طلبك لكنه لم يُدفع بعد.",
+    "paymentStartFailed": "تعذر بدء الدفع. يرجى المحاولة مرة أخرى."
   },
   "orders": {
     "title": "طلباتي",

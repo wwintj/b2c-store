@@ -64,7 +64,9 @@ export default async function CheckoutSuccessPage({
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-green-100 text-2xl text-green-700">
             ✓
           </div>
-          <h1 className="mt-5 text-3xl font-semibold">{t("orderPlacedSuccessfully")}</h1>
+          <h1 className="mt-5 text-3xl font-semibold">
+            {order.paymentStatus === "paid" ? t("paymentSuccessful") : t("orderPlacedSuccessfully")}
+          </h1>
           <dl className="mt-6 grid gap-3 rounded-xl bg-muted/40 p-5 text-left sm:grid-cols-2">
             <div>
               <dt className="text-sm text-muted-foreground">{t("orderNumber")}</dt>
@@ -85,7 +87,9 @@ export default async function CheckoutSuccessPage({
               <dd className="mt-1 font-medium">{t(`paymentStatuses.${order.paymentStatus}`)}</dd>
             </div>
           </dl>
-          <p className="mt-4 text-sm text-muted-foreground">{t("awaitingPaymentNote")}</p>
+          {order.paymentStatus === "paid" ? null : (
+            <p className="mt-4 text-sm text-muted-foreground">{t("awaitingPaymentNote")}</p>
+          )}
           <div className="mt-7 flex flex-wrap justify-center gap-3">
             {order.userId ? (
               <Button asChild>

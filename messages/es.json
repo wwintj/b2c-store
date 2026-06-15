@@ -246,7 +246,17 @@
       "missingPhone": "Introduce tu número de teléfono."
     },
     "selectCountry": "Selecciona tu país o región.",
-    "lastOrderPrefillNotice": "Hemos completado tus datos de contacto del último pedido. Puedes modificarlos cuando quieras."
+    "lastOrderPrefillNotice": "Hemos completado tus datos de contacto del último pedido. Puedes modificarlos cuando quieras.",
+    "paymentMethod": "Método de pago",
+    "payWithStripe": "Pagar con Stripe",
+    "payWithPayPal": "Pagar con PayPal",
+    "onlinePaymentUnavailable": "El pago en línea no está disponible actualmente.",
+    "proceedToPayment": "Continuar al pago",
+    "paymentSuccessful": "Pago realizado correctamente",
+    "paymentCancelled": "Pago cancelado",
+    "returnToPayment": "Volver al pago",
+    "createdButUnpaid": "Tu pedido se ha creado, pero aún no está pagado.",
+    "paymentStartFailed": "No se pudo iniciar el pago. Inténtalo de nuevo."
   },
   "orders": {
     "title": "Mis pedidos",

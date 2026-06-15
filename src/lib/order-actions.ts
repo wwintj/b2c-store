@@ -273,7 +273,7 @@ export async function createCheckoutOrder(formData: FormData) {
       ].join("\n"),
       html: adminEmail.html
     });
-    redirectTo = `${localePathFor("/checkout/success", locale)}?order=${encodeURIComponent(order.id)}`;
+    redirectTo = `${localePathFor("/checkout/payment", locale)}?order=${encodeURIComponent(order.id)}`;
   } catch (error) {
     console.error("Failed to create checkout order", error);
     redirect(checkoutPath(locale, "failed"));

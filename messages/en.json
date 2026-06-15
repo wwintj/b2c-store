@@ -246,7 +246,17 @@
       "missingPhone": "Please enter your phone number."
     },
     "selectCountry": "Please select your country or region.",
-    "lastOrderPrefillNotice": "We filled in your contact details from your last order. You can edit them anytime."
+    "lastOrderPrefillNotice": "We filled in your contact details from your last order. You can edit them anytime.",
+    "paymentMethod": "Payment method",
+    "payWithStripe": "Pay with Stripe",
+    "payWithPayPal": "Pay with PayPal",
+    "onlinePaymentUnavailable": "Online payment is currently unavailable.",
+    "proceedToPayment": "Proceed to payment",
+    "paymentSuccessful": "Payment successful",
+    "paymentCancelled": "Payment cancelled",
+    "returnToPayment": "Return to payment",
+    "createdButUnpaid": "Your order has been created but not paid yet.",
+    "paymentStartFailed": "Could not start payment. Please try again."
   },
   "orders": {
     "title": "My orders",

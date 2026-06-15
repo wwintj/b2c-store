@@ -96,6 +96,7 @@ export default async function AdminOrdersPage({
       email: true,
       status: true,
       paymentStatus: true,
+      paymentProvider: true,
       totalAmount: true,
       currency: true,
       createdAt: true,
@@ -233,6 +234,7 @@ export default async function AdminOrdersPage({
                 <th className="px-3 py-2 font-medium">刪除狀態</th>
                 <th className="px-3 py-2 font-medium">訂單狀態</th>
                 <th className="px-3 py-2 font-medium">支付狀態</th>
+                <th className="px-3 py-2 font-medium">支付方式</th>
                 <th className="px-3 py-2 font-medium">總金額</th>
                 <th className="px-3 py-2 font-medium">操作</th>
               </tr>
@@ -262,6 +264,7 @@ export default async function AdminOrdersPage({
                     <td className="px-3 py-3">
                       {paymentStatusLabels[order.paymentStatus as keyof typeof paymentStatusLabels] ?? order.paymentStatus}
                     </td>
+                    <td className="px-3 py-3">{order.paymentProvider || "-"}</td>
                     <td className="px-3 py-3">
                       {formatOrderAmount(order.totalAmount, order.currency, "zh")}
                     </td>
@@ -279,7 +282,7 @@ export default async function AdminOrdersPage({
                 ))
               ) : (
                 <tr>
-                  <td colSpan={9} className="px-3 py-8 text-center text-muted-foreground">
+                  <td colSpan={10} className="px-3 py-8 text-center text-muted-foreground">
                     暫無符合條件的訂單
                   </td>
                 </tr>

@@ -131,6 +131,18 @@ export default async function AdminOrderDetailPage({
                   </span>
                 </p>
                 <p>
+                  <span className="font-medium">支付方式：</span>
+                  <span className="text-muted-foreground">{order.paymentProvider || "-"}</span>
+                </p>
+                <p>
+                  <span className="font-medium">支付流水：</span>
+                  <span className="text-muted-foreground">{order.paymentReference || "-"}</span>
+                </p>
+                <p>
+                  <span className="font-medium">支付時間：</span>
+                  <span className="text-muted-foreground">{order.paidAt ? formatOrderDate(order.paidAt, "zh") : "-"}</span>
+                </p>
+                <p>
                   <span className="font-medium">下單時間：</span>
                   <span className="text-muted-foreground">{formatOrderDate(order.createdAt, "zh")}</span>
                 </p>
@@ -249,6 +261,11 @@ export default async function AdminOrderDetailPage({
                   <Button type="submit" className="w-full" disabled={isDeleted}>
                     保存狀態
                   </Button>
+                  {order.paymentProvider === "stripe" || order.paymentProvider === "paypal" ? (
+                    <p className="text-xs text-amber-700">
+                      此訂單由在線支付更新，請謹慎手動修改支付狀態。
+                    </p>
+                  ) : null}
                   {isDeleted ? (
                     <p className="text-xs text-muted-foreground">已刪除訂單不能修改狀態。</p>
                   ) : null}
