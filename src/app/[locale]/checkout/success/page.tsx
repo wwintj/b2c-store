@@ -1,0 +1,105 @@
+import { getTranslations } from "next-intl/server";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { auth } from "@/auth";
+import { StorefrontShell } from "@/components/storefront-shell";
+import { Button } from "@/components/ui/button";
+import { localePathFor } from "@/i18n/locale-detection";
+import type { Locale } from "@/i18n/routing";
+import { formatOrderAmount } from "@/lib/order-format";
+import { prisma } from "@/lib/prisma";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
+function firstSearchParam(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+export default async function CheckoutSuccessPage({
+  params,
+  searchParams
+}: {
+  params: Promise<{ locale: string }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { locale } = await params;
+  const query = (await searchParams) ?? {};
+  const currentLocale = locale as Locale;
+  const orderId = firstSearchParam(query.order);
+  const [t, session] = await Promise.all([
+    getTranslations({ locale, namespace: "checkout" }),
+    auth()
+  ]);
+
+  if (!orderId) {
+    notFound();
+  }
+
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    select: {
+      id: true,
+      orderNumber: true,
+      userId: true,
+      status: true,
+      paymentStatus: true,
+      totalAmount: true,
+      currency: true
+    }
+  });
+
+  if (!order) {
+    notFound();
+  }
+
+  if (order.userId && order.userId !== session?.user?.id) {
+    notFound();
+  }
+
+  return (
+    <StorefrontShell locale={currentLocale}>
+      <section className="py-10">
+        <div className="mx-auto max-w-2xl rounded-2xl border bg-card p-8 text-center shadow-sm">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-green-100 text-2xl text-green-700">
+            ✓
+          </div>
+          <h1 className="mt-5 text-3xl font-semibold">{t("orderPlacedSuccessfully")}</h1>
+          <dl className="mt-6 grid gap-3 rounded-xl bg-muted/40 p-5 text-left sm:grid-cols-2">
+            <div>
+              <dt className="text-sm text-muted-foreground">{t("orderNumber")}</dt>
+              <dd className="mt-1 font-medium">{order.orderNumber}</dd>
+            </div>
+            <div>
+              <dt className="text-sm text-muted-foreground">{t("total")}</dt>
+              <dd className="mt-1 font-medium">
+                {formatOrderAmount(order.totalAmount, order.currency, currentLocale)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm text-muted-foreground">{t("orderStatus")}</dt>
+              <dd className="mt-1 font-medium">{t(`statuses.${order.status}`)}</dd>
+            </div>
+            <div>
+              <dt className="text-sm text-muted-foreground">{t("paymentStatus")}</dt>
+              <dd className="mt-1 font-medium">{t(`paymentStatuses.${order.paymentStatus}`)}</dd>
+            </div>
+          </dl>
+          <p className="mt-4 text-sm text-muted-foreground">{t("awaitingPaymentNote")}</p>
+          <div className="mt-7 flex flex-wrap justify-center gap-3">
+            {order.userId ? (
+              <Button asChild>
+                <Link href={localePathFor(`/account/orders/${order.id}`, currentLocale)}>
+                  {t("viewOrder")}
+                </Link>
+              </Button>
+            ) : null}
+            <Button asChild variant="outline">
+              <Link href={localePathFor("/products", currentLocale)}>{t("continueShopping")}</Link>
+            </Button>
+          </div>
+        </div>
+      </section>
+    </StorefrontShell>
+  );
+}

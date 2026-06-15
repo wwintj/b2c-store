@@ -1,0 +1,200 @@
+"use server";
+
+import { randomInt } from "crypto";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { auth } from "@/auth";
+import { getCurrentCartId } from "@/lib/cart";
+import { localePathFor } from "@/i18n/locale-detection";
+import type { Locale } from "@/i18n/routing";
+import { prisma } from "@/lib/prisma";
+import { getCartSettings } from "@/lib/settings/cart-settings";
+
+type ProductTranslation = {
+  locale: string;
+  name: string;
+};
+
+function text(value: FormDataEntryValue | null) {
+  return String(value ?? "").trim();
+}
+
+function isValidEmail(value: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
+function readTranslation(translations: ProductTranslation[], locale: Locale) {
+  return (
+    translations.find((item) => item.locale === locale) ??
+    translations.find((item) => item.locale === "zh") ??
+    translations.find((item) => item.locale === "en") ??
+    translations[0]
+  );
+}
+
+function centsToDecimal(cents: bigint) {
+  const zero = BigInt(0);
+  const hundred = BigInt(100);
+  const sign = cents < zero ? "-" : "";
+  const absoluteCents = cents < zero ? -cents : cents;
+  const whole = absoluteCents / hundred;
+  const fraction = absoluteCents % hundred;
+
+  return `${sign}${whole.toString()}.${fraction.toString().padStart(2, "0")}`;
+}
+
+function buildOrderNumber() {
+  const date = new Date().toISOString().slice(0, 10).replaceAll("-", "");
+  return `ORD-${date}-${randomInt(100000, 999999)}`;
+}
+
+function checkoutPath(locale: Locale, error: string) {
+  return `${localePathFor("/checkout", locale)}?error=${encodeURIComponent(error)}`;
+}
+
+function revalidateOrderPaths(locale: Locale, orderId?: string) {
+  revalidatePath(localePathFor("/cart", locale));
+  revalidatePath(localePathFor("/checkout", locale));
+  revalidatePath(localePathFor("/account/orders", locale));
+  if (orderId) {
+    revalidatePath(localePathFor(`/account/orders/${orderId}`, locale));
+  }
+}
+
+export async function createCheckoutOrder(formData: FormData) {
+  const locale = (text(formData.get("locale")) || "zh") as Locale;
+  const name = text(formData.get("name"));
+  const email = text(formData.get("email")).toLowerCase();
+  const phone = text(formData.get("phone"));
+  const shippingCountry = text(formData.get("shippingCountry"));
+  const shippingState = text(formData.get("shippingState"));
+  const shippingCity = text(formData.get("shippingCity"));
+  const shippingAddress = text(formData.get("shippingAddress"));
+  const shippingZip = text(formData.get("shippingZip"));
+  const customerNote = text(formData.get("customerNote"));
+  let redirectTo = "";
+
+  if (!name || !email || !shippingCountry || !shippingCity || !shippingAddress) {
+    redirect(checkoutPath(locale, "missing_fields"));
+  }
+
+  if (!isValidEmail(email)) {
+    redirect(checkoutPath(locale, "invalid_email"));
+  }
+
+  const cartSettings = await getCartSettings();
+  if (!cartSettings.enabled) {
+    redirect(checkoutPath(locale, "cart_disabled"));
+  }
+
+  const session = await auth();
+  const cartId = await getCurrentCartId({
+    userId: session?.user?.id,
+    create: false
+  });
+
+  if (!cartId) {
+    redirect(checkoutPath(locale, "empty_cart"));
+  }
+
+  const cartItems = await prisma.cartItem.findMany({
+    where: { cartId },
+    include: {
+      product: {
+        include: {
+          translations: true,
+          images: {
+            orderBy: { sortOrder: "asc" },
+            take: 1
+          }
+        }
+      },
+      variant: true
+    },
+    orderBy: { createdAt: "asc" }
+  });
+
+  const activeItems = cartItems.filter((item) => item.product.status === "ACTIVE");
+  if (!activeItems.length) {
+    redirect(checkoutPath(locale, "empty_cart"));
+  }
+
+  const currency = activeItems[0]?.product.currency ?? "USD";
+  const orderItems = activeItems.map((item) => {
+    const unitPriceCents = item.variant?.priceCents ?? item.product.basePriceCents;
+    const totalPriceCents = unitPriceCents * BigInt(item.quantity);
+    const translation = readTranslation(item.product.translations, locale);
+
+    return {
+      productId: item.productId,
+      productName: translation?.name ?? item.product.slug,
+      productSlug: item.product.slug,
+      imageUrl: item.product.images[0]?.url ?? null,
+      quantity: item.quantity,
+      unitPrice: centsToDecimal(unitPriceCents),
+      totalPrice: centsToDecimal(totalPriceCents),
+      totalPriceCents
+    };
+  });
+  const subtotalCents = orderItems.reduce(
+    (sum, item) => sum + item.totalPriceCents,
+    BigInt(0)
+  );
+
+  try {
+    const order = await prisma.$transaction(async (tx) => {
+      const createdOrder = await tx.order.create({
+        data: {
+          orderNumber: buildOrderNumber(),
+          userId: session?.user?.id ?? null,
+          email,
+          name,
+          phone: phone || null,
+          status: "pending",
+          paymentStatus: "unpaid",
+          currency,
+          subtotalAmount: centsToDecimal(subtotalCents),
+          shippingAmount: "0.00",
+          taxAmount: "0.00",
+          totalAmount: centsToDecimal(subtotalCents),
+          shippingName: name,
+          shippingPhone: phone || null,
+          shippingCountry,
+          shippingState: shippingState || null,
+          shippingCity,
+          shippingAddress,
+          shippingZip: shippingZip || null,
+          customerNote: customerNote || null,
+          items: {
+            create: orderItems.map((item) => ({
+              productId: item.productId,
+              productName: item.productName,
+              productSlug: item.productSlug,
+              imageUrl: item.imageUrl,
+              quantity: item.quantity,
+              unitPrice: item.unitPrice,
+              totalPrice: item.totalPrice
+            }))
+          }
+        },
+        select: {
+          id: true
+        }
+      });
+
+      await tx.cartItem.deleteMany({
+        where: { cartId }
+      });
+
+      return createdOrder;
+    });
+
+    revalidateOrderPaths(locale, order.id);
+    redirectTo = `${localePathFor("/checkout/success", locale)}?order=${encodeURIComponent(order.id)}`;
+  } catch (error) {
+    console.error("Failed to create checkout order", error);
+    redirect(checkoutPath(locale, "failed"));
+  }
+
+  redirect(redirectTo);
+}

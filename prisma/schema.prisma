@@ -41,6 +41,7 @@ model User {
   locale          String?
   accounts        AuthAccount[]
   cart            Cart?
+  orders          Order[]
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
@@ -210,6 +211,7 @@ model Product {
   variants       ProductVariant[]
   images         ProductImage[]
   cartItems      CartItem[]
+  orderItems     OrderItem[]
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
 
@@ -295,4 +297,57 @@ model ProductImage {
 
   @@index([productId])
   @@map("product_images")
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  orderNumber     String      @unique
+  userId          String?
+  email           String
+  name            String
+  phone           String?
+  status          String      @default("pending")
+  paymentStatus   String      @default("unpaid")
+  currency        String      @default("USD")
+  subtotalAmount  Decimal     @db.Decimal(10, 2)
+  shippingAmount  Decimal     @default(0) @db.Decimal(10, 2)
+  taxAmount       Decimal     @default(0) @db.Decimal(10, 2)
+  totalAmount     Decimal     @db.Decimal(10, 2)
+  shippingName    String?
+  shippingPhone   String?
+  shippingCountry String?
+  shippingState   String?
+  shippingCity    String?
+  shippingAddress String?
+  shippingZip     String?
+  customerNote    String?     @db.Text
+  user            User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  items           OrderItem[]
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@index([userId])
+  @@index([status])
+  @@index([paymentStatus])
+  @@index([createdAt])
+  @@map("orders")
+}
+
+model OrderItem {
+  id          String   @id @default(cuid())
+  orderId     String
+  productId   String?
+  productName String
+  productSlug String?
+  imageUrl    String?
+  quantity    Int
+  unitPrice   Decimal  @db.Decimal(10, 2)
+  totalPrice  Decimal  @db.Decimal(10, 2)
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product     Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+
+  @@index([orderId])
+  @@index([productId])
+  @@map("order_items")
 }

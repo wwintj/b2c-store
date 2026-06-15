@@ -27,7 +27,7 @@ export function AddToCartButton({
   showQuantity?: boolean;
 }) {
   const router = useRouter();
-  const { openCartDrawer, refreshCart } = useSiteCart();
+  const { refreshCart } = useSiteCart();
   const { showToast } = useSiteToast();
   const [quantity, setQuantity] = useState(1);
   const [pending, startTransition] = useTransition();
@@ -82,7 +82,6 @@ export function AddToCartButton({
                 }
               });
               await refreshCart();
-              openCartDrawer();
               router.refresh();
             });
           }}
