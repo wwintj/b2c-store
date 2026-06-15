@@ -263,7 +263,24 @@
     "scanPaymentNotice": "يرجى مسح رمز QR لإكمال الدفع.",
     "manualConfirmationRequired": "بعد الدفع، سيؤكد المسؤول طلبك يدوياً.",
     "paymentInstructions": "تعليمات الدفع",
-    "paymentMethodComingSoon": "ستتوفر طريقة الدفع هذه قريباً."
+    "paymentMethodComingSoon": "ستتوفر طريقة الدفع هذه قريباً.",
+    "uploadPaymentProof": "رفع إثبات الدفع",
+    "paymentProof": "إثبات الدفع",
+    "paymentProofNote": "ملاحظة الدفع (اختياري)",
+    "paymentProofSubmitted": "تم إرسال إثبات الدفع",
+    "waitingForAdminConfirmation": "تم إرسال إثبات الدفع. بانتظار تأكيد الإدارة.",
+    "paymentConfirmed": "تم تأكيد الدفع.",
+    "paymentProofRejected": "تم رفض إثبات الدفع. يرجى رفعه مرة أخرى.",
+    "pleaseUploadPaymentScreenshot": "يرجى رفع لقطة شاشة الدفع.",
+    "submitPaymentProof": "إرسال إثبات الدفع",
+    "submitting": "جارٍ الإرسال...",
+    "paymentProofSubmittedSuccessfully": "تم إرسال إثبات الدفع بنجاح. يرجى انتظار تأكيد الإدارة.",
+    "failedToSubmitPaymentProof": "فشل إرسال إثبات الدفع. يرجى المحاولة مرة أخرى.",
+    "pendingReview": "قيد المراجعة",
+    "approved": "تمت الموافقة",
+    "rejected": "مرفوض",
+    "paymentProofInvalidFile": "يرجى رفع صورة JPG أو PNG أو WebP.",
+    "paymentProofFileTooLarge": "يجب ألا يتجاوز حجم لقطة الدفع 5MB."
   },
   "orders": {
     "title": "طلباتي",
@@ -339,7 +356,27 @@
       "cancelled": "ملغي"
     },
     "deleted": "محذوف",
-    "deletedOrders": "الطلبات المحذوفة"
+    "deletedOrders": "الطلبات المحذوفة",
+    "paymentProof": "إثبات الدفع",
+    "paymentProofNote": "ملاحظة الدفع (اختياري)",
+    "submittedPaymentProof": "لقطة الدفع المرسلة",
+    "uploadPaymentProof": "رفع إثبات الدفع",
+    "waitingForAdminConfirmation": "تم إرسال إثبات الدفع. بانتظار تأكيد الإدارة.",
+    "paymentConfirmed": "تم تأكيد الدفع.",
+    "paymentProofRejected": "تم رفض إثبات الدفع. يرجى رفعه مرة أخرى.",
+    "pleaseUploadPaymentScreenshot": "يرجى إكمال الدفع ورفع لقطة شاشة.",
+    "submitPaymentProof": "إرسال إثبات الدفع",
+    "submitting": "جارٍ الإرسال...",
+    "paymentProofSubmittedSuccessfully": "تم إرسال إثبات الدفع بنجاح. يرجى انتظار تأكيد الإدارة.",
+    "failedToSubmitPaymentProof": "فشل إرسال إثبات الدفع. يرجى المحاولة مرة أخرى.",
+    "paymentProofInvalidFile": "يرجى رفع صورة JPG أو PNG أو WebP.",
+    "paymentProofFileTooLarge": "يجب ألا يتجاوز حجم لقطة الدفع 5MB.",
+    "paymentReviewStatuses": {
+      "none": "لم يتم الإرسال",
+      "submitted": "قيد المراجعة",
+      "approved": "تمت الموافقة",
+      "rejected": "مرفوض"
+    }
   },
   "common": {
     "home": "الرئيسية",

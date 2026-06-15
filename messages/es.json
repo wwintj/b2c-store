@@ -263,7 +263,24 @@
     "scanPaymentNotice": "Escanea el código QR para completar el pago.",
     "manualConfirmationRequired": "Después del pago, el administrador confirmará tu pedido manualmente.",
     "paymentInstructions": "Instrucciones de pago",
-    "paymentMethodComingSoon": "Este método de pago estará disponible pronto."
+    "paymentMethodComingSoon": "Este método de pago estará disponible pronto.",
+    "uploadPaymentProof": "Subir comprobante de pago",
+    "paymentProof": "Comprobante de pago",
+    "paymentProofNote": "Nota de pago (opcional)",
+    "paymentProofSubmitted": "Comprobante enviado",
+    "waitingForAdminConfirmation": "Comprobante enviado. Espera la confirmación del administrador.",
+    "paymentConfirmed": "Pago confirmado.",
+    "paymentProofRejected": "El comprobante fue rechazado. Vuelve a subirlo.",
+    "pleaseUploadPaymentScreenshot": "Sube una captura de tu pago.",
+    "submitPaymentProof": "Enviar comprobante",
+    "submitting": "Enviando...",
+    "paymentProofSubmittedSuccessfully": "Comprobante enviado correctamente. Espera la confirmación del administrador.",
+    "failedToSubmitPaymentProof": "No se pudo enviar el comprobante. Inténtalo de nuevo.",
+    "pendingReview": "Pendiente de revisión",
+    "approved": "Aprobado",
+    "rejected": "Rechazado",
+    "paymentProofInvalidFile": "Sube una imagen JPG, PNG o WebP.",
+    "paymentProofFileTooLarge": "La captura no puede superar 5 MB."
   },
   "orders": {
     "title": "Mis pedidos",
@@ -339,7 +356,27 @@
       "cancelled": "Cancelado"
     },
     "deleted": "Eliminado",
-    "deletedOrders": "Pedidos eliminados"
+    "deletedOrders": "Pedidos eliminados",
+    "paymentProof": "Comprobante de pago",
+    "paymentProofNote": "Nota de pago (opcional)",
+    "submittedPaymentProof": "Captura de pago enviada",
+    "uploadPaymentProof": "Subir comprobante de pago",
+    "waitingForAdminConfirmation": "Comprobante enviado. Espera la confirmación del administrador.",
+    "paymentConfirmed": "Pago confirmado.",
+    "paymentProofRejected": "El comprobante fue rechazado. Vuelve a subirlo.",
+    "pleaseUploadPaymentScreenshot": "Completa el pago y sube una captura.",
+    "submitPaymentProof": "Enviar comprobante",
+    "submitting": "Enviando...",
+    "paymentProofSubmittedSuccessfully": "Comprobante enviado correctamente. Espera la confirmación del administrador.",
+    "failedToSubmitPaymentProof": "No se pudo enviar el comprobante. Inténtalo de nuevo.",
+    "paymentProofInvalidFile": "Sube una imagen JPG, PNG o WebP.",
+    "paymentProofFileTooLarge": "La captura no puede superar 5 MB.",
+    "paymentReviewStatuses": {
+      "none": "No enviado",
+      "submitted": "Pendiente de revisión",
+      "approved": "Aprobado",
+      "rejected": "Rechazado"
+    }
   },
   "common": {
     "home": "Inicio",

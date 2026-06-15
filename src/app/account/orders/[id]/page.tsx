@@ -1,10 +1,12 @@
 import OrderDetailPage from "@/app/[locale]/account/orders/[id]/page";
 
 export default async function DefaultOrderDetailPage({
-  params
+  params,
+  searchParams
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id } = await params;
-  return <OrderDetailPage params={Promise.resolve({ locale: "zh", id })} />;
+  return <OrderDetailPage params={Promise.resolve({ locale: "zh", id })} searchParams={searchParams} />;
 }

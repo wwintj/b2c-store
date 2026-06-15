@@ -263,7 +263,24 @@
     "scanPaymentNotice": "Please scan the QR code to complete payment.",
     "manualConfirmationRequired": "After payment, the administrator will confirm your order manually.",
     "paymentInstructions": "Payment instructions",
-    "paymentMethodComingSoon": "This payment method will be available soon."
+    "paymentMethodComingSoon": "This payment method will be available soon.",
+    "uploadPaymentProof": "Upload payment proof",
+    "paymentProof": "Payment proof",
+    "paymentProofNote": "Payment note (optional)",
+    "paymentProofSubmitted": "Payment proof submitted",
+    "waitingForAdminConfirmation": "Payment proof submitted. Waiting for admin confirmation.",
+    "paymentConfirmed": "Payment confirmed.",
+    "paymentProofRejected": "Payment proof was rejected. Please upload again.",
+    "pleaseUploadPaymentScreenshot": "Please upload your payment screenshot.",
+    "submitPaymentProof": "Submit payment proof",
+    "submitting": "Submitting...",
+    "paymentProofSubmittedSuccessfully": "Payment proof submitted successfully. Please wait for admin confirmation.",
+    "failedToSubmitPaymentProof": "Failed to submit payment proof. Please try again.",
+    "pendingReview": "Pending review",
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "paymentProofInvalidFile": "Please upload a JPG, PNG, or WebP image.",
+    "paymentProofFileTooLarge": "Payment screenshot must be 5MB or smaller."
   },
   "orders": {
     "title": "My orders",
@@ -339,7 +356,27 @@
       "cancelled": "Cancelled"
     },
     "deleted": "Deleted",
-    "deletedOrders": "Deleted orders"
+    "deletedOrders": "Deleted orders",
+    "paymentProof": "Payment proof",
+    "paymentProofNote": "Payment note (optional)",
+    "submittedPaymentProof": "Submitted payment screenshot",
+    "uploadPaymentProof": "Upload payment proof",
+    "waitingForAdminConfirmation": "Payment proof submitted. Waiting for admin confirmation.",
+    "paymentConfirmed": "Payment confirmed.",
+    "paymentProofRejected": "Payment proof was rejected. Please upload again.",
+    "pleaseUploadPaymentScreenshot": "Please complete payment and upload your payment screenshot.",
+    "submitPaymentProof": "Submit payment proof",
+    "submitting": "Submitting...",
+    "paymentProofSubmittedSuccessfully": "Payment proof submitted successfully. Please wait for admin confirmation.",
+    "failedToSubmitPaymentProof": "Failed to submit payment proof. Please try again.",
+    "paymentProofInvalidFile": "Please upload a JPG, PNG, or WebP image.",
+    "paymentProofFileTooLarge": "Payment screenshot must be 5MB or smaller.",
+    "paymentReviewStatuses": {
+      "none": "Not submitted",
+      "submitted": "Pending review",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    }
   },
   "common": {
     "home": "Home",

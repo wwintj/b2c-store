@@ -263,7 +263,24 @@
     "scanPaymentNotice": "Отсканируйте QR-код, чтобы завершить оплату.",
     "manualConfirmationRequired": "После оплаты администратор вручную подтвердит ваш заказ.",
     "paymentInstructions": "Инструкции по оплате",
-    "paymentMethodComingSoon": "Этот способ оплаты скоро будет доступен."
+    "paymentMethodComingSoon": "Этот способ оплаты скоро будет доступен.",
+    "uploadPaymentProof": "Загрузить подтверждение оплаты",
+    "paymentProof": "Подтверждение оплаты",
+    "paymentProofNote": "Примечание к оплате (необязательно)",
+    "paymentProofSubmitted": "Подтверждение отправлено",
+    "waitingForAdminConfirmation": "Подтверждение отправлено. Ожидайте проверки администратором.",
+    "paymentConfirmed": "Оплата подтверждена.",
+    "paymentProofRejected": "Подтверждение оплаты отклонено. Загрузите его снова.",
+    "pleaseUploadPaymentScreenshot": "Загрузите скриншот оплаты.",
+    "submitPaymentProof": "Отправить подтверждение",
+    "submitting": "Отправка...",
+    "paymentProofSubmittedSuccessfully": "Подтверждение оплаты отправлено. Ожидайте проверки.",
+    "failedToSubmitPaymentProof": "Не удалось отправить подтверждение. Попробуйте ещё раз.",
+    "pendingReview": "На проверке",
+    "approved": "Одобрено",
+    "rejected": "Отклонено",
+    "paymentProofInvalidFile": "Загрузите изображение JPG, PNG или WebP.",
+    "paymentProofFileTooLarge": "Скриншот должен быть не больше 5 МБ."
   },
   "orders": {
     "title": "Мои заказы",
@@ -339,7 +356,27 @@
       "cancelled": "Отменено"
     },
     "deleted": "Удален",
-    "deletedOrders": "Удаленные заказы"
+    "deletedOrders": "Удаленные заказы",
+    "paymentProof": "Подтверждение оплаты",
+    "paymentProofNote": "Примечание к оплате (необязательно)",
+    "submittedPaymentProof": "Загруженный скриншот оплаты",
+    "uploadPaymentProof": "Загрузить подтверждение оплаты",
+    "waitingForAdminConfirmation": "Подтверждение отправлено. Ожидайте проверки администратором.",
+    "paymentConfirmed": "Оплата подтверждена.",
+    "paymentProofRejected": "Подтверждение оплаты отклонено. Загрузите его снова.",
+    "pleaseUploadPaymentScreenshot": "Завершите оплату и загрузите скриншот.",
+    "submitPaymentProof": "Отправить подтверждение",
+    "submitting": "Отправка...",
+    "paymentProofSubmittedSuccessfully": "Подтверждение оплаты отправлено. Ожидайте проверки.",
+    "failedToSubmitPaymentProof": "Не удалось отправить подтверждение. Попробуйте ещё раз.",
+    "paymentProofInvalidFile": "Загрузите изображение JPG, PNG или WebP.",
+    "paymentProofFileTooLarge": "Скриншот должен быть не больше 5 МБ.",
+    "paymentReviewStatuses": {
+      "none": "Не отправлено",
+      "submitted": "На проверке",
+      "approved": "Одобрено",
+      "rejected": "Отклонено"
+    }
   },
   "common": {
     "home": "Главная",

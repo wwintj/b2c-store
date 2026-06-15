@@ -311,6 +311,12 @@ model Order {
   paymentProvider String?
   paymentReference String?
   paidAt          DateTime?
+  paymentProofImageUrl String?
+  paymentProofNote     String?   @db.Text
+  paymentSubmittedAt   DateTime?
+  paymentReviewStatus  String?   @default("none")
+  paymentReviewedAt    DateTime?
+  paymentReviewNote    String?   @db.Text
   currency        String      @default("USD")
   subtotalAmount  Decimal     @db.Decimal(10, 2)
   shippingAmount  Decimal     @default(0) @db.Decimal(10, 2)

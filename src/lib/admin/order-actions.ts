@@ -15,7 +15,7 @@ import {
   paymentStatusUpdatedEmail,
   shipmentUpdatedEmail
 } from "@/lib/notifications/email-templates";
-import { formatOrderDate } from "@/lib/order-format";
+import { formatOrderAmount, formatOrderDate } from "@/lib/order-format";
 import { prisma } from "@/lib/prisma";
 
 function text(value: FormDataEntryValue | null) {
@@ -53,6 +53,14 @@ function isServiceStatus(value: string) {
     value === "completed" ||
     value === "cancelled"
   );
+}
+
+function paymentProviderLabel(provider: string | null) {
+  if (provider === "stripe") return "Stripe";
+  if (provider === "paypal") return "PayPal";
+  if (provider === "alipay") return "支付寶";
+  if (provider === "wechat_pay") return "微信支付";
+  return provider || "-";
 }
 
 export async function updateAdminOrderStatus(formData: FormData) {
@@ -344,4 +352,99 @@ export async function updateAdminOrderItemFulfillment(formData: FormData) {
   revalidatePath("/account/orders");
 
   redirect(orderDetailPath(id, { saved: fulfillmentType }));
+}
+
+export async function reviewManualPaymentProof(formData: FormData) {
+  await requireSuperAdmin("/admin/orders");
+
+  const id = text(formData.get("id"));
+  const decision = text(formData.get("decision"));
+  const paymentReviewNote = text(formData.get("paymentReviewNote"));
+
+  if (!id || (decision !== "approved" && decision !== "rejected")) {
+    redirect(id ? orderDetailPath(id, { error: "invalid_payment_review" }) : ordersPath({ error: "invalid_payment_review" }));
+  }
+
+  const order = await prisma.order.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      orderNumber: true,
+      email: true,
+      name: true,
+      currency: true,
+      totalAmount: true,
+      paymentProvider: true,
+      paymentReference: true,
+      paymentProofImageUrl: true,
+      paymentReviewStatus: true,
+      deletedAt: true
+    }
+  });
+
+  if (!order) {
+    redirect(ordersPath({ error: "not_found" }));
+  }
+
+  if (order.deletedAt) {
+    redirect(orderDetailPath(id, { error: "deleted_order" }));
+  }
+
+  if (!order.paymentProofImageUrl || order.paymentReviewStatus !== "submitted") {
+    redirect(orderDetailPath(id, { error: "missing_payment_proof" }));
+  }
+
+  if (
+    order.paymentReference !== "manual_qr" ||
+    (order.paymentProvider !== "alipay" && order.paymentProvider !== "wechat_pay")
+  ) {
+    redirect(orderDetailPath(id, { error: "invalid_payment_review" }));
+  }
+
+  const now = new Date();
+  const isApproved = decision === "approved";
+
+  await prisma.order.update({
+    where: { id },
+    data: {
+      paymentReviewStatus: decision,
+      paymentReviewedAt: now,
+      paymentReviewNote: paymentReviewNote || null,
+      paymentStatus: isApproved ? "paid" : "unpaid",
+      paidAt: isApproved ? now : null
+    }
+  });
+
+  const customerEmail = paymentStatusUpdatedEmail({
+    siteName: "B2C Store",
+    orderNumber: order.orderNumber,
+    paymentStatus: isApproved ? "Paid" : "Payment proof rejected",
+    orderUrl: storefrontUrl(`/account/orders/${order.id}`)
+  });
+  await notifyCustomer("payment_status_changed", {
+    to: order.email,
+    ...customerEmail
+  });
+
+  await notifyAdmin("payment_status_changed", {
+    subject: isApproved ? `付款已確認：${order.orderNumber}` : `付款憑證已拒絕：${order.orderNumber}`,
+    text: [
+      isApproved ? "✅ 付款已確認" : "❌ 付款憑證已拒絕",
+      "",
+      `訂單號：${order.orderNumber}`,
+      `金額：${formatOrderAmount(order.totalAmount, order.currency, "zh")}`,
+      `支付方式：${paymentProviderLabel(order.paymentProvider)}`,
+      `客戶：${order.name} <${order.email}>`,
+      paymentReviewNote ? `審核備註：${paymentReviewNote}` : "",
+      "",
+      `後台查看：${adminUrl(`/admin/orders/${order.id}`)}`
+    ].filter(Boolean).join("\n")
+  });
+
+  revalidatePath("/admin/orders");
+  revalidatePath(`/admin/orders/${id}`);
+  revalidatePath("/account/orders");
+  revalidatePath(`/account/orders/${id}`);
+
+  redirect(orderDetailPath(id, { saved: isApproved ? "payment_approved" : "payment_rejected" }));
 }

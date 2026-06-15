@@ -1,6 +1,8 @@
 "use server";
 
-import { randomInt } from "crypto";
+import { randomInt, randomUUID } from "crypto";
+import { mkdir, writeFile } from "fs/promises";
+import path from "path";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
@@ -67,13 +69,61 @@ function checkoutPath(locale: Locale, error: string) {
   return `${localePathFor("/checkout", locale)}?error=${encodeURIComponent(error)}`;
 }
 
+function safeReturnPath(value: string, locale: Locale, orderId: string) {
+  const fallback = localePathFor(`/account/orders/${orderId}`, locale);
+  if (!value || !value.startsWith("/") || value.startsWith("//")) {
+    return fallback;
+  }
+
+  return value;
+}
+
 function revalidateOrderPaths(locale: Locale, orderId?: string) {
   revalidatePath(localePathFor("/cart", locale));
   revalidatePath(localePathFor("/checkout", locale));
+  revalidatePath(localePathFor("/checkout/payment", locale));
   revalidatePath(localePathFor("/account/orders", locale));
   if (orderId) {
     revalidatePath(localePathFor(`/account/orders/${orderId}`, locale));
   }
+}
+
+const paymentProofMimeTypes = new Map([
+  ["image/jpeg", "jpg"],
+  ["image/png", "png"],
+  ["image/webp", "webp"]
+]);
+
+function getUploadBaseDir() {
+  return process.env.UPLOAD_BASE_DIR || "/var/lib/b2c-store";
+}
+
+async function savePaymentProofImage(file: File) {
+  if (!paymentProofMimeTypes.has(file.type)) {
+    throw new Error("invalid_file_type");
+  }
+
+  const maxSize = 5 * 1024 * 1024;
+  if (file.size > maxSize) {
+    throw new Error("file_too_large");
+  }
+
+  const extension = paymentProofMimeTypes.get(file.type) ?? "jpg";
+  const uploadBaseDir = path.resolve(getUploadBaseDir());
+  const proofDir = path.resolve(uploadBaseDir, "uploads", "payment-proofs", "images");
+  await mkdir(proofDir, { recursive: true });
+
+  const fileName = `${Date.now().toString(36)}-${randomUUID()}.${extension}`;
+  const targetPath = path.resolve(proofDir, fileName);
+  const relativePath = path.relative(proofDir, targetPath);
+  if (!relativePath || relativePath.startsWith("..") || path.isAbsolute(relativePath)) {
+    throw new Error("invalid_file_path");
+  }
+
+  const buffer = Buffer.from(await file.arrayBuffer());
+  await writeFile(targetPath, buffer, { flag: "wx" });
+
+  return `/uploads/payment-proofs/images/${fileName}`;
 }
 
 export async function createCheckoutOrder(formData: FormData) {
@@ -280,4 +330,109 @@ export async function createCheckoutOrder(formData: FormData) {
   }
 
   redirect(redirectTo);
+}
+
+export async function submitPaymentProof(formData: FormData) {
+  const locale = (text(formData.get("locale")) || "zh") as Locale;
+  const orderId = text(formData.get("orderId"));
+  const note = text(formData.get("paymentProofNote"));
+  const returnTo = text(formData.get("returnTo"));
+  const proofImage = formData.get("paymentProofImage");
+
+  if (!orderId) {
+    redirect(localePathFor("/account/orders", locale));
+  }
+
+  const redirectBase = safeReturnPath(returnTo, locale, orderId);
+  const redirectWith = (key: string): never => {
+    redirect(`${redirectBase}${redirectBase.includes("?") ? "&" : "?"}${key}=1`);
+    throw new Error("redirect");
+  };
+
+  const session = await auth();
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    select: {
+      id: true,
+      orderNumber: true,
+      userId: true,
+      email: true,
+      name: true,
+      currency: true,
+      totalAmount: true,
+      paymentStatus: true,
+      paymentProvider: true,
+      paymentReference: true,
+      deletedAt: true
+    }
+  });
+
+  if (!order || order.deletedAt) {
+    redirectWith("proofNotFound");
+  }
+
+  const currentOrder = order as NonNullable<typeof order>;
+
+  if (currentOrder.userId && currentOrder.userId !== session?.user?.id) {
+    redirectWith("proofUnauthorized");
+  }
+
+  if (currentOrder.paymentStatus === "paid") {
+    redirectWith("proofAlreadyPaid");
+  }
+
+  if (
+    currentOrder.paymentReference !== "manual_qr" ||
+    (currentOrder.paymentProvider !== "alipay" && currentOrder.paymentProvider !== "wechat_pay")
+  ) {
+    redirectWith("proofInvalidPayment");
+  }
+
+  if (!(proofImage instanceof File) || proofImage.size <= 0) {
+    redirectWith("proofMissingFile");
+  }
+
+  const paymentProofFile = proofImage as File;
+  let imageUrl = "";
+  try {
+    imageUrl = await savePaymentProofImage(paymentProofFile);
+  } catch (error) {
+    const key = error instanceof Error && error.message === "file_too_large"
+      ? "proofFileTooLarge"
+      : "proofInvalidFile";
+    redirectWith(key);
+  }
+
+  await prisma.order.update({
+    where: { id: currentOrder.id },
+    data: {
+      paymentProofImageUrl: imageUrl,
+      paymentProofNote: note || null,
+      paymentSubmittedAt: new Date(),
+      paymentReviewStatus: "submitted",
+      paymentReviewedAt: null,
+      paymentReviewNote: null
+    }
+  });
+
+  const adminOrderUrl = adminUrl(`/admin/orders/${currentOrder.id}`);
+  await notifyAdmin("payment_status_changed", {
+    subject: `收到付款憑證：${currentOrder.orderNumber}`,
+    text: [
+      "💰 收到付款憑證",
+      "",
+      `訂單號：${currentOrder.orderNumber}`,
+      `支付方式：${currentOrder.paymentProvider === "alipay" ? "支付寶" : "微信支付"}`,
+      `客戶：${currentOrder.name} <${currentOrder.email}>`,
+      `金額：${formatOrderAmount(currentOrder.totalAmount, currentOrder.currency, "zh")}`,
+      "",
+      `後台查看：${adminOrderUrl}`
+    ].join("\n")
+  });
+
+  revalidateOrderPaths(locale, currentOrder.id);
+  revalidatePath(`/admin/orders/${currentOrder.id}`);
+  revalidatePath("/admin/orders");
+
+  redirectWith("proofSubmitted");
 }

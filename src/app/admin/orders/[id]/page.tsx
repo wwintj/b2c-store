@@ -4,6 +4,7 @@ import { unstable_noStore as noStore } from "next/cache";
 import { AdminShell } from "@/components/admin-shell";
 import { AdminToast } from "@/components/admin/admin-toast";
 import { DeleteOrderButton } from "@/components/admin/delete-order-button";
+import { ReviewPaymentProofForm } from "@/components/admin/review-payment-proof-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -32,6 +33,20 @@ function paymentProviderLabel(provider: string | null) {
 function paymentReferenceLabel(reference: string | null) {
   if (reference === "manual_qr") return "掃碼支付 / 手動確認";
   return reference || "-";
+}
+
+function paymentReviewStatusLabel(status: string | null) {
+  if (status === "submitted") return "待审核";
+  if (status === "approved") return "已通过";
+  if (status === "rejected") return "已拒绝";
+  return "未提交";
+}
+
+function paymentReviewStatusClass(status: string | null) {
+  if (status === "submitted") return "bg-amber-50 text-amber-700";
+  if (status === "approved") return "bg-green-50 text-green-700";
+  if (status === "rejected") return "bg-red-50 text-red-700";
+  return "bg-muted text-muted-foreground";
 }
 
 export default async function AdminOrderDetailPage({
@@ -71,13 +86,17 @@ export default async function AdminOrderDetailPage({
   const errorMessages: Record<string, string> = {
     invalid_status: "請選擇有效的訂單狀態與支付狀態。",
     deleted_order: "此訂單已刪除，不能再修改狀態、備註或物流資訊。",
-    not_found: "訂單不存在。"
+    not_found: "訂單不存在。",
+    invalid_payment_review: "付款憑證審核資料無效。",
+    missing_payment_proof: "此訂單尚未提交付款憑證。"
   };
   const savedMessages: Record<string, string> = {
     status: "訂單狀態已保存。",
     management: "訂單備註與物流資訊已保存。",
     digital: "數字交付信息已保存。",
-    service: "服務信息已保存。"
+    service: "服務信息已保存。",
+    payment_approved: "付款已確認。",
+    payment_rejected: "付款憑證已拒絕。"
   };
   const isDeleted = Boolean(order.deletedAt);
   const shippedAtValue = order.shippedAt
@@ -88,6 +107,9 @@ export default async function AdminOrderDetailPage({
   const physicalItems = order.items.filter((item) => item.productType === "physical");
   const digitalItems = order.items.filter((item) => item.productType === "digital");
   const serviceItems = order.items.filter((item) => item.productType === "service");
+  const isManualQrOrder =
+    order.paymentReference === "manual_qr" &&
+    (order.paymentProvider === "alipay" || order.paymentProvider === "wechat_pay");
 
   return (
     <AdminShell
@@ -156,6 +178,12 @@ export default async function AdminOrderDetailPage({
                   <span className="text-muted-foreground">{order.paidAt ? formatOrderDate(order.paidAt, "zh") : "-"}</span>
                 </p>
                 <p>
+                  <span className="font-medium">付款審核：</span>
+                  <span className={`rounded-full px-2 py-1 text-xs ${paymentReviewStatusClass(order.paymentReviewStatus)}`}>
+                    {paymentReviewStatusLabel(order.paymentReviewStatus)}
+                  </span>
+                </p>
+                <p>
                   <span className="font-medium">下單時間：</span>
                   <span className="text-muted-foreground">{formatOrderDate(order.createdAt, "zh")}</span>
                 </p>
@@ -171,6 +199,58 @@ export default async function AdminOrderDetailPage({
                 </p>
               </CardContent>
             </Card>
+
+            {isManualQrOrder ? (
+              <Card>
+                <CardHeader>
+                  <CardTitle>付款憑證審核</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4 text-sm">
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <p><span className="font-medium">付款方式：</span>{paymentProviderLabel(order.paymentProvider)}</p>
+                    <p><span className="font-medium">付款狀態：</span>{paymentStatusLabels[order.paymentStatus as keyof typeof paymentStatusLabels] ?? order.paymentStatus}</p>
+                    <p>
+                      <span className="font-medium">審核狀態：</span>
+                      <span className={`rounded-full px-2 py-1 text-xs ${paymentReviewStatusClass(order.paymentReviewStatus)}`}>
+                        {paymentReviewStatusLabel(order.paymentReviewStatus)}
+                      </span>
+                    </p>
+                    <p><span className="font-medium">提交時間：</span>{order.paymentSubmittedAt ? formatOrderDate(order.paymentSubmittedAt, "zh") : "-"}</p>
+                    <p><span className="font-medium">審核時間：</span>{order.paymentReviewedAt ? formatOrderDate(order.paymentReviewedAt, "zh") : "-"}</p>
+                  </div>
+                  {order.paymentProofImageUrl ? (
+                    <div>
+                      <p className="mb-2 font-medium">客戶付款截圖</p>
+                      <a href={order.paymentProofImageUrl} target="_blank" rel="noopener noreferrer">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={order.paymentProofImageUrl}
+                          alt="付款憑證"
+                          className="max-h-96 rounded-lg border object-contain"
+                        />
+                      </a>
+                    </div>
+                  ) : (
+                    <p className="rounded-md border bg-muted/40 p-3 text-muted-foreground">客戶尚未提交付款憑證。</p>
+                  )}
+                  {order.paymentProofNote ? (
+                    <div>
+                      <p className="font-medium">客戶備註</p>
+                      <p className="mt-1 whitespace-pre-wrap rounded-md border bg-muted/30 p-3">{order.paymentProofNote}</p>
+                    </div>
+                  ) : null}
+                  {order.paymentReviewNote ? (
+                    <div>
+                      <p className="font-medium">審核備註</p>
+                      <p className="mt-1 whitespace-pre-wrap rounded-md border bg-muted/30 p-3">{order.paymentReviewNote}</p>
+                    </div>
+                  ) : null}
+                  {!isDeleted && order.paymentReviewStatus === "submitted" ? (
+                    <ReviewPaymentProofForm orderId={order.id} />
+                  ) : null}
+                </CardContent>
+              </Card>
+            ) : null}
 
             <Card>
               <CardHeader>

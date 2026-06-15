@@ -263,7 +263,24 @@
     "scanPaymentNotice": "Veuillez scanner le QR code pour finaliser le paiement.",
     "manualConfirmationRequired": "Après le paiement, l’administrateur confirmera votre commande manuellement.",
     "paymentInstructions": "Instructions de paiement",
-    "paymentMethodComingSoon": "Ce mode de paiement sera bientôt disponible."
+    "paymentMethodComingSoon": "Ce mode de paiement sera bientôt disponible.",
+    "uploadPaymentProof": "Téléverser la preuve de paiement",
+    "paymentProof": "Preuve de paiement",
+    "paymentProofNote": "Note de paiement (facultatif)",
+    "paymentProofSubmitted": "Preuve de paiement envoyée",
+    "waitingForAdminConfirmation": "Preuve envoyée. En attente de confirmation par un administrateur.",
+    "paymentConfirmed": "Paiement confirmé.",
+    "paymentProofRejected": "La preuve de paiement a été refusée. Veuillez la renvoyer.",
+    "pleaseUploadPaymentScreenshot": "Veuillez téléverser votre capture de paiement.",
+    "submitPaymentProof": "Envoyer la preuve",
+    "submitting": "Envoi...",
+    "paymentProofSubmittedSuccessfully": "Preuve de paiement envoyée. Veuillez attendre la confirmation.",
+    "failedToSubmitPaymentProof": "Échec de l’envoi de la preuve. Veuillez réessayer.",
+    "pendingReview": "En attente",
+    "approved": "Approuvé",
+    "rejected": "Refusé",
+    "paymentProofInvalidFile": "Veuillez téléverser une image JPG, PNG ou WebP.",
+    "paymentProofFileTooLarge": "La capture ne doit pas dépasser 5 Mo."
   },
   "orders": {
     "title": "Mes commandes",
@@ -339,7 +356,27 @@
       "cancelled": "Annulé"
     },
     "deleted": "Supprimé",
-    "deletedOrders": "Commandes supprimées"
+    "deletedOrders": "Commandes supprimées",
+    "paymentProof": "Preuve de paiement",
+    "paymentProofNote": "Note de paiement (facultatif)",
+    "submittedPaymentProof": "Capture de paiement envoyée",
+    "uploadPaymentProof": "Téléverser la preuve de paiement",
+    "waitingForAdminConfirmation": "Preuve envoyée. En attente de confirmation par un administrateur.",
+    "paymentConfirmed": "Paiement confirmé.",
+    "paymentProofRejected": "La preuve de paiement a été refusée. Veuillez la renvoyer.",
+    "pleaseUploadPaymentScreenshot": "Veuillez terminer le paiement puis téléverser la capture.",
+    "submitPaymentProof": "Envoyer la preuve",
+    "submitting": "Envoi...",
+    "paymentProofSubmittedSuccessfully": "Preuve de paiement envoyée. Veuillez attendre la confirmation.",
+    "failedToSubmitPaymentProof": "Échec de l’envoi de la preuve. Veuillez réessayer.",
+    "paymentProofInvalidFile": "Veuillez téléverser une image JPG, PNG ou WebP.",
+    "paymentProofFileTooLarge": "La capture ne doit pas dépasser 5 Mo.",
+    "paymentReviewStatuses": {
+      "none": "Non envoyée",
+      "submitted": "En attente",
+      "approved": "Approuvé",
+      "rejected": "Refusé"
+    }
   },
   "common": {
     "home": "Accueil",

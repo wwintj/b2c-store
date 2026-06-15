@@ -1,0 +1,67 @@
+import { readFile } from "fs/promises";
+import path from "path";
+import { NextResponse } from "next/server";
+
+const contentTypes = new Map([
+  ["jpg", "image/jpeg"],
+  ["jpeg", "image/jpeg"],
+  ["png", "image/png"],
+  ["webp", "image/webp"]
+]);
+
+function safeUploadPath(kind: string, file: string) {
+  if (kind !== "images") {
+    return null;
+  }
+
+  if (file !== path.basename(file) || file.includes("..")) {
+    return null;
+  }
+
+  const extension = path.extname(file).slice(1).toLowerCase();
+  if (!contentTypes.has(extension)) {
+    return null;
+  }
+
+  const uploadBaseDir = path.resolve(process.env.UPLOAD_BASE_DIR || "/var/lib/b2c-store");
+  const proofDir = path.resolve(uploadBaseDir, "uploads", "payment-proofs");
+  const targetPath = path.resolve(proofDir, kind, file);
+  const relativePath = path.relative(proofDir, targetPath);
+
+  if (!relativePath || relativePath.startsWith("..") || path.isAbsolute(relativePath)) {
+    return null;
+  }
+
+  return {
+    extension,
+    targetPath
+  };
+}
+
+export async function GET(
+  _request: Request,
+  {
+    params
+  }: {
+    params: Promise<{ kind: string; file: string }>;
+  }
+) {
+  const { kind, file } = await params;
+  const target = safeUploadPath(kind, file);
+
+  if (!target) {
+    return new NextResponse("Not found", { status: 404 });
+  }
+
+  try {
+    const body = await readFile(target.targetPath);
+    return new NextResponse(body, {
+      headers: {
+        "Content-Type": contentTypes.get(target.extension) ?? "application/octet-stream",
+        "Cache-Control": "private, max-age=3600"
+      }
+    });
+  } catch {
+    return new NextResponse("Not found", { status: 404 });
+  }
+}
