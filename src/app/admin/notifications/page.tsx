@@ -2,11 +2,13 @@ import { AdminShell } from "@/components/admin-shell";
 import { NotificationSettingsForm } from "@/components/admin/notification-settings-form";
 import {
   getNotificationSettings,
-  maskTelegramToken
+  maskTelegramToken,
+  toPublicNotificationSettings
 } from "@/lib/settings/notification-settings";
 
 export default async function AdminNotificationsPage() {
   const settings = await getNotificationSettings();
+  const publicSettings = toPublicNotificationSettings(settings);
 
   return (
     <AdminShell
@@ -15,7 +17,7 @@ export default async function AdminNotificationsPage() {
       callbackUrl="/admin/notifications"
     >
       <NotificationSettingsForm
-        settings={settings}
+        settings={publicSettings}
         maskedToken={maskTelegramToken(settings.telegramBotToken)}
       />
     </AdminShell>

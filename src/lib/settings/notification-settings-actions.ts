@@ -2,10 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { requireSuperAdmin } from "@/lib/auth/guards";
-import { sendTelegramMessage } from "@/lib/notifications";
-import { sendMail } from "@/lib/mail-adapter";
+import { sendConfiguredEmail, sendTelegramMessage } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
-import { getNotificationSettings } from "@/lib/settings/notification-settings";
+import {
+  getNotificationSettings,
+  type EmailProvider
+} from "@/lib/settings/notification-settings";
+import { canEncryptSecrets, encryptSecret } from "@/lib/security/secret-crypto";
 
 function readString(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -34,12 +37,17 @@ function parseEmailList(value: string) {
     .filter(Boolean);
 }
 
-function formatFromAddress(name: string, address: string) {
-  const trimmedAddress = address.trim();
-  const trimmedName = name.trim();
+function readEmailProvider(value: string): EmailProvider {
+  return value === "smtp" || value === "gmail_api" || value === "disabled" ? value : "disabled";
+}
 
-  if (!trimmedAddress) return "";
-  return trimmedName ? `${trimmedName} <${trimmedAddress}>` : trimmedAddress;
+function finalSecret(newValue: string, currentValue: string, clear: boolean) {
+  if (clear) return "";
+  return newValue || currentValue;
+}
+
+function encryptedOrEmpty(value: string) {
+  return value ? encryptSecret(value) : "";
 }
 
 function telegramTestErrorMessage(error: string | undefined) {
@@ -69,6 +77,30 @@ export async function updateNotificationSettings(formData: FormData) {
   const adminNotificationEmail = readString(formData.get("adminNotificationEmail"));
   const emailFromName = readString(formData.get("emailFromName")) || "B2C Store";
   const emailFromAddress = readString(formData.get("emailFromAddress"));
+  const emailProvider = readEmailProvider(readString(formData.get("emailProvider")));
+  const smtpHost = readString(formData.get("smtpHost"));
+  const smtpPort = readString(formData.get("smtpPort")) || "465";
+  const smtpUser = readString(formData.get("smtpUser"));
+  const smtpPassword = finalSecret(
+    readString(formData.get("smtpPassword")),
+    current.smtpPassword,
+    readBoolean(formData, "clearSmtpPassword")
+  );
+  const gmailClientId = readString(formData.get("gmailClientId"));
+  const gmailClientSecret = finalSecret(
+    readString(formData.get("gmailClientSecret")),
+    current.gmailClientSecret,
+    readBoolean(formData, "clearGmailClientSecret")
+  );
+  const gmailRefreshToken = finalSecret(
+    readString(formData.get("gmailRefreshToken")),
+    current.gmailRefreshToken,
+    readBoolean(formData, "clearGmailRefreshToken")
+  );
+  const gmailSenderEmail = readString(formData.get("gmailSenderEmail"));
+  const gmailConnectedAt = gmailRefreshToken
+    ? current.gmailConnectedAt || new Date().toISOString()
+    : "";
   const adminEmails = parseEmailList(adminNotificationEmail);
 
   if (!clearTelegramBotToken && !isLikelyTelegramBotToken(telegramBotToken)) {
@@ -87,11 +119,30 @@ export async function updateNotificationSettings(formData: FormData) {
     return { ok: false, error: "invalid_from_email" };
   }
 
+  if (gmailSenderEmail && !isEmail(gmailSenderEmail)) {
+    return { ok: false, error: "invalid_gmail_sender" };
+  }
+
+  if ((telegramBotToken || smtpPassword || gmailClientSecret || gmailRefreshToken) && !canEncryptSecrets()) {
+    return { ok: false, error: "missing_crypto_secret" };
+  }
+
   const settings = {
     emailEnabled: readBoolean(formData, "emailEnabled"),
+    emailProvider,
     adminNotificationEmail,
     emailFromName,
     emailFromAddress,
+    smtpHost,
+    smtpPort,
+    smtpUser,
+    smtpPassword: encryptedOrEmpty(smtpPassword),
+    smtpSecure: readBoolean(formData, "smtpSecure"),
+    gmailClientId,
+    gmailClientSecret: encryptedOrEmpty(gmailClientSecret),
+    gmailRefreshToken: encryptedOrEmpty(gmailRefreshToken),
+    gmailSenderEmail,
+    gmailConnectedAt,
     emailNotifyNewOrder: readBoolean(formData, "emailNotifyNewOrder"),
     emailNotifyNewContactMessage: readBoolean(formData, "emailNotifyNewContactMessage"),
     emailNotifyNewUserRegistration: readBoolean(formData, "emailNotifyNewUserRegistration"),
@@ -99,7 +150,7 @@ export async function updateNotificationSettings(formData: FormData) {
     emailNotifyPaymentStatusChanged: readBoolean(formData, "emailNotifyPaymentStatusChanged"),
     emailNotifyShipmentUpdated: readBoolean(formData, "emailNotifyShipmentUpdated"),
     telegramEnabled: readBoolean(formData, "telegramEnabled"),
-    telegramBotToken: clearTelegramBotToken ? "" : telegramBotToken,
+    telegramBotToken: clearTelegramBotToken ? "" : encryptedOrEmpty(telegramBotToken),
     telegramChatId,
     notifyNewOrder: readBoolean(formData, "notifyNewOrder"),
     notifyNewContactMessage: readBoolean(formData, "notifyNewContactMessage"),
@@ -160,17 +211,26 @@ export async function sendTestEmailNotification(formData: FormData) {
     return { ok: false, error: "管理員通知郵箱格式不正確。" };
   }
 
-  const result = await sendMail({
+  const result = await sendConfiguredEmail(settings, {
     to: recipients,
-    from: formatFromAddress(settings.emailFromName, settings.emailFromAddress) || undefined,
     subject: "Test email from B2C Store",
     text: "desinged by T",
     html: "<p>desinged by T</p>"
   });
 
   if (!result.ok && result.error === "smtp_not_configured") {
-    return { ok: false, error: "SMTP 尚未配置，請檢查服務器環境變量。" };
+    return { ok: false, error: "SMTP 尚未配置，請檢查 SMTP 主機、賬號和密碼。" };
   }
 
-  return result.ok ? { ok: true } : { ok: false, error: "測試郵件發送失敗，請檢查 SMTP 配置。" };
+  if (!result.ok && result.error === "gmail_not_configured") {
+    return { ok: false, error: "Gmail API 尚未配置，請檢查 Client ID、Client Secret、Refresh Token 和發件郵箱。" };
+  }
+
+  if (!result.ok && result.error === "email_disabled") {
+    return { ok: false, error: "請先啟用郵件通知並選擇郵件發送方式。" };
+  }
+
+  return result.ok
+    ? { ok: true }
+    : { ok: false, error: result.error || "測試郵件發送失敗，請檢查郵件配置。" };
 }

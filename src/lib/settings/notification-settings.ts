@@ -1,12 +1,26 @@
 import { unstable_noStore as noStore } from "next/cache";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { decryptSecret } from "@/lib/security/secret-crypto";
+
+export type EmailProvider = "disabled" | "smtp" | "gmail_api";
 
 export type NotificationSettings = {
   emailEnabled: boolean;
+  emailProvider: EmailProvider;
   adminNotificationEmail: string;
   emailFromName: string;
   emailFromAddress: string;
+  smtpHost: string;
+  smtpPort: string;
+  smtpUser: string;
+  smtpPassword: string;
+  smtpSecure: boolean;
+  gmailClientId: string;
+  gmailClientSecret: string;
+  gmailRefreshToken: string;
+  gmailSenderEmail: string;
+  gmailConnectedAt: string;
   emailNotifyNewOrder: boolean;
   emailNotifyNewContactMessage: boolean;
   emailNotifyNewUserRegistration: boolean;
@@ -25,9 +39,20 @@ export type NotificationSettings = {
 
 export const defaultNotificationSettings: NotificationSettings = {
   emailEnabled: false,
+  emailProvider: "disabled",
   adminNotificationEmail: "",
   emailFromName: "B2C Store",
   emailFromAddress: "",
+  smtpHost: "",
+  smtpPort: "465",
+  smtpUser: "",
+  smtpPassword: "",
+  smtpSecure: true,
+  gmailClientId: "",
+  gmailClientSecret: "",
+  gmailRefreshToken: "",
+  gmailSenderEmail: "",
+  gmailConnectedAt: "",
   emailNotifyNewOrder: true,
   emailNotifyNewContactMessage: true,
   emailNotifyNewUserRegistration: false,
@@ -54,6 +79,21 @@ function readBoolean(record: Record<string, unknown>, key: keyof NotificationSet
     : defaultNotificationSettings[key] === true;
 }
 
+function readEmailProvider(value: unknown): EmailProvider {
+  return value === "smtp" || value === "gmail_api" || value === "disabled" ? value : "disabled";
+}
+
+function readSecret(record: Record<string, unknown>, key: string) {
+  const value = readString(record[key]);
+  if (!value) return "";
+
+  try {
+    return decryptSecret(value);
+  } catch {
+    return "";
+  }
+}
+
 function normalizeNotificationSettings(
   value: Prisma.JsonValue | undefined
 ): NotificationSettings {
@@ -65,9 +105,23 @@ function normalizeNotificationSettings(
 
   return {
     emailEnabled: readBoolean(record, "emailEnabled"),
+    emailProvider: readEmailProvider(record.emailProvider),
     adminNotificationEmail: readString(record.adminNotificationEmail),
     emailFromName: readString(record.emailFromName) || defaultNotificationSettings.emailFromName,
     emailFromAddress: readString(record.emailFromAddress),
+    smtpHost: readString(record.smtpHost),
+    smtpPort: readString(record.smtpPort) || defaultNotificationSettings.smtpPort,
+    smtpUser: readString(record.smtpUser),
+    smtpPassword: readSecret(record, "smtpPassword"),
+    smtpSecure:
+      typeof record.smtpSecure === "boolean"
+        ? Boolean(record.smtpSecure)
+        : defaultNotificationSettings.smtpSecure,
+    gmailClientId: readString(record.gmailClientId),
+    gmailClientSecret: readSecret(record, "gmailClientSecret"),
+    gmailRefreshToken: readSecret(record, "gmailRefreshToken"),
+    gmailSenderEmail: readString(record.gmailSenderEmail),
+    gmailConnectedAt: readString(record.gmailConnectedAt),
     emailNotifyNewOrder: readBoolean(record, "emailNotifyNewOrder"),
     emailNotifyNewContactMessage: readBoolean(record, "emailNotifyNewContactMessage"),
     emailNotifyNewUserRegistration: readBoolean(record, "emailNotifyNewUserRegistration"),
@@ -75,13 +129,35 @@ function normalizeNotificationSettings(
     emailNotifyPaymentStatusChanged: readBoolean(record, "emailNotifyPaymentStatusChanged"),
     emailNotifyShipmentUpdated: readBoolean(record, "emailNotifyShipmentUpdated"),
     telegramEnabled: readBoolean(record, "telegramEnabled"),
-    telegramBotToken: readString(record.telegramBotToken),
+    telegramBotToken: readSecret(record, "telegramBotToken"),
     telegramChatId: readString(record.telegramChatId),
     notifyNewOrder: readBoolean(record, "notifyNewOrder"),
     notifyNewContactMessage: readBoolean(record, "notifyNewContactMessage"),
     notifyNewUserRegistration: readBoolean(record, "notifyNewUserRegistration"),
     notifyOrderStatusChanged: readBoolean(record, "notifyOrderStatusChanged"),
     notifyPaymentStatusChanged: readBoolean(record, "notifyPaymentStatusChanged")
+  };
+}
+
+export type PublicNotificationSettings = Omit<
+  NotificationSettings,
+  "smtpPassword" | "gmailClientSecret" | "gmailRefreshToken"
+> & {
+  hasSmtpPassword: boolean;
+  hasGmailClientSecret: boolean;
+  hasGmailRefreshToken: boolean;
+};
+
+export function toPublicNotificationSettings(
+  settings: NotificationSettings
+): PublicNotificationSettings {
+  const { smtpPassword, gmailClientSecret, gmailRefreshToken, ...rest } = settings;
+
+  return {
+    ...rest,
+    hasSmtpPassword: Boolean(smtpPassword),
+    hasGmailClientSecret: Boolean(gmailClientSecret),
+    hasGmailRefreshToken: Boolean(gmailRefreshToken)
   };
 }
 

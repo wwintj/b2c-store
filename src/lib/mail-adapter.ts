@@ -7,12 +7,20 @@ export type MailMessage = {
   text: string;
   html?: string;
   from?: string;
+  smtp?: {
+    host: string;
+    port: number;
+    secure: boolean;
+    user: string;
+    password: string;
+  };
 };
 
 export async function sendMail(message: MailMessage) {
   const config = getMailConfig();
+  const smtp = message.smtp;
 
-  if (!config.user || !config.password || !config.from) {
+  if (!smtp && (!config.user || !config.password || !config.from)) {
     return {
       ok: false,
       error: "smtp_not_configured"
@@ -20,16 +28,26 @@ export async function sendMail(message: MailMessage) {
   }
 
   try {
-    const transporter = nodemailer.createTransport({
-      service: "gmail",
-      auth: {
-        user: config.user,
-        pass: config.password
-      }
-    });
+    const transporter = smtp
+      ? nodemailer.createTransport({
+          host: smtp.host,
+          port: smtp.port,
+          secure: smtp.secure,
+          auth: {
+            user: smtp.user,
+            pass: smtp.password
+          }
+        })
+      : nodemailer.createTransport({
+          service: "gmail",
+          auth: {
+            user: config.user,
+            pass: config.password
+          }
+        });
 
     await transporter.sendMail({
-      from: message.from || config.from,
+      from: message.from || config.from || smtp?.user,
       to: Array.isArray(message.to) ? message.to.join(",") : message.to,
       subject: message.subject,
       text: message.text,
@@ -45,5 +63,5 @@ export async function sendMail(message: MailMessage) {
       ok: false,
       error: "send_failed"
     };
-  };
+  }
 }

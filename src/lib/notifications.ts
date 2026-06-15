@@ -1,5 +1,4 @@
-import { getMailConfig } from "@/lib/mail";
-import { sendMail } from "@/lib/mail-adapter";
+import { sendMail, type MailMessage } from "@/lib/mail-adapter";
 import {
   getNotificationSettings,
   type NotificationSettings
@@ -68,6 +67,130 @@ function formatFromAddress(settings: NotificationSettings) {
   return name ? `${name} <${address}>` : address;
 }
 
+function base64Url(value: string) {
+  return Buffer.from(value)
+    .toString("base64")
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replaceAll("=", "");
+}
+
+function htmlToText(html: string) {
+  return html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function buildRawEmail(message: MailMessage, from: string) {
+  const to = Array.isArray(message.to) ? message.to.join(", ") : message.to;
+  const boundary = `b2c-${Date.now().toString(36)}`;
+  const headers = [
+    `From: ${from}`,
+    `To: ${to}`,
+    `Subject: ${message.subject}`,
+    "MIME-Version: 1.0",
+    `Content-Type: multipart/alternative; boundary="${boundary}"`
+  ];
+  const text = message.text || (message.html ? htmlToText(message.html) : "");
+  const html = message.html || `<p>${text}</p>`;
+
+  return base64Url(
+    [
+      ...headers,
+      "",
+      `--${boundary}`,
+      "Content-Type: text/plain; charset=UTF-8",
+      "Content-Transfer-Encoding: 8bit",
+      "",
+      text,
+      `--${boundary}`,
+      "Content-Type: text/html; charset=UTF-8",
+      "Content-Transfer-Encoding: 8bit",
+      "",
+      html,
+      `--${boundary}--`,
+      ""
+    ].join("\r\n")
+  );
+}
+
+async function sendGmailApiEmail(settings: NotificationSettings, message: MailMessage) {
+  if (
+    !settings.gmailClientId ||
+    !settings.gmailClientSecret ||
+    !settings.gmailRefreshToken ||
+    !settings.gmailSenderEmail
+  ) {
+    return { ok: false, error: "gmail_not_configured" };
+  }
+
+  try {
+    const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: settings.gmailClientId,
+        client_secret: settings.gmailClientSecret,
+        refresh_token: settings.gmailRefreshToken,
+        grant_type: "refresh_token"
+      })
+    });
+    const tokenPayload = (await tokenResponse.json().catch(() => null)) as
+      | { access_token?: string; error_description?: string; error?: string }
+      | null;
+
+    if (!tokenResponse.ok || !tokenPayload?.access_token) {
+      return { ok: false, error: tokenPayload?.error_description || tokenPayload?.error || "gmail_token_failed" };
+    }
+
+    const sendResponse = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${tokenPayload.access_token}`,
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({
+        raw: buildRawEmail(message, message.from || formatFromAddress(settings) || settings.gmailSenderEmail)
+      })
+    });
+    const sendPayload = (await sendResponse.json().catch(() => null)) as
+      | { error?: { message?: string } }
+      | null;
+
+    return sendResponse.ok
+      ? { ok: true }
+      : { ok: false, error: sendPayload?.error?.message || `gmail_${sendResponse.status}` };
+  } catch {
+    return { ok: false, error: "gmail_failed" };
+  }
+}
+
+export async function sendConfiguredEmail(settings: NotificationSettings, message: MailMessage) {
+  if (!settings.emailEnabled || settings.emailProvider === "disabled") {
+    return { ok: false, error: "email_disabled" };
+  }
+
+  if (settings.emailProvider === "gmail_api") {
+    return sendGmailApiEmail(settings, message);
+  }
+
+  const smtpFrom = formatFromAddress(settings) || undefined;
+  const customSmtp =
+    settings.smtpHost && settings.smtpUser && settings.smtpPassword
+      ? {
+          host: settings.smtpHost,
+          port: Number(settings.smtpPort) || 465,
+          secure: settings.smtpSecure,
+          user: settings.smtpUser,
+          password: settings.smtpPassword
+        }
+      : undefined;
+
+  return sendMail({
+    ...message,
+    from: message.from || smtpFrom || settings.smtpUser || undefined,
+    smtp: customSmtp
+  });
+}
+
 export async function sendTelegramMessage({
   botToken,
   chatId,
@@ -127,21 +250,15 @@ async function maybeSendAdminEmail(
   payload: NotifyPayload,
   settings: NotificationSettings
 ) {
-  const mailConfig = getMailConfig();
   const recipients = parseEmailList(settings.adminNotificationEmail);
 
   if (!settings.emailEnabled || !settings[emailEventSettingKey[event]] || !recipients.length) {
     return;
   }
 
-  if (!mailConfig.user || !mailConfig.from || !mailConfig.password) {
-    return;
-  }
-
   try {
-    await sendMail({
+    await sendConfiguredEmail(settings, {
       to: recipients,
-      from: formatFromAddress(settings),
       subject: payload.subject,
       text: payload.text,
       html: payload.html
@@ -183,7 +300,6 @@ export async function notifyCustomer(
 ) {
   try {
     const settings = await getNotificationSettings();
-    const mailConfig = getMailConfig();
     const customerEventEnabled =
       event === "new_order" || event === "new_user_registration"
         ? true
@@ -193,13 +309,12 @@ export async function notifyCustomer(
       return;
     }
 
-    if (!isEmail(payload.to) || !mailConfig.user || !mailConfig.from || !mailConfig.password) {
+    if (!isEmail(payload.to)) {
       return;
     }
 
-    const result = await sendMail({
+    const result = await sendConfiguredEmail(settings, {
       to: payload.to,
-      from: formatFromAddress(settings),
       subject: payload.subject,
       text: payload.text,
       html: payload.html
