@@ -4,10 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireSuperAdmin } from "@/lib/auth/guards";
 import { sendTelegramMessage } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
-import {
-  defaultNotificationSettings,
-  getNotificationSettings
-} from "@/lib/settings/notification-settings";
+import { getNotificationSettings } from "@/lib/settings/notification-settings";
 
 function readString(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -17,6 +14,14 @@ function readBoolean(formData: FormData, key: string) {
   return readString(formData.get(key)) === "true";
 }
 
+function isLikelyTelegramBotToken(value: string) {
+  return !value || /^\d+:[A-Za-z0-9_-]+$/.test(value);
+}
+
+function isLikelyTelegramChatId(value: string) {
+  return !value || /^-?\d+$|^@[A-Za-z0-9_]{5,}$/.test(value);
+}
+
 export async function updateNotificationSettings(formData: FormData) {
   await requireSuperAdmin("/admin/notifications");
 
@@ -24,11 +29,20 @@ export async function updateNotificationSettings(formData: FormData) {
   const rawToken = readString(formData.get("telegramBotToken"));
   const telegramBotToken = rawToken || current.telegramBotToken;
   const clearTelegramBotToken = readBoolean(formData, "clearTelegramBotToken");
+  const telegramChatId = readString(formData.get("telegramChatId"));
+
+  if (!clearTelegramBotToken && !isLikelyTelegramBotToken(telegramBotToken)) {
+    return { ok: false, error: "invalid_token" };
+  }
+
+  if (!isLikelyTelegramChatId(telegramChatId)) {
+    return { ok: false, error: "invalid_chat_id" };
+  }
 
   const settings = {
     telegramEnabled: readBoolean(formData, "telegramEnabled"),
     telegramBotToken: clearTelegramBotToken ? "" : telegramBotToken,
-    telegramChatId: readString(formData.get("telegramChatId")),
+    telegramChatId,
     notifyNewOrder: readBoolean(formData, "notifyNewOrder"),
     notifyNewContactMessage: readBoolean(formData, "notifyNewContactMessage"),
     notifyNewUserRegistration: readBoolean(formData, "notifyNewUserRegistration"),
@@ -72,5 +86,3 @@ export async function sendTelegramTestNotification(formData: FormData) {
 
   return result.ok ? { ok: true } : { ok: false, error: "send_failed" };
 }
-
-export { defaultNotificationSettings };
