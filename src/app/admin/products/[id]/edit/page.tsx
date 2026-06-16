@@ -20,6 +20,16 @@ type ProductMetadata = {
   }>;
 };
 
+function readObject(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function readString(value: unknown) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
 function readTranslation<T extends { locale: string; name: string; shortDescription?: string | null; description?: string | null }>(items: T[]) {
   return items.find((item) => item.locale === "en") ?? items[0];
 }
@@ -99,7 +109,10 @@ export default async function EditProductPage({
     images: product.images.map((image) => ({
       id: image.id,
       url: image.url,
-      alt: image.alt
+      alt: image.alt,
+      fileName:
+        readString(readObject(image.metadata).originalFileName) ||
+        readString(readObject(image.metadata).displayName)
     })),
     media: metadata.media ?? []
   };

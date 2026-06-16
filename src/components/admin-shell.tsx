@@ -63,11 +63,11 @@ export async function AdminShell({
 
   return (
     <div className="min-h-screen bg-background">
-      <aside className="fixed inset-y-0 left-0 hidden w-56 border-r bg-card p-4 md:block">
-        <Link href="/" className="mb-6 block text-lg font-semibold hover:text-primary">
+      <aside className="fixed inset-y-0 left-0 hidden w-56 flex-col border-r bg-card p-4 md:flex">
+        <Link href="/" className="mb-6 block shrink-0 text-lg font-semibold hover:text-primary">
           {settings.adminSiteName}
         </Link>
-        <nav className="space-y-1 text-sm">
+        <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto pr-1 text-sm">
           {adminNav.map((item) => (
             <div key={item.href}>
               <Link

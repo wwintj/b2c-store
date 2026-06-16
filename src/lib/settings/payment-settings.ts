@@ -34,6 +34,10 @@ export type PaymentSettings = {
     gatewayUrl: string;
     currency: string;
     qrCodeUrl: string;
+    qrCodeOriginalFileName: string;
+    qrCodeStoredFileName: string;
+    qrCodeMimeType: string;
+    qrCodeSize: number | null;
     paymentInstructions: string;
   };
   wechatPay: {
@@ -48,6 +52,10 @@ export type PaymentSettings = {
     platformCertificate: string;
     currency: string;
     qrCodeUrl: string;
+    qrCodeOriginalFileName: string;
+    qrCodeStoredFileName: string;
+    qrCodeMimeType: string;
+    qrCodeSize: number | null;
     paymentInstructions: string;
   };
 };
@@ -78,6 +86,10 @@ export const defaultPaymentSettings: PaymentSettings = {
     gatewayUrl: "https://openapi.alipay.com/gateway.do",
     currency: "CNY",
     qrCodeUrl: "",
+    qrCodeOriginalFileName: "",
+    qrCodeStoredFileName: "",
+    qrCodeMimeType: "",
+    qrCodeSize: null,
     paymentInstructions: ""
   },
   wechatPay: {
@@ -92,12 +104,20 @@ export const defaultPaymentSettings: PaymentSettings = {
     platformCertificate: "",
     currency: "CNY",
     qrCodeUrl: "",
+    qrCodeOriginalFileName: "",
+    qrCodeStoredFileName: "",
+    qrCodeMimeType: "",
+    qrCodeSize: null,
     paymentInstructions: ""
   }
 };
 
 function readString(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
+}
+
+function readNullableNumber(value: unknown) {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
 function readSecret(value: unknown) {
@@ -172,6 +192,10 @@ function normalizePaymentSettings(value: Prisma.JsonValue | undefined): PaymentS
       gatewayUrl: readString(alipay.gatewayUrl) || defaultPaymentSettings.alipay.gatewayUrl,
       currency: readString(alipay.currency).toUpperCase() || "CNY",
       qrCodeUrl: readString(alipay.qrCodeUrl),
+      qrCodeOriginalFileName: readString(alipay.qrCodeOriginalFileName),
+      qrCodeStoredFileName: readString(alipay.qrCodeStoredFileName),
+      qrCodeMimeType: readString(alipay.qrCodeMimeType),
+      qrCodeSize: readNullableNumber(alipay.qrCodeSize),
       paymentInstructions: readString(alipay.paymentInstructions)
     },
     wechatPay: {
@@ -186,6 +210,10 @@ function normalizePaymentSettings(value: Prisma.JsonValue | undefined): PaymentS
       platformCertificate: readSecret(wechatPay.platformCertificate),
       currency: readString(wechatPay.currency).toUpperCase() || "CNY",
       qrCodeUrl: readString(wechatPay.qrCodeUrl),
+      qrCodeOriginalFileName: readString(wechatPay.qrCodeOriginalFileName),
+      qrCodeStoredFileName: readString(wechatPay.qrCodeStoredFileName),
+      qrCodeMimeType: readString(wechatPay.qrCodeMimeType),
+      qrCodeSize: readNullableNumber(wechatPay.qrCodeSize),
       paymentInstructions: readString(wechatPay.paymentInstructions)
     }
   };
@@ -235,6 +263,10 @@ export function toPublicPaymentSettings(settings: PaymentSettings): PublicPaymen
       gatewayUrl: settings.alipay.gatewayUrl,
       currency: settings.alipay.currency,
       qrCodeUrl: settings.alipay.qrCodeUrl,
+      qrCodeOriginalFileName: settings.alipay.qrCodeOriginalFileName,
+      qrCodeStoredFileName: settings.alipay.qrCodeStoredFileName,
+      qrCodeMimeType: settings.alipay.qrCodeMimeType,
+      qrCodeSize: settings.alipay.qrCodeSize,
       paymentInstructions: settings.alipay.paymentInstructions,
       hasAppPrivateKey: Boolean(settings.alipay.appPrivateKey),
       hasAlipayPublicKey: Boolean(settings.alipay.alipayPublicKey)
@@ -248,6 +280,10 @@ export function toPublicPaymentSettings(settings: PaymentSettings): PublicPaymen
       merchantCertificateSerial: settings.wechatPay.merchantCertificateSerial,
       currency: settings.wechatPay.currency,
       qrCodeUrl: settings.wechatPay.qrCodeUrl,
+      qrCodeOriginalFileName: settings.wechatPay.qrCodeOriginalFileName,
+      qrCodeStoredFileName: settings.wechatPay.qrCodeStoredFileName,
+      qrCodeMimeType: settings.wechatPay.qrCodeMimeType,
+      qrCodeSize: settings.wechatPay.qrCodeSize,
       paymentInstructions: settings.wechatPay.paymentInstructions,
       hasApiV3Key: Boolean(settings.wechatPay.apiV3Key),
       hasMerchantPrivateKey: Boolean(settings.wechatPay.merchantPrivateKey),

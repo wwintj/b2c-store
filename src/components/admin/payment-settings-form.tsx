@@ -80,6 +80,7 @@ function messageFor(status: Status, message: string) {
 function errorText(error?: string) {
   if (error === "missing_crypto_secret") return "服務器缺少加密密鑰，無法保存敏感配置。";
   if (error === "invalid_currency") return "默認幣種必須是 3 位 ISO 代碼，例如 USD。";
+  if (error === "invalid_qr_code") return "二維碼圖片格式不支援或檔案過大，請上傳 jpg、png、webp 或安全的 svg。";
   return error || "保存失敗，請稍後再試。";
 }
 
@@ -326,6 +327,16 @@ export function AlipayPaymentSettingsForm({ settings }: { settings: PublicPaymen
           <input name="qrCodeUrl" defaultValue={settings.qrCodeUrl} className={inputClass()} />
         </label>
         <label className="block space-y-2 text-sm">
+          <span className="font-medium">上傳支付寶收款二維碼</span>
+          {settings.qrCodeOriginalFileName ? (
+            <span className="block rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+              已保存原始文件名：{settings.qrCodeOriginalFileName}
+            </span>
+          ) : null}
+          <input name="qrCodeFile" type="file" accept="image/jpeg,image/png,image/webp,image/svg+xml" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+          <span className="block text-xs text-muted-foreground">上傳新圖片會自動更新二維碼 URL，原始文件名會保存在支付設置中。</span>
+        </label>
+        <label className="block space-y-2 text-sm">
           <span className="font-medium">支付說明</span>
           <textarea name="paymentInstructions" defaultValue={settings.paymentInstructions} className="min-h-24 w-full rounded-md border bg-background px-3 py-2" />
         </label>
@@ -418,6 +429,16 @@ export function WechatPayPaymentSettingsForm({ settings }: { settings: PublicPay
         <label className="block space-y-2 text-sm">
           <span className="font-medium">微信收款二維碼圖片 URL</span>
           <input name="qrCodeUrl" defaultValue={settings.qrCodeUrl} className={inputClass()} />
+        </label>
+        <label className="block space-y-2 text-sm">
+          <span className="font-medium">上傳微信收款二維碼</span>
+          {settings.qrCodeOriginalFileName ? (
+            <span className="block rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+              已保存原始文件名：{settings.qrCodeOriginalFileName}
+            </span>
+          ) : null}
+          <input name="qrCodeFile" type="file" accept="image/jpeg,image/png,image/webp,image/svg+xml" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+          <span className="block text-xs text-muted-foreground">上傳新圖片會自動更新二維碼 URL，原始文件名會保存在支付設置中。</span>
         </label>
         <label className="block space-y-2 text-sm">
           <span className="font-medium">支付說明</span>

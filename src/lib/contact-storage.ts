@@ -1,6 +1,6 @@
-import { randomUUID } from "crypto";
 import { mkdir, unlink, writeFile } from "fs/promises";
 import path from "path";
+import { createStoredFileName, createUploadFileMetadata } from "@/lib/uploads/file-names";
 
 const imageTypes = new Map([
   ["jpg", "image/jpeg"],
@@ -62,7 +62,7 @@ export async function saveContactImage(file: File) {
   const uploadBaseDir = getUploadBaseDir();
   const relativeDir = path.join("uploads", "contact", "images");
   const targetDir = path.join(uploadBaseDir, relativeDir);
-  const safeName = `${Date.now()}-${randomUUID()}.${extension}`;
+  const safeName = createStoredFileName(file.name, extension);
   const targetPath = path.join(targetDir, safeName);
   const bytes = Buffer.from(await file.arrayBuffer());
 
@@ -80,9 +80,15 @@ export async function saveContactImage(file: File) {
   await mkdir(targetDir, { recursive: true });
   await writeFile(targetPath, bytes);
 
+  const metadata = createUploadFileMetadata(file, safeName);
+
   return {
     url: `/${relativeDir.replace(/\\/g, "/")}/${safeName}`,
-    fileName: file.name.replace(/[^\w.\- ]/g, "_")
+    fileName: metadata.originalFileName,
+    originalFileName: metadata.originalFileName,
+    storedFileName: metadata.storedFileName,
+    mimeType: metadata.mimeType,
+    size: metadata.size
   };
 }
 

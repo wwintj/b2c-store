@@ -1,6 +1,5 @@
 "use server";
 
-import { randomUUID } from "crypto";
 import { mkdir, writeFile } from "fs/promises";
 import path from "path";
 import { Prisma } from "@prisma/client";
@@ -13,6 +12,7 @@ import {
   normalizeBlogSlug
 } from "@/lib/blog";
 import { prisma } from "@/lib/prisma";
+import { createStoredFileName, createUploadFileMetadata } from "@/lib/uploads/file-names";
 
 function text(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -185,8 +185,9 @@ export async function uploadBlogImage(formData: FormData) {
 
     const relativeDir = path.join("uploads", "blog", "images");
     const targetDir = path.join(getUploadBaseDir(), relativeDir);
-    const safeName = `${Date.now()}-${randomUUID()}.${extension}`;
+    const safeName = createStoredFileName(file.name, extension);
     const targetPath = path.join(targetDir, safeName);
+    const metadata = createUploadFileMetadata(file, safeName);
 
     await mkdir(targetDir, { recursive: true });
     await writeFile(targetPath, bytes);
@@ -194,7 +195,11 @@ export async function uploadBlogImage(formData: FormData) {
     return {
       ok: true,
       message: "圖片已上傳並插入正文。",
-      url: `/${relativeDir.replace(/\\/g, "/")}/${safeName}`
+      url: `/${relativeDir.replace(/\\/g, "/")}/${safeName}`,
+      originalFileName: metadata.originalFileName,
+      storedFileName: metadata.storedFileName,
+      mimeType: metadata.mimeType,
+      size: metadata.size
     };
   } catch (error) {
     if (error instanceof Error && error.message === "file_too_large") {

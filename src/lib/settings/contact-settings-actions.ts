@@ -42,10 +42,18 @@ export async function updateContactSettings(formData: FormData) {
   const qrFile = formData.get("wechatQr");
 
   let wechatQrUrl = currentSettings.wechatQrUrl;
+  let wechatQrOriginalFileName = currentSettings.wechatQrOriginalFileName;
+  let wechatQrStoredFileName = currentSettings.wechatQrStoredFileName;
+  let wechatQrMimeType = currentSettings.wechatQrMimeType;
+  let wechatQrSize = currentSettings.wechatQrSize;
 
   if (clearWechatQr && wechatQrUrl) {
     await deleteContactImage(wechatQrUrl);
     wechatQrUrl = "";
+    wechatQrOriginalFileName = "";
+    wechatQrStoredFileName = "";
+    wechatQrMimeType = "";
+    wechatQrSize = null;
   }
 
   if (qrFile instanceof File && qrFile.name && qrFile.size > 0) {
@@ -54,6 +62,10 @@ export async function updateContactSettings(formData: FormData) {
       await deleteContactImage(wechatQrUrl);
     }
     wechatQrUrl = uploadedQr.url;
+    wechatQrOriginalFileName = uploadedQr.originalFileName;
+    wechatQrStoredFileName = uploadedQr.storedFileName;
+    wechatQrMimeType = uploadedQr.mimeType;
+    wechatQrSize = uploadedQr.size;
   }
 
   await prisma.systemSetting.upsert({
@@ -78,6 +90,10 @@ export async function updateContactSettings(formData: FormData) {
         showFloatingWhatsapp,
         wechatId,
         wechatQrUrl,
+        wechatQrOriginalFileName,
+        wechatQrStoredFileName,
+        wechatQrMimeType,
+        wechatQrSize,
         wechat: wechatId,
         showFloatingWechat,
         address,
@@ -105,6 +121,10 @@ export async function updateContactSettings(formData: FormData) {
         showFloatingWhatsapp,
         wechatId,
         wechatQrUrl,
+        wechatQrOriginalFileName,
+        wechatQrStoredFileName,
+        wechatQrMimeType,
+        wechatQrSize,
         wechat: wechatId,
         showFloatingWechat,
         address,

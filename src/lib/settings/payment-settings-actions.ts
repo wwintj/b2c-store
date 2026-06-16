@@ -12,6 +12,7 @@ import {
   type StripeMode
 } from "@/lib/settings/payment-settings";
 import { canEncryptSecrets, encryptSecret } from "@/lib/security/secret-crypto";
+import { savePublicImageUpload } from "@/lib/uploads/image-storage";
 
 function text(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -44,6 +45,46 @@ function chinaPayMode(value: string): ChinaPayMode {
 
 function chinaPayEnvironment(value: string): ChinaPayEnvironment {
   return value === "sandbox" ? "sandbox" : "production";
+}
+
+async function readQrCodeUpload(formData: FormData, current: {
+  qrCodeUrl: string;
+  qrCodeOriginalFileName: string;
+  qrCodeStoredFileName: string;
+  qrCodeMimeType: string;
+  qrCodeSize: number | null;
+}) {
+  const qrCodeUrl = text(formData.get("qrCodeUrl"));
+  const file = formData.get("qrCodeFile");
+
+  if (file instanceof File && file.name && file.size > 0) {
+    const uploaded = await savePublicImageUpload(file, "uploads/payments/qrcodes");
+    return {
+      qrCodeUrl: uploaded.url,
+      qrCodeOriginalFileName: uploaded.originalFileName,
+      qrCodeStoredFileName: uploaded.storedFileName,
+      qrCodeMimeType: uploaded.mimeType,
+      qrCodeSize: uploaded.size
+    };
+  }
+
+  if (qrCodeUrl && qrCodeUrl === current.qrCodeUrl) {
+    return {
+      qrCodeUrl,
+      qrCodeOriginalFileName: current.qrCodeOriginalFileName,
+      qrCodeStoredFileName: current.qrCodeStoredFileName,
+      qrCodeMimeType: current.qrCodeMimeType,
+      qrCodeSize: current.qrCodeSize
+    };
+  }
+
+  return {
+    qrCodeUrl,
+    qrCodeOriginalFileName: "",
+    qrCodeStoredFileName: "",
+    qrCodeMimeType: "",
+    qrCodeSize: null
+  };
 }
 
 async function save(settings: PaymentSettings) {
@@ -193,6 +234,13 @@ export async function saveAlipayPaymentSettings(formData: FormData) {
     return { ok: false, error: "invalid_currency" };
   }
 
+  let qrCode: Awaited<ReturnType<typeof readQrCodeUpload>>;
+  try {
+    qrCode = await readQrCodeUpload(formData, current.alipay);
+  } catch {
+    return { ok: false, error: "invalid_qr_code" };
+  }
+
   return save({
     ...current,
     alipay: {
@@ -212,7 +260,7 @@ export async function saveAlipayPaymentSettings(formData: FormData) {
       ),
       gatewayUrl: text(formData.get("gatewayUrl")),
       currency,
-      qrCodeUrl: text(formData.get("qrCodeUrl")),
+      ...qrCode,
       paymentInstructions: text(formData.get("paymentInstructions"))
     }
   });
@@ -226,6 +274,13 @@ export async function saveWechatPayPaymentSettings(formData: FormData) {
 
   if (!/^[A-Z]{3}$/.test(currency)) {
     return { ok: false, error: "invalid_currency" };
+  }
+
+  let qrCode: Awaited<ReturnType<typeof readQrCodeUpload>>;
+  try {
+    qrCode = await readQrCodeUpload(formData, current.wechatPay);
+  } catch {
+    return { ok: false, error: "invalid_qr_code" };
   }
 
   return save({
@@ -253,7 +308,7 @@ export async function saveWechatPayPaymentSettings(formData: FormData) {
         bool(formData, "clearPlatformCertificate")
       ),
       currency,
-      qrCodeUrl: text(formData.get("qrCodeUrl")),
+      ...qrCode,
       paymentInstructions: text(formData.get("paymentInstructions"))
     }
   });

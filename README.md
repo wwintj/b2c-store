@@ -126,6 +126,19 @@ pnpm start
 
 Next.js 應用預設由 PM2 在 `127.0.0.1:3000` 執行，再由 Nginx 反向代理。
 
+## 伺服器配置建議
+
+正式環境建議使用 Ubuntu LTS、Node.js 20 LTS、PNPM 9+、MySQL 8+、PM2 與 Nginx。建議至少配置 2 vCPU / 2GB RAM；如果同一台 VPS 同時執行 MySQL 與 `pnpm build`，更建議 4GB RAM 或配置 1GB 以上 swap，避免 Next.js build 因記憶體不足被系統終止。
+
+部署前請確認：
+
+- `pnpm prisma migrate deploy` 會在部署流程中執行。
+- `UPLOAD_BASE_DIR` 指向可寫入的持久化目錄，例如 `/var/lib/b2c-store`。
+- 上傳目錄應由執行 PM2 的使用者可寫，例如 `/var/lib/b2c-store/uploads`。
+- Nginx / PM2 不應直接暴露 `/var/lib/b2c-store/private/digital-files`。
+- 若要支援較大的影片、附件或付款截圖上傳，Nginx 需要設定合適的 `client_max_body_size`，例如 `100m`。
+- 建議讓 `NEXTAUTH_URL`、`APP_URL`、資料庫連線、支付密鑰、Gmail App Password 等真實配置只存在於 VPS 環境變數或 PM2 環境中。
+
 ## PM2 部署
 
 專案包含 `ecosystem.config.js`：
@@ -145,6 +158,10 @@ VPS 上的正式環境變數應由伺服器安全管理，不要提交到 GitHub
 - `/var/lib/b2c-store/uploads/products/images`
 - `/var/lib/b2c-store/uploads/products/videos`
 - `/var/lib/b2c-store/uploads/products/attachments`
+- `/var/lib/b2c-store/uploads/blog/images`
+- `/var/lib/b2c-store/uploads/contact/images`
+- `/var/lib/b2c-store/uploads/payments/qrcodes`
+- `/var/lib/b2c-store/uploads/payment-proofs/images`
 - `/var/lib/b2c-store/private/digital-files`
 - `/var/lib/b2c-store/temp/uploads`
 

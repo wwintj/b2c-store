@@ -9,6 +9,7 @@ import { redirect } from "next/navigation";
 import { requireSuperAdmin } from "@/lib/auth/guards";
 import { sanitizeHtml } from "@/lib/html-sanitize";
 import { prisma } from "@/lib/prisma";
+import { createStoredFileName, createUploadFileMetadata } from "@/lib/uploads/file-names";
 
 function text(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -42,6 +43,9 @@ type ProductMetadata = {
     id: string;
     kind: "video" | "attachment";
     fileName: string;
+    originalFileName?: string;
+    storedFileName?: string;
+    mimeType?: string;
     url: string;
     contentType: string;
     size: number;
@@ -173,7 +177,7 @@ async function saveUpload(file: File, kind: "images" | "videos" | "attachments")
   const uploadBaseDir = getUploadBaseDir();
   const relativeDir = path.join("uploads", "products", kind);
   const targetDir = path.join(uploadBaseDir, relativeDir);
-  const safeName = `${Date.now()}-${randomUUID()}.${extension}`;
+  const safeName = createStoredFileName(file.name, extension);
   const targetPath = path.join(targetDir, safeName);
 
   const bytes = Buffer.from(await file.arrayBuffer());
@@ -191,11 +195,16 @@ async function saveUpload(file: File, kind: "images" | "videos" | "attachments")
   await mkdir(targetDir, { recursive: true });
   await writeFile(targetPath, bytes);
 
+  const metadata = createUploadFileMetadata(file, safeName);
+
   return {
     id: randomUUID(),
-    fileName: file.name.replace(/[^\w.\- ]/g, "_"),
+    fileName: metadata.originalFileName,
+    originalFileName: metadata.originalFileName,
+    storedFileName: metadata.storedFileName,
     url: `/${relativeDir.replace(/\\/g, "/")}/${safeName}`,
     contentType: file.type,
+    mimeType: metadata.mimeType,
     size: file.size
   };
 }
@@ -542,7 +551,14 @@ export async function uploadProductImage(formData: FormData) {
         productId,
         url: uploadedImage.url,
         alt: title,
-        sortOrder
+        sortOrder,
+        metadata: {
+          originalFileName: uploadedImage.originalFileName,
+          storedFileName: uploadedImage.storedFileName,
+          mimeType: uploadedImage.mimeType,
+          size: uploadedImage.size,
+          displayName: uploadedImage.originalFileName
+        }
       }
     });
   } catch (error) {

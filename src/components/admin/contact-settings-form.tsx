@@ -252,6 +252,11 @@ export function ContactSettingsForm({
             />
             {settings.wechatQrUrl ? (
               <div className="space-y-3 rounded-md border bg-muted/20 p-3">
+                {settings.wechatQrOriginalFileName ? (
+                  <p className="text-xs text-muted-foreground">
+                    原始文件名：{settings.wechatQrOriginalFileName}
+                  </p>
+                ) : null}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={settings.wechatQrUrl}

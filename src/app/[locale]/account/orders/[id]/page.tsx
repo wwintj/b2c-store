@@ -139,6 +139,11 @@ export default async function OrderDetailPage({
             {order.paymentProofImageUrl ? (
               <div className="mt-4">
                 <p className="mb-2 text-sm font-medium">{t("submittedPaymentProof")}</p>
+                {order.paymentProofOriginalFileName ? (
+                  <p className="mb-2 text-xs text-muted-foreground">
+                    {t("paymentProofFileName")}: {order.paymentProofOriginalFileName}
+                  </p>
+                ) : null}
                 <Link href={order.paymentProofImageUrl} target="_blank" rel="noopener noreferrer">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img

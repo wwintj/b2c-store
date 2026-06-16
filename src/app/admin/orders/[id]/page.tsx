@@ -227,6 +227,11 @@ export default async function AdminOrderDetailPage({
                   {order.paymentProofImageUrl ? (
                     <div>
                       <p className="mb-2 font-medium">客戶付款截圖</p>
+                      {order.paymentProofOriginalFileName ? (
+                        <p className="mb-2 text-xs text-muted-foreground">
+                          原始文件名：{order.paymentProofOriginalFileName}
+                        </p>
+                      ) : null}
                       <a href={order.paymentProofImageUrl} target="_blank" rel="noopener noreferrer">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img

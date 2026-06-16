@@ -319,6 +319,10 @@ model Order {
   paymentReference String?
   paidAt          DateTime?
   paymentProofImageUrl String?
+  paymentProofOriginalFileName String?
+  paymentProofStoredFileName   String?
+  paymentProofMimeType         String?
+  paymentProofSize             Int?
   paymentProofNote     String?   @db.Text
   paymentSubmittedAt   DateTime?
   paymentReviewStatus  String?   @default("none")

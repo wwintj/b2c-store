@@ -53,7 +53,7 @@ export type ProductFormValue = {
   trackInventory?: boolean;
   allowBackorder?: boolean;
   lowStockThreshold?: number;
-  images?: Array<{ id: string; url: string; alt: string | null }>;
+  images?: Array<{ id: string; url: string; alt: string | null; fileName?: string }>;
   media?: ProductMediaItem[];
 };
 
@@ -264,7 +264,7 @@ export function ProductForm({
                   productId={product.id ?? ""}
                   mediaId={image.id}
                   kind="image"
-                  label={image.url.split("/").pop() ?? image.url}
+                  label={image.fileName || image.url.split("/").pop() || image.url}
                   previewUrl={image.url}
                   altText={image.alt ?? ""}
                 />

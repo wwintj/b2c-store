@@ -53,6 +53,7 @@ export default async function CheckoutPaymentPage({
       paymentProvider: true,
       paymentReference: true,
       paymentProofImageUrl: true,
+      paymentProofOriginalFileName: true,
       paymentProofNote: true,
       paymentSubmittedAt: true,
       paymentReviewStatus: true,
@@ -132,6 +133,11 @@ export default async function CheckoutPaymentPage({
                 {order.paymentReviewStatus === "rejected" && order.paymentReviewNote ? (
                   <p className="mt-2 rounded-md bg-red-50 p-3 text-sm text-red-700">{order.paymentReviewNote}</p>
                 ) : null}
+                {order.paymentProofOriginalFileName ? (
+                  <p className="mt-3 rounded-md bg-background p-3 text-xs text-muted-foreground">
+                    {t("paymentProofFileName")}: {order.paymentProofOriginalFileName}
+                  </p>
+                ) : null}
                 {order.paymentStatus !== "paid" && order.paymentReviewStatus !== "submitted" ? (
                   <form action={submitPaymentProof} className="mt-4 space-y-3">
                     <input type="hidden" name="orderId" value={order.id} />
@@ -193,6 +199,11 @@ export default async function CheckoutPaymentPage({
                 </p>
                 {order.paymentReviewStatus === "rejected" && order.paymentReviewNote ? (
                   <p className="mt-2 rounded-md bg-red-50 p-3 text-sm text-red-700">{order.paymentReviewNote}</p>
+                ) : null}
+                {order.paymentProofOriginalFileName ? (
+                  <p className="mt-3 rounded-md bg-background p-3 text-xs text-muted-foreground">
+                    {t("paymentProofFileName")}: {order.paymentProofOriginalFileName}
+                  </p>
                 ) : null}
                 {order.paymentStatus !== "paid" && order.paymentReviewStatus !== "submitted" ? (
                   <form action={submitPaymentProof} className="mt-4 space-y-3">

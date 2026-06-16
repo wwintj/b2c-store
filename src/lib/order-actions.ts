@@ -1,6 +1,6 @@
 "use server";
 
-import { randomInt, randomUUID } from "crypto";
+import { randomInt } from "crypto";
 import { mkdir, writeFile } from "fs/promises";
 import path from "path";
 import { revalidatePath } from "next/cache";
@@ -18,6 +18,7 @@ import {
 import { formatOrderAmount, formatOrderDate } from "@/lib/order-format";
 import { prisma } from "@/lib/prisma";
 import { getCartSettings } from "@/lib/settings/cart-settings";
+import { createStoredFileName, createUploadFileMetadata } from "@/lib/uploads/file-names";
 
 type ProductTranslation = {
   locale: string;
@@ -114,7 +115,7 @@ async function savePaymentProofImage(file: File) {
   const proofDir = path.resolve(uploadBaseDir, "uploads", "payment-proofs", "images");
   await mkdir(proofDir, { recursive: true });
 
-  const fileName = `${Date.now().toString(36)}-${randomUUID()}.${extension}`;
+  const fileName = createStoredFileName(file.name, extension);
   const targetPath = path.resolve(proofDir, fileName);
   const relativePath = path.relative(proofDir, targetPath);
   if (!relativePath || relativePath.startsWith("..") || path.isAbsolute(relativePath)) {
@@ -124,7 +125,10 @@ async function savePaymentProofImage(file: File) {
   const buffer = Buffer.from(await file.arrayBuffer());
   await writeFile(targetPath, buffer, { flag: "wx" });
 
-  return `/uploads/payment-proofs/images/${fileName}`;
+  return {
+    ...createUploadFileMetadata(file, fileName),
+    url: `/uploads/payment-proofs/images/${fileName}`
+  };
 }
 
 export async function createCheckoutOrder(formData: FormData) {
@@ -399,9 +403,9 @@ export async function submitPaymentProof(formData: FormData) {
   }
 
   const paymentProofFile = proofImage as File;
-  let imageUrl = "";
+  let uploadedProof: Awaited<ReturnType<typeof savePaymentProofImage>> | null = null;
   try {
-    imageUrl = await savePaymentProofImage(paymentProofFile);
+    uploadedProof = await savePaymentProofImage(paymentProofFile);
   } catch (error) {
     const key = error instanceof Error && error.message === "file_too_large"
       ? "proofFileTooLarge"
@@ -409,10 +413,20 @@ export async function submitPaymentProof(formData: FormData) {
     redirectWith(key);
   }
 
+  if (!uploadedProof) {
+    redirectWith("proofInvalidFile");
+  }
+
+  const proofMetadata = uploadedProof!;
+
   await prisma.order.update({
     where: { id: currentOrder.id },
     data: {
-      paymentProofImageUrl: imageUrl,
+      paymentProofImageUrl: proofMetadata.url,
+      paymentProofOriginalFileName: proofMetadata.originalFileName,
+      paymentProofStoredFileName: proofMetadata.storedFileName,
+      paymentProofMimeType: proofMetadata.mimeType,
+      paymentProofSize: proofMetadata.size,
       paymentProofNote: note || null,
       paymentSubmittedAt: new Date(),
       paymentReviewStatus: "submitted",

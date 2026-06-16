@@ -40,6 +40,9 @@ type MediaMetadata = {
   kind?: MediaKind;
   url?: string;
   fileName?: string;
+  originalFileName?: string;
+  storedFileName?: string;
+  mimeType?: string;
   displayName?: string;
   alt?: string;
   title?: string;
@@ -218,7 +221,7 @@ export async function getMediaLibraryData({
   const imageItems = await Promise.all(
     images.map(async (image) => {
       const metadata = readMetadata(image.metadata);
-      const fileName = fileNameFromUrl(image.url);
+      const fileName = readString(metadata.originalFileName) || readString(metadata.fileName) || fileNameFromUrl(image.url);
       const displayName = readString(metadata.displayName) || fileName;
 
       return {
@@ -232,7 +235,7 @@ export async function getMediaLibraryData({
         title: readString(metadata.title),
         caption: readString(metadata.caption),
         description: readString(metadata.description),
-        contentType: "image",
+        contentType: readString(metadata.mimeType) || "image",
         size: await readFileSize(image.url, Number(metadata.size)),
         productId: image.productId,
         productTitle: readProductTitle(image.product),
@@ -248,7 +251,7 @@ export async function getMediaLibraryData({
       return media
         .filter((item) => item.id && item.url && item.kind)
         .map(async (item) => {
-          const fileName = item.fileName || fileNameFromUrl(item.url || "");
+          const fileName = item.originalFileName || item.fileName || fileNameFromUrl(item.url || "");
           const displayName = readString(item.displayName) || fileName;
 
           return {
@@ -262,7 +265,7 @@ export async function getMediaLibraryData({
             title: readString(item.title),
             caption: readString(item.caption),
             description: readString(item.description),
-            contentType: item.contentType || "",
+            contentType: item.mimeType || item.contentType || "",
             size: await readFileSize(item.url || "", item.size),
             productId: product.id,
             productTitle: readProductTitle(product),

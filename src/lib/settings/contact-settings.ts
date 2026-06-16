@@ -19,6 +19,10 @@ export type ContactSettings = {
   showFloatingWhatsapp: boolean;
   wechatId: string;
   wechatQrUrl: string;
+  wechatQrOriginalFileName: string;
+  wechatQrStoredFileName: string;
+  wechatQrMimeType: string;
+  wechatQrSize: number | null;
   wechat: string;
   showFloatingWechat: boolean;
   address: string;
@@ -43,6 +47,10 @@ export const defaultContactSettings: ContactSettings = {
   showFloatingWhatsapp: true,
   wechatId: "",
   wechatQrUrl: "",
+  wechatQrOriginalFileName: "",
+  wechatQrStoredFileName: "",
+  wechatQrMimeType: "",
+  wechatQrSize: null,
   wechat: "",
   showFloatingWechat: true,
   address: "",
@@ -52,6 +60,10 @@ export const defaultContactSettings: ContactSettings = {
 
 function readString(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
+}
+
+function readNullableNumber(value: unknown) {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
 function normalizeContactSettings(value: Prisma.JsonValue | undefined): ContactSettings {
@@ -91,6 +103,10 @@ function normalizeContactSettings(value: Prisma.JsonValue | undefined): ContactS
         : defaultContactSettings.showFloatingWhatsapp,
     wechatId: readString(record.wechatId) || readString(record.wechat),
     wechatQrUrl: readString(record.wechatQrUrl),
+    wechatQrOriginalFileName: readString(record.wechatQrOriginalFileName),
+    wechatQrStoredFileName: readString(record.wechatQrStoredFileName),
+    wechatQrMimeType: readString(record.wechatQrMimeType),
+    wechatQrSize: readNullableNumber(record.wechatQrSize),
     wechat: readString(record.wechat) || readString(record.wechatId),
     showFloatingWechat:
       typeof record.showFloatingWechat === "boolean"
