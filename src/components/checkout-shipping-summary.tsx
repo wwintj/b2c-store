@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import type { Locale } from "@/i18n/routing";
 import { calculateShipping } from "@/lib/shipping/calculate-shipping";
 import type { ShippingSettings } from "@/lib/settings/shipping-settings";
+import type { TaxSettings } from "@/lib/settings/tax-settings";
+import { calculateTax } from "@/lib/tax/calculate-tax";
 
 type SummaryMessages = {
   subtotal: string;
@@ -12,6 +14,8 @@ type SummaryMessages = {
   total: string;
   freeShipping: string;
   noShippingRequired: string;
+  taxIncluded: string;
+  noTax: string;
   notCalculated: string;
 };
 
@@ -33,30 +37,47 @@ function formatAmount(cents: bigint, currency: string, locale: Locale) {
 
 export function CheckoutShippingSummary({
   settings,
+  taxSettings,
   subtotalCents,
   currency,
   locale,
-  itemTypes,
+  items,
   initialCountry,
   messages
 }: {
   settings: ShippingSettings;
+  taxSettings: TaxSettings;
   subtotalCents: string;
   currency: string;
   locale: Locale;
-  itemTypes: string[];
+  items: Array<{ productType: string; subtotalCents: string }>;
   initialCountry: string;
   messages: SummaryMessages;
 }) {
   const [country, setCountry] = useState(initialCountry);
   const subtotal = useMemo(() => BigInt(subtotalCents), [subtotalCents]);
+  const taxableItems = useMemo(
+    () => items.map((item) => ({
+      productType: item.productType,
+      subtotalCents: BigInt(item.subtotalCents)
+    })),
+    [items]
+  );
   const calculation = calculateShipping({
     settings,
     subtotalCents: subtotal,
     shippingCountry: country,
-    itemTypes
+    itemTypes: items.map((item) => item.productType)
   });
-  const total = subtotal + calculation.shippingCents;
+  const taxCalculation = calculateTax({
+    settings: taxSettings,
+    items: taxableItems,
+    shippingCents: calculation.shippingCents,
+    shippingCountry: country
+  });
+  const total = subtotal + calculation.shippingCents + (
+    taxCalculation.pricesIncludeTax ? BigInt(0) : taxCalculation.taxCents
+  );
 
   useEffect(() => {
     const select = document.querySelector<HTMLSelectElement>('select[name="shippingCountry"]');
@@ -75,6 +96,11 @@ export function CheckoutShippingSummary({
     : calculation.shippingCents === BigInt(0)
       ? messages.freeShipping
       : formatAmount(calculation.shippingCents, currency, locale);
+  const taxLabel = taxCalculation.taxCents === BigInt(0)
+    ? messages.noTax
+    : taxCalculation.pricesIncludeTax
+      ? `${formatAmount(taxCalculation.taxCents, currency, locale)} (${messages.taxIncluded})`
+      : formatAmount(taxCalculation.taxCents, currency, locale);
 
   return (
     <div className="mt-6 space-y-2 border-t pt-4 text-sm">
@@ -88,7 +114,7 @@ export function CheckoutShippingSummary({
       </div>
       <div className="flex justify-between">
         <span>{messages.tax}</span>
-        <span>{messages.notCalculated}</span>
+        <span>{taxLabel}</span>
       </div>
       <div className="flex justify-between border-t pt-3 text-base font-semibold">
         <span>{messages.total}</span>

@@ -19,7 +19,9 @@ import { formatOrderAmount, formatOrderDate } from "@/lib/order-format";
 import { prisma } from "@/lib/prisma";
 import { getCartSettings } from "@/lib/settings/cart-settings";
 import { getShippingSettings } from "@/lib/settings/shipping-settings";
+import { getTaxSettings } from "@/lib/settings/tax-settings";
 import { calculateShipping } from "@/lib/shipping/calculate-shipping";
+import { calculateTax } from "@/lib/tax/calculate-tax";
 import { createStoredFileName, createUploadFileMetadata } from "@/lib/uploads/file-names";
 
 type ProductTranslation = {
@@ -233,8 +235,19 @@ export async function createCheckoutOrder(formData: FormData) {
     shippingCountry,
     itemTypes: orderItems.map((item) => item.productType)
   });
-  const taxCents = BigInt(0);
-  const totalCents = subtotalCents + shipping.shippingCents + taxCents;
+  const taxSettings = await getTaxSettings();
+  const tax = calculateTax({
+    settings: taxSettings,
+    items: orderItems.map((item) => ({
+      productType: item.productType,
+      subtotalCents: item.totalPriceCents
+    })),
+    shippingCents: shipping.shippingCents,
+    shippingCountry
+  });
+  const totalCents = subtotalCents + shipping.shippingCents + (
+    tax.pricesIncludeTax ? BigInt(0) : tax.taxCents
+  );
 
   try {
     const order = await prisma.$transaction(async (tx) => {
@@ -250,7 +263,7 @@ export async function createCheckoutOrder(formData: FormData) {
           currency,
           subtotalAmount: centsToDecimal(subtotalCents),
           shippingAmount: centsToDecimal(shipping.shippingCents),
-          taxAmount: centsToDecimal(taxCents),
+          taxAmount: centsToDecimal(tax.taxCents),
           totalAmount: centsToDecimal(totalCents),
           shippingName: name,
           shippingPhone: phone || null,

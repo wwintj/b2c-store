@@ -14,6 +14,7 @@ import { getCountryOptions } from "@/lib/countries";
 import { prisma } from "@/lib/prisma";
 import { getCartSettings } from "@/lib/settings/cart-settings";
 import { getShippingSettings } from "@/lib/settings/shipping-settings";
+import { getTaxSettings } from "@/lib/settings/tax-settings";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -43,10 +44,11 @@ export default async function CheckoutPage({
   const { locale } = await params;
   const query = (await searchParams) ?? {};
   const currentLocale = locale as Locale;
-  const [t, cartSettings, shippingSettings, session] = await Promise.all([
+  const [t, cartSettings, shippingSettings, taxSettings, session] = await Promise.all([
     getTranslations({ locale, namespace: "checkout" }),
     getCartSettings(),
     getShippingSettings(),
+    getTaxSettings(),
     auth()
   ]);
   const productsPath = localePathFor("/products", currentLocale);
@@ -282,10 +284,14 @@ export default async function CheckoutPage({
 
               <CheckoutShippingSummary
                 settings={shippingSettings}
+                taxSettings={taxSettings}
                 subtotalCents={cart.totalCents.toString()}
                 currency={cart.currency}
                 locale={currentLocale}
-                itemTypes={cart.items.map((item) => item.productType)}
+                items={cart.items.map((item) => ({
+                  productType: item.productType,
+                  subtotalCents: item.subtotalCents.toString()
+                }))}
                 initialCountry={checkoutDefaults.country}
                 messages={{
                   subtotal: t("subtotal"),
@@ -294,6 +300,8 @@ export default async function CheckoutPage({
                   total: t("total"),
                   freeShipping: t("freeShipping"),
                   noShippingRequired: t("noShippingRequired"),
+                  taxIncluded: t("taxIncluded"),
+                  noTax: t("noTax"),
                   notCalculated: t("notCalculated")
                 }}
               />

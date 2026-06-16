@@ -8,6 +8,7 @@ const adminNav = [
   { href: "/admin/settings", label: "首頁選單設定" },
   { href: "/admin/cart-settings", label: "購物車設定" },
   { href: "/admin/shipping", label: "配送設置" },
+  { href: "/admin/tax", label: "稅費設置" },
   { href: "/admin/about", label: "關於我們" },
   { href: "/admin/contact", label: "聯絡我們" },
   {
