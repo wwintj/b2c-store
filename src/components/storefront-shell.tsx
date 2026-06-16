@@ -137,6 +137,10 @@ export async function StorefrontShell({
 
   if (cartSettings.enabled && session?.user) {
     accountMenuItems.push({
+      href: localePathFor("/account/addresses", locale),
+      label: headerT("addresses")
+    });
+    accountMenuItems.push({
       href: localePathFor("/cart", locale),
       label: headerT("myCart")
     });

@@ -58,6 +58,22 @@ export default async function AdminUserDetailPage({
           provider: true,
           type: true
         }
+      },
+      addresses: {
+        orderBy: [{ isDefault: "desc" }, { updatedAt: "desc" }],
+        select: {
+          id: true,
+          label: true,
+          name: true,
+          phone: true,
+          country: true,
+          state: true,
+          city: true,
+          addressLine1: true,
+          addressLine2: true,
+          postalCode: true,
+          isDefault: true
+        }
       }
     }
   });
@@ -267,6 +283,53 @@ export default async function AdminUserDetailPage({
               </div>
             ) : (
               <p className="text-sm text-muted-foreground">暫無第三方登入帳戶。</p>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>用戶地址</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {user.addresses.length ? (
+              <div className="overflow-x-auto rounded-md border">
+                <table className="min-w-[920px] w-full text-left text-sm">
+                  <thead className="bg-muted/50">
+                    <tr>
+                      <th className="px-3 py-2 font-medium">標籤</th>
+                      <th className="px-3 py-2 font-medium">姓名</th>
+                      <th className="px-3 py-2 font-medium">電話</th>
+                      <th className="px-3 py-2 font-medium">國家 / 地區</th>
+                      <th className="px-3 py-2 font-medium">城市</th>
+                      <th className="px-3 py-2 font-medium">詳細地址</th>
+                      <th className="px-3 py-2 font-medium">郵編</th>
+                      <th className="px-3 py-2 font-medium">默認</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {user.addresses.map((address) => (
+                      <tr key={address.id} className="border-t">
+                        <td className="px-3 py-3">{address.label || "-"}</td>
+                        <td className="px-3 py-3">{address.name}</td>
+                        <td className="px-3 py-3">{address.phone}</td>
+                        <td className="px-3 py-3">
+                          {address.country}{address.state ? ` / ${address.state}` : ""}
+                        </td>
+                        <td className="px-3 py-3">{address.city}</td>
+                        <td className="px-3 py-3">
+                          {address.addressLine1}
+                          {address.addressLine2 ? `, ${address.addressLine2}` : ""}
+                        </td>
+                        <td className="px-3 py-3">{address.postalCode}</td>
+                        <td className="px-3 py-3">{address.isDefault ? "是" : "否"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">暫無保存地址。</p>
             )}
           </CardContent>
         </Card>

@@ -42,6 +42,7 @@ model User {
   accounts        AuthAccount[]
   cart            Cart?
   orders          Order[]
+  addresses       UserAddress[]
   couponRedemptions CouponRedemption[]
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
@@ -120,6 +121,28 @@ model SystemSetting {
   updatedAt   DateTime @updatedAt
 
   @@map("system_settings")
+}
+
+model UserAddress {
+  id           String   @id @default(cuid())
+  userId       String
+  label        String?
+  name         String
+  phone        String
+  country      String
+  state        String?
+  city         String
+  addressLine1 String
+  addressLine2 String?
+  postalCode   String
+  isDefault    Boolean  @default(false)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([userId])
+  @@index([isDefault])
+  @@map("user_addresses")
 }
 
 model ContactMessage {

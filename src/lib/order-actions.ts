@@ -148,9 +148,12 @@ export async function createCheckoutOrder(formData: FormData) {
   const shippingState = text(formData.get("shippingState"));
   const shippingCity = text(formData.get("shippingCity"));
   const shippingAddress = text(formData.get("shippingAddress"));
+  const shippingAddressLine2 = text(formData.get("shippingAddressLine2"));
   const shippingZip = text(formData.get("shippingZip"));
   const customerNote = text(formData.get("customerNote"));
   const couponCode = normalizeCouponCode(text(formData.get("couponCode")));
+  const saveAddress = formData.get("saveAddress") === "on";
+  const setDefaultAddress = formData.get("setDefaultAddress") === "on";
   let redirectTo = "";
 
   if (!name || !email || !shippingCountry || !shippingCity || !shippingAddress) {
@@ -297,7 +300,7 @@ export async function createCheckoutOrder(formData: FormData) {
           shippingCountry,
           shippingState: shippingState || null,
           shippingCity,
-          shippingAddress,
+          shippingAddress: shippingAddressLine2 ? `${shippingAddress}, ${shippingAddressLine2}` : shippingAddress,
           shippingZip: shippingZip || null,
           customerNote: customerNote || null,
           items: {
@@ -367,6 +370,58 @@ export async function createCheckoutOrder(formData: FormData) {
             amount: centsToDecimal(discountCents)
           }
         });
+      }
+
+      if (session?.user?.id && saveAddress) {
+        const duplicate = await tx.userAddress.findFirst({
+          where: {
+            userId: session.user.id,
+            name,
+            phone,
+            country: shippingCountry,
+            state: shippingState || null,
+            city: shippingCity,
+            addressLine1: shippingAddress,
+            addressLine2: shippingAddressLine2 || null,
+            postalCode: shippingZip
+          },
+          select: { id: true }
+        });
+        const addressCount = await tx.userAddress.count({
+          where: { userId: session.user.id }
+        });
+        const shouldBeDefault = setDefaultAddress || addressCount === 0;
+
+        if (shouldBeDefault) {
+          await tx.userAddress.updateMany({
+            where: { userId: session.user.id },
+            data: { isDefault: false }
+          });
+        }
+
+        if (duplicate && shouldBeDefault) {
+          await tx.userAddress.update({
+            where: { id: duplicate.id },
+            data: {
+              isDefault: true
+            }
+          });
+        } else if (!duplicate) {
+          await tx.userAddress.create({
+            data: {
+              userId: session.user.id,
+              name,
+              phone,
+              country: shippingCountry,
+              state: shippingState || null,
+              city: shippingCity,
+              addressLine1: shippingAddress,
+              addressLine2: shippingAddressLine2 || null,
+              postalCode: shippingZip,
+              isDefault: shouldBeDefault
+            }
+          });
+        }
       }
 
       await tx.cartItem.deleteMany({

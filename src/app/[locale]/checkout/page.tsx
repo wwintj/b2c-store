@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { auth } from "@/auth";
 import { CheckoutErrorToast, PlaceOrderButton } from "@/components/checkout-feedback";
+import { CheckoutAddressSelector } from "@/components/checkout-address-selector";
 import { CheckoutShippingSummary } from "@/components/checkout-shipping-summary";
 import { StorefrontFeatureDisabledState } from "@/components/storefront-feature-disabled-state";
 import { StorefrontShell } from "@/components/storefront-shell";
@@ -59,6 +60,16 @@ export default async function CheckoutPage({
         locale: currentLocale
       })
     : null;
+  const savedAddresses = session?.user?.id
+    ? await prisma.userAddress.findMany({
+        where: { userId: session.user.id },
+        orderBy: [{ isDefault: "desc" }, { updatedAt: "desc" }]
+      })
+    : [];
+  const preferredAddress =
+    savedAddresses.find((address) => address.isDefault) ??
+    savedAddresses[0] ??
+    null;
   const recentOrder = session?.user?.id
     ? await prisma.order.findFirst({
         where: {
@@ -83,20 +94,21 @@ export default async function CheckoutPage({
       })
     : null;
   const checkoutDefaults = {
-    name: recentOrder?.shippingName ?? recentOrder?.name ?? session?.user?.name ?? "",
+    name: preferredAddress?.name ?? recentOrder?.shippingName ?? recentOrder?.name ?? session?.user?.name ?? "",
     email: session?.user?.email ?? recentOrder?.email ?? "",
-    phone: recentOrder?.shippingPhone ?? recentOrder?.phone ?? "",
-    country: recentOrder?.shippingCountry ?? "",
-    state: recentOrder?.shippingState ?? "",
-    city: recentOrder?.shippingCity ?? "",
-    address: recentOrder?.shippingAddress ?? "",
-    postalCode: recentOrder?.shippingZip ?? ""
+    phone: preferredAddress?.phone ?? recentOrder?.shippingPhone ?? recentOrder?.phone ?? "",
+    country: preferredAddress?.country ?? recentOrder?.shippingCountry ?? "",
+    state: preferredAddress?.state ?? recentOrder?.shippingState ?? "",
+    city: preferredAddress?.city ?? recentOrder?.shippingCity ?? "",
+    address: preferredAddress?.addressLine1 ?? recentOrder?.shippingAddress ?? "",
+    addressLine2: preferredAddress?.addressLine2 ?? "",
+    postalCode: preferredAddress?.postalCode ?? recentOrder?.shippingZip ?? ""
   };
   const hasPreviousCountryOption = countryOptions.some(
     (country) => country.label === checkoutDefaults.country
   );
   const hasPrefilledCheckoutDetails = Boolean(
-    recentOrder &&
+    (preferredAddress || recentOrder) &&
       (checkoutDefaults.name ||
         checkoutDefaults.email ||
         checkoutDefaults.phone ||
@@ -194,6 +206,28 @@ export default async function CheckoutPage({
 
               <div>
                 <h2 className="text-xl font-semibold">{t("shippingInformation")}</h2>
+                {savedAddresses.length ? (
+                  <CheckoutAddressSelector
+                    addresses={savedAddresses.map((address) => ({
+                      id: address.id,
+                      label: address.label,
+                      name: address.name,
+                      phone: address.phone,
+                      country: address.country,
+                      state: address.state,
+                      city: address.city,
+                      addressLine1: address.addressLine1,
+                      addressLine2: address.addressLine2,
+                      postalCode: address.postalCode,
+                      isDefault: address.isDefault
+                    }))}
+                    labels={{
+                      savedAddresses: t("savedAddresses"),
+                      defaultAddress: t("defaultAddress"),
+                      useNewAddress: t("useNewAddress")
+                    }}
+                  />
+                ) : null}
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
                   <label className="text-sm font-medium">
                     {required(t("country"))}
@@ -246,7 +280,7 @@ export default async function CheckoutPage({
                     />
                   </label>
                   <label className="text-sm font-medium sm:col-span-2">
-                    {required(t("address"))}
+                    {required(t("addressLine1"))}
                     <input
                       name="shippingAddress"
                       required
@@ -256,10 +290,31 @@ export default async function CheckoutPage({
                     />
                   </label>
                   <label className="text-sm font-medium sm:col-span-2">
+                    {t("addressLine2")}
+                    <input
+                      name="shippingAddressLine2"
+                      defaultValue={checkoutDefaults.addressLine2}
+                      className={inputClass}
+                      autoComplete="address-line2"
+                    />
+                  </label>
+                  <label className="text-sm font-medium sm:col-span-2">
                     {t("orderNote")}
                     <textarea name="customerNote" className={textareaClass} />
                   </label>
                 </div>
+                {session?.user?.id ? (
+                  <div className="mt-4 space-y-2 rounded-md border bg-muted/30 p-4 text-sm">
+                    <label className="flex items-center gap-2 font-medium">
+                      <input type="checkbox" name="saveAddress" className="h-4 w-4" />
+                      {t("saveAddressForNextTime")}
+                    </label>
+                    <label className="flex items-center gap-2 font-medium">
+                      <input type="checkbox" name="setDefaultAddress" className="h-4 w-4" />
+                      {t("setAsDefaultAddress")}
+                    </label>
+                  </div>
+                ) : null}
               </div>
 
               <PlaceOrderButton label={t("placeOrder")} pendingLabel={t("placingOrder")} />
