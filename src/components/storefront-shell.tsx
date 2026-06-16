@@ -82,12 +82,13 @@ export async function StorefrontShell({
     getContactSettings(),
     auth()
   ]);
-  const [messages, navT, headerT, cartT, commonT] = await Promise.all([
+  const [messages, navT, headerT, cartT, commonT, orderLookupT] = await Promise.all([
     import(`../../messages/${locale}.json`).then((module) => module.default),
     getTranslations({ locale, namespace: "nav" }),
     getTranslations({ locale, namespace: "header" }),
     getTranslations({ locale, namespace: "cart" }),
-    getTranslations({ locale, namespace: "common" })
+    getTranslations({ locale, namespace: "common" }),
+    getTranslations({ locale, namespace: "orderLookup" })
   ]);
   const footer = settings.footerSettings;
   const navigationItems = settings.headerNavigationItems
@@ -271,7 +272,15 @@ export async function StorefrontShell({
               ) : null}
             </div>
             <FooterLinks title={footer.column1Title} links={footer.column1Links} />
-            <FooterLinks title={footer.column2Title} links={footer.column2Links} />
+            <div className="min-w-0 space-y-4">
+              <FooterLinks title={footer.column2Title} links={footer.column2Links} />
+              <Link
+                href={localePathFor("/order-lookup", locale)}
+                className="block text-sm text-muted-foreground hover:text-foreground"
+              >
+                {orderLookupT("title")}
+              </Link>
+            </div>
           </SiteContainer>
           <div className="border-t py-4">
             <SiteContainer as="p" className="text-xs text-muted-foreground">

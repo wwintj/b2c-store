@@ -411,6 +411,68 @@
       "rejected": "已拒绝"
     }
   },
+  "orderLookup": {
+    "title": "订单查询",
+    "description": "输入订单号和邮箱，查看订单状态。",
+    "orderNumber": "订单号",
+    "email": "电子邮件",
+    "findOrder": "查询订单",
+    "findingOrder": "正在查询...",
+    "orderFound": "已找到订单",
+    "orderNotFound": "未找到匹配订单",
+    "checkOrderAndEmail": "请检查订单号和邮箱。",
+    "accountHint": "你也可以在账户中心查看全部订单。",
+    "myOrders": "我的订单",
+    "placedAt": "下单时间",
+    "orderStatus": "订单状态",
+    "paymentStatus": "支付状态",
+    "fulfillmentInformation": "履约信息",
+    "shippingInformation": "收货信息",
+    "digitalDelivery": "数字交付",
+    "serviceInformation": "服务信息",
+    "name": "姓名",
+    "phone": "电话",
+    "address": "地址",
+    "items": "商品",
+    "quantity": "数量",
+    "subtotal": "小计",
+    "shipping": "运费",
+    "tax": "税费",
+    "discount": "优惠折扣",
+    "total": "总计",
+    "trackingCarrier": "物流承运商",
+    "trackingNumber": "物流单号",
+    "trackingLink": "物流追踪链接",
+    "openTracking": "打开物流",
+    "shippedAt": "发货时间",
+    "downloadLink": "下载链接",
+    "licenseKey": "授权码",
+    "expiresAt": "有效期",
+    "deliveryNote": "交付说明",
+    "digitalPreparing": "数字商品正在准备中。",
+    "serviceStatus": "服务状态",
+    "scheduledAt": "预约时间",
+    "completedAt": "完成时间",
+    "serviceNote": "服务说明",
+    "statuses": {
+      "pending": "待处理",
+      "confirmed": "已确认",
+      "shipped": "已发货",
+      "completed": "已完成",
+      "cancelled": "已取消"
+    },
+    "paymentStatuses": {
+      "unpaid": "未支付",
+      "paid": "已支付",
+      "refunded": "已退款"
+    },
+    "serviceStatuses": {
+      "pending": "待确认",
+      "scheduled": "已预约",
+      "completed": "已完成",
+      "cancelled": "已取消"
+    }
+  },
   "cartFeatureDisabled": {
     "title": "購物車與會員功能暫未開啟",
     "description": "目前站點僅展示商品與內容，價格與購買相關功能已暫時隱藏。"
