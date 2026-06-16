@@ -232,6 +232,8 @@
     "tax": "Налог",
     "total": "Итого",
     "free": "Бесплатно",
+    "freeShipping": "Бесплатная доставка",
+    "noShippingRequired": "Доставка не требуется",
     "notCalculated": "Не рассчитано",
     "awaitingPaymentNote": "Онлайн-оплата пока не подключена. Этот заказ ожидает оплаты.",
     "statuses": {

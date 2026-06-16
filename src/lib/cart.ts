@@ -147,6 +147,7 @@ export async function getCartSummary({
       productId: item.productId,
       slug: item.product.slug,
       title: translation?.name ?? item.product.slug,
+      productType: item.product.type.toLowerCase(),
       imageUrl: item.product.images[0]?.url ?? "",
       quantity: item.quantity,
       currency: item.product.currency,

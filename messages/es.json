@@ -232,6 +232,8 @@
     "tax": "Impuestos",
     "total": "Total",
     "free": "Gratis",
+    "freeShipping": "Envío gratis",
+    "noShippingRequired": "No requiere envío",
     "notCalculated": "No calculado",
     "awaitingPaymentNote": "El pago en línea aún no está conectado. Este pedido está pendiente de pago.",
     "statuses": {

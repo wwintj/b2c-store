@@ -44,6 +44,9 @@ export default async function CheckoutSuccessPage({
       userId: true,
       status: true,
       paymentStatus: true,
+      subtotalAmount: true,
+      shippingAmount: true,
+      taxAmount: true,
       totalAmount: true,
       currency: true
     }
@@ -76,6 +79,24 @@ export default async function CheckoutSuccessPage({
               <dt className="text-sm text-muted-foreground">{t("total")}</dt>
               <dd className="mt-1 font-medium">
                 {formatOrderAmount(order.totalAmount, order.currency, currentLocale)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm text-muted-foreground">{t("subtotal")}</dt>
+              <dd className="mt-1 font-medium">
+                {formatOrderAmount(order.subtotalAmount, order.currency, currentLocale)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm text-muted-foreground">{t("shipping")}</dt>
+              <dd className="mt-1 font-medium">
+                {formatOrderAmount(order.shippingAmount, order.currency, currentLocale)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm text-muted-foreground">{t("tax")}</dt>
+              <dd className="mt-1 font-medium">
+                {formatOrderAmount(order.taxAmount, order.currency, currentLocale)}
               </dd>
             </div>
             <div>

@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { auth } from "@/auth";
 import { CheckoutErrorToast, PlaceOrderButton } from "@/components/checkout-feedback";
+import { CheckoutShippingSummary } from "@/components/checkout-shipping-summary";
 import { StorefrontFeatureDisabledState } from "@/components/storefront-feature-disabled-state";
 import { StorefrontShell } from "@/components/storefront-shell";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import { getCartSummary } from "@/lib/cart";
 import { getCountryOptions } from "@/lib/countries";
 import { prisma } from "@/lib/prisma";
 import { getCartSettings } from "@/lib/settings/cart-settings";
+import { getShippingSettings } from "@/lib/settings/shipping-settings";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -41,9 +43,10 @@ export default async function CheckoutPage({
   const { locale } = await params;
   const query = (await searchParams) ?? {};
   const currentLocale = locale as Locale;
-  const [t, cartSettings, session] = await Promise.all([
+  const [t, cartSettings, shippingSettings, session] = await Promise.all([
     getTranslations({ locale, namespace: "checkout" }),
     getCartSettings(),
+    getShippingSettings(),
     auth()
   ]);
   const productsPath = localePathFor("/products", currentLocale);
@@ -277,24 +280,23 @@ export default async function CheckoutPage({
                 ))}
               </div>
 
-              <div className="mt-6 space-y-2 border-t pt-4 text-sm">
-                <div className="flex justify-between">
-                  <span>{t("subtotal")}</span>
-                  <span>{cart.formattedTotal}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>{t("shipping")}</span>
-                  <span>{t("free")}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>{t("tax")}</span>
-                  <span>{t("notCalculated")}</span>
-                </div>
-                <div className="flex justify-between border-t pt-3 text-base font-semibold">
-                  <span>{t("total")}</span>
-                  <span>{cart.formattedTotal}</span>
-                </div>
-              </div>
+              <CheckoutShippingSummary
+                settings={shippingSettings}
+                subtotalCents={cart.totalCents.toString()}
+                currency={cart.currency}
+                locale={currentLocale}
+                itemTypes={cart.items.map((item) => item.productType)}
+                initialCountry={checkoutDefaults.country}
+                messages={{
+                  subtotal: t("subtotal"),
+                  shipping: t("shipping"),
+                  tax: t("tax"),
+                  total: t("total"),
+                  freeShipping: t("freeShipping"),
+                  noShippingRequired: t("noShippingRequired"),
+                  notCalculated: t("notCalculated")
+                }}
+              />
             </aside>
           </div>
         </section>

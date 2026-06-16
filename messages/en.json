@@ -232,6 +232,8 @@
     "tax": "Tax",
     "total": "Total",
     "free": "Free",
+    "freeShipping": "Free shipping",
+    "noShippingRequired": "No shipping required",
     "notCalculated": "Not calculated",
     "awaitingPaymentNote": "Online payment is not connected yet. This order is awaiting payment.",
     "statuses": {

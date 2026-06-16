@@ -228,6 +228,8 @@
     "tax": "税费",
     "total": "总计",
     "free": "免费",
+    "freeShipping": "免运费",
+    "noShippingRequired": "无需配送",
     "notCalculated": "暂未计算",
     "awaitingPaymentNote": "当前订单尚未接入在线支付，请等待后续付款指引。",
     "statuses": {

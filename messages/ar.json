@@ -232,6 +232,8 @@
     "tax": "الضريبة",
     "total": "الإجمالي",
     "free": "مجاني",
+    "freeShipping": "شحن مجاني",
+    "noShippingRequired": "لا حاجة إلى شحن",
     "notCalculated": "غير محسوب",
     "awaitingPaymentNote": "الدفع الإلكتروني غير متصل بعد. هذا الطلب بانتظار الدفع.",
     "statuses": {
