@@ -23,6 +23,10 @@ import { getTaxSettings } from "@/lib/settings/tax-settings";
 import { calculateShipping } from "@/lib/shipping/calculate-shipping";
 import { calculateTax } from "@/lib/tax/calculate-tax";
 import { createStoredFileName, createUploadFileMetadata } from "@/lib/uploads/file-names";
+import {
+  validateCouponForCheckout,
+  normalizeCouponCode
+} from "@/lib/coupons/coupon-service";
 
 type ProductTranslation = {
   locale: string;
@@ -146,6 +150,7 @@ export async function createCheckoutOrder(formData: FormData) {
   const shippingAddress = text(formData.get("shippingAddress"));
   const shippingZip = text(formData.get("shippingZip"));
   const customerNote = text(formData.get("customerNote"));
+  const couponCode = normalizeCouponCode(text(formData.get("couponCode")));
   let redirectTo = "";
 
   if (!name || !email || !shippingCountry || !shippingCity || !shippingAddress) {
@@ -245,12 +250,32 @@ export async function createCheckoutOrder(formData: FormData) {
     shippingCents: shipping.shippingCents,
     shippingCountry
   });
-  const totalCents = subtotalCents + shipping.shippingCents + (
+  const totalBeforeDiscountCents = subtotalCents + shipping.shippingCents + (
     tax.pricesIncludeTax ? BigInt(0) : tax.taxCents
   );
 
   try {
     const order = await prisma.$transaction(async (tx) => {
+      const coupon = couponCode
+        ? await validateCouponForCheckout({
+            code: couponCode,
+            userId: session?.user?.id,
+            email,
+            subtotalCents,
+            shippingCents: shipping.shippingCents,
+            taxCents: tax.taxCents,
+            currency,
+            client: tx
+          })
+        : null;
+      if (coupon && !coupon.valid) {
+        throw new Error(`coupon:${coupon.error}`);
+      }
+
+      const discountCents = coupon?.valid ? coupon.discountCents : BigInt(0);
+      const totalCents = totalBeforeDiscountCents - discountCents > BigInt(0)
+        ? totalBeforeDiscountCents - discountCents
+        : BigInt(0);
       const createdOrder = await tx.order.create({
         data: {
           orderNumber: buildOrderNumber(),
@@ -264,6 +289,8 @@ export async function createCheckoutOrder(formData: FormData) {
           subtotalAmount: centsToDecimal(subtotalCents),
           shippingAmount: centsToDecimal(shipping.shippingCents),
           taxAmount: centsToDecimal(tax.taxCents),
+          discountAmount: centsToDecimal(discountCents),
+          couponCode: coupon?.valid ? coupon.code : null,
           totalAmount: centsToDecimal(totalCents),
           shippingName: name,
           shippingPhone: phone || null,
@@ -299,6 +326,48 @@ export async function createCheckoutOrder(formData: FormData) {
           createdAt: true
         }
       });
+
+      if (coupon?.valid) {
+        if (coupon.coupon.usageLimit !== null) {
+          const updated = await tx.coupon.updateMany({
+            where: {
+              id: coupon.coupon.id,
+              usageCount: {
+                lt: coupon.coupon.usageLimit
+              }
+            },
+            data: {
+              usageCount: {
+                increment: 1
+              }
+            }
+          });
+
+          if (updated.count !== 1) {
+            throw new Error("coupon:usage_limit_reached");
+          }
+        } else {
+          await tx.coupon.update({
+            where: { id: coupon.coupon.id },
+            data: {
+              usageCount: {
+                increment: 1
+              }
+            }
+          });
+        }
+
+        await tx.couponRedemption.create({
+          data: {
+            couponId: coupon.coupon.id,
+            orderId: createdOrder.id,
+            userId: session?.user?.id ?? null,
+            email,
+            code: coupon.code,
+            amount: centsToDecimal(discountCents)
+          }
+        });
+      }
 
       await tx.cartItem.deleteMany({
         where: { cartId }
@@ -359,6 +428,10 @@ export async function createCheckoutOrder(formData: FormData) {
     });
     redirectTo = `${localePathFor("/checkout/payment", locale)}?order=${encodeURIComponent(order.id)}`;
   } catch (error) {
+    if (error instanceof Error && error.message.startsWith("coupon:")) {
+      redirect(checkoutPath(locale, error.message.replace("coupon:", "")));
+    }
+
     console.error("Failed to create checkout order", error);
     redirect(checkoutPath(locale, "failed"));
   }

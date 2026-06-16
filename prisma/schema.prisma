@@ -42,6 +42,7 @@ model User {
   accounts        AuthAccount[]
   cart            Cart?
   orders          Order[]
+  couponRedemptions CouponRedemption[]
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
@@ -333,6 +334,8 @@ model Order {
   subtotalAmount  Decimal     @db.Decimal(10, 2)
   shippingAmount  Decimal     @default(0) @db.Decimal(10, 2)
   taxAmount       Decimal     @default(0) @db.Decimal(10, 2)
+  discountAmount  Decimal     @default(0) @db.Decimal(10, 2)
+  couponCode      String?
   totalAmount     Decimal     @db.Decimal(10, 2)
   shippingName    String?
   shippingPhone   String?
@@ -350,6 +353,7 @@ model Order {
   deletedAt       DateTime?
   user            User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
   items           OrderItem[]
+  couponRedemptions CouponRedemption[]
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
 
@@ -359,6 +363,53 @@ model Order {
   @@index([createdAt])
   @@index([deletedAt])
   @@map("orders")
+}
+
+model Coupon {
+  id                String             @id @default(cuid())
+  code              String             @unique
+  type              String
+  value             Decimal            @db.Decimal(10, 2)
+  currency          String             @default("USD")
+  minOrderAmount    Decimal?           @db.Decimal(10, 2)
+  maxDiscountAmount Decimal?           @db.Decimal(10, 2)
+  usageLimit        Int?
+  usageCount        Int                @default(0)
+  perUserLimit      Int?
+  startsAt          DateTime?
+  endsAt            DateTime?
+  isActive          Boolean            @default(true)
+  adminNote         String?            @db.Text
+  redemptions       CouponRedemption[]
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  @@index([code])
+  @@index([isActive])
+  @@index([startsAt])
+  @@index([endsAt])
+  @@map("coupons")
+}
+
+model CouponRedemption {
+  id        String   @id @default(cuid())
+  couponId  String
+  orderId   String
+  userId    String?
+  email     String?
+  code      String
+  amount    Decimal  @db.Decimal(10, 2)
+  createdAt DateTime @default(now())
+
+  coupon    Coupon   @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([couponId])
+  @@index([orderId])
+  @@index([userId])
+  @@index([email])
+  @@map("coupon_redemptions")
 }
 
 model OrderItem {

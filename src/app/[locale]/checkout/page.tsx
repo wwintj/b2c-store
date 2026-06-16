@@ -115,6 +115,14 @@ export default async function CheckoutPage({
           invalid_email: t("errors.invalidEmail"),
           missing_phone: t("errors.missingPhone"),
           missing_postal_code: t("errors.missingPostalCode"),
+          invalid_coupon: t("invalidCouponCode"),
+          coupon_inactive: t("couponInactive"),
+          coupon_not_started: t("couponNotStarted"),
+          coupon_expired: t("couponExpired"),
+          minimum_not_met: t("minimumNotMet"),
+          usage_limit_reached: t("usageLimitReached"),
+          per_user_limit_reached: t("perUserLimitReached"),
+          currency_mismatch: t("currencyMismatch"),
           empty_cart: t("emptyCart"),
           cart_disabled: t("disabledTitle"),
           stock: t("errors.stock"),
@@ -135,7 +143,11 @@ export default async function CheckoutPage({
           </div>
 
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
-            <form action={createCheckoutOrder} className="space-y-8 rounded-xl border bg-card p-5 shadow-sm">
+            <form
+              id="checkout-order-form"
+              action={createCheckoutOrder}
+              className="space-y-8 rounded-xl border bg-card p-5 shadow-sm"
+            >
               <input type="hidden" name="locale" value={currentLocale} />
 
               <div>
@@ -302,7 +314,20 @@ export default async function CheckoutPage({
                   noShippingRequired: t("noShippingRequired"),
                   taxIncluded: t("taxIncluded"),
                   noTax: t("noTax"),
-                  notCalculated: t("notCalculated")
+                  notCalculated: t("notCalculated"),
+                  couponCode: t("couponCode"),
+                  applyCoupon: t("applyCoupon"),
+                  removeCoupon: t("removeCoupon"),
+                  discount: t("discount"),
+                  couponApplied: t("couponApplied"),
+                  invalidCouponCode: t("invalidCouponCode"),
+                  couponInactive: t("couponInactive"),
+                  couponNotStarted: t("couponNotStarted"),
+                  couponExpired: t("couponExpired"),
+                  minimumNotMet: t("minimumNotMet"),
+                  usageLimitReached: t("usageLimitReached"),
+                  perUserLimitReached: t("perUserLimitReached"),
+                  currencyMismatch: t("currencyMismatch")
                 }}
               />
             </aside>

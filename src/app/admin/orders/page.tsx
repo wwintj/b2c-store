@@ -120,6 +120,8 @@ export default async function AdminOrdersPage({
       paymentStatus: true,
       paymentProvider: true,
       paymentReviewStatus: true,
+      couponCode: true,
+      discountAmount: true,
       totalAmount: true,
       currency: true,
       createdAt: true,
@@ -259,6 +261,7 @@ export default async function AdminOrdersPage({
                 <th className="px-3 py-2 font-medium">支付狀態</th>
                 <th className="px-3 py-2 font-medium">支付方式</th>
                 <th className="px-3 py-2 font-medium">付款審核</th>
+                <th className="px-3 py-2 font-medium">優惠碼</th>
                 <th className="px-3 py-2 font-medium">總金額</th>
                 <th className="px-3 py-2 font-medium">操作</th>
               </tr>
@@ -295,6 +298,15 @@ export default async function AdminOrdersPage({
                       </span>
                     </td>
                     <td className="px-3 py-3">
+                      {order.couponCode && Number(order.discountAmount) > 0 ? (
+                        <span className="text-green-700">
+                          {order.couponCode} / -{formatOrderAmount(order.discountAmount, order.currency, "zh")}
+                        </span>
+                      ) : (
+                        "-"
+                      )}
+                    </td>
+                    <td className="px-3 py-3">
                       {formatOrderAmount(order.totalAmount, order.currency, "zh")}
                     </td>
                     <td className="px-3 py-3">
@@ -311,7 +323,7 @@ export default async function AdminOrdersPage({
                 ))
               ) : (
                 <tr>
-                  <td colSpan={11} className="px-3 py-8 text-center text-muted-foreground">
+                  <td colSpan={12} className="px-3 py-8 text-center text-muted-foreground">
                     暫無符合條件的訂單
                   </td>
                 </tr>

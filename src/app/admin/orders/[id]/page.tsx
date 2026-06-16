@@ -697,6 +697,15 @@ export default async function AdminOrderDetailPage({
                   <span>稅費</span>
                   <span>{formatOrderAmount(order.taxAmount, order.currency, "zh")}</span>
                 </div>
+                {Number(order.discountAmount) > 0 ? (
+                  <div className="flex justify-between text-green-700">
+                    <span>
+                      優惠折扣
+                      {order.couponCode ? `（${order.couponCode}）` : ""}
+                    </span>
+                    <span>-{formatOrderAmount(order.discountAmount, order.currency, "zh")}</span>
+                  </div>
+                ) : null}
                 <div className="flex justify-between border-t pt-3 text-base font-semibold">
                   <span>總計</span>
                   <span>{formatOrderAmount(order.totalAmount, order.currency, "zh")}</span>

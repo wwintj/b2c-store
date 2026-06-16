@@ -47,6 +47,8 @@ export default async function CheckoutSuccessPage({
       subtotalAmount: true,
       shippingAmount: true,
       taxAmount: true,
+      discountAmount: true,
+      couponCode: true,
       totalAmount: true,
       currency: true
     }
@@ -99,6 +101,17 @@ export default async function CheckoutSuccessPage({
                 {formatOrderAmount(order.taxAmount, order.currency, currentLocale)}
               </dd>
             </div>
+            {Number(order.discountAmount) > 0 ? (
+              <div>
+                <dt className="text-sm text-muted-foreground">
+                  {t("discount")}
+                  {order.couponCode ? ` (${order.couponCode})` : ""}
+                </dt>
+                <dd className="mt-1 font-medium text-green-700">
+                  -{formatOrderAmount(order.discountAmount, order.currency, currentLocale)}
+                </dd>
+              </div>
+            ) : null}
             <div>
               <dt className="text-sm text-muted-foreground">{t("orderStatus")}</dt>
               <dd className="mt-1 font-medium">{t(`statuses.${order.status}`)}</dd>

@@ -422,6 +422,15 @@ export default async function OrderDetailPage({
                 <span>{t("tax")}</span>
                 <span>{formatOrderAmount(order.taxAmount, order.currency, currentLocale)}</span>
               </div>
+              {Number(order.discountAmount) > 0 ? (
+                <div className="mt-2 flex justify-between text-sm text-green-700">
+                  <span>
+                    {t("discount")}
+                    {order.couponCode ? ` (${order.couponCode})` : ""}
+                  </span>
+                  <span>-{formatOrderAmount(order.discountAmount, order.currency, currentLocale)}</span>
+                </div>
+              ) : null}
               <div className="mt-4 flex justify-between border-t pt-4 text-lg font-semibold">
                 <span>{t("total")}</span>
                 <span>{formatOrderAmount(order.totalAmount, order.currency, currentLocale)}</span>
