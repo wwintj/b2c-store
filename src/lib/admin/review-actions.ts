@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireSuperAdmin } from "@/lib/auth/guards";
+import { writeAuditLog } from "@/lib/admin/audit-log";
 import { prisma } from "@/lib/prisma";
 
 const reviewStatuses = ["pending", "approved", "hidden", "rejected"] as const;
@@ -31,11 +32,45 @@ export async function updateProductReviewStatus(formData: FormData) {
     redirect("/admin/reviews?error=invalid_status");
   }
 
+  const beforeReview = await prisma.productReview.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      status: true,
+      rating: true,
+      title: true,
+      adminNote: true,
+      productId: true,
+      userId: true
+    }
+  });
+
   await prisma.productReview.update({
     where: { id },
     data: {
       status,
       adminNote: adminNote || null
+    }
+  });
+
+  await writeAuditLog({
+    action:
+      status === "approved"
+        ? "approve_review"
+        : status === "hidden"
+          ? "hide_review"
+          : status === "rejected"
+            ? "reject_review"
+            : "update_review_status",
+    entityType: "product_review",
+    entityId: id,
+    entityLabel: beforeReview?.title,
+    before: beforeReview,
+    after: {
+      status,
+      adminNote,
+      productId: beforeReview?.productId,
+      userId: beforeReview?.userId
     }
   });
 
@@ -55,8 +90,23 @@ export async function deleteProductReview(formData: FormData) {
     redirect("/admin/reviews?error=not_found");
   }
 
-  await prisma.productReview.delete({
+  const review = await prisma.productReview.delete({
     where: { id }
+  });
+
+  await writeAuditLog({
+    action: "delete_review",
+    entityType: "product_review",
+    entityId: id,
+    entityLabel: review.title,
+    before: {
+      status: review.status,
+      rating: review.rating,
+      title: review.title,
+      productId: review.productId,
+      userId: review.userId
+    },
+    after: { deleted: true }
   });
 
   revalidatePath("/admin/reviews");

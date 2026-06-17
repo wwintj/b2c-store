@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireSuperAdmin } from "@/lib/auth/guards";
+import { writeAuditLog } from "@/lib/admin/audit-log";
 import { sendConfiguredEmail, sendTelegramMessage } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import {
@@ -66,7 +67,7 @@ function serializeSettings(settings: NotificationSettings) {
   };
 }
 
-async function saveSettings(settings: NotificationSettings) {
+async function saveSettings(settings: NotificationSettings, action = "update_notification_settings") {
   if (needsEncryption(settings) && !canEncryptSecrets()) {
     return { ok: false, error: "missing_crypto_secret" };
   }
@@ -89,6 +90,14 @@ async function saveSettings(settings: NotificationSettings) {
   revalidatePath("/admin/notifications/smtp");
   revalidatePath("/admin/notifications/gmail");
   revalidatePath("/admin/notifications/events");
+
+  await writeAuditLog({
+    action,
+    entityType: "settings",
+    entityId: "notification_settings",
+    entityLabel: "通知設定",
+    after: settings
+  });
 
   return { ok: true };
 }
@@ -144,7 +153,7 @@ export async function saveTelegramNotificationSettings(formData: FormData) {
     telegramEnabled: readBoolean(formData, "telegramEnabled"),
     telegramBotToken,
     telegramChatId
-  });
+  }, "update_telegram_settings");
 }
 
 export async function saveSmtpNotificationSettings(formData: FormData) {
@@ -184,7 +193,7 @@ export async function saveSmtpNotificationSettings(formData: FormData) {
       readBoolean(formData, "clearSmtpPassword")
     ),
     smtpSecure: readBoolean(formData, "smtpSecure")
-  });
+  }, "update_smtp_settings");
 }
 
 export async function saveGmailNotificationSettings(formData: FormData) {
@@ -215,7 +224,7 @@ export async function saveGmailNotificationSettings(formData: FormData) {
     gmailRefreshToken,
     gmailSenderEmail,
     gmailConnectedAt: gmailRefreshToken ? current.gmailConnectedAt || new Date().toISOString() : ""
-  });
+  }, "update_gmail_settings");
 }
 
 export async function saveNotificationEventSettings(formData: FormData) {
@@ -237,7 +246,7 @@ export async function saveNotificationEventSettings(formData: FormData) {
     emailNotifyOrderStatusChanged: readBoolean(formData, "emailNotifyOrderStatusChanged"),
     emailNotifyPaymentStatusChanged: readBoolean(formData, "emailNotifyPaymentStatusChanged"),
     emailNotifyShipmentUpdated: readBoolean(formData, "emailNotifyShipmentUpdated")
-  });
+  }, "update_notification_settings");
 }
 
 export async function sendTelegramTestNotification(formData: FormData) {

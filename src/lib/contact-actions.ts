@@ -10,6 +10,7 @@ import {
 } from "@/lib/country-calling-codes";
 import { adminUrl, notifyAdmin } from "@/lib/notifications";
 import { adminContactMessageEmail } from "@/lib/notifications/email-templates";
+import { writeAuditLog } from "@/lib/admin/audit-log";
 import { prisma } from "@/lib/prisma";
 import {
   contactMessageStatuses,
@@ -192,6 +193,18 @@ export async function updateContactMessage(formData: FormData) {
     };
   }
 
+  const beforeMessage = await prisma.contactMessage.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      subject: true,
+      status: true,
+      adminNote: true
+    }
+  });
+
   await prisma.contactMessage.update({
     where: {
       id
@@ -199,6 +212,18 @@ export async function updateContactMessage(formData: FormData) {
     data: {
       status,
       adminNote: adminNote || null
+    }
+  });
+
+  await writeAuditLog({
+    action: "update_contact_message_status",
+    entityType: "contact_message",
+    entityId: id,
+    entityLabel: beforeMessage?.email ?? beforeMessage?.subject,
+    before: beforeMessage,
+    after: {
+      status,
+      adminNote
     }
   });
 
@@ -227,12 +252,28 @@ export async function bulkUpdateContactMessages(formData: FormData) {
   }
 
   if (action === "delete") {
+    const messages = await prisma.contactMessage.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, email: true, status: true }
+    });
+
     await prisma.contactMessage.deleteMany({
       where: {
         id: {
           in: ids
         }
       }
+    });
+
+    await writeAuditLog({
+      action: "delete_contact_message",
+      entityType: "contact_message",
+      metadata: {
+        count: ids.length,
+        ids,
+        messages
+      },
+      after: { deleted: true }
     });
   } else {
     const nextStatus =
@@ -261,6 +302,16 @@ export async function bulkUpdateContactMessages(formData: FormData) {
         status: nextStatus
       }
     });
+
+    await writeAuditLog({
+      action: "bulk_update_contact_messages",
+      entityType: "contact_message",
+      metadata: {
+        count: ids.length,
+        ids,
+        status: nextStatus
+      }
+    });
   }
 
   revalidatePath("/admin/contact");
@@ -280,10 +331,24 @@ export async function deleteContactMessage(formData: FormData) {
     };
   }
 
-  await prisma.contactMessage.delete({
+  const message = await prisma.contactMessage.delete({
     where: {
       id
     }
+  });
+
+  await writeAuditLog({
+    action: "delete_contact_message",
+    entityType: "contact_message",
+    entityId: id,
+    entityLabel: message.email,
+    before: {
+      email: message.email,
+      name: message.name,
+      subject: message.subject,
+      status: message.status
+    },
+    after: { deleted: true }
   });
 
   revalidatePath("/admin/contact");

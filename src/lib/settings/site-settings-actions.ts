@@ -8,6 +8,7 @@ import {
   defaultFooterSettings,
   type HeaderNavigationItem
 } from "@/lib/settings/site-settings";
+import { writeAuditLog } from "@/lib/admin/audit-log";
 
 function normalizeNavigationItems(raw: string | null) {
   if (!raw) {
@@ -228,6 +229,25 @@ export async function updateSiteSettings(formData: FormData) {
       }
     })
   ]);
+
+  await writeAuditLog({
+    action: "update_site_settings",
+    entityType: "settings",
+    entityId: "site_settings",
+    entityLabel: "站點設定",
+    after: {
+      frontendSiteName,
+      adminSiteName,
+      navigationItemCount: headerNavigationItems.length,
+      productsPerPage,
+      homeSeoSettings,
+      footerCompanyName: footerSettings.companyName,
+      footerLinkCount:
+        footerSettings.column1Links.length +
+        footerSettings.column2Links.length +
+        footerSettings.socialLinks.length
+    }
+  });
 
   return {
     ok: true

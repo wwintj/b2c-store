@@ -11,6 +11,7 @@ import {
   isBlogPostStatus,
   normalizeBlogSlug
 } from "@/lib/blog";
+import { writeAuditLog } from "@/lib/admin/audit-log";
 import { prisma } from "@/lib/prisma";
 import { createStoredFileName, createUploadFileMetadata } from "@/lib/uploads/file-names";
 
@@ -92,6 +93,20 @@ export async function saveBlogPost(formData: FormData) {
   }
 
   let savedId = id;
+  const beforePost = id
+    ? await prisma.blogPost.findUnique({
+        where: { id },
+        select: {
+          id: true,
+          slug: true,
+          title: true,
+          status: true,
+          publishedAt: true,
+          seoTitle: true,
+          seoDescription: true
+        }
+      })
+    : null;
 
   try {
     const post = id
@@ -123,6 +138,30 @@ export async function saveBlogPost(formData: FormData) {
           }
         });
     savedId = post.id;
+    await writeAuditLog({
+      action: id
+        ? beforePost?.status !== status
+          ? status === "published"
+            ? "publish_blog_post"
+            : "unpublish_blog_post"
+          : "update_blog_post"
+        : "create_blog_post",
+      entityType: "blog_post",
+      entityId: post.id,
+      entityLabel: title,
+      before: beforePost,
+      after: {
+        slug,
+        title,
+        excerptLength: excerpt.length,
+        contentLength: content.length,
+        coverImageUrl,
+        status,
+        seoTitle,
+        seoDescription,
+        publishedAt
+      }
+    });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       redirectWithError(editPath(id), "slug_exists");
@@ -148,7 +187,16 @@ export async function deleteBlogPost(formData: FormData) {
 
   const post = await prisma.blogPost.delete({
     where: { id },
-    select: { slug: true }
+    select: { id: true, slug: true, title: true, status: true }
+  });
+
+  await writeAuditLog({
+    action: "delete_blog_post",
+    entityType: "blog_post",
+    entityId: post.id,
+    entityLabel: post.title,
+    before: post,
+    after: { deleted: true }
   });
 
   revalidatePath("/admin/blog");

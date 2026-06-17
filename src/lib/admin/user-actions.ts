@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireSuperAdmin } from "@/lib/auth/guards";
 import { hashPassword } from "@/lib/auth/password";
+import { writeAuditLog } from "@/lib/admin/audit-log";
 import { prisma } from "@/lib/prisma";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -97,6 +98,22 @@ export async function createAdminUser(formData: FormData) {
       }
     });
 
+    await writeAuditLog({
+      action: "create_user",
+      entityType: "user",
+      entityId: user.id,
+      entityLabel: email,
+      after: {
+        email,
+        name: name || null,
+        role,
+        status
+      },
+      metadata: {
+        passwordSet: true
+      }
+    });
+
     revalidatePath("/admin/users");
     redirect(`/admin/users/${user.id}?saved=created`);
   } catch (error) {
@@ -127,6 +144,8 @@ export async function updateAdminUser(formData: FormData) {
     where: { id },
     select: {
       id: true,
+      email: true,
+      name: true,
       role: true,
       status: true
     }
@@ -170,6 +189,28 @@ export async function updateAdminUser(formData: FormData) {
       data
     });
 
+    await writeAuditLog({
+      action: target.role !== role ? "update_user_role" : "update_user",
+      entityType: "user",
+      entityId: id,
+      entityLabel: email,
+      before: {
+        email: target.email,
+        name: target.name,
+        role: target.role,
+        status: target.status
+      },
+      after: {
+        email,
+        name: name || null,
+        role,
+        status
+      },
+      metadata: {
+        passwordChanged: Boolean(password || confirmPassword)
+      }
+    });
+
     revalidatePath("/admin/users");
     revalidatePath(`/admin/users/${id}`);
     redirect(`/admin/users/${id}?saved=updated`);
@@ -194,6 +235,8 @@ export async function deleteAdminUser(formData: FormData) {
     where: { id },
     select: {
       id: true,
+      email: true,
+      name: true,
       role: true,
       status: true
     }
@@ -217,6 +260,22 @@ export async function deleteAdminUser(formData: FormData) {
 
   await prisma.user.delete({
     where: { id }
+  });
+
+  await writeAuditLog({
+    action: "delete_user",
+    entityType: "user",
+    entityId: target.id,
+    entityLabel: target.email,
+    before: {
+      email: target.email,
+      name: target.name,
+      role: target.role,
+      status: target.status
+    },
+    after: {
+      deleted: true
+    }
   });
 
   revalidatePath("/admin/users");

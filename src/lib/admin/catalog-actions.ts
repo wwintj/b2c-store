@@ -8,6 +8,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireSuperAdmin } from "@/lib/auth/guards";
 import { sanitizeHtml } from "@/lib/html-sanitize";
+import { writeAuditLog } from "@/lib/admin/audit-log";
 import { prisma } from "@/lib/prisma";
 import { createStoredFileName, createUploadFileMetadata } from "@/lib/uploads/file-names";
 
@@ -233,6 +234,13 @@ export async function saveCategory(formData: FormData) {
   }
 
   try {
+    const beforeCategory = id
+      ? await prisma.category.findUnique({
+          where: { id },
+          select: { id: true, slug: true, sortOrder: true, isActive: true }
+        })
+      : null;
+
     await prisma.$transaction(async (tx) => {
       const category = id
         ? await tx.category.update({
@@ -269,6 +277,20 @@ export async function saveCategory(formData: FormData) {
           description: description || null
         }
       });
+    });
+
+    await writeAuditLog({
+      action: id ? "update_category" : "create_category",
+      entityType: "category",
+      entityId: id || undefined,
+      entityLabel: name,
+      before: beforeCategory,
+      after: {
+        name,
+        slug,
+        sortOrder,
+        isActive
+      }
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
@@ -307,6 +329,18 @@ export async function deleteCategory(formData: FormData) {
     }
   });
 
+  await writeAuditLog({
+    action: "delete_category",
+    entityType: "category",
+    entityId: id,
+    before: {
+      productCount
+    },
+    after: {
+      deleted: true
+    }
+  });
+
   revalidatePath("/admin/categories");
   redirect("/admin/categories");
 }
@@ -321,6 +355,11 @@ export async function toggleCategoryStatus(formData: FormData) {
 
   const isActive = text(formData.get("isActive")) === "true";
 
+  const beforeCategory = await prisma.category.findUnique({
+    where: { id },
+    select: { id: true, slug: true, isActive: true }
+  });
+
   await prisma.category.update({
     where: {
       id
@@ -328,6 +367,15 @@ export async function toggleCategoryStatus(formData: FormData) {
     data: {
       isActive
     }
+  });
+
+  await writeAuditLog({
+    action: isActive ? "enable_category" : "disable_category",
+    entityType: "category",
+    entityId: id,
+    entityLabel: beforeCategory?.slug,
+    before: { isActive: beforeCategory?.isActive },
+    after: { isActive }
   });
 
   revalidatePath("/admin/categories");
@@ -364,12 +412,34 @@ export async function saveProduct(formData: FormData) {
   }
 
   let savedProductId = id;
+  let uploadedVideoAdded = false;
+  let uploadedAttachmentAdded = false;
+  const beforeProduct = id
+    ? await prisma.product.findUnique({
+        where: { id },
+        select: {
+          id: true,
+          slug: true,
+          type: true,
+          status: true,
+          basePriceCents: true,
+          currency: true,
+          stockQuantity: true,
+          trackInventory: true,
+          allowBackorder: true,
+          lowStockThreshold: true,
+          categoryId: true
+        }
+      })
+    : null;
 
   try {
     const [uploadedVideo, uploadedAttachment] = await Promise.all([
       maybeSaveUpload(formData, "videoFile", "videos"),
       maybeSaveUpload(formData, "attachmentFile", "attachments")
     ]);
+    uploadedVideoAdded = Boolean(uploadedVideo);
+    uploadedAttachmentAdded = Boolean(uploadedAttachment);
 
     await prisma.$transaction(async (tx) => {
       const existing = id
@@ -507,6 +577,31 @@ export async function saveProduct(formData: FormData) {
     revalidatePath(`/admin/products/${savedProductId}/edit`);
   }
   revalidatePath("/products");
+
+  await writeAuditLog({
+    action: id ? "update_product" : "create_product",
+    entityType: "product",
+    entityId: savedProductId,
+    entityLabel: title,
+    before: beforeProduct,
+    after: {
+      title,
+      slug,
+      type,
+      status: status === "ACTIVE" || status === "ARCHIVED" ? status : "DRAFT",
+      basePriceCents,
+      currency,
+      stockQuantity,
+      trackInventory,
+      allowBackorder,
+      lowStockThreshold,
+      categoryId,
+      imageAdded: Boolean(imageUrl),
+      uploadedVideo: uploadedVideoAdded,
+      uploadedAttachment: uploadedAttachmentAdded
+    }
+  });
+
   redirect(savedProductId ? `/admin/products/${savedProductId}/edit` : "/admin/products");
 }
 
@@ -561,6 +656,19 @@ export async function uploadProductImage(formData: FormData) {
         }
       }
     });
+
+    await writeAuditLog({
+      action: "update_product_images",
+      entityType: "product",
+      entityId: productId,
+      entityLabel: title,
+      after: {
+        imageUrl: uploadedImage.url,
+        originalFileName: uploadedImage.originalFileName,
+        mimeType: uploadedImage.mimeType,
+        size: uploadedImage.size
+      }
+    });
   } catch (error) {
     if (error instanceof Error && ["unsupported_file_type", "file_too_large"].includes(error.message)) {
       redirectWithError(`/admin/products/${productId}/edit`, error.message);
@@ -583,10 +691,35 @@ export async function deleteProduct(formData: FormData) {
     redirectWithError("/admin/products", "missing_required_fields");
   }
 
+  const product = await prisma.product.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      slug: true,
+      status: true,
+      basePriceCents: true,
+      currency: true,
+      stockQuantity: true,
+      translations: {
+        where: { locale: "en" },
+        select: { name: true }
+      }
+    }
+  });
+
   await prisma.product.delete({
     where: {
       id
     }
+  });
+
+  await writeAuditLog({
+    action: "delete_product",
+    entityType: "product",
+    entityId: id,
+    entityLabel: product?.translations[0]?.name ?? product?.slug,
+    before: product,
+    after: { deleted: true }
   });
 
   revalidatePath("/admin/products");
@@ -604,6 +737,11 @@ export async function toggleProductStatus(formData: FormData) {
 
   const status = text(formData.get("status")) === "ACTIVE" ? "ACTIVE" : "DRAFT";
 
+  const beforeProduct = await prisma.product.findUnique({
+    where: { id },
+    select: { id: true, slug: true, status: true }
+  });
+
   await prisma.product.update({
     where: {
       id
@@ -611,6 +749,15 @@ export async function toggleProductStatus(formData: FormData) {
     data: {
       status
     }
+  });
+
+  await writeAuditLog({
+    action: status === "ACTIVE" ? "publish_product" : "unpublish_product",
+    entityType: "product",
+    entityId: id,
+    entityLabel: beforeProduct?.slug,
+    before: { status: beforeProduct?.status },
+    after: { status }
   });
 
   revalidatePath("/admin/products");
@@ -655,6 +802,14 @@ export async function deleteProductMedia(formData: FormData) {
       }
     });
     await deletePublicUpload(image.url);
+    await writeAuditLog({
+      action: "update_product_images",
+      entityType: "product",
+      entityId: productId,
+      entityLabel: mediaId,
+      before: { imageUrl: image.url },
+      after: { deleted: true }
+    });
   } else {
     const product = await prisma.product.findUnique({
       where: {
@@ -683,6 +838,14 @@ export async function deleteProductMedia(formData: FormData) {
     if (mediaItem) {
       await deletePublicUpload(mediaItem.url);
     }
+    await writeAuditLog({
+      action: "update_product_media",
+      entityType: "product",
+      entityId: productId,
+      entityLabel: mediaItem?.fileName ?? mediaId,
+      before: mediaItem,
+      after: { deleted: true }
+    });
   }
 
   revalidatePath("/admin/products");

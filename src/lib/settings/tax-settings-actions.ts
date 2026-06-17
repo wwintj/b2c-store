@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireSuperAdmin } from "@/lib/auth/guards";
+import { writeAuditLog } from "@/lib/admin/audit-log";
 import { prisma } from "@/lib/prisma";
 import type { TaxCountryRate, TaxSettings } from "@/lib/settings/tax-settings";
 
@@ -106,6 +107,14 @@ export async function updateTaxSettings(formData: FormData) {
   revalidatePath("/admin/tax");
   revalidatePath("/checkout");
   revalidatePath("/cart");
+
+  await writeAuditLog({
+    action: "update_tax_settings",
+    entityType: "settings",
+    entityId: "tax.settings",
+    entityLabel: "稅費設置",
+    after: settings
+  });
 
   return { ok: true };
 }

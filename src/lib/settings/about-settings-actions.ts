@@ -1,6 +1,7 @@
 "use server";
 
 import { requireSuperAdmin } from "@/lib/auth/guards";
+import { writeAuditLog } from "@/lib/admin/audit-log";
 import { prisma } from "@/lib/prisma";
 import {
   defaultAboutMapSettings,
@@ -56,6 +57,22 @@ export async function updateAboutMapSettings(formData: FormData) {
         navigationUrl
       },
       description: "Controls About Us page map visibility and provider settings."
+    }
+  });
+
+  await writeAuditLog({
+    action: "update_about_settings",
+    entityType: "settings",
+    entityId: "about_map_settings",
+    entityLabel: "關於我們地圖設定",
+    after: {
+      enabled,
+      provider,
+      title,
+      description,
+      address,
+      embedUrl,
+      navigationUrl
     }
   });
 

@@ -16,6 +16,7 @@ import {
   paymentStatusUpdatedEmail,
   shipmentUpdatedEmail
 } from "@/lib/notifications/email-templates";
+import { writeAuditLog } from "@/lib/admin/audit-log";
 import { formatOrderAmount, formatOrderDate } from "@/lib/order-format";
 import { prisma } from "@/lib/prisma";
 
@@ -114,6 +115,15 @@ export async function updateAdminOrderStatus(formData: FormData) {
   });
 
   if (order.status !== status) {
+    await writeAuditLog({
+      action: "update_order_status",
+      entityType: "order",
+      entityId: order.id,
+      entityLabel: order.orderNumber,
+      before: { status: order.status },
+      after: { status }
+    });
+
     const customerEmail = orderStatusUpdatedEmail({
       siteName: "B2C Store",
       orderNumber: order.orderNumber,
@@ -140,6 +150,15 @@ export async function updateAdminOrderStatus(formData: FormData) {
   }
 
   if (order.paymentStatus !== paymentStatus) {
+    await writeAuditLog({
+      action: "update_payment_status",
+      entityType: "order",
+      entityId: order.id,
+      entityLabel: order.orderNumber,
+      before: { paymentStatus: order.paymentStatus },
+      after: { paymentStatus }
+    });
+
     const customerEmail = paymentStatusUpdatedEmail({
       siteName: "B2C Store",
       orderNumber: order.orderNumber,
@@ -196,6 +215,7 @@ export async function updateAdminOrderManagement(formData: FormData) {
       trackingNumber: true,
       trackingUrl: true,
       shippedAt: true,
+      adminNote: true,
       deletedAt: true
     }
   });
@@ -224,7 +244,8 @@ export async function updateAdminOrderManagement(formData: FormData) {
       trackingCarrier: true,
       trackingNumber: true,
       trackingUrl: true,
-      shippedAt: true
+      shippedAt: true,
+      adminNote: true
     }
   });
 
@@ -250,6 +271,27 @@ export async function updateAdminOrderManagement(formData: FormData) {
     });
   }
 
+  await writeAuditLog({
+    action: "update_shipping_info",
+    entityType: "order",
+    entityId: updatedOrder.id,
+    entityLabel: updatedOrder.orderNumber,
+    before: {
+      adminNote: order.adminNote,
+      trackingCarrier: order.trackingCarrier,
+      trackingNumber: order.trackingNumber,
+      trackingUrl: order.trackingUrl,
+      shippedAt: order.shippedAt
+    },
+    after: {
+      adminNote: updatedOrder.adminNote,
+      trackingCarrier: updatedOrder.trackingCarrier,
+      trackingNumber: updatedOrder.trackingNumber,
+      trackingUrl: updatedOrder.trackingUrl,
+      shippedAt: updatedOrder.shippedAt
+    }
+  });
+
   revalidatePath("/admin/orders");
   revalidatePath(`/admin/orders/${id}`);
   revalidatePath("/account/orders");
@@ -267,7 +309,7 @@ export async function deleteAdminOrder(formData: FormData) {
 
   const order = await prisma.order.findUnique({
     where: { id },
-    select: { id: true, deletedAt: true }
+    select: { id: true, orderNumber: true, deletedAt: true }
   });
 
   if (!order) {
@@ -278,6 +320,15 @@ export async function deleteAdminOrder(formData: FormData) {
     await prisma.order.update({
       where: { id },
       data: { deletedAt: new Date() }
+    });
+
+    await writeAuditLog({
+      action: "delete_order",
+      entityType: "order",
+      entityId: order.id,
+      entityLabel: order.orderNumber,
+      before: { deletedAt: order.deletedAt },
+      after: { deletedAt: "now" }
     });
   }
 
@@ -308,6 +359,7 @@ export async function updateAdminOrderItemFulfillment(formData: FormData) {
       order: {
         select: {
           id: true,
+          orderNumber: true,
           deletedAt: true
         }
       }
@@ -339,6 +391,29 @@ export async function updateAdminOrderItemFulfillment(formData: FormData) {
         digitalDeliveryNote: text(formData.get("digitalDeliveryNote")) || null
       }
     });
+
+    await writeAuditLog({
+      action: "update_order_item_fulfillment",
+      entityType: "order_item",
+      entityId: itemId,
+      entityLabel: item.productName,
+      before: {
+        orderId: id,
+        orderNumber: item.order.orderNumber,
+        digitalDeliveryStatus: item.digitalDeliveryStatus,
+        digitalDownloadUrl: item.digitalDownloadUrl,
+        digitalLicenseKey: item.digitalLicenseKey,
+        digitalDeliveredAt: item.digitalDeliveredAt
+      },
+      after: {
+        orderId: id,
+        orderNumber: item.order.orderNumber,
+        digitalDeliveryStatus,
+        digitalDownloadUrl: text(formData.get("digitalDownloadUrl")) || null,
+        digitalLicenseKey: text(formData.get("digitalLicenseKey")) || null,
+        digitalDeliveredAt: readDateTime(text(formData.get("digitalDeliveredAt")))
+      }
+    });
   } else if (fulfillmentType === "service") {
     const serviceStatus = text(formData.get("serviceStatus"));
     if (!isServiceStatus(serviceStatus)) {
@@ -352,6 +427,27 @@ export async function updateAdminOrderItemFulfillment(formData: FormData) {
         serviceScheduledAt: readDateTime(text(formData.get("serviceScheduledAt"))),
         serviceCompletedAt: readDateTime(text(formData.get("serviceCompletedAt"))),
         serviceNote: text(formData.get("serviceNote")) || null
+      }
+    });
+
+    await writeAuditLog({
+      action: "update_order_item_fulfillment",
+      entityType: "order_item",
+      entityId: itemId,
+      entityLabel: item.productName,
+      before: {
+        orderId: id,
+        orderNumber: item.order.orderNumber,
+        serviceStatus: item.serviceStatus,
+        serviceScheduledAt: item.serviceScheduledAt,
+        serviceCompletedAt: item.serviceCompletedAt
+      },
+      after: {
+        orderId: id,
+        orderNumber: item.order.orderNumber,
+        serviceStatus,
+        serviceScheduledAt: readDateTime(text(formData.get("serviceScheduledAt"))),
+        serviceCompletedAt: readDateTime(text(formData.get("serviceCompletedAt")))
       }
     });
   } else {
@@ -456,6 +552,26 @@ export async function reviewManualPaymentProof(formData: FormData) {
       "",
       `後台查看：${adminUrl(`/admin/orders/${order.id}`)}`
     ].filter(Boolean).join("\n")
+  });
+
+  await writeAuditLog({
+    action: isApproved ? "approve_payment_proof" : "reject_payment_proof",
+    entityType: "order",
+    entityId: order.id,
+    entityLabel: order.orderNumber,
+    before: {
+      paymentReviewStatus: order.paymentReviewStatus,
+      paymentStatus: "unpaid"
+    },
+    after: {
+      paymentReviewStatus: decision,
+      paymentStatus: isApproved ? "paid" : "unpaid"
+    },
+    metadata: {
+      paymentProvider: order.paymentProvider,
+      paymentReference: order.paymentReference,
+      hasReviewNote: Boolean(paymentReviewNote)
+    }
   });
 
   revalidatePath("/admin/orders");

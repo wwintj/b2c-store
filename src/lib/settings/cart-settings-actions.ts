@@ -1,6 +1,7 @@
 "use server";
 
 import { requireSuperAdmin } from "@/lib/auth/guards";
+import { writeAuditLog } from "@/lib/admin/audit-log";
 import { prisma } from "@/lib/prisma";
 import { defaultCartSettings } from "@/lib/settings/cart-settings";
 
@@ -26,6 +27,14 @@ export async function updateCartSettings(formData: FormData) {
       },
       description: "Controls storefront cart, account, and price visibility."
     }
+  });
+
+  await writeAuditLog({
+    action: "update_cart_settings",
+    entityType: "settings",
+    entityId: "cart_settings",
+    entityLabel: "購物車設定",
+    after: { enabled }
   });
 
   return {

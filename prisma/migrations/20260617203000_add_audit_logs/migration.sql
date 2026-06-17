@@ -1,0 +1,25 @@
+CREATE TABLE `audit_logs` (
+    `id` VARCHAR(191) NOT NULL,
+    `actor_user_id` VARCHAR(191) NULL,
+    `actor_email` VARCHAR(191) NULL,
+    `actor_role` VARCHAR(191) NULL,
+    `action` VARCHAR(191) NOT NULL,
+    `entity_type` VARCHAR(191) NOT NULL,
+    `entity_id` VARCHAR(191) NULL,
+    `entity_label` VARCHAR(191) NULL,
+    `before_json` JSON NULL,
+    `after_json` JSON NULL,
+    `metadata` JSON NULL,
+    `ip_address` VARCHAR(191) NULL,
+    `user_agent` TEXT NULL,
+    `path` VARCHAR(191) NULL,
+    `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    INDEX `audit_logs_actor_user_id_idx`(`actor_user_id`),
+    INDEX `audit_logs_actor_email_idx`(`actor_email`),
+    INDEX `audit_logs_action_idx`(`action`),
+    INDEX `audit_logs_entity_type_idx`(`entity_type`),
+    INDEX `audit_logs_entity_id_idx`(`entity_id`),
+    INDEX `audit_logs_created_at_idx`(`created_at`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;

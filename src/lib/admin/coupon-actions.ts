@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { Prisma } from "@prisma/client";
 import { requireSuperAdmin } from "@/lib/auth/guards";
+import { writeAuditLog } from "@/lib/admin/audit-log";
 import { normalizeCouponCode, isCouponType } from "@/lib/coupons/coupon-service";
 import { prisma } from "@/lib/prisma";
 
@@ -101,7 +102,14 @@ export async function createAdminCoupon(formData: FormData) {
 
   try {
     const data = readCouponForm(formData);
-    const coupon = await prisma.coupon.create({ data, select: { id: true } });
+    const coupon = await prisma.coupon.create({ data, select: { id: true, code: true } });
+    await writeAuditLog({
+      action: "create_coupon",
+      entityType: "coupon",
+      entityId: coupon.id,
+      entityLabel: coupon.code,
+      after: data
+    });
     revalidatePath("/admin/coupons");
     redirectTo = couponPath(coupon.id, { saved: "1" });
   } catch (error) {
@@ -126,9 +134,18 @@ export async function updateAdminCoupon(formData: FormData) {
 
   try {
     const data = readCouponForm(formData);
+    const beforeCoupon = await prisma.coupon.findUnique({ where: { id } });
     await prisma.coupon.update({
       where: { id },
       data
+    });
+    await writeAuditLog({
+      action: "update_coupon",
+      entityType: "coupon",
+      entityId: id,
+      entityLabel: data.code,
+      before: beforeCoupon,
+      after: data
     });
     revalidatePath("/admin/coupons");
     revalidatePath(`/admin/coupons/${id}`);
@@ -149,9 +166,17 @@ export async function deactivateAdminCoupon(formData: FormData) {
   const id = text(formData.get("id"));
   if (!id) redirect("/admin/coupons?error=missing_id");
 
-  await prisma.coupon.update({
+  const coupon = await prisma.coupon.update({
     where: { id },
-    data: { isActive: false }
+    data: { isActive: false },
+    select: { id: true, code: true, isActive: true }
+  });
+  await writeAuditLog({
+    action: "deactivate_coupon",
+    entityType: "coupon",
+    entityId: coupon.id,
+    entityLabel: coupon.code,
+    after: { isActive: coupon.isActive }
   });
   revalidatePath("/admin/coupons");
   revalidatePath(`/admin/coupons/${id}`);
@@ -168,15 +193,32 @@ export async function deleteAdminCoupon(formData: FormData) {
   });
 
   if (redemptionCount > 0) {
-    await prisma.coupon.update({
+    const coupon = await prisma.coupon.update({
       where: { id },
-      data: { isActive: false }
+      data: { isActive: false },
+      select: { id: true, code: true, isActive: true }
+    });
+    await writeAuditLog({
+      action: "deactivate_coupon",
+      entityType: "coupon",
+      entityId: coupon.id,
+      entityLabel: coupon.code,
+      metadata: { redemptionCount },
+      after: { isActive: coupon.isActive }
     });
     revalidatePath("/admin/coupons");
     redirect(couponsPath({ saved: "deactivated_used" }));
   }
 
-  await prisma.coupon.delete({ where: { id } });
+  const coupon = await prisma.coupon.delete({ where: { id } });
+  await writeAuditLog({
+    action: "delete_coupon",
+    entityType: "coupon",
+    entityId: id,
+    entityLabel: coupon.code,
+    before: coupon,
+    after: { deleted: true }
+  });
   revalidatePath("/admin/coupons");
   redirect(couponsPath({ saved: "deleted" }));
 }

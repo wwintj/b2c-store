@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireSuperAdmin } from "@/lib/auth/guards";
+import { writeAuditLog } from "@/lib/admin/audit-log";
 import { prisma } from "@/lib/prisma";
 import type { ShippingCountryRate, ShippingSettings } from "@/lib/settings/shipping-settings";
 
@@ -115,6 +116,14 @@ export async function updateShippingSettings(formData: FormData) {
   revalidatePath("/admin/shipping");
   revalidatePath("/checkout");
   revalidatePath("/cart");
+
+  await writeAuditLog({
+    action: "update_shipping_settings",
+    entityType: "settings",
+    entityId: "shipping.settings",
+    entityLabel: "配送設置",
+    after: settings
+  });
 
   return { ok: true };
 }

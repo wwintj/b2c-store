@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { deleteContactImage, saveContactImage } from "@/lib/contact-storage";
 import { requireSuperAdmin } from "@/lib/auth/guards";
+import { writeAuditLog } from "@/lib/admin/audit-log";
 import { prisma } from "@/lib/prisma";
 import {
   defaultContactSettings,
@@ -140,6 +141,39 @@ export async function updateContactSettings(formData: FormData) {
   revalidatePath("/");
   revalidatePath("/products");
   revalidatePath("/about-us");
+
+  await writeAuditLog({
+    action: "update_contact_settings",
+    entityType: "settings",
+    entityId: "contact_settings",
+    entityLabel: "聯絡我們設定",
+    before: {
+      formEnabled: currentSettings.formEnabled,
+      notificationEnabled: currentSettings.notificationEnabled,
+      companyName: currentSettings.companyName,
+      contactEmail: currentSettings.contactEmail,
+      hasWechatQr: Boolean(currentSettings.wechatQrUrl)
+    },
+    after: {
+      formEnabled,
+      notificationEnabled,
+      recipientEmail,
+      companyName,
+      contactEmail,
+      phoneCountryCode,
+      phoneNumber,
+      showFloatingPhone,
+      whatsappCountryCode,
+      whatsappNumber: sanitizePhoneDigits(whatsappNumber),
+      showFloatingWhatsapp,
+      wechatId,
+      hasWechatQr: Boolean(wechatQrUrl),
+      showFloatingWechat,
+      address,
+      businessHours,
+      successMessage
+    }
+  });
 
   return {
     ok: true

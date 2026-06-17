@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireSuperAdmin } from "@/lib/auth/guards";
+import { writeAuditLog } from "@/lib/admin/audit-log";
 import { prisma } from "@/lib/prisma";
 import { defaultSeoSettings, normalizeSiteUrl, splitPathList, type SeoSettings } from "@/lib/seo/seo-settings";
 
@@ -75,6 +76,14 @@ export async function saveSeoSettings(formData: FormData) {
   revalidatePath("/");
   revalidatePath("/products");
   revalidatePath("/blog");
+
+  await writeAuditLog({
+    action: "update_seo_settings",
+    entityType: "settings",
+    entityId: "seo.settings",
+    entityLabel: "SEO 設置",
+    after: settings
+  });
 
   return { ok: true as const };
 }

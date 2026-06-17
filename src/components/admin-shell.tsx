@@ -34,6 +34,7 @@ const adminNav = [
   { href: "/admin/orders", label: "訂單管理" },
   { href: "/admin/reviews", label: "評價管理" },
   { href: "/admin/coupons", label: "優惠碼管理" },
+  { href: "/admin/audit-logs", label: "操作日志" },
   {
     href: "/admin/payments",
     label: "支付設置",

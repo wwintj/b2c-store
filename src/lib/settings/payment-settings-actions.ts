@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireSuperAdmin } from "@/lib/auth/guards";
+import { writeAuditLog } from "@/lib/admin/audit-log";
 import { prisma } from "@/lib/prisma";
 import {
   getPaymentSettings,
@@ -87,7 +88,7 @@ async function readQrCodeUpload(formData: FormData, current: {
   };
 }
 
-async function save(settings: PaymentSettings) {
+async function save(settings: PaymentSettings, action = "update_payment_settings") {
   const hasSensitiveSettings = Boolean(
     settings.stripe.secretKey ||
       settings.stripe.webhookSecret ||
@@ -164,6 +165,14 @@ async function save(settings: PaymentSettings) {
   revalidatePath("/admin/payments/alipay");
   revalidatePath("/admin/payments/wechat-pay");
 
+  await writeAuditLog({
+    action,
+    entityType: "settings",
+    entityId: "payment.settings",
+    entityLabel: "支付設置",
+    after: settings
+  });
+
   return { ok: true };
 }
 
@@ -195,7 +204,7 @@ export async function saveStripePaymentSettings(formData: FormData) {
       ),
       currency
     }
-  });
+  }, "update_stripe_settings");
 }
 
 export async function savePaypalPaymentSettings(formData: FormData) {
@@ -221,7 +230,7 @@ export async function savePaypalPaymentSettings(formData: FormData) {
       ),
       currency
     }
-  });
+  }, "update_paypal_settings");
 }
 
 export async function saveAlipayPaymentSettings(formData: FormData) {
@@ -263,7 +272,7 @@ export async function saveAlipayPaymentSettings(formData: FormData) {
       ...qrCode,
       paymentInstructions: text(formData.get("paymentInstructions"))
     }
-  });
+  }, "update_alipay_settings");
 }
 
 export async function saveWechatPayPaymentSettings(formData: FormData) {
@@ -311,7 +320,7 @@ export async function saveWechatPayPaymentSettings(formData: FormData) {
       ...qrCode,
       paymentInstructions: text(formData.get("paymentInstructions"))
     }
-  });
+  }, "update_wechat_pay_settings");
 }
 
 export async function testStripeConnection() {
