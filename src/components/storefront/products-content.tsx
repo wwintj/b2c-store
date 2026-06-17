@@ -2,11 +2,14 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { AddToCartButton } from "@/components/add-to-cart-button";
+import { JsonLd } from "@/components/seo/json-ld";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
 import { getActiveCategories, getProductList } from "@/lib/catalog";
+import { buildBreadcrumbJsonLd, buildCollectionPageJsonLd } from "@/lib/seo/json-ld";
+import { getSeoSiteDefaults } from "@/lib/seo/metadata";
 import { getCartSettings } from "@/lib/settings/cart-settings";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 
@@ -48,11 +51,13 @@ export async function ProductsContent({
   const page = Math.max(1, Number(searchParams.page) || 1);
   const selectedCategory = searchParams.category?.trim() || undefined;
   const query = searchParams.q?.trim() || undefined;
-  const [settings, categories, cartSettings, t] = await Promise.all([
+  const [settings, categories, cartSettings, seoDefaults, t, commonT] = await Promise.all([
     getSiteSettings(),
     getActiveCategories(locale),
     getCartSettings(),
-    getTranslations({ locale, namespace: "products" })
+    getSeoSiteDefaults(),
+    getTranslations({ locale, namespace: "products" }),
+    getTranslations({ locale, namespace: "common" })
   ]);
   const { products, totalPages } = await getProductList({
     categorySlug: selectedCategory,
@@ -63,9 +68,27 @@ export async function ProductsContent({
   });
   const productsPath = localePathFor("/products", locale);
   const cartPath = localePathFor("/cart", locale);
+  const jsonLd = [
+    buildBreadcrumbJsonLd({
+      locale,
+      siteUrl: seoDefaults.siteUrl,
+      items: [
+        { name: commonT("home"), path: "/" },
+        { name: t("title"), path: "/products" }
+      ]
+    }),
+    buildCollectionPageJsonLd({
+      locale,
+      siteUrl: seoDefaults.siteUrl,
+      path: "/products",
+      name: t("title"),
+      description: t("description")
+    })
+  ];
 
   return (
     <section className="space-y-6 py-12">
+      <JsonLd data={jsonLd} />
       <div className="grid gap-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
         <aside className="space-y-4 lg:w-64">
           <form action={productsPath} className="space-y-3">

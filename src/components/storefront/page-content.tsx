@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { StorefrontShell } from "@/components/storefront-shell";
 import { ContactForm } from "@/components/contact/contact-form";
+import { JsonLd } from "@/components/seo/json-ld";
 import { Button } from "@/components/ui/button";
 import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
@@ -14,13 +15,25 @@ import {
   getPublishedBlogPosts,
   renderBlogContentBlocks
 } from "@/lib/blog";
+import {
+  buildArticleJsonLd,
+  buildBreadcrumbJsonLd,
+  buildCollectionPageJsonLd,
+  buildLocalBusinessJsonLd,
+  buildOrganizationJsonLd
+} from "@/lib/seo/json-ld";
+import { getSeoSiteDefaults } from "@/lib/seo/metadata";
 import { buildMapUrls, getAboutMapSettings } from "@/lib/settings/about-settings";
 import { getContactSettings } from "@/lib/settings/contact-settings";
 
 export async function AboutUsContent({ locale = "zh" }: { locale?: Locale }) {
-  const [aboutMapSettings, t] = await Promise.all([
+  const [aboutMapSettings, contactSettings, seoDefaults, t, commonT, navT] = await Promise.all([
     getAboutMapSettings(),
-    getTranslations({ locale, namespace: "about" })
+    getContactSettings(),
+    getSeoSiteDefaults(),
+    getTranslations({ locale, namespace: "about" }),
+    getTranslations({ locale, namespace: "common" }),
+    getTranslations({ locale, namespace: "nav" })
   ]);
   const mapUrls = buildMapUrls(aboutMapSettings);
   const shouldShowMap =
@@ -30,9 +43,37 @@ export async function AboutUsContent({ locale = "zh" }: { locale?: Locale }) {
       mapUrls.embedUrl ||
       mapUrls.navigationUrl
     );
+  const jsonLd = [
+    buildBreadcrumbJsonLd({
+      locale,
+      siteUrl: seoDefaults.siteUrl,
+      items: [
+        { name: commonT("home"), path: "/" },
+        { name: navT("about"), path: "/about-us" }
+      ]
+    }),
+    buildOrganizationJsonLd({
+      siteName: seoDefaults.siteName,
+      siteUrl: seoDefaults.siteUrl,
+      description: seoDefaults.description,
+      logoUrl: seoDefaults.defaultOgImage
+    }),
+    buildLocalBusinessJsonLd({
+      siteName: seoDefaults.siteName,
+      siteUrl: seoDefaults.siteUrl,
+      description: seoDefaults.description,
+      logoUrl: seoDefaults.defaultOgImage,
+      email: contactSettings.contactEmail,
+      phone: contactSettings.phoneNumber
+        ? `${contactSettings.phoneCountryCode} ${contactSettings.phoneNumber}`
+        : contactSettings.phone,
+      address: aboutMapSettings.address || contactSettings.address
+    })
+  ];
 
   return (
     <StorefrontShell locale={locale}>
+      <JsonLd data={jsonLd} />
       <main className="space-y-10 py-12">
         <section className="max-w-3xl space-y-4">
           <p className="text-sm uppercase tracking-wide text-muted-foreground">
@@ -127,9 +168,12 @@ export async function AboutUsContent({ locale = "zh" }: { locale?: Locale }) {
 }
 
 export async function ContactUsContent({ locale = "zh" }: { locale?: Locale }) {
-  const [settings, t] = await Promise.all([
+  const [settings, seoDefaults, t, commonT, navT] = await Promise.all([
     getContactSettings(),
-    getTranslations({ locale, namespace: "contact" })
+    getSeoSiteDefaults(),
+    getTranslations({ locale, namespace: "contact" }),
+    getTranslations({ locale, namespace: "common" }),
+    getTranslations({ locale, namespace: "nav" })
   ]);
   const contactItems = [
     { label: t("companyName"), value: settings.companyName },
@@ -140,9 +184,38 @@ export async function ContactUsContent({ locale = "zh" }: { locale?: Locale }) {
     { label: t("address"), value: settings.address },
     { label: t("businessHours"), value: settings.businessHours }
   ].filter((item) => item.value);
+  const contactPhone = settings.phoneNumber
+    ? `${settings.phoneCountryCode} ${settings.phoneNumber}`
+    : settings.phone;
+  const jsonLd = [
+    buildBreadcrumbJsonLd({
+      locale,
+      siteUrl: seoDefaults.siteUrl,
+      items: [
+        { name: commonT("home"), path: "/" },
+        { name: navT("contact"), path: "/contact-us" }
+      ]
+    }),
+    buildOrganizationJsonLd({
+      siteName: seoDefaults.siteName,
+      siteUrl: seoDefaults.siteUrl,
+      description: seoDefaults.description,
+      logoUrl: seoDefaults.defaultOgImage
+    }),
+    buildLocalBusinessJsonLd({
+      siteName: settings.companyName || seoDefaults.siteName,
+      siteUrl: seoDefaults.siteUrl,
+      description: seoDefaults.description,
+      logoUrl: seoDefaults.defaultOgImage,
+      email: settings.contactEmail,
+      phone: contactPhone,
+      address: settings.address
+    })
+  ];
 
   return (
     <StorefrontShell locale={locale}>
+      <JsonLd data={jsonLd} />
       <main className="grid gap-8 py-12 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
         <section className="space-y-5">
           <div className="space-y-3">
@@ -187,13 +260,33 @@ export async function ContactUsContent({ locale = "zh" }: { locale?: Locale }) {
 
 export async function BlogContent({ locale = "zh" }: { locale?: Locale }) {
   noStore();
-  const [posts, t] = await Promise.all([
+  const [posts, seoDefaults, t, commonT] = await Promise.all([
     getPublishedBlogPosts(),
-    getTranslations({ locale, namespace: "blog" })
+    getSeoSiteDefaults(),
+    getTranslations({ locale, namespace: "blog" }),
+    getTranslations({ locale, namespace: "common" })
   ]);
+  const jsonLd = [
+    buildBreadcrumbJsonLd({
+      locale,
+      siteUrl: seoDefaults.siteUrl,
+      items: [
+        { name: commonT("home"), path: "/" },
+        { name: t("title"), path: "/blog" }
+      ]
+    }),
+    buildCollectionPageJsonLd({
+      locale,
+      siteUrl: seoDefaults.siteUrl,
+      path: "/blog",
+      name: t("title"),
+      description: t("description")
+    })
+  ];
 
   return (
     <StorefrontShell locale={locale}>
+      <JsonLd data={jsonLd} />
       <section className="min-h-[calc(100vh-13rem)] space-y-8 py-12">
         <section className="max-w-3xl space-y-3">
           <p className="text-sm uppercase tracking-wide text-muted-foreground">
@@ -245,9 +338,11 @@ export async function BlogPostContent({
   locale?: Locale;
 }) {
   noStore();
-  const [post, t] = await Promise.all([
+  const [post, seoDefaults, t, commonT] = await Promise.all([
     getPublishedBlogPostBySlug(slug),
-    getTranslations({ locale, namespace: "blog" })
+    getSeoSiteDefaults(),
+    getTranslations({ locale, namespace: "blog" }),
+    getTranslations({ locale, namespace: "common" })
   ]);
 
   if (!post) {
@@ -255,9 +350,28 @@ export async function BlogPostContent({
   }
 
   const contentBlocks = renderBlogContentBlocks(post.content, t("imageAlt"));
+  const jsonLd = [
+    buildArticleJsonLd({
+      post,
+      locale,
+      siteName: seoDefaults.siteName,
+      siteUrl: seoDefaults.siteUrl,
+      logoUrl: seoDefaults.defaultOgImage
+    }),
+    buildBreadcrumbJsonLd({
+      locale,
+      siteUrl: seoDefaults.siteUrl,
+      items: [
+        { name: commonT("home"), path: "/" },
+        { name: t("title"), path: "/blog" },
+        { name: post.title, path: `/blog/${post.slug}` }
+      ]
+    })
+  ];
 
   return (
     <StorefrontShell locale={locale}>
+      <JsonLd data={jsonLd} />
       <article className="min-h-[calc(100vh-13rem)] py-12">
         <div className="max-w-3xl">
           <Button asChild variant="outline" size="sm">

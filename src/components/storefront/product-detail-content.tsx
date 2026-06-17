@@ -3,12 +3,16 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { AddToCartButton } from "@/components/add-to-cart-button";
 import { ProductImageGallery } from "@/components/product-image-gallery";
+import { JsonLd } from "@/components/seo/json-ld";
 import { ProductReviewsSection } from "@/components/storefront/product-reviews-section";
 import { Button } from "@/components/ui/button";
 import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
 import { getActiveProductBySlug } from "@/lib/catalog";
 import { sanitizeHtml } from "@/lib/html-sanitize";
+import { prisma } from "@/lib/prisma";
+import { buildBreadcrumbJsonLd, buildProductJsonLd } from "@/lib/seo/json-ld";
+import { getSeoSiteDefaults } from "@/lib/seo/metadata";
 import { getCartSettings } from "@/lib/settings/cart-settings";
 
 const htmlContentClassName =
@@ -21,16 +25,35 @@ export async function ProductDetailContent({
   locale?: Locale;
   slug: string;
 }) {
-  const [product, cartSettings, productsT, detailT] = await Promise.all([
+  const [product, cartSettings, seoDefaults, productsT, detailT, commonT] = await Promise.all([
     getActiveProductBySlug(slug, locale),
     getCartSettings(),
+    getSeoSiteDefaults(),
     getTranslations({ locale, namespace: "products" }),
-    getTranslations({ locale, namespace: "productDetail" })
+    getTranslations({ locale, namespace: "productDetail" }),
+    getTranslations({ locale, namespace: "common" })
   ]);
 
   if (!product) {
     notFound();
   }
+  const approvedReviews = await prisma.productReview.findMany({
+    where: {
+      productId: product.id,
+      status: "approved"
+    },
+    select: {
+      rating: true,
+      title: true,
+      content: true,
+      name: true,
+      createdAt: true,
+      isVerifiedPurchase: true
+    },
+    orderBy: {
+      createdAt: "desc"
+    }
+  });
   const cartPath = localePathFor("/cart", locale);
   const isOutOfStock = product.inventoryStatus === "out_of_stock";
   const stockLabel =
@@ -43,9 +66,29 @@ export async function ProductDetailContent({
           : product.inventoryStatus === "not_tracked"
             ? ""
             : productsT("inStock");
+  const productBreadcrumbItems = [
+    { name: commonT("home"), path: "/" },
+    { name: productsT("title"), path: "/products" },
+    { name: product.title, path: `/products/${product.slug}` }
+  ];
+  const jsonLd = [
+    buildProductJsonLd({
+      product,
+      reviews: approvedReviews,
+      locale,
+      siteName: seoDefaults.siteName,
+      siteUrl: seoDefaults.siteUrl
+    }),
+    buildBreadcrumbJsonLd({
+      locale,
+      siteUrl: seoDefaults.siteUrl,
+      items: productBreadcrumbItems
+    })
+  ];
 
   return (
     <article className="space-y-10 py-10">
+      <JsonLd data={jsonLd} />
       <Button asChild variant="outline" size="sm">
         <Link href={localePathFor("/products", locale)}>{detailT("backToProducts")}</Link>
       </Button>

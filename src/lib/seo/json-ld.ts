@@ -1,0 +1,340 @@
+import type { Locale } from "@/i18n/routing";
+import { absoluteUrl, getCanonicalUrl, truncateSeoDescription } from "@/lib/seo/metadata";
+
+export type JsonLdValue =
+  | string
+  | number
+  | bigint
+  | boolean
+  | Date
+  | null
+  | undefined
+  | JsonLdValue[]
+  | { [key: string]: JsonLdValue };
+
+type BreadcrumbItem = {
+  name: string;
+  path: string;
+};
+
+type SiteJsonLdOptions = {
+  siteName: string;
+  siteUrl: string;
+  description?: string | null;
+  logoUrl?: string | null;
+  sameAs?: string[];
+};
+
+type ContactJsonLdOptions = {
+  email?: string | null;
+  phone?: string | null;
+  address?: string | null;
+};
+
+type ProductJsonLdInput = {
+  slug: string;
+  title: string;
+  shortDescription?: string | null;
+  description?: string | null;
+  images?: Array<{ url: string; alt?: string | null }>;
+  imageUrl?: string | null;
+  currency: string;
+  basePriceCents: bigint | number;
+  inventoryStatus: string;
+  categoryName?: string | null;
+};
+
+type ProductReviewJsonLdInput = {
+  rating: number;
+  title?: string | null;
+  content?: string | null;
+  name?: string | null;
+  createdAt?: Date | null;
+  isVerifiedPurchase?: boolean | null;
+};
+
+type BlogPostJsonLdInput = {
+  slug: string;
+  title: string;
+  excerpt?: string | null;
+  content?: string | null;
+  coverImageUrl?: string | null;
+  publishedAt?: Date | null;
+  updatedAt?: Date | null;
+};
+
+function isPlainObject(value: unknown): value is Record<string, JsonLdValue> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value) && !(value instanceof Date);
+}
+
+function isEmptyValue(value: unknown) {
+  return value === null || value === undefined || value === "";
+}
+
+export function cleanJsonLd(value: JsonLdValue): JsonLdValue {
+  if (isEmptyValue(value)) {
+    return undefined;
+  }
+
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
+
+  if (typeof value === "bigint") {
+    return value.toString();
+  }
+
+  if (Array.isArray(value)) {
+    const items = value
+      .map((item) => cleanJsonLd(item))
+      .filter((item) => !isEmptyValue(item));
+    return items.length ? items : undefined;
+  }
+
+  if (isPlainObject(value)) {
+    const entries = Object.entries(value)
+      .map(([key, item]) => [key, cleanJsonLd(item)] as const)
+      .filter(([, item]) => !isEmptyValue(item));
+    return entries.length ? Object.fromEntries(entries) : undefined;
+  }
+
+  return value;
+}
+
+export function buildBreadcrumbJsonLd({
+  items,
+  locale = "zh",
+  siteUrl
+}: {
+  items: BreadcrumbItem[];
+  locale?: Locale;
+  siteUrl: string;
+}) {
+  return cleanJsonLd({
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((item, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: item.name,
+      item: getCanonicalUrl(item.path, locale, siteUrl)
+    }))
+  });
+}
+
+export function buildOrganizationJsonLd({
+  siteName,
+  siteUrl,
+  description,
+  logoUrl,
+  sameAs
+}: SiteJsonLdOptions) {
+  return cleanJsonLd({
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: siteName,
+    url: siteUrl,
+    description,
+    logo: absoluteUrl(logoUrl, siteUrl),
+    sameAs
+  });
+}
+
+export function buildWebsiteJsonLd({
+  siteName,
+  siteUrl,
+  description
+}: SiteJsonLdOptions) {
+  return cleanJsonLd({
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: siteName,
+    url: siteUrl,
+    description,
+    potentialAction: {
+      "@type": "SearchAction",
+      target: `${siteUrl}/search?q={search_term_string}`,
+      "query-input": "required name=search_term_string"
+    }
+  });
+}
+
+export function buildLocalBusinessJsonLd({
+  siteName,
+  siteUrl,
+  description,
+  logoUrl,
+  email,
+  phone,
+  address
+}: SiteJsonLdOptions & ContactJsonLdOptions) {
+  if (!email && !phone && !address) {
+    return undefined;
+  }
+
+  return cleanJsonLd({
+    "@context": "https://schema.org",
+    "@type": "LocalBusiness",
+    name: siteName,
+    url: siteUrl,
+    description,
+    image: absoluteUrl(logoUrl, siteUrl),
+    email,
+    telephone: phone,
+    address: address
+      ? {
+          "@type": "PostalAddress",
+          streetAddress: address
+        }
+      : undefined
+  });
+}
+
+function schemaAvailability(inventoryStatus: string) {
+  if (inventoryStatus === "out_of_stock") return "https://schema.org/OutOfStock";
+  if (inventoryStatus === "backorder") return "https://schema.org/BackOrder";
+  return "https://schema.org/InStock";
+}
+
+function priceFromCents(cents: bigint | number) {
+  return (Number(cents) / 100).toFixed(2);
+}
+
+function productImages(product: ProductJsonLdInput, siteUrl: string) {
+  const imageUrls = product.images?.length
+    ? product.images.map((image) => image.url)
+    : product.imageUrl
+      ? [product.imageUrl]
+      : [];
+
+  return imageUrls
+    .map((url) => absoluteUrl(url, siteUrl))
+    .filter((url): url is string => Boolean(url))
+    .slice(0, 8);
+}
+
+export function buildProductJsonLd({
+  product,
+  reviews = [],
+  locale = "zh",
+  siteName,
+  siteUrl
+}: {
+  product: ProductJsonLdInput;
+  reviews?: ProductReviewJsonLdInput[];
+  locale?: Locale;
+  siteName: string;
+  siteUrl: string;
+}) {
+  const validReviews = reviews.filter((review) => review.rating >= 1 && review.rating <= 5);
+  const averageRating = validReviews.length
+    ? validReviews.reduce((sum, review) => sum + review.rating, 0) / validReviews.length
+    : null;
+
+  return cleanJsonLd({
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.title,
+    description: truncateSeoDescription(product.shortDescription || product.description || product.title),
+    image: productImages(product, siteUrl),
+    category: product.categoryName,
+    url: getCanonicalUrl(`/products/${product.slug}`, locale, siteUrl),
+    offers: {
+      "@type": "Offer",
+      priceCurrency: product.currency,
+      price: priceFromCents(product.basePriceCents),
+      availability: schemaAvailability(product.inventoryStatus),
+      itemCondition: "https://schema.org/NewCondition",
+      url: getCanonicalUrl(`/products/${product.slug}`, locale, siteUrl),
+      seller: {
+        "@type": "Organization",
+        name: siteName
+      }
+    },
+    aggregateRating: averageRating
+      ? {
+          "@type": "AggregateRating",
+          ratingValue: averageRating.toFixed(1),
+          reviewCount: validReviews.length
+        }
+      : undefined,
+    review: validReviews.slice(0, 5).map((review) => ({
+      "@type": "Review",
+      name: review.title,
+      reviewBody: review.content,
+      datePublished: review.createdAt,
+      author: review.name ? { "@type": "Person", name: review.name } : undefined,
+      reviewRating: {
+        "@type": "Rating",
+        ratingValue: review.rating,
+        bestRating: 5,
+        worstRating: 1
+      }
+    }))
+  });
+}
+
+export function buildArticleJsonLd({
+  post,
+  locale = "zh",
+  siteName,
+  siteUrl,
+  logoUrl
+}: {
+  post: BlogPostJsonLdInput;
+  locale?: Locale;
+  siteName: string;
+  siteUrl: string;
+  logoUrl?: string | null;
+}) {
+  return cleanJsonLd({
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    headline: post.title,
+    description: truncateSeoDescription(post.excerpt || post.content || post.title),
+    image: absoluteUrl(post.coverImageUrl, siteUrl),
+    url: getCanonicalUrl(`/blog/${post.slug}`, locale, siteUrl),
+    datePublished: post.publishedAt,
+    dateModified: post.updatedAt || post.publishedAt,
+    author: {
+      "@type": "Organization",
+      name: siteName
+    },
+    publisher: {
+      "@type": "Organization",
+      name: siteName,
+      logo: absoluteUrl(logoUrl, siteUrl)
+        ? {
+            "@type": "ImageObject",
+            url: absoluteUrl(logoUrl, siteUrl)
+          }
+        : undefined
+    },
+    mainEntityOfPage: {
+      "@type": "WebPage",
+      "@id": getCanonicalUrl(`/blog/${post.slug}`, locale, siteUrl)
+    }
+  });
+}
+
+export function buildCollectionPageJsonLd({
+  name,
+  description,
+  path,
+  locale = "zh",
+  siteUrl
+}: {
+  name: string;
+  description?: string | null;
+  path: string;
+  locale?: Locale;
+  siteUrl: string;
+}) {
+  return cleanJsonLd({
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name,
+    description,
+    url: getCanonicalUrl(path, locale, siteUrl)
+  });
+}
