@@ -157,6 +157,22 @@ bash deploy/security-check.sh
 
 服務器層安全加固清單請看 [`docs/server-security-hardening.md`](docs/server-security-hardening.md)。腳本只做檢查和建議，不會自動修改 UFW、Nginx、MySQL 或 SSH 配置。
 
+## Launch readiness check
+
+正式上线前可执行只读上线检查脚本，核对 PM2、本地服务、安全检查、公网页面、扫描路径、商品、支付、通知、SEO、备份、上传目录与日志摘要：
+
+```bash
+bash deploy/launch-check.sh
+```
+
+指定公网域名：
+
+```bash
+SITE_URL=https://your-domain.com bash deploy/launch-check.sh
+```
+
+上线前人工检查清单请看 [`docs/launch-checklist.md`](docs/launch-checklist.md)。脚本只输出 PASS / WARN / FAIL，不会修改服务器、数据库、`.env`、PM2 或 Nginx 配置。
+
 建議部署流程在 `pnpm prisma migrate deploy` 前自動備份資料庫，並且只在 `pnpm build` 成功後重啟 PM2。VPS build 建議使用：
 
 ```bash
