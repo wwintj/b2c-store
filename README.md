@@ -126,6 +126,30 @@ pnpm start
 
 Next.js 應用預設由 PM2 在 `127.0.0.1:3000` 執行，再由 Nginx 反向代理。
 
+## Backup and restore
+
+備份腳本位於 `deploy/`：
+
+- `deploy/backup-database.sh`
+- `deploy/backup-uploads.sh`
+- `deploy/backup-all.sh`
+- `deploy/prune-backups.sh`
+- `deploy/deploy-b2c-store.example.sh`
+
+完整恢復、遷移與 PM2 日誌輪轉說明請看 [`docs/backup-and-restore.md`](docs/backup-and-restore.md)。
+
+建議部署流程在 `pnpm prisma migrate deploy` 前自動備份資料庫，並且只在 `pnpm build` 成功後重啟 PM2。VPS build 建議使用：
+
+```bash
+NODE_OPTIONS=--max-old-space-size=6144 pnpm build
+```
+
+伺服器配置建議：
+
+- 最低運行：2C / 4GB
+- VPS 上 build 推薦：2C / 8GB 起步
+- 更舒適：4C / 8GB 或 4C / 16GB
+
 ## 伺服器配置建議
 
 正式環境建議使用 Ubuntu LTS、Node.js 20 LTS、PNPM 9+、MySQL 8+、PM2 與 Nginx。建議至少配置 2 vCPU / 2GB RAM；如果同一台 VPS 同時執行 MySQL 與 `pnpm build`，更建議 4GB RAM 或配置 1GB 以上 swap，避免 Next.js build 因記憶體不足被系統終止。

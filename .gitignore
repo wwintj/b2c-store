@@ -9,3 +9,7 @@ dist
 coverage
 .vercel
 *.log
+*.sql.gz
+*.tar.gz
+*.manifest.txt
+backups/
