@@ -123,7 +123,7 @@ function formErrorMessage(error: string | undefined) {
   if (error === "invalid_gmail_sender") return "Gmail 發件郵箱格式不正確。";
   if (error === "invalid_smtp_port") return "SMTP Port 必須是數字。";
   if (error === "missing_crypto_secret") {
-    return "服務器缺少加密密鑰，無法保存敏感配置。請先配置 AUTH_SECRET 或 NEXTAUTH_SECRET。";
+    return "服務器缺少 APP_ENCRYPTION_KEY，無法保存敏感配置。請先配置後再保存。";
   }
 
   return error || "保存失敗，請稍後再試。";

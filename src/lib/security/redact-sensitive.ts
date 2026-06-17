@@ -2,6 +2,7 @@ const sensitiveKeyPatterns = [
   /password/i,
   /passwordHash/i,
   /token/i,
+  /botToken/i,
   /secret/i,
   /clientSecret/i,
   /refreshToken/i,
@@ -16,10 +17,12 @@ const sensitiveKeyPatterns = [
   /paypalClientSecret/i,
   /alipayPrivateKey/i,
   /wechatPrivateKey/i,
+  /platformCertificate/i,
   /merchantPrivateKey/i,
   /DATABASE_URL/i,
   /AUTH_SECRET/i,
-  /NEXTAUTH_SECRET/i
+  /NEXTAUTH_SECRET/i,
+  /APP_ENCRYPTION_KEY/i
 ];
 
 function isSensitiveKey(key: string) {
@@ -41,6 +44,10 @@ export function redactSensitive(value: unknown): unknown {
 
   if (typeof value === "bigint") {
     return value.toString();
+  }
+
+  if (typeof value === "string" && value.trim().startsWith("enc:v1:")) {
+    return "[REDACTED_ENCRYPTED]";
   }
 
   if (typeof value !== "object") {

@@ -78,7 +78,7 @@ function messageFor(status: Status, message: string) {
 }
 
 function errorText(error?: string) {
-  if (error === "missing_crypto_secret") return "服務器缺少加密密鑰，無法保存敏感配置。";
+  if (error === "missing_crypto_secret") return "服務器缺少 APP_ENCRYPTION_KEY，無法保存敏感配置。請先配置後再保存。";
   if (error === "invalid_currency") return "默認幣種必須是 3 位 ISO 代碼，例如 USD。";
   if (error === "invalid_qr_code") return "二維碼圖片格式不支援或檔案過大，請上傳 jpg、png、webp 或安全的 svg。";
   return error || "保存失敗，請稍後再試。";

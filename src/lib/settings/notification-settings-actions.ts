@@ -41,11 +41,16 @@ function parseEmailList(value: string) {
 
 function finalSecret(newValue: string, currentValue: string, clear: boolean) {
   if (clear) return "";
+  if (isMaskedSecretInput(newValue)) return currentValue;
   return newValue || currentValue;
 }
 
 function encryptedOrEmpty(value: string) {
   return value ? encryptSecret(value) : "";
+}
+
+function isMaskedSecretInput(value: string) {
+  return /^[•*]+$/.test(value.trim());
 }
 
 function needsEncryption(settings: NotificationSettings) {

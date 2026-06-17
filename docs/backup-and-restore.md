@@ -7,7 +7,9 @@ This project keeps backups outside the Git repository. The standard server backu
 - `/var/backups/b2c-store/full`
 - `/var/backups/b2c-store/logs`
 
-Do not commit backup files to GitHub. Keep database passwords, app secrets, payment keys, and Gmail App Passwords only in server environment configuration.
+Do not commit backup files to GitHub. Keep database passwords, app secrets, payment keys, Gmail App Passwords, and `APP_ENCRYPTION_KEY` only in server environment configuration.
+
+Database backups may contain encrypted notification and payment secrets from `system_settings`. Protect backup files as sensitive data. When restoring to a new server, copy the same `APP_ENCRYPTION_KEY`; otherwise encrypted settings cannot be decrypted. See [`security-secrets.md`](security-secrets.md).
 
 ## Manual database backup
 

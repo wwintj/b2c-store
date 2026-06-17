@@ -25,11 +25,16 @@ function bool(formData: FormData, key: string) {
 
 function finalSecret(next: string, current: string, clear: boolean) {
   if (clear) return "";
+  if (isMaskedSecretInput(next)) return current;
   return next || current;
 }
 
 function encrypt(value: string) {
   return value ? encryptSecret(value) : "";
+}
+
+function isMaskedSecretInput(value: string) {
+  return /^[•*]+$/.test(value.trim());
 }
 
 function stripeMode(value: string): StripeMode {

@@ -70,6 +70,7 @@ pnpm dev
 - `APP_URL`
 - `NEXTAUTH_URL`
 - `NEXTAUTH_SECRET`
+- `APP_ENCRYPTION_KEY`
 - `DATABASE_URL`
 - `DEFAULT_CURRENCY`
 - `GOOGLE_CLIENT_ID`
@@ -90,6 +91,14 @@ pnpm dev
 - `SEED_ADMIN_NAME`
 
 README 不包含任何真實密碼、真實 OAuth secret、Gmail App Password、支付密鑰或資料庫密碼。
+
+`APP_ENCRYPTION_KEY` 用於加密存放在資料庫 settings JSON 內的 Telegram、SMTP、Gmail、Stripe、PayPal、支付寶與微信支付敏感配置。正式環境必須長期保存同一把 key；更換或遺失 key 會導致已加密配置無法解密。可使用以下命令生成占位之外的真實 key：
+
+```bash
+openssl rand -base64 32
+```
+
+更多說明請看 [`docs/security-secrets.md`](docs/security-secrets.md)。
 
 ## MySQL 與 Prisma
 
