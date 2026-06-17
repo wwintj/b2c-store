@@ -181,14 +181,14 @@ export function BlogPostForm({ post }: { post?: BlogPostFormValue }) {
               <div>
                 <h3 className="text-sm font-medium">上傳圖片並插入正文</h3>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  支援 jpg、png、webp、svg，最大 10MB。插入格式為 Markdown 圖片語法。
+                  支援 jpg、png、webp，最大 10MB。插入格式為 Markdown 圖片語法。
                 </p>
               </div>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                 <input
                   ref={imageInputRef}
                   type="file"
-                  accept=".jpg,.jpeg,.png,.webp,.svg,image/jpeg,image/png,image/webp,image/svg+xml"
+                  accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                   className="w-full rounded-md border bg-background px-3 py-2 text-sm"
                 />
                 <Button

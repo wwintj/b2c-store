@@ -57,6 +57,7 @@ export default async function CheckoutPaymentPage({
       paymentReference: true,
       paymentProofImageUrl: true,
       paymentProofOriginalFileName: true,
+      paymentProofMimeType: true,
       paymentProofNote: true,
       paymentSubmittedAt: true,
       paymentReviewStatus: true,
@@ -155,7 +156,7 @@ export default async function CheckoutPaymentPage({
                       <input
                         name="paymentProofImage"
                         type="file"
-                        accept="image/jpeg,image/png,image/webp"
+                        accept="image/jpeg,image/png,image/webp,application/pdf,.pdf"
                         required
                         className="w-full rounded-md border bg-background px-3 py-2"
                       />
@@ -222,7 +223,7 @@ export default async function CheckoutPaymentPage({
                       <input
                         name="paymentProofImage"
                         type="file"
-                        accept="image/jpeg,image/png,image/webp"
+                        accept="image/jpeg,image/png,image/webp,application/pdf,.pdf"
                         required
                         className="w-full rounded-md border bg-background px-3 py-2"
                       />

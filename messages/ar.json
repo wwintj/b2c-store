@@ -376,7 +376,7 @@
     "pendingReview": "قيد المراجعة",
     "approved": "تمت الموافقة",
     "rejected": "مرفوض",
-    "paymentProofInvalidFile": "يرجى رفع صورة JPG أو PNG أو WebP.",
+    "paymentProofInvalidFile": "يرجى رفع صورة JPG أو PNG أو WebP أو ملف PDF.",
     "paymentProofFileTooLarge": "يجب ألا يتجاوز حجم لقطة الدفع 5MB."
   },
   "orders": {
@@ -457,6 +457,7 @@
     "deletedOrders": "الطلبات المحذوفة",
     "paymentProof": "إثبات الدفع",
     "paymentProofFileName": "اسم ملف إثبات الدفع",
+    "viewPaymentProof": "عرض إثبات الدفع",
     "paymentProofNote": "ملاحظة الدفع (اختياري)",
     "submittedPaymentProof": "لقطة الدفع المرسلة",
     "uploadPaymentProof": "رفع إثبات الدفع",
@@ -468,7 +469,7 @@
     "submitting": "جارٍ الإرسال...",
     "paymentProofSubmittedSuccessfully": "تم إرسال إثبات الدفع بنجاح. يرجى انتظار تأكيد الإدارة.",
     "failedToSubmitPaymentProof": "فشل إرسال إثبات الدفع. يرجى المحاولة مرة أخرى.",
-    "paymentProofInvalidFile": "يرجى رفع صورة JPG أو PNG أو WebP.",
+    "paymentProofInvalidFile": "يرجى رفع صورة JPG أو PNG أو WebP أو ملف PDF.",
     "paymentProofFileTooLarge": "يجب ألا يتجاوز حجم لقطة الدفع 5MB.",
     "paymentReviewStatuses": {
       "none": "لم يتم الإرسال",

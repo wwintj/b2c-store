@@ -1,8 +1,6 @@
 "use server";
 
 import { randomInt } from "crypto";
-import { mkdir, writeFile } from "fs/promises";
-import path from "path";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
@@ -22,7 +20,7 @@ import { getShippingSettings } from "@/lib/settings/shipping-settings";
 import { getTaxSettings } from "@/lib/settings/tax-settings";
 import { calculateShipping } from "@/lib/shipping/calculate-shipping";
 import { calculateTax } from "@/lib/tax/calculate-tax";
-import { createStoredFileName, createUploadFileMetadata } from "@/lib/uploads/file-names";
+import { saveUploadedFile } from "@/lib/uploads/file-storage";
 import {
   validateCouponForCheckout,
   normalizeCouponCode
@@ -98,45 +96,8 @@ function revalidateOrderPaths(locale: Locale, orderId?: string) {
   }
 }
 
-const paymentProofMimeTypes = new Map([
-  ["image/jpeg", "jpg"],
-  ["image/png", "png"],
-  ["image/webp", "webp"]
-]);
-
-function getUploadBaseDir() {
-  return process.env.UPLOAD_BASE_DIR || "/var/lib/b2c-store";
-}
-
 async function savePaymentProofImage(file: File) {
-  if (!paymentProofMimeTypes.has(file.type)) {
-    throw new Error("invalid_file_type");
-  }
-
-  const maxSize = 5 * 1024 * 1024;
-  if (file.size > maxSize) {
-    throw new Error("file_too_large");
-  }
-
-  const extension = paymentProofMimeTypes.get(file.type) ?? "jpg";
-  const uploadBaseDir = path.resolve(getUploadBaseDir());
-  const proofDir = path.resolve(uploadBaseDir, "uploads", "payment-proofs", "images");
-  await mkdir(proofDir, { recursive: true });
-
-  const fileName = createStoredFileName(file.name, extension);
-  const targetPath = path.resolve(proofDir, fileName);
-  const relativePath = path.relative(proofDir, targetPath);
-  if (!relativePath || relativePath.startsWith("..") || path.isAbsolute(relativePath)) {
-    throw new Error("invalid_file_path");
-  }
-
-  const buffer = Buffer.from(await file.arrayBuffer());
-  await writeFile(targetPath, buffer, { flag: "wx" });
-
-  return {
-    ...createUploadFileMetadata(file, fileName),
-    url: `/uploads/payment-proofs/images/${fileName}`
-  };
+  return saveUploadedFile(file, "paymentProof", "uploads/payment-proofs/images");
 }
 
 export async function createCheckoutOrder(formData: FormData) {

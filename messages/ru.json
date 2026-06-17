@@ -376,7 +376,7 @@
     "pendingReview": "На проверке",
     "approved": "Одобрено",
     "rejected": "Отклонено",
-    "paymentProofInvalidFile": "Загрузите изображение JPG, PNG или WebP.",
+    "paymentProofInvalidFile": "Загрузите изображение JPG, PNG, WebP или PDF-файл.",
     "paymentProofFileTooLarge": "Скриншот должен быть не больше 5 МБ."
   },
   "orders": {
@@ -457,6 +457,7 @@
     "deletedOrders": "Удаленные заказы",
     "paymentProof": "Подтверждение оплаты",
     "paymentProofFileName": "Имя файла подтверждения",
+    "viewPaymentProof": "Посмотреть подтверждение оплаты",
     "paymentProofNote": "Примечание к оплате (необязательно)",
     "submittedPaymentProof": "Загруженный скриншот оплаты",
     "uploadPaymentProof": "Загрузить подтверждение оплаты",
@@ -468,7 +469,7 @@
     "submitting": "Отправка...",
     "paymentProofSubmittedSuccessfully": "Подтверждение оплаты отправлено. Ожидайте проверки.",
     "failedToSubmitPaymentProof": "Не удалось отправить подтверждение. Попробуйте ещё раз.",
-    "paymentProofInvalidFile": "Загрузите изображение JPG, PNG или WebP.",
+    "paymentProofInvalidFile": "Загрузите изображение JPG, PNG, WebP или PDF-файл.",
     "paymentProofFileTooLarge": "Скриншот должен быть не больше 5 МБ.",
     "paymentReviewStatuses": {
       "none": "Не отправлено",

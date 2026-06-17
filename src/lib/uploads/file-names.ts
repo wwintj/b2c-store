@@ -1,5 +1,6 @@
 import path from "path";
 import { randomUUID } from "crypto";
+import { sanitizeOriginalFileName } from "@/lib/uploads/upload-security";
 
 export type UploadFileMetadata = {
   originalFileName: string;
@@ -9,8 +10,7 @@ export type UploadFileMetadata = {
 };
 
 export function getOriginalFileName(fileName: string) {
-  const normalized = fileName.replace(/\\/g, "/").split("/").pop()?.trim();
-  return normalized || "upload";
+  return sanitizeOriginalFileName(fileName);
 }
 
 function safeStorageBaseName(fileName: string) {

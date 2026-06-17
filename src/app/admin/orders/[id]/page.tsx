@@ -232,14 +232,25 @@ export default async function AdminOrderDetailPage({
                           原始文件名：{order.paymentProofOriginalFileName}
                         </p>
                       ) : null}
-                      <a href={order.paymentProofImageUrl} target="_blank" rel="noopener noreferrer">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={order.paymentProofImageUrl}
-                          alt="付款憑證"
-                          className="max-h-96 rounded-lg border object-contain"
-                        />
-                      </a>
+                      {order.paymentProofMimeType === "application/pdf" ? (
+                        <a
+                          href={order.paymentProofImageUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted"
+                        >
+                          打開付款憑證 PDF
+                        </a>
+                      ) : (
+                        <a href={order.paymentProofImageUrl} target="_blank" rel="noopener noreferrer">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={order.paymentProofImageUrl}
+                            alt="付款憑證"
+                            className="max-h-96 rounded-lg border object-contain"
+                          />
+                        </a>
+                      )}
                     </div>
                   ) : (
                     <p className="rounded-md border bg-muted/40 p-3 text-muted-foreground">客戶尚未提交付款憑證。</p>

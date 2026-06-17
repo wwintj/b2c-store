@@ -172,6 +172,7 @@ NODE_OPTIONS=--max-old-space-size=6144 pnpm build
 - 上傳目錄應由執行 PM2 的使用者可寫，例如 `/var/lib/b2c-store/uploads`。
 - Nginx / PM2 不應直接暴露 `/var/lib/b2c-store/private/digital-files`。
 - 若要支援較大的影片、附件或付款截圖上傳，Nginx 需要設定合適的 `client_max_body_size`，例如 `100m`。
+- 上傳允許類型、大小限制、公私文件邊界與安全響應頭請參考 [`docs/upload-security.md`](docs/upload-security.md)。
 - 建議讓 `NEXTAUTH_URL`、`APP_URL`、資料庫連線、支付密鑰、Gmail App Password 等真實配置只存在於 VPS 環境變數或 PM2 環境中。
 
 ## PM2 部署

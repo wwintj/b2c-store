@@ -15,7 +15,7 @@ export function ProductImageUploadForm({ productId }: { productId: string }) {
         <input
           name="imageFile"
           type="file"
-          accept=".jpg,.jpeg,.png,.webp,.svg,image/jpeg,image/png,image/webp,image/svg+xml"
+          accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
           className="w-full rounded-md border bg-background px-3 py-2 text-sm"
           onChange={(event) => setFileName(event.currentTarget.files?.[0]?.name ?? "")}
         />

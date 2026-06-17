@@ -164,14 +164,25 @@ export default async function OrderDetailPage({
                     {t("paymentProofFileName")}: {order.paymentProofOriginalFileName}
                   </p>
                 ) : null}
-                <Link href={order.paymentProofImageUrl} target="_blank" rel="noopener noreferrer">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={order.paymentProofImageUrl}
-                    alt={t("paymentProof")}
-                    className="max-h-64 rounded-lg border object-contain"
-                  />
-                </Link>
+                {order.paymentProofMimeType === "application/pdf" ? (
+                  <Link
+                    href={order.paymentProofImageUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted"
+                  >
+                    {t("viewPaymentProof")}
+                  </Link>
+                ) : (
+                  <Link href={order.paymentProofImageUrl} target="_blank" rel="noopener noreferrer">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={order.paymentProofImageUrl}
+                      alt={t("paymentProof")}
+                      className="max-h-64 rounded-lg border object-contain"
+                    />
+                  </Link>
+                )}
               </div>
             ) : null}
             {order.paymentStatus !== "paid" && order.paymentReviewStatus !== "submitted" ? (
@@ -188,7 +199,7 @@ export default async function OrderDetailPage({
                   <input
                     name="paymentProofImage"
                     type="file"
-                    accept="image/jpeg,image/png,image/webp"
+                    accept="image/jpeg,image/png,image/webp,application/pdf,.pdf"
                     required
                     className="w-full rounded-md border bg-background px-3 py-2"
                   />

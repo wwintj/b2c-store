@@ -58,7 +58,15 @@ export async function updateContactSettings(formData: FormData) {
   }
 
   if (qrFile instanceof File && qrFile.name && qrFile.size > 0) {
-    const uploadedQr = await saveContactImage(qrFile);
+    let uploadedQr: Awaited<ReturnType<typeof saveContactImage>>;
+    try {
+      uploadedQr = await saveContactImage(qrFile);
+    } catch {
+      return {
+        ok: false,
+        error: "invalid_wechat_qr"
+      };
+    }
     if (wechatQrUrl) {
       await deleteContactImage(wechatQrUrl);
     }

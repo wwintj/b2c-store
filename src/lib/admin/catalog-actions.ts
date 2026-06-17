@@ -1,7 +1,7 @@
 "use server";
 
 import { randomUUID } from "crypto";
-import { mkdir, unlink, writeFile } from "fs/promises";
+import { unlink } from "fs/promises";
 import path from "path";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
@@ -10,7 +10,7 @@ import { requireSuperAdmin } from "@/lib/auth/guards";
 import { sanitizeHtml } from "@/lib/html-sanitize";
 import { writeAuditLog } from "@/lib/admin/audit-log";
 import { prisma } from "@/lib/prisma";
-import { createStoredFileName, createUploadFileMetadata } from "@/lib/uploads/file-names";
+import { saveUploadedFile } from "@/lib/uploads/file-storage";
 
 function text(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -53,26 +53,6 @@ type ProductMetadata = {
   }>;
 };
 
-const imageTypes = new Map([
-  ["jpg", "image/jpeg"],
-  ["jpeg", "image/jpeg"],
-  ["png", "image/png"],
-  ["webp", "image/webp"],
-  ["svg", "image/svg+xml"]
-]);
-const videoTypes = new Map([
-  ["mp4", "video/mp4"],
-  ["webm", "video/webm"]
-]);
-const attachmentTypes = new Map([
-  ["pdf", "application/pdf"],
-  ["doc", "application/msword"],
-  ["docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
-  ["xls", "application/vnd.ms-excel"],
-  ["xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
-  ["zip", "application/zip"]
-]);
-const forbiddenExtensions = new Set(["php", "js", "sh", "exe", "bat", "py", "sql"]);
 const allowedCurrencies = new Set([
   "USD",
   "CNY",
@@ -113,29 +93,6 @@ function parseTags(value: string) {
     .filter(Boolean);
 }
 
-function getExtension(fileName: string) {
-  const extension = path.extname(fileName).slice(1).toLowerCase();
-  return extension.replace(/[^a-z0-9]/g, "");
-}
-
-function assertAllowedFile(file: File, allowed: Map<string, string>, maxSize: number) {
-  const extension = getExtension(file.name);
-  if (!extension || forbiddenExtensions.has(extension)) {
-    throw new Error("unsupported_file_type");
-  }
-
-  const expectedType = allowed.get(extension);
-  if (!expectedType || (file.type && file.type !== expectedType)) {
-    throw new Error("unsupported_file_type");
-  }
-
-  if (file.size > maxSize) {
-    throw new Error("file_too_large");
-  }
-
-  return extension;
-}
-
 function getUploadBaseDir() {
   return process.env.UPLOAD_BASE_DIR || "/var/lib/b2c-store";
 }
@@ -172,41 +129,23 @@ async function deletePublicUpload(url: string) {
 }
 
 async function saveUpload(file: File, kind: "images" | "videos" | "attachments") {
-  const maxSize = kind === "images" ? 10 * 1024 * 1024 : 100 * 1024 * 1024;
-  const allowed = kind === "images" ? imageTypes : kind === "videos" ? videoTypes : attachmentTypes;
-  const extension = assertAllowedFile(file, allowed, maxSize);
-  const uploadBaseDir = getUploadBaseDir();
   const relativeDir = path.join("uploads", "products", kind);
-  const targetDir = path.join(uploadBaseDir, relativeDir);
-  const safeName = createStoredFileName(file.name, extension);
-  const targetPath = path.join(targetDir, safeName);
-
-  const bytes = Buffer.from(await file.arrayBuffer());
-  if (extension === "svg") {
-    const svgText = bytes.toString("utf8").toLowerCase();
-    if (
-      svgText.includes("<script") ||
-      svgText.includes("javascript:") ||
-      /\son[a-z]+\s*=/.test(svgText)
-    ) {
-      throw new Error("unsupported_file_type");
-    }
-  }
-
-  await mkdir(targetDir, { recursive: true });
-  await writeFile(targetPath, bytes);
-
-  const metadata = createUploadFileMetadata(file, safeName);
+  const uploadKind = kind === "images"
+    ? "productImage"
+    : kind === "videos"
+      ? "productVideo"
+      : "productAttachment";
+  const metadata = await saveUploadedFile(file, uploadKind, relativeDir);
 
   return {
     id: randomUUID(),
     fileName: metadata.originalFileName,
     originalFileName: metadata.originalFileName,
     storedFileName: metadata.storedFileName,
-    url: `/${relativeDir.replace(/\\/g, "/")}/${safeName}`,
-    contentType: file.type,
+    url: metadata.url,
+    contentType: metadata.mimeType,
     mimeType: metadata.mimeType,
-    size: file.size
+    size: metadata.size
   };
 }
 
@@ -565,7 +504,10 @@ export async function saveProduct(formData: FormData) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       redirectWithError("/admin/products", "slug_exists");
     }
-    if (error instanceof Error && ["unsupported_file_type", "file_too_large"].includes(error.message)) {
+    if (
+      error instanceof Error &&
+      ["unsupported_file_type", "file_too_large", "invalid_file_content", "invalid_file_name", "invalid_file_path"].includes(error.message)
+    ) {
       redirectWithError("/admin/products", error.message);
     }
 
@@ -670,7 +612,10 @@ export async function uploadProductImage(formData: FormData) {
       }
     });
   } catch (error) {
-    if (error instanceof Error && ["unsupported_file_type", "file_too_large"].includes(error.message)) {
+    if (
+      error instanceof Error &&
+      ["unsupported_file_type", "file_too_large", "invalid_file_content", "invalid_file_name", "invalid_file_path"].includes(error.message)
+    ) {
       redirectWithError(`/admin/products/${productId}/edit`, error.message);
     }
 

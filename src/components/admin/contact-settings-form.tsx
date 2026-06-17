@@ -247,7 +247,7 @@ export function ContactSettingsForm({
             <input
               type="file"
               name="wechatQr"
-              accept=".jpg,.jpeg,.png,.webp,.svg,image/jpeg,image/png,image/webp,image/svg+xml"
+              accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
               className="block w-full text-sm"
             />
             {settings.wechatQrUrl ? (

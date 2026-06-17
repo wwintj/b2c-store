@@ -314,7 +314,7 @@
     "pendingReview": "Pending review",
     "approved": "Approved",
     "rejected": "Rejected",
-    "paymentProofInvalidFile": "Please upload a JPG, PNG, or WebP image.",
+    "paymentProofInvalidFile": "Please upload a JPG, PNG, WebP image, or PDF file.",
     "paymentProofFileTooLarge": "Payment screenshot must be 5MB or smaller."
   },
   "orders": {
@@ -395,6 +395,7 @@
     "deletedOrders": "Deleted orders",
     "paymentProof": "Payment proof",
     "paymentProofFileName": "Payment proof file name",
+    "viewPaymentProof": "View payment proof",
     "paymentProofNote": "Payment note (optional)",
     "submittedPaymentProof": "Submitted payment screenshot",
     "uploadPaymentProof": "Upload payment proof",
@@ -406,7 +407,7 @@
     "submitting": "Submitting...",
     "paymentProofSubmittedSuccessfully": "Payment proof submitted successfully. Please wait for admin confirmation.",
     "failedToSubmitPaymentProof": "Failed to submit payment proof. Please try again.",
-    "paymentProofInvalidFile": "Please upload a JPG, PNG, or WebP image.",
+    "paymentProofInvalidFile": "Please upload a JPG, PNG, WebP image, or PDF file.",
     "paymentProofFileTooLarge": "Payment screenshot must be 5MB or smaller.",
     "paymentReviewStatuses": {
       "none": "Not submitted",

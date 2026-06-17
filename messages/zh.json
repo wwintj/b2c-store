@@ -310,7 +310,7 @@
     "pendingReview": "待审核",
     "approved": "已通过",
     "rejected": "已拒绝",
-    "paymentProofInvalidFile": "请上传 JPG、PNG 或 WebP 图片。",
+    "paymentProofInvalidFile": "请上传 JPG、PNG、WebP 图片或 PDF 文件。",
     "paymentProofFileTooLarge": "付款截图不能超过 5MB。"
   },
   "orders": {
@@ -391,6 +391,7 @@
     "deletedOrders": "已删除订单",
     "paymentProof": "付款凭证",
     "paymentProofFileName": "付款凭证文件名",
+    "viewPaymentProof": "查看付款凭证",
     "paymentProofNote": "付款备注（可选）",
     "submittedPaymentProof": "已提交的付款截图",
     "uploadPaymentProof": "上传付款凭证",
@@ -402,7 +403,7 @@
     "submitting": "正在提交...",
     "paymentProofSubmittedSuccessfully": "付款凭证已提交，请等待管理员确认。",
     "failedToSubmitPaymentProof": "提交付款凭证失败，请稍后再试。",
-    "paymentProofInvalidFile": "请上传 JPG、PNG 或 WebP 图片。",
+    "paymentProofInvalidFile": "请上传 JPG、PNG、WebP 图片或 PDF 文件。",
     "paymentProofFileTooLarge": "付款截图不能超过 5MB。",
     "paymentReviewStatuses": {
       "none": "未提交",

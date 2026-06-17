@@ -376,7 +376,7 @@
     "pendingReview": "En attente",
     "approved": "Approuvé",
     "rejected": "Refusé",
-    "paymentProofInvalidFile": "Veuillez téléverser une image JPG, PNG ou WebP.",
+    "paymentProofInvalidFile": "Veuillez téléverser une image JPG, PNG, WebP ou un fichier PDF.",
     "paymentProofFileTooLarge": "La capture ne doit pas dépasser 5 Mo."
   },
   "orders": {
@@ -457,6 +457,7 @@
     "deletedOrders": "Commandes supprimées",
     "paymentProof": "Preuve de paiement",
     "paymentProofFileName": "Nom du fichier de preuve",
+    "viewPaymentProof": "Voir la preuve de paiement",
     "paymentProofNote": "Note de paiement (facultatif)",
     "submittedPaymentProof": "Capture de paiement envoyée",
     "uploadPaymentProof": "Téléverser la preuve de paiement",
@@ -468,7 +469,7 @@
     "submitting": "Envoi...",
     "paymentProofSubmittedSuccessfully": "Preuve de paiement envoyée. Veuillez attendre la confirmation.",
     "failedToSubmitPaymentProof": "Échec de l’envoi de la preuve. Veuillez réessayer.",
-    "paymentProofInvalidFile": "Veuillez téléverser une image JPG, PNG ou WebP.",
+    "paymentProofInvalidFile": "Veuillez téléverser une image JPG, PNG, WebP ou un fichier PDF.",
     "paymentProofFileTooLarge": "La capture ne doit pas dépasser 5 Mo.",
     "paymentReviewStatuses": {
       "none": "Non envoyée",
