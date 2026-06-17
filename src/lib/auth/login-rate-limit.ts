@@ -1,13 +1,12 @@
-import { type Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
 const minute = 60 * 1000;
 
 const rules = {
   ip: {
-    windowMs: 10 * minute,
-    threshold: 10,
-    lockMs: 15 * minute
+    windowMs: 15 * minute,
+    threshold: 20,
+    lockMs: 30 * minute
   },
   emailIp: {
     windowMs: 15 * minute,
@@ -15,25 +14,38 @@ const rules = {
     lockMs: 15 * minute
   },
   email: {
-    windowMs: 30 * minute,
-    threshold: 8,
+    windowMs: 15 * minute,
+    threshold: 5,
+    lockMs: 15 * minute
+  },
+  adminEmail: {
+    windowMs: 15 * minute,
+    threshold: 5,
     lockMs: 30 * minute
   }
 };
 
-type FailureReason =
-  | "missing_credentials"
-  | "locked_ip"
-  | "locked_email_ip"
-  | "locked_email"
-  | "invalid_credentials";
+type FailureReason = "missing_credentials" | "invalid_credentials";
+type BlockedReason = "locked_ip" | "locked_email_ip" | "locked_email";
+
+type LoginContext = {
+  email: string;
+  ipAddress: string;
+  userAgent: string | null;
+  path?: string | null;
+};
+
+type UserContext = {
+  userId: string | null;
+  role: string | null;
+};
 
 function lockKeyForEmailIp(email: string, ipAddress: string) {
   return `${email}|${ipAddress}`;
 }
 
 function hasKnownIp(ipAddress: string) {
-  return ipAddress !== "unknown";
+  return Boolean(ipAddress && ipAddress !== "unknown");
 }
 
 function lockScopes(email: string, ipAddress: string) {
@@ -47,6 +59,27 @@ function lockScopes(email: string, ipAddress: string) {
   }
 
   return locks;
+}
+
+function isAdminRole(role: string | null) {
+  return role === "super_admin" || role === "admin";
+}
+
+async function getUserContext(email: string): Promise<UserContext> {
+  const user = await prisma.user.findUnique({
+    where: {
+      email
+    },
+    select: {
+      id: true,
+      role: true
+    }
+  });
+
+  return {
+    userId: user?.id ?? null,
+    role: user?.role ?? null
+  };
 }
 
 async function deleteExpiredLocks(now: Date, locks: Array<{ scope: string; key: string }>) {
@@ -81,6 +114,34 @@ async function upsertLock(scope: string, key: string, lockedUntil: Date, reason:
   });
 }
 
+async function createLoginAttempt({
+  email,
+  ipAddress,
+  userAgent,
+  path,
+  success,
+  reason,
+  userId,
+  role
+}: LoginContext &
+  UserContext & {
+    success: boolean;
+    reason: string;
+  }) {
+  await prisma.loginAttempt.create({
+    data: {
+      email,
+      ipAddress,
+      userAgent,
+      success,
+      reason,
+      userId,
+      role,
+      path
+    }
+  });
+}
+
 export async function assertLoginAllowed(email: string, ipAddress: string) {
   const now = new Date();
   const locks = lockScopes(email, ipAddress);
@@ -102,44 +163,74 @@ export async function assertLoginAllowed(email: string, ipAddress: string) {
   return activeLock?.scope ?? null;
 }
 
+export async function recordLoginBlocked({
+  email,
+  ipAddress,
+  userAgent,
+  path,
+  reason
+}: LoginContext & {
+  reason: BlockedReason;
+}) {
+  const userContext = await getUserContext(email);
+
+  await createLoginAttempt({
+    email,
+    ipAddress,
+    userAgent,
+    path,
+    success: false,
+    reason,
+    ...userContext
+  });
+}
+
 export async function recordLoginFailure({
   email,
   ipAddress,
   userAgent,
+  path,
   reason
-}: {
-  email: string;
-  ipAddress: string;
-  userAgent: string | null;
+}: LoginContext & {
   reason: FailureReason;
 }) {
   const now = new Date();
+  const userContext = await getUserContext(email);
+  const emailRule = isAdminRole(userContext.role) ? rules.adminEmail : rules.email;
 
-  await prisma.loginAttempt.create({
-    data: {
-      email,
-      ipAddress,
-      userAgent,
-      success: false,
-      reason
-    }
+  await createLoginAttempt({
+    email,
+    ipAddress,
+    userAgent,
+    path,
+    success: false,
+    reason,
+    ...userContext
   });
 
   const [ipFailures, emailIpFailures, emailFailures] = await Promise.all([
-    prisma.loginAttempt.count({
-      where: {
-        ipAddress,
-        success: false,
-        createdAt: {
-          gte: new Date(now.getTime() - rules.ip.windowMs)
-        }
-      }
-    }),
+    hasKnownIp(ipAddress)
+      ? prisma.loginAttempt.count({
+          where: {
+            ipAddress,
+            success: false,
+            reason: {
+              in: ["missing_credentials", "invalid_credentials"]
+            },
+            createdAt: {
+              gte: new Date(now.getTime() - rules.ip.windowMs)
+            }
+          }
+        })
+      : Promise.resolve(0),
     prisma.loginAttempt.count({
       where: {
         email,
         ipAddress,
         success: false,
+        reason: {
+          in: ["missing_credentials", "invalid_credentials"]
+        },
         createdAt: {
           gte: new Date(now.getTime() - rules.emailIp.windowMs)
         }
@@ -149,8 +240,11 @@ export async function recordLoginFailure({
       where: {
         email,
         success: false,
+        reason: {
+          in: ["missing_credentials", "invalid_credentials"]
+        },
         createdAt: {
-          gte: new Date(now.getTime() - rules.email.windowMs)
+          gte: new Date(now.getTime() - emailRule.windowMs)
         }
       }
     })
@@ -174,12 +268,12 @@ export async function recordLoginFailure({
     );
   }
 
-  if (emailFailures >= rules.email.threshold) {
+  if (emailFailures >= emailRule.threshold) {
     await upsertLock(
       "email",
       email,
-      new Date(now.getTime() + rules.email.lockMs),
-      "too_many_email_failures"
+      new Date(now.getTime() + emailRule.lockMs),
+      isAdminRole(userContext.role) ? "too_many_admin_email_failures" : "too_many_email_failures"
     );
   }
 }
@@ -187,36 +281,17 @@ export async function recordLoginFailure({
 export async function recordLoginSuccess({
   email,
   ipAddress,
-  userAgent
-}: {
-  email: string;
-  ipAddress: string;
-  userAgent: string | null;
+  userAgent,
+  path,
+  userId,
+  role
+}: LoginContext & {
+  userId: string;
+  role: string;
 }) {
   const locks = lockScopes(email, ipAddress);
-  const failureCleanupConditions: Prisma.LoginAttemptWhereInput[] = [
-    {
-      email
-    },
-    {
-      email,
-      ipAddress
-    }
-  ];
-
-  if (hasKnownIp(ipAddress)) {
-    failureCleanupConditions.push({
-      ipAddress
-    });
-  }
 
   await prisma.$transaction([
-    prisma.loginAttempt.deleteMany({
-      where: {
-        success: false,
-        OR: failureCleanupConditions
-      }
-    }),
     prisma.loginLock.deleteMany({
       where: {
         OR: locks
@@ -228,7 +303,10 @@ export async function recordLoginSuccess({
         ipAddress,
         userAgent,
         success: true,
-        reason: "login_success"
+        reason: "login_success",
+        userId,
+        role,
+        path
       }
     })
   ]);

@@ -1,7 +1,12 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { verifyEmailPasswordLogin } from "@/lib/auth/users";
-import { assertLoginAllowed, recordLoginFailure, recordLoginSuccess } from "@/lib/auth/login-rate-limit";
+import {
+  assertLoginAllowed,
+  recordLoginBlocked,
+  recordLoginFailure,
+  recordLoginSuccess
+} from "@/lib/auth/login-rate-limit";
 import { getClientIp, getUserAgent } from "@/lib/auth/request-info";
 
 type AuthRole = "customer" | "super_admin";
@@ -31,6 +36,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const password = String(credentials?.password ?? "");
         const ipAddress = getClientIp(request.headers);
         const userAgent = getUserAgent(request.headers);
+        const path = new URL(request.url).pathname;
 
         if (!email || !password) {
           if (email) {
@@ -38,6 +44,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
               email,
               ipAddress,
               userAgent,
+              path,
               reason: "missing_credentials"
             });
           }
@@ -47,10 +54,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         const activeLock = await assertLoginAllowed(email, ipAddress);
         if (activeLock) {
-          await recordLoginFailure({
+          await recordLoginBlocked({
             email,
             ipAddress,
             userAgent,
+            path,
             reason:
               activeLock === "ip"
                 ? "locked_ip"
@@ -68,6 +76,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             email,
             ipAddress,
             userAgent,
+            path,
             reason: "invalid_credentials"
           });
 
@@ -77,7 +86,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         await recordLoginSuccess({
           email,
           ipAddress,
-          userAgent
+          userAgent,
+          path,
+          userId: user.id,
+          role: user.role
         });
 
         return {

@@ -90,10 +90,14 @@ model LoginAttempt {
   userAgent String?  @db.VarChar(500) @map("user_agent")
   success   Boolean
   reason    String?
+  userId    String?  @map("user_id")
+  role      String?
+  path      String?
   createdAt DateTime @default(now()) @map("created_at")
 
   @@index([email])
   @@index([ipAddress])
+  @@index([userId])
   @@index([email, ipAddress])
   @@index([createdAt])
   @@map("login_attempts")

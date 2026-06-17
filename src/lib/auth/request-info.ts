@@ -4,6 +4,11 @@ export function getClientIp(headers: Headers) {
     return cloudflareIp;
   }
 
+  const realIp = headers.get("x-real-ip")?.trim();
+  if (realIp) {
+    return realIp;
+  }
+
   const forwardedFor = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   return forwardedFor || "unknown";
 }
