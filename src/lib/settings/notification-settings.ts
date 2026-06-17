@@ -24,6 +24,7 @@ export type NotificationSettings = {
   emailNotifyNewOrder: boolean;
   emailNotifyNewContactMessage: boolean;
   emailNotifyNewUserRegistration: boolean;
+  emailNotifyNewProductReview: boolean;
   emailNotifyOrderStatusChanged: boolean;
   emailNotifyPaymentStatusChanged: boolean;
   emailNotifyShipmentUpdated: boolean;
@@ -33,6 +34,7 @@ export type NotificationSettings = {
   notifyNewOrder: boolean;
   notifyNewContactMessage: boolean;
   notifyNewUserRegistration: boolean;
+  notifyNewProductReview: boolean;
   notifyOrderStatusChanged: boolean;
   notifyPaymentStatusChanged: boolean;
   notifyShipmentUpdated: boolean;
@@ -57,6 +59,7 @@ export const defaultNotificationSettings: NotificationSettings = {
   emailNotifyNewOrder: true,
   emailNotifyNewContactMessage: true,
   emailNotifyNewUserRegistration: false,
+  emailNotifyNewProductReview: true,
   emailNotifyOrderStatusChanged: true,
   emailNotifyPaymentStatusChanged: true,
   emailNotifyShipmentUpdated: true,
@@ -66,6 +69,7 @@ export const defaultNotificationSettings: NotificationSettings = {
   notifyNewOrder: true,
   notifyNewContactMessage: true,
   notifyNewUserRegistration: false,
+  notifyNewProductReview: true,
   notifyOrderStatusChanged: true,
   notifyPaymentStatusChanged: true,
   notifyShipmentUpdated: true
@@ -127,6 +131,7 @@ function normalizeNotificationSettings(
     emailNotifyNewOrder: readBoolean(record, "emailNotifyNewOrder"),
     emailNotifyNewContactMessage: readBoolean(record, "emailNotifyNewContactMessage"),
     emailNotifyNewUserRegistration: readBoolean(record, "emailNotifyNewUserRegistration"),
+    emailNotifyNewProductReview: readBoolean(record, "emailNotifyNewProductReview"),
     emailNotifyOrderStatusChanged: readBoolean(record, "emailNotifyOrderStatusChanged"),
     emailNotifyPaymentStatusChanged: readBoolean(record, "emailNotifyPaymentStatusChanged"),
     emailNotifyShipmentUpdated: readBoolean(record, "emailNotifyShipmentUpdated"),
@@ -136,6 +141,7 @@ function normalizeNotificationSettings(
     notifyNewOrder: readBoolean(record, "notifyNewOrder"),
     notifyNewContactMessage: readBoolean(record, "notifyNewContactMessage"),
     notifyNewUserRegistration: readBoolean(record, "notifyNewUserRegistration"),
+    notifyNewProductReview: readBoolean(record, "notifyNewProductReview"),
     notifyOrderStatusChanged: readBoolean(record, "notifyOrderStatusChanged"),
     notifyPaymentStatusChanged: readBoolean(record, "notifyPaymentStatusChanged"),
     notifyShipmentUpdated: readBoolean(record, "notifyShipmentUpdated")

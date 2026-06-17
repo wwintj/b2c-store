@@ -475,7 +475,9 @@
       "submitted": "قيد المراجعة",
       "approved": "تمت الموافقة",
       "rejected": "مرفوض"
-    }
+    },
+    "writeReview": "اكتب مراجعة",
+    "reviewSubmitted": "تم إرسال المراجعة"
   },
   "common": {
     "home": "الرئيسية",
@@ -621,5 +623,26 @@
     "description": "Search products or blog articles.",
     "keyword": "Search keyword:",
     "comingSoon": "Search is coming soon."
+  },
+  "reviews": {
+    "reviews": "المراجعات",
+    "customerReviews": "مراجعات العملاء",
+    "writeReview": "اكتب مراجعة",
+    "backToOrder": "العودة إلى الطلب",
+    "reviewSubmitted": "تم إرسال المراجعة",
+    "reviewSubmittedDescription": "تم إرسال مراجعتك وهي بانتظار الموافقة.",
+    "rating": "التقييم",
+    "reviewTitle": "عنوان المراجعة",
+    "reviewContent": "محتوى المراجعة",
+    "submitReview": "إرسال المراجعة",
+    "submitting": "جارٍ الإرسال...",
+    "submitFailed": "تعذر إرسال المراجعة. يرجى المحاولة مرة أخرى.",
+    "noReviewsYet": "لا توجد مراجعات بعد.",
+    "verifiedPurchase": "شراء موثق",
+    "averageRating": "متوسط التقييم",
+    "basedOnReviews": "بناءً على {count} مراجعات",
+    "onlyPurchased": "يمكنك مراجعة المنتجات التي اشتريتها فقط.",
+    "alreadyReviewed": "لقد راجعت هذا المنتج بالفعل.",
+    "customer": "عميل"
   }
 }

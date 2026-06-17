@@ -475,7 +475,9 @@
       "submitted": "На проверке",
       "approved": "Одобрено",
       "rejected": "Отклонено"
-    }
+    },
+    "writeReview": "Написать отзыв",
+    "reviewSubmitted": "Отзыв отправлен"
   },
   "common": {
     "home": "Главная",
@@ -621,5 +623,26 @@
     "description": "Search products or blog articles.",
     "keyword": "Search keyword:",
     "comingSoon": "Search is coming soon."
+  },
+  "reviews": {
+    "reviews": "Отзывы",
+    "customerReviews": "Отзывы покупателей",
+    "writeReview": "Написать отзыв",
+    "backToOrder": "Вернуться к заказу",
+    "reviewSubmitted": "Отзыв отправлен",
+    "reviewSubmittedDescription": "Ваш отзыв отправлен и ожидает проверки.",
+    "rating": "Оценка",
+    "reviewTitle": "Заголовок отзыва",
+    "reviewContent": "Текст отзыва",
+    "submitReview": "Отправить отзыв",
+    "submitting": "Отправка...",
+    "submitFailed": "Не удалось отправить отзыв. Попробуйте еще раз.",
+    "noReviewsYet": "Пока нет отзывов.",
+    "verifiedPurchase": "Подтвержденная покупка",
+    "averageRating": "Средняя оценка",
+    "basedOnReviews": "На основе {count} отзывов",
+    "onlyPurchased": "Вы можете оставлять отзывы только о купленных товарах.",
+    "alreadyReviewed": "Вы уже оставили отзыв об этом товаре.",
+    "customer": "Покупатель"
   }
 }

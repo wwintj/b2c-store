@@ -24,6 +24,7 @@ const adminNav = [
   { href: "/admin/blog", label: "部落格管理" },
   { href: "/admin/users", label: "用戶管理" },
   { href: "/admin/orders", label: "訂單管理" },
+  { href: "/admin/reviews", label: "評價管理" },
   { href: "/admin/coupons", label: "優惠碼管理" },
   {
     href: "/admin/payments",

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { AddToCartButton } from "@/components/add-to-cart-button";
 import { ProductImageGallery } from "@/components/product-image-gallery";
+import { ProductReviewsSection } from "@/components/storefront/product-reviews-section";
 import { Button } from "@/components/ui/button";
 import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
@@ -171,6 +172,8 @@ export async function ProductDetailContent({
           ))}
         </section>
       ) : null}
+
+      <ProductReviewsSection productId={product.id} locale={locale} />
     </article>
   );
 }

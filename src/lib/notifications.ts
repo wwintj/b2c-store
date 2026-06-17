@@ -8,6 +8,7 @@ type NotifyEvent =
   | "new_order"
   | "new_contact_message"
   | "new_user_registration"
+  | "new_product_review"
   | "order_status_changed"
   | "payment_status_changed"
   | "shipment_updated";
@@ -22,6 +23,7 @@ const eventSettingKey: Record<NotifyEvent, keyof NotificationSettings> = {
   new_order: "notifyNewOrder",
   new_contact_message: "notifyNewContactMessage",
   new_user_registration: "notifyNewUserRegistration",
+  new_product_review: "notifyNewProductReview",
   order_status_changed: "notifyOrderStatusChanged",
   payment_status_changed: "notifyPaymentStatusChanged",
   shipment_updated: "notifyShipmentUpdated"
@@ -31,6 +33,7 @@ const emailEventSettingKey: Record<NotifyEvent, keyof NotificationSettings> = {
   new_order: "emailNotifyNewOrder",
   new_contact_message: "emailNotifyNewContactMessage",
   new_user_registration: "emailNotifyNewUserRegistration",
+  new_product_review: "emailNotifyNewProductReview",
   order_status_changed: "emailNotifyOrderStatusChanged",
   payment_status_changed: "emailNotifyPaymentStatusChanged",
   shipment_updated: "emailNotifyShipmentUpdated"

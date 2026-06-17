@@ -475,7 +475,9 @@
       "submitted": "En attente",
       "approved": "Approuvé",
       "rejected": "Refusé"
-    }
+    },
+    "writeReview": "Écrire un avis",
+    "reviewSubmitted": "Avis envoyé"
   },
   "common": {
     "home": "Accueil",
@@ -621,5 +623,26 @@
     "description": "Search products or blog articles.",
     "keyword": "Search keyword:",
     "comingSoon": "Search is coming soon."
+  },
+  "reviews": {
+    "reviews": "Avis",
+    "customerReviews": "Avis clients",
+    "writeReview": "Écrire un avis",
+    "backToOrder": "Retour à la commande",
+    "reviewSubmitted": "Avis envoyé",
+    "reviewSubmittedDescription": "Votre avis a été envoyé et attend approbation.",
+    "rating": "Note",
+    "reviewTitle": "Titre de l’avis",
+    "reviewContent": "Contenu de l’avis",
+    "submitReview": "Envoyer l’avis",
+    "submitting": "Envoi...",
+    "submitFailed": "Impossible d’envoyer l’avis. Veuillez réessayer.",
+    "noReviewsYet": "Aucun avis pour le moment.",
+    "verifiedPurchase": "Achat vérifié",
+    "averageRating": "Note moyenne",
+    "basedOnReviews": "Basé sur {count} avis",
+    "onlyPurchased": "Vous ne pouvez évaluer que les produits que vous avez achetés.",
+    "alreadyReviewed": "Vous avez déjà évalué ce produit.",
+    "customer": "Client"
   }
 }

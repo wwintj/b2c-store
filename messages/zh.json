@@ -409,7 +409,9 @@
       "submitted": "待审核",
       "approved": "已通过",
       "rejected": "已拒绝"
-    }
+    },
+    "writeReview": "写评价",
+    "reviewSubmitted": "已评价"
   },
   "orderLookup": {
     "title": "订单查询",
@@ -621,5 +623,26 @@
     "description": "搜索产品或部落格文章。",
     "keyword": "搜索关键词：",
     "comingSoon": "搜索功能即将开放。"
+  },
+  "reviews": {
+    "reviews": "评价",
+    "customerReviews": "客户评价",
+    "writeReview": "写评价",
+    "backToOrder": "返回订单",
+    "reviewSubmitted": "已评价",
+    "reviewSubmittedDescription": "您的评价已提交，等待审核。",
+    "rating": "评分",
+    "reviewTitle": "评价标题",
+    "reviewContent": "评价内容",
+    "submitReview": "提交评价",
+    "submitting": "提交中...",
+    "submitFailed": "评价提交失败，请稍后再试。",
+    "noReviewsYet": "暂无评价。",
+    "verifiedPurchase": "已验证购买",
+    "averageRating": "平均评分",
+    "basedOnReviews": "基于 {count} 条评价",
+    "onlyPurchased": "您只能评价已购买的商品。",
+    "alreadyReviewed": "您已经评价过这个商品。",
+    "customer": "客户"
   }
 }

@@ -475,7 +475,9 @@
       "submitted": "Pendiente de revisión",
       "approved": "Aprobado",
       "rejected": "Rechazado"
-    }
+    },
+    "writeReview": "Escribir una reseña",
+    "reviewSubmitted": "Reseña enviada"
   },
   "common": {
     "home": "Inicio",
@@ -621,5 +623,26 @@
     "description": "Search products or blog articles.",
     "keyword": "Search keyword:",
     "comingSoon": "Search is coming soon."
+  },
+  "reviews": {
+    "reviews": "Reseñas",
+    "customerReviews": "Reseñas de clientes",
+    "writeReview": "Escribir una reseña",
+    "backToOrder": "Volver al pedido",
+    "reviewSubmitted": "Reseña enviada",
+    "reviewSubmittedDescription": "Tu reseña se ha enviado y está esperando aprobación.",
+    "rating": "Calificación",
+    "reviewTitle": "Título de la reseña",
+    "reviewContent": "Contenido de la reseña",
+    "submitReview": "Enviar reseña",
+    "submitting": "Enviando...",
+    "submitFailed": "No se pudo enviar la reseña. Inténtalo de nuevo.",
+    "noReviewsYet": "Aún no hay reseñas.",
+    "verifiedPurchase": "Compra verificada",
+    "averageRating": "Calificación promedio",
+    "basedOnReviews": "Basado en {count} reseñas",
+    "onlyPurchased": "Solo puedes reseñar productos que hayas comprado.",
+    "alreadyReviewed": "Ya has reseñado este producto.",
+    "customer": "Cliente"
   }
 }

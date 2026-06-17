@@ -48,6 +48,23 @@ export default async function OrderDetailPage({
   if (!order) {
     notFound();
   }
+  const reviewableItems = order.items.filter((item) => item.productId);
+  const existingReviews = reviewableItems.length
+    ? await prisma.productReview.findMany({
+        where: {
+          userId: session.user.id,
+          orderItemId: {
+            in: reviewableItems.map((item) => item.id)
+          }
+        },
+        select: {
+          orderItemId: true
+        }
+      })
+    : [];
+  const reviewedOrderItemIds = new Set(existingReviews.map((review) => review.orderItemId).filter(Boolean));
+  const canReviewOrder =
+    order.paymentStatus === "paid" || ["confirmed", "shipped", "completed"].includes(order.status);
   const physicalItems = order.items.filter((item) => item.productType === "physical");
   const digitalItems = order.items.filter((item) => item.productType === "digital");
   const serviceItems = order.items.filter((item) => item.productType === "service");
@@ -218,6 +235,19 @@ export default async function OrderDetailPage({
                           {formatOrderAmount(item.totalPrice, order.currency, currentLocale)}
                         </span>
                       </div>
+                      {item.productId && canReviewOrder ? (
+                        reviewedOrderItemIds.has(item.id) ? (
+                          <p className="mt-3 text-sm font-medium text-green-700">{t("reviewSubmitted")}</p>
+                        ) : (
+                          <Button asChild size="sm" variant="outline" className="mt-3">
+                            <Link
+                              href={`${localePathFor("/account/reviews/new", currentLocale)}?orderId=${encodeURIComponent(order.id)}&productId=${encodeURIComponent(item.productId)}&orderItemId=${encodeURIComponent(item.id)}`}
+                            >
+                              {t("writeReview")}
+                            </Link>
+                          </Button>
+                        )
+                      ) : null}
                     </div>
                   </div>
                 ))}

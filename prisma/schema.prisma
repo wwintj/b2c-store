@@ -44,6 +44,7 @@ model User {
   orders          Order[]
   addresses       UserAddress[]
   couponRedemptions CouponRedemption[]
+  productReviews  ProductReview[]
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
@@ -240,6 +241,7 @@ model Product {
   images         ProductImage[]
   cartItems      CartItem[]
   orderItems     OrderItem[]
+  reviews        ProductReview[]
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
 
@@ -377,6 +379,7 @@ model Order {
   user            User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
   items           OrderItem[]
   couponRedemptions CouponRedemption[]
+  productReviews  ProductReview[]
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
 
@@ -464,4 +467,33 @@ model OrderItem {
   @@index([productId])
   @@index([productType])
   @@map("order_items")
+}
+
+model ProductReview {
+  id                 String   @id @default(cuid())
+  productId          String
+  orderId            String?
+  orderItemId        String?
+  userId             String?
+  email              String?
+  name               String?
+  rating             Int
+  title              String?
+  content            String   @db.Text
+  status             String   @default("pending")
+  isVerifiedPurchase Boolean  @default(false)
+  adminNote          String?  @db.Text
+  product            Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  order              Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  user               User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@unique([productId, orderItemId, userId])
+  @@index([productId])
+  @@index([userId])
+  @@index([orderId])
+  @@index([status])
+  @@index([rating])
+  @@map("product_reviews")
 }

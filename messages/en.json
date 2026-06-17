@@ -413,7 +413,9 @@
       "submitted": "Pending review",
       "approved": "Approved",
       "rejected": "Rejected"
-    }
+    },
+    "writeReview": "Write a review",
+    "reviewSubmitted": "Review submitted"
   },
   "orderLookup": {
     "title": "Order lookup",
@@ -621,5 +623,26 @@
     "description": "Search products or blog articles.",
     "keyword": "Search keyword:",
     "comingSoon": "Search is coming soon."
+  },
+  "reviews": {
+    "reviews": "Reviews",
+    "customerReviews": "Customer reviews",
+    "writeReview": "Write a review",
+    "backToOrder": "Back to order",
+    "reviewSubmitted": "Review submitted",
+    "reviewSubmittedDescription": "Your review has been submitted and is waiting for approval.",
+    "rating": "Rating",
+    "reviewTitle": "Review title",
+    "reviewContent": "Review content",
+    "submitReview": "Submit review",
+    "submitting": "Submitting...",
+    "submitFailed": "Failed to submit review. Please try again.",
+    "noReviewsYet": "No reviews yet.",
+    "verifiedPurchase": "Verified purchase",
+    "averageRating": "Average rating",
+    "basedOnReviews": "Based on {count} reviews",
+    "onlyPurchased": "You can only review products you have purchased.",
+    "alreadyReviewed": "You have already reviewed this product.",
+    "customer": "Customer"
   }
 }
