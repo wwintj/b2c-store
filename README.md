@@ -147,6 +147,16 @@ Next.js 應用預設由 PM2 在 `127.0.0.1:3000` 執行，再由 Nginx 反向代
 
 完整恢復、遷移與 PM2 日誌輪轉說明請看 [`docs/backup-and-restore.md`](docs/backup-and-restore.md)。
 
+## Server security check
+
+生產 VPS 可用只讀安全檢查腳本快速核對 UFW、SSH/MySQL/Next.js 端口、PM2、Nginx、備份、磁碟與記憶體狀態：
+
+```bash
+bash deploy/security-check.sh
+```
+
+服務器層安全加固清單請看 [`docs/server-security-hardening.md`](docs/server-security-hardening.md)。腳本只做檢查和建議，不會自動修改 UFW、Nginx、MySQL 或 SSH 配置。
+
 建議部署流程在 `pnpm prisma migrate deploy` 前自動備份資料庫，並且只在 `pnpm build` 成功後重啟 PM2。VPS build 建議使用：
 
 ```bash
