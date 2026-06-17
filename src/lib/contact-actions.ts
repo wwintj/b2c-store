@@ -8,12 +8,18 @@ import {
   getCountryNameByCallingCode,
   sanitizeDialCode
 } from "@/lib/country-calling-codes";
-import { adminUrl, notifyAdmin } from "@/lib/notifications";
-import { adminContactMessageEmail } from "@/lib/notifications/email-templates";
+import { adminUrl, notifyAdmin, notifyCustomer } from "@/lib/notifications";
+import {
+  adminContactMessageEmail,
+  contactAutoReplyEmail
+} from "@/lib/notifications/email-templates";
 import { writeAuditLog } from "@/lib/admin/audit-log";
 import { prisma } from "@/lib/prisma";
 import {
+  contactCategoryLabels,
   contactMessageStatuses,
+  normalizeContactCategory,
+  normalizeContactPriority,
   normalizeContactStatus
 } from "@/lib/contact";
 import { getContactSettings } from "@/lib/settings/contact-settings";
@@ -85,6 +91,7 @@ export async function submitContactMessage(formData: FormData) {
     readString(formData.get("phoneCountryName")) || getCountryNameByCallingCode(phoneCountryCode);
   const phoneNumber = readString(formData.get("phoneNumber"));
   const phone = phoneNumber ? `${phoneCountryCode} ${phoneNumber}` : "";
+  const category = normalizeContactCategory(readString(formData.get("category")));
   const subject = readString(formData.get("subject"));
   const message = readString(formData.get("message"));
 
@@ -116,6 +123,8 @@ export async function submitContactMessage(formData: FormData) {
         phoneCountryCode: phoneNumber ? phoneCountryCode : null,
         phoneCountryName: phoneNumber ? phoneCountryName : null,
         phoneNumber: phoneNumber || null,
+        category,
+        priority: "normal",
         subject: subject || null,
         message,
         status: "new",
@@ -132,6 +141,7 @@ export async function submitContactMessage(formData: FormData) {
       companyName,
       email,
       phone,
+      category: contactCategoryLabels[category],
       subject,
       message,
       adminUrl: contactAdminUrl
@@ -146,6 +156,7 @@ export async function submitContactMessage(formData: FormData) {
         companyName ? `公司：${companyName}` : "",
         `郵箱：${email}`,
         phone ? `電話：${phone}` : "",
+        `分類：${contactCategoryLabels[category]}`,
         subject ? `主題：${subject}` : "",
         "",
         "留言：",
@@ -156,6 +167,19 @@ export async function submitContactMessage(formData: FormData) {
         .filter(Boolean)
         .join("\n"),
       html: adminEmail.html
+    });
+
+    const autoReplyEmail = contactAutoReplyEmail({
+      siteName: "B2C Store",
+      locale,
+      name
+    });
+
+    await notifyCustomer("new_contact_message", {
+      to: email,
+      subject: autoReplyEmail.subject,
+      text: autoReplyEmail.text,
+      html: autoReplyEmail.html
     });
 
     revalidatePath("/admin/contact");
@@ -175,10 +199,12 @@ export async function submitContactMessage(formData: FormData) {
 }
 
 export async function updateContactMessage(formData: FormData) {
-  await requireSuperAdmin("/admin/contact");
+  const session = await requireSuperAdmin("/admin/contact");
 
   const id = readString(formData.get("id"));
   const status = normalizeContactStatus(readString(formData.get("status")));
+  const category = normalizeContactCategory(readString(formData.get("category")));
+  const priority = normalizeContactPriority(readString(formData.get("priority")));
   const adminNote = readString(formData.get("adminNote"));
 
   if (!id) {
@@ -201,6 +227,8 @@ export async function updateContactMessage(formData: FormData) {
       name: true,
       subject: true,
       status: true,
+      category: true,
+      priority: true,
       adminNote: true
     }
   });
@@ -211,21 +239,43 @@ export async function updateContactMessage(formData: FormData) {
     },
     data: {
       status,
+      category,
+      priority,
+      handledAt: status === "resolved" ? new Date() : null,
+      handledById: status === "resolved" ? session.user.id : null,
       adminNote: adminNote || null
     }
   });
 
-  await writeAuditLog({
-    action: "update_contact_message_status",
+  const auditBase = {
     entityType: "contact_message",
     entityId: id,
     entityLabel: beforeMessage?.email ?? beforeMessage?.subject,
     before: beforeMessage,
     after: {
       status,
+      category,
+      priority,
       adminNote
     }
-  });
+  };
+
+  const auditActions: string[] = [];
+  if (beforeMessage?.status !== status) auditActions.push("update_contact_message_status");
+  if (beforeMessage?.category !== category) auditActions.push("update_contact_message_category");
+  if (beforeMessage?.priority !== priority) auditActions.push("update_contact_message_priority");
+  if ((beforeMessage?.adminNote ?? "") !== adminNote) {
+    auditActions.push("update_contact_message_internal_note");
+  }
+
+  await Promise.all(
+    (auditActions.length ? auditActions : ["update_contact_message_status"]).map((action) =>
+      writeAuditLog({
+        ...auditBase,
+        action
+      })
+    )
+  );
 
   revalidatePath("/admin/contact");
   revalidatePath(`/admin/contact/${id}`);
@@ -236,7 +286,7 @@ export async function updateContactMessage(formData: FormData) {
 }
 
 export async function bulkUpdateContactMessages(formData: FormData) {
-  await requireSuperAdmin("/admin/contact");
+  const session = await requireSuperAdmin("/admin/contact");
 
   const action = readString(formData.get("action"));
   const ids = formData
@@ -279,11 +329,13 @@ export async function bulkUpdateContactMessages(formData: FormData) {
     const nextStatus =
       action === "read"
         ? "read"
-        : action === "replied"
-          ? "replied"
-          : action === "archived"
-            ? "archived"
-            : null;
+        : action === "in_progress"
+          ? "in_progress"
+          : action === "resolved" || action === "replied"
+            ? "resolved"
+            : action === "archived"
+              ? "archived"
+              : null;
 
     if (!nextStatus) {
       return {
@@ -299,7 +351,8 @@ export async function bulkUpdateContactMessages(formData: FormData) {
         }
       },
       data: {
-        status: nextStatus
+        status: nextStatus,
+        ...(nextStatus === "resolved" ? { handledAt: new Date(), handledById: session.user.id } : {})
       }
     });
 

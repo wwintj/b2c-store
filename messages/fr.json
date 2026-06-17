@@ -591,6 +591,17 @@
     "notConfigured": "Contact details are not configured yet. Please try again later.",
     "sendMessage": "Send a message",
     "formDisabled": "Online messages are currently disabled. Please contact us using the details on this page.",
+    "category": "Type de demande",
+    "categories": {
+      "general": "Demande générale",
+      "product": "Question produit",
+      "order": "Question commande",
+      "payment": "Question paiement",
+      "shipping": "Question livraison",
+      "after_sales": "Service après-vente",
+      "business": "Coopération commerciale",
+      "other": "Autre"
+    },
     "name": "Nom",
     "countryCode": "Country / Code",
     "phoneNumber": "Téléphone",
@@ -609,6 +620,13 @@
     "invalidEmail": "Veuillez saisir une adresse e-mail valide.",
     "submitFailed": "Échec de l’envoi. Veuillez réessayer plus tard ou nous contacter directement avec les informations de cette page.",
     "successDefault": "Votre message a été envoyé. Nous vous contacterons bientôt."
+  },
+  "faq": {
+    "title": "FAQ",
+    "heading": "Questions fréquentes",
+    "description": "Trouvez des réponses sur les produits, commandes, paiements, livraisons et le service après-vente.",
+    "empty": "Aucune FAQ publiée pour le moment.",
+    "jsonLdName": "Questions fréquentes"
   },
   "floatingContact": {
     "phone": "Call us",

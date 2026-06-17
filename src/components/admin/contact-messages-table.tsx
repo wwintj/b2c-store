@@ -6,7 +6,14 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { bulkUpdateContactMessages, deleteContactMessage } from "@/lib/contact-actions";
-import { contactMessagePhone, contactStatusLabels } from "@/lib/contact";
+import {
+  contactCategoryLabels,
+  contactMessagePhone,
+  contactPriorityLabels,
+  contactStatusLabels,
+  normalizeContactCategory,
+  normalizeContactPriority
+} from "@/lib/contact";
 
 type ContactTableMessage = {
   id: string;
@@ -20,6 +27,8 @@ type ContactTableMessage = {
   subject: string | null;
   message: string;
   status: string;
+  category: string | null;
+  priority: string | null;
   createdAt: Date;
 };
 
@@ -62,7 +71,7 @@ export function ContactMessagesTable({
     setSelectedIds(allSelected ? [] : messages.map((message) => message.id));
   }
 
-  function runBulkAction(action: "read" | "replied" | "archived" | "delete") {
+  function runBulkAction(action: "read" | "in_progress" | "resolved" | "archived" | "delete") {
     setActionStatus("idle");
 
     if (!selectedIds.length) {
@@ -134,7 +143,10 @@ export function ContactMessagesTable({
           <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => runBulkAction("read")}>
             批量標記已讀
           </Button>
-          <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => runBulkAction("replied")}>
+          <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => runBulkAction("in_progress")}>
+            批量標記處理中
+          </Button>
+          <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => runBulkAction("resolved")}>
             批量標記已處理
           </Button>
           <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => runBulkAction("archived")}>
@@ -153,7 +165,7 @@ export function ContactMessagesTable({
       ) : null}
 
       <div className="overflow-x-auto rounded-md border">
-        <table className="w-full min-w-[1080px] text-left text-sm">
+        <table className="w-full min-w-[1240px] text-left text-sm">
           <thead className="bg-muted/40">
             <tr>
               <th className="px-3 py-2 font-medium">
@@ -170,6 +182,8 @@ export function ContactMessagesTable({
               <th className="px-3 py-2 font-medium">郵箱</th>
               <th className="px-3 py-2 font-medium">電話</th>
               <th className="px-3 py-2 font-medium">主題</th>
+              <th className="px-3 py-2 font-medium">分類</th>
+              <th className="px-3 py-2 font-medium">優先級</th>
               <th className="px-3 py-2 font-medium">狀態</th>
               <th className="px-3 py-2 font-medium">內容摘要</th>
               <th className="px-3 py-2 font-medium">操作</th>
@@ -197,6 +211,12 @@ export function ContactMessagesTable({
                 <td className="px-3 py-3">{message.email}</td>
                 <td className="px-3 py-3">{contactMessagePhone(message) || "—"}</td>
                 <td className="px-3 py-3">{message.subject || "—"}</td>
+                <td className="px-3 py-3">
+                  {contactCategoryLabels[normalizeContactCategory(message.category)]}
+                </td>
+                <td className="px-3 py-3">
+                  {contactPriorityLabels[normalizeContactPriority(message.priority)]}
+                </td>
                 <td className="px-3 py-3">
                   {contactStatusLabels[message.status as keyof typeof contactStatusLabels] || message.status}
                 </td>

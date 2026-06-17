@@ -54,6 +54,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (settings.sitemap.includeProducts) baseEntries.push(...localizedEntries("/products", siteUrl, { changeFrequency: "daily", priority: 0.9 }));
   if (settings.sitemap.includeBlog) baseEntries.push(...localizedEntries("/blog", siteUrl, { changeFrequency: "weekly", priority: 0.8 }));
   if (settings.sitemap.includeAbout) baseEntries.push(...localizedEntries("/about-us", siteUrl, { changeFrequency: "monthly", priority: 0.6 }));
+  baseEntries.push(...localizedEntries("/faq", siteUrl, { changeFrequency: "weekly", priority: 0.7 }));
   if (settings.sitemap.includeContact) baseEntries.push(...localizedEntries("/contact-us", siteUrl, { changeFrequency: "monthly", priority: 0.6 }));
 
   try {

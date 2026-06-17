@@ -80,6 +80,7 @@ export const defaultFooterSettings: FooterSettings = {
   column2Links: [
     { label: "關於我們", href: "/about-us" },
     { label: "部落格", href: "/blog" },
+    { label: "FAQ", href: "/faq" },
     { label: "聯絡我們", href: "/contact-us" }
   ],
   socialLinks: []

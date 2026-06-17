@@ -5,8 +5,12 @@ import { ContactMessageEditor } from "@/components/admin/contact-message-editor"
 import { Button } from "@/components/ui/button";
 import {
   contactMessagePhone,
+  contactCategoryLabels,
+  contactPriorityLabels,
   contactStatusLabels,
   getContactMessageById,
+  normalizeContactCategory,
+  normalizeContactPriority,
   normalizeContactStatus
 } from "@/lib/contact";
 
@@ -65,6 +69,8 @@ export default async function AdminContactDetailPage({
   }
 
   const normalizedStatus = normalizeContactStatus(message.status);
+  const normalizedCategory = normalizeContactCategory(message.category);
+  const normalizedPriority = normalizeContactPriority(message.priority);
 
   return (
     <AdminShell
@@ -102,6 +108,24 @@ export default async function AdminContactDetailPage({
                   <td className="px-3 py-2">{contactStatusLabels[normalizedStatus]}</td>
                 </tr>
                 <tr className="border-b">
+                  <th className="bg-muted/50 px-3 py-2 font-medium">留言分類</th>
+                  <td className="px-3 py-2">{contactCategoryLabels[normalizedCategory]}</td>
+                </tr>
+                <tr className="border-b">
+                  <th className="bg-muted/50 px-3 py-2 font-medium">優先級</th>
+                  <td className="px-3 py-2">{contactPriorityLabels[normalizedPriority]}</td>
+                </tr>
+                <tr className="border-b">
+                  <th className="bg-muted/50 px-3 py-2 font-medium">處理時間</th>
+                  <td className="px-3 py-2">
+                    {message.handledAt ? formatDateTime(message.handledAt) : "—"}
+                  </td>
+                </tr>
+                <tr className="border-b">
+                  <th className="bg-muted/50 px-3 py-2 font-medium">處理人 ID</th>
+                  <td className="px-3 py-2">{message.handledById || "—"}</td>
+                </tr>
+                <tr className="border-b">
                   <th className="bg-muted/50 px-3 py-2 font-medium">提交時間</th>
                   <td className="px-3 py-2">{formatDateTime(message.createdAt)}</td>
                 </tr>
@@ -131,6 +155,8 @@ export default async function AdminContactDetailPage({
           <ContactMessageEditor
             id={message.id}
             status={normalizedStatus}
+            category={normalizedCategory}
+            priority={normalizedPriority}
             adminNote={message.adminNote || ""}
           />
 

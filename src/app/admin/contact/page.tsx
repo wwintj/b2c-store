@@ -3,20 +3,36 @@ import { AdminShell } from "@/components/admin-shell";
 import { ContactMessagesTable } from "@/components/admin/contact-messages-table";
 import { ContactSettingsForm } from "@/components/admin/contact-settings-form";
 import { Button } from "@/components/ui/button";
-import { getContactMessages } from "@/lib/contact";
+import {
+  contactCategoryLabels,
+  contactPriorityLabels,
+  getContactMessages
+} from "@/lib/contact";
 import { getContactSettings } from "@/lib/settings/contact-settings";
 
 function buildAdminContactQuery({
   status,
+  category,
+  priority,
   query
 }: {
   status?: string;
+  category?: string;
+  priority?: string;
   query?: string;
 }) {
   const params = new URLSearchParams();
 
   if (status && status !== "all") {
     params.set("status", status);
+  }
+
+  if (category && category !== "all") {
+    params.set("category", category);
+  }
+
+  if (priority && priority !== "all") {
+    params.set("priority", priority);
   }
 
   if (query?.trim()) {
@@ -31,20 +47,23 @@ const statusFilters = [
   { value: "all", label: "全部" },
   { value: "new", label: "新留言" },
   { value: "read", label: "已讀" },
-  { value: "replied", label: "已處理" },
+  { value: "in_progress", label: "處理中" },
+  { value: "resolved", label: "已處理" },
   { value: "archived", label: "已歸檔" }
 ];
 
 export default async function AdminContactPage({
   searchParams
 }: {
-  searchParams: Promise<{ status?: string; q?: string }>;
+  searchParams: Promise<{ status?: string; category?: string; priority?: string; q?: string }>;
 }) {
-  const { status, q } = await searchParams;
+  const { status, category, priority, q } = await searchParams;
   const [settings, messageData] = await Promise.all([
     getContactSettings(),
     getContactMessages({
       status,
+      category,
+      priority,
       query: q
     })
   ]);
@@ -67,7 +86,7 @@ export default async function AdminContactPage({
 
           <form
             action="/admin/contact"
-            className="grid gap-3 rounded-md border bg-card p-4 md:grid-cols-[220px_minmax(0,1fr)_auto]"
+            className="grid gap-3 rounded-md border bg-card p-4 md:grid-cols-2 xl:grid-cols-[180px_180px_160px_minmax(0,1fr)_auto]"
           >
             <label className="space-y-2 text-sm">
               <span className="font-medium">留言狀態</span>
@@ -85,6 +104,38 @@ export default async function AdminContactPage({
             </label>
 
             <label className="space-y-2 text-sm">
+              <span className="font-medium">留言分類</span>
+              <select
+                name="category"
+                defaultValue={messageData.selectedCategory}
+                className="h-10 w-full rounded-md border bg-background px-3"
+              >
+                <option value="all">全部分類</option>
+                {Object.entries(contactCategoryLabels).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="space-y-2 text-sm">
+              <span className="font-medium">優先級</span>
+              <select
+                name="priority"
+                defaultValue={messageData.selectedPriority}
+                className="h-10 w-full rounded-md border bg-background px-3"
+              >
+                <option value="all">全部優先級</option>
+                {Object.entries(contactPriorityLabels).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="space-y-2 text-sm">
               <span className="font-medium">搜尋留言</span>
               <input
                 name="q"
@@ -96,7 +147,10 @@ export default async function AdminContactPage({
 
             <div className="flex items-end gap-2">
               <Button type="submit">套用</Button>
-              {(messageData.selectedStatus !== "all" || messageData.query) ? (
+              {(messageData.selectedStatus !== "all" ||
+              messageData.selectedCategory !== "all" ||
+              messageData.selectedPriority !== "all" ||
+              messageData.query) ? (
                 <Button asChild type="button" variant="outline">
                   <Link href="/admin/contact">清除</Link>
                 </Button>
@@ -115,6 +169,8 @@ export default async function AdminContactPage({
                 <Link
                   href={`/admin/contact${buildAdminContactQuery({
                     status: filter.value,
+                    category: messageData.selectedCategory,
+                    priority: messageData.selectedPriority,
                     query: messageData.query
                   })}`}
                 >

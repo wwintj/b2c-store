@@ -591,6 +591,17 @@
     "notConfigured": "尚未设置对外联系信息，请稍后再试或由管理员在后台补充。",
     "sendMessage": "发送消息",
     "formDisabled": "当前暂未开放在线留言，请通过页面上的联系方式联系我们。",
+    "category": "咨询类型",
+    "categories": {
+      "general": "一般咨询",
+      "product": "产品问题",
+      "order": "订单问题",
+      "payment": "支付问题",
+      "shipping": "物流问题",
+      "after_sales": "售后支持",
+      "business": "商务合作",
+      "other": "其他"
+    },
     "name": "姓名",
     "countryCode": "国家 / 区号",
     "phoneNumber": "电话号码",
@@ -609,6 +620,13 @@
     "invalidEmail": "请输入有效的电子邮件地址。",
     "submitFailed": "提交失败，请稍后再试，或直接使用页面上的联系方式联系我们。",
     "successDefault": "您的留言已提交，我们会尽快联系您。"
+  },
+  "faq": {
+    "title": "常见问题",
+    "heading": "常见问题",
+    "description": "查看关于产品、订单、支付、配送与售后支持的常见问题。",
+    "empty": "暂无已发布的常见问题。",
+    "jsonLdName": "常见问题"
   },
   "floatingContact": {
     "phone": "致电联系",

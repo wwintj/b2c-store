@@ -19,6 +19,7 @@ const adminNav = [
   { href: "/admin/tax", label: "稅費設置" },
   { href: "/admin/about", label: "關於我們" },
   { href: "/admin/contact", label: "聯絡我們" },
+  { href: "/admin/faqs", label: "FAQ 管理" },
   {
     href: "/admin/notifications",
     label: "通知管理",

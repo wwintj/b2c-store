@@ -16,6 +16,7 @@ const initialFormState = {
   email: "",
   phoneCountryCode: "+86",
   phoneNumber: "",
+  category: "general",
   subject: "",
   message: "",
   website: ""
@@ -197,6 +198,35 @@ export function ContactForm({ locale = "zh" }: { locale?: Locale }) {
             />
           </label>
         </div>
+
+        <label className="block space-y-1 text-sm">
+          <span>{t("category")}</span>
+          <select
+            value={formState.category}
+            onChange={(event) => {
+              setFormState((current) => ({
+                ...current,
+                category: event.target.value
+              }));
+            }}
+            className="h-10 w-full rounded-md border bg-background px-3"
+          >
+            {[
+              "general",
+              "product",
+              "order",
+              "payment",
+              "shipping",
+              "after_sales",
+              "business",
+              "other"
+            ].map((category) => (
+              <option key={category} value={category}>
+                {t(`categories.${category}`)}
+              </option>
+            ))}
+          </select>
+        </label>
 
         <label className="block space-y-1 text-sm">
           <span>{t("subject")}</span>

@@ -168,6 +168,7 @@ export function adminContactMessageEmail({
   companyName,
   email,
   phone,
+  category,
   subject: messageSubject,
   message,
   adminUrl
@@ -176,6 +177,7 @@ export function adminContactMessageEmail({
   companyName: string;
   email: string;
   phone: string;
+  category?: string;
   subject: string;
   message: string;
   adminUrl: string;
@@ -187,6 +189,7 @@ export function adminContactMessageEmail({
     `Company: ${companyName || "-"}`,
     `Email: ${email}`,
     `Phone: ${phone || "-"}`,
+    `Category: ${category || "-"}`,
     `Subject: ${messageSubject || "-"}`,
     "",
     message,
@@ -201,10 +204,42 @@ export function adminContactMessageEmail({
       <p><strong>Company:</strong> ${escapeHtml(companyName || "-")}</p>
       <p><strong>Email:</strong> ${escapeHtml(email)}</p>
       <p><strong>Phone:</strong> ${escapeHtml(phone || "-")}</p>
+      <p><strong>Category:</strong> ${escapeHtml(category || "-")}</p>
       <p><strong>Subject:</strong> ${escapeHtml(messageSubject || "-")}</p>
       <p style="white-space:pre-wrap;">${escapeHtml(message)}</p>
       ${button("Open message", adminUrl)}
     `
+  });
+
+  return { subject, text, html };
+}
+
+export function contactAutoReplyEmail({
+  siteName,
+  locale,
+  name
+}: BaseEmail & {
+  locale: string;
+  name: string;
+}) {
+  const isZh = locale === "zh";
+  const subject = isZh ? "我们已收到您的留言" : "We have received your message";
+  const greetingName = name || (isZh ? "您好" : "there");
+  const text = isZh
+    ? `${subject}\n${greetingName}，感谢您的留言。我们已经收到您的信息，会尽快与您联系。`
+    : `${subject}\nHello ${greetingName}, thank you for contacting us. We have received your message and will get back to you soon.`;
+  const html = layout({
+    siteName,
+    title: subject,
+    children: isZh
+      ? `
+        <p>${escapeHtml(greetingName)}，</p>
+        <p>感谢您的留言。我们已经收到您的信息，会尽快与您联系。</p>
+      `
+      : `
+        <p>Hello ${escapeHtml(greetingName)},</p>
+        <p>Thank you for contacting us. We have received your message and will get back to you soon.</p>
+      `
   });
 
   return { subject, text, html };

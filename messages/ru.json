@@ -591,6 +591,17 @@
     "notConfigured": "Contact details are not configured yet. Please try again later.",
     "sendMessage": "Send a message",
     "formDisabled": "Online messages are currently disabled. Please contact us using the details on this page.",
+    "category": "Тип обращения",
+    "categories": {
+      "general": "Общий вопрос",
+      "product": "Вопрос о продукте",
+      "order": "Вопрос о заказе",
+      "payment": "Вопрос об оплате",
+      "shipping": "Вопрос о доставке",
+      "after_sales": "Послепродажная поддержка",
+      "business": "Деловое сотрудничество",
+      "other": "Другое"
+    },
     "name": "Имя",
     "countryCode": "Country / Code",
     "phoneNumber": "Телефон",
@@ -609,6 +620,13 @@
     "invalidEmail": "Введите действительный адрес электронной почты.",
     "submitFailed": "Не удалось отправить сообщение. Попробуйте позже или свяжитесь с нами напрямую по контактам на странице.",
     "successDefault": "Ваше сообщение отправлено. Мы скоро свяжемся с вами."
+  },
+  "faq": {
+    "title": "FAQ",
+    "heading": "Часто задаваемые вопросы",
+    "description": "Ответы на вопросы о товарах, заказах, оплате, доставке и поддержке.",
+    "empty": "Опубликованных вопросов пока нет.",
+    "jsonLdName": "Часто задаваемые вопросы"
   },
   "floatingContact": {
     "phone": "Call us",

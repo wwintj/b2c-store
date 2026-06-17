@@ -591,6 +591,17 @@
     "notConfigured": "Contact details are not configured yet. Please try again later.",
     "sendMessage": "Send a message",
     "formDisabled": "Online messages are currently disabled. Please contact us using the details on this page.",
+    "category": "نوع الاستفسار",
+    "categories": {
+      "general": "استفسار عام",
+      "product": "سؤال عن المنتج",
+      "order": "سؤال عن الطلب",
+      "payment": "سؤال عن الدفع",
+      "shipping": "سؤال عن الشحن",
+      "after_sales": "دعم ما بعد البيع",
+      "business": "تعاون تجاري",
+      "other": "أخرى"
+    },
     "name": "الاسم",
     "countryCode": "Country / Code",
     "phoneNumber": "رقم الهاتف",
@@ -609,6 +620,13 @@
     "invalidEmail": "يرجى إدخال بريد إلكتروني صالح.",
     "submitFailed": "فشل الإرسال. حاول لاحقًا أو تواصل معنا مباشرة عبر بيانات الاتصال في هذه الصفحة.",
     "successDefault": "تم إرسال رسالتك. سنتواصل معك قريبًا."
+  },
+  "faq": {
+    "title": "الأسئلة الشائعة",
+    "heading": "الأسئلة الشائعة",
+    "description": "اعثر على إجابات حول المنتجات والطلبات والدفع والشحن ودعم ما بعد البيع.",
+    "empty": "لا توجد أسئلة شائعة منشورة بعد.",
+    "jsonLdName": "الأسئلة الشائعة"
   },
   "floatingContact": {
     "phone": "Call us",

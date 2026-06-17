@@ -188,15 +188,58 @@ model ContactMessage {
   subject          String?
   message          String   @db.Text
   status           String   @default("new")
+  category         String?
+  priority         String   @default("normal")
   ipAddress        String?  @map("ip_address")
   userAgent        String?  @db.VarChar(500) @map("user_agent")
   adminNote        String?  @db.Text @map("admin_note")
+  handledAt        DateTime? @map("handled_at")
+  handledById      String?  @map("handled_by_id")
   createdAt        DateTime @default(now()) @map("created_at")
   updatedAt        DateTime @updatedAt @map("updated_at")
 
   @@index([status])
+  @@index([category])
+  @@index([priority])
   @@index([createdAt])
   @@map("contact_messages")
+}
+
+model FaqCategory {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  description String?   @db.Text
+  sortOrder   Int       @default(0) @map("sort_order")
+  isActive    Boolean   @default(true) @map("is_active")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  items       FaqItem[]
+
+  @@index([isActive])
+  @@index([sortOrder])
+  @@map("faq_categories")
+}
+
+model FaqItem {
+  id             String       @id @default(cuid())
+  categoryId     String?      @map("category_id")
+  question       String
+  answer         String       @db.Text
+  sortOrder      Int          @default(0) @map("sort_order")
+  isPublished    Boolean      @default(false) @map("is_published")
+  seoTitle       String?      @map("seo_title")
+  seoDescription String?      @db.Text @map("seo_description")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  category       FaqCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@index([categoryId])
+  @@index([isPublished])
+  @@index([sortOrder])
+  @@map("faq_items")
 }
 
 model BlogPost {

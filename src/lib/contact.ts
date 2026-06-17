@@ -3,19 +3,66 @@ import { unstable_noStore as noStore } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { formatFullPhone } from "@/lib/country-calling-codes";
 
-export const contactMessageStatuses = ["new", "read", "replied", "archived"] as const;
+export const contactMessageStatuses = ["new", "read", "in_progress", "resolved", "archived"] as const;
+export const contactMessageCategories = [
+  "general",
+  "product",
+  "order",
+  "payment",
+  "shipping",
+  "after_sales",
+  "business",
+  "other"
+] as const;
+export const contactMessagePriorities = ["low", "normal", "high", "urgent"] as const;
 
 export type ContactMessageStatus = (typeof contactMessageStatuses)[number];
+export type ContactMessageCategory = (typeof contactMessageCategories)[number];
+export type ContactMessagePriority = (typeof contactMessagePriorities)[number];
 
 export const contactStatusLabels: Record<ContactMessageStatus, string> = {
   new: "新留言",
   read: "已讀",
-  replied: "已處理",
+  in_progress: "處理中",
+  resolved: "已處理",
   archived: "已歸檔"
 };
 
+export const contactCategoryLabels: Record<ContactMessageCategory, string> = {
+  general: "一般諮詢",
+  product: "產品問題",
+  order: "訂單問題",
+  payment: "支付問題",
+  shipping: "物流問題",
+  after_sales: "售後支援",
+  business: "商務合作",
+  other: "其他"
+};
+
+export const contactPriorityLabels: Record<ContactMessagePriority, string> = {
+  low: "低",
+  normal: "普通",
+  high: "高",
+  urgent: "緊急"
+};
+
 export function normalizeContactStatus(value: string | undefined | null): ContactMessageStatus {
-  return value === "read" || value === "replied" || value === "archived" ? value : "new";
+  if (value === "replied") return "resolved";
+  return contactMessageStatuses.includes(value as ContactMessageStatus)
+    ? (value as ContactMessageStatus)
+    : "new";
+}
+
+export function normalizeContactCategory(value: string | undefined | null): ContactMessageCategory {
+  return contactMessageCategories.includes(value as ContactMessageCategory)
+    ? (value as ContactMessageCategory)
+    : "general";
+}
+
+export function normalizeContactPriority(value: string | undefined | null): ContactMessagePriority {
+  return contactMessagePriorities.includes(value as ContactMessagePriority)
+    ? (value as ContactMessagePriority)
+    : "normal";
 }
 
 export function contactMessagePhone(message: {
@@ -44,22 +91,32 @@ function isContactMigrationPendingError(error: unknown) {
 
 export async function getContactMessages({
   status,
+  category,
+  priority,
   query
 }: {
   status?: string;
+  category?: string;
+  priority?: string;
   query?: string;
 }) {
   noStore();
 
   const normalizedStatus =
     status === "all" || !status ? "all" : normalizeContactStatus(status);
+  const normalizedCategory =
+    category === "all" || !category ? "all" : normalizeContactCategory(category);
+  const normalizedPriority =
+    priority === "all" || !priority ? "all" : normalizeContactPriority(priority);
   const keyword = readSearchString(query);
 
   const where =
-    normalizedStatus === "all" && !keyword
+    normalizedStatus === "all" && normalizedCategory === "all" && normalizedPriority === "all" && !keyword
       ? undefined
       : {
           ...(normalizedStatus !== "all" ? { status: normalizedStatus } : {}),
+          ...(normalizedCategory !== "all" ? { category: normalizedCategory } : {}),
+          ...(normalizedPriority !== "all" ? { priority: normalizedPriority } : {}),
           ...(keyword
             ? {
                 OR: [
@@ -68,6 +125,7 @@ export async function getContactMessages({
                   { email: { contains: keyword } },
                   { subject: { contains: keyword } },
                   { message: { contains: keyword } },
+                  { phone: { contains: keyword } },
                   { phoneNumber: { contains: keyword } }
                 ]
               }
@@ -92,12 +150,16 @@ export async function getContactMessages({
         subject: true,
         message: true,
         status: true,
+        category: true,
+        priority: true,
         createdAt: true
       }
     });
 
     return {
       selectedStatus: normalizedStatus,
+      selectedCategory: normalizedCategory,
+      selectedPriority: normalizedPriority,
       query: keyword,
       messages,
       migrationPending: false,
@@ -107,6 +169,8 @@ export async function getContactMessages({
     if (isContactMigrationPendingError(error)) {
       return {
         selectedStatus: normalizedStatus,
+        selectedCategory: normalizedCategory,
+        selectedPriority: normalizedPriority,
         query: keyword,
         messages: [],
         migrationPending: true,
@@ -116,6 +180,8 @@ export async function getContactMessages({
 
     return {
       selectedStatus: normalizedStatus,
+      selectedCategory: normalizedCategory,
+      selectedPriority: normalizedPriority,
       query: keyword,
       messages: [],
       migrationPending: false,

@@ -4,16 +4,27 @@ import { Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { contactStatusLabels, type ContactMessageStatus } from "@/lib/contact";
+import {
+  contactCategoryLabels,
+  contactPriorityLabels,
+  contactStatusLabels,
+  type ContactMessageCategory,
+  type ContactMessagePriority,
+  type ContactMessageStatus
+} from "@/lib/contact";
 import { deleteContactMessage, updateContactMessage } from "@/lib/contact-actions";
 
 export function ContactMessageEditor({
   id,
   status,
+  category,
+  priority,
   adminNote
 }: {
   id: string;
   status: ContactMessageStatus;
+  category: ContactMessageCategory;
+  priority: ContactMessagePriority;
   adminNote: string;
 }) {
   const router = useRouter();
@@ -80,7 +91,37 @@ export function ContactMessageEditor({
       </label>
 
       <label className="block space-y-2 text-sm">
-        <span className="font-medium">後台備註</span>
+        <span className="font-medium">留言分類</span>
+        <select
+          name="category"
+          defaultValue={category}
+          className="h-10 w-full rounded-md border bg-background px-3"
+        >
+          {Object.entries(contactCategoryLabels).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <label className="block space-y-2 text-sm">
+        <span className="font-medium">優先級</span>
+        <select
+          name="priority"
+          defaultValue={priority}
+          className="h-10 w-full rounded-md border bg-background px-3"
+        >
+          {Object.entries(contactPriorityLabels).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <label className="block space-y-2 text-sm">
+        <span className="font-medium">內部備註</span>
         <textarea
           name="adminNote"
           defaultValue={adminNote}
@@ -91,7 +132,7 @@ export function ContactMessageEditor({
       </label>
 
       {saveStatus === "saved" ? (
-        <p className="text-sm text-muted-foreground">留言狀態已更新。</p>
+        <p className="text-sm text-muted-foreground">留言處理資訊已更新。</p>
       ) : null}
       {saveStatus === "error" ? (
         <p className="text-sm text-destructive">更新失敗，請稍後再試。</p>
