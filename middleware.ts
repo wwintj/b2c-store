@@ -99,10 +99,7 @@ export default function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const locale = detectLocale(request);
-  const url = request.nextUrl.clone();
-  url.pathname = localePathFor(pathname, locale);
-  return NextResponse.redirect(url);
+  return NextResponse.next();
 }
 
 export const config = {
