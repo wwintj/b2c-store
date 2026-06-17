@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { Locale } from "@/i18n/routing";
 import { localePathFor } from "@/i18n/locale-detection";
 import { stripHtml } from "@/lib/html-sanitize";
+import { getSeoSettings, normalizeSiteUrl } from "@/lib/seo/seo-settings";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 
 const fallbackSiteName = "SSR China";
@@ -17,20 +18,29 @@ const localeMap: Record<Locale, string> = {
 };
 
 export function getSiteUrl() {
-  return (process.env.NEXT_PUBLIC_SITE_URL || process.env.APP_URL || "https://ssrchina.com").replace(/\/+$/, "");
+  return (
+    normalizeSiteUrl(process.env.NEXT_PUBLIC_SITE_URL) ||
+    normalizeSiteUrl(process.env.APP_URL) ||
+    "https://ssrchina.com"
+  );
 }
 
-export function absoluteUrl(pathOrUrl?: string | null) {
+export async function getConfiguredSiteUrl() {
+  const settings = await getSeoSettings();
+  return settings.siteUrl || getSiteUrl();
+}
+
+export function absoluteUrl(pathOrUrl?: string | null, siteUrl = getSiteUrl()) {
   if (!pathOrUrl) return undefined;
   if (pathOrUrl.startsWith("http://") || pathOrUrl.startsWith("https://")) {
     return pathOrUrl;
   }
 
-  return `${getSiteUrl()}${pathOrUrl.startsWith("/") ? pathOrUrl : `/${pathOrUrl}`}`;
+  return `${siteUrl}${pathOrUrl.startsWith("/") ? pathOrUrl : `/${pathOrUrl}`}`;
 }
 
-export function getCanonicalUrl(pathname: string, locale: Locale = "zh") {
-  return absoluteUrl(localePathFor(pathname, locale)) || getSiteUrl();
+export function getCanonicalUrl(pathname: string, locale: Locale = "zh", siteUrl = getSiteUrl()) {
+  return absoluteUrl(localePathFor(pathname, locale), siteUrl) || siteUrl;
 }
 
 export function truncateSeoDescription(value: string, maxLength = 155) {
@@ -45,9 +55,10 @@ function titleWithSite(title: string, siteName: string) {
 }
 
 export async function getSeoSiteDefaults() {
-  const settings = await getSiteSettings();
-  const siteName = settings.frontendSiteName || fallbackSiteName;
+  const [settings, seoSettings] = await Promise.all([getSiteSettings(), getSeoSettings()]);
+  const siteName = settings.frontendSiteName || seoSettings.defaultTitle || fallbackSiteName;
   const description =
+    seoSettings.defaultDescription ||
     settings.homeSeoSettings.description ||
     settings.footerSettings.description ||
     fallbackDescription;
@@ -55,7 +66,10 @@ export async function getSeoSiteDefaults() {
   return {
     siteName,
     description: truncateSeoDescription(description),
-    homeTitle: settings.homeSeoSettings.title || siteName
+    homeTitle: settings.homeSeoSettings.title || seoSettings.defaultTitle || siteName,
+    defaultOgImage: seoSettings.defaultOgImage,
+    siteUrl: seoSettings.siteUrl || getSiteUrl(),
+    indexingEnabled: seoSettings.indexingEnabled
   };
 }
 
@@ -77,10 +91,11 @@ export async function buildPageMetadata({
   noIndex?: boolean;
 }): Promise<Metadata> {
   const defaults = await getSeoSiteDefaults();
-  const canonical = getCanonicalUrl(path, locale);
+  const canonical = getCanonicalUrl(path, locale, defaults.siteUrl);
   const pageTitle = titleWithSite(title || defaults.siteName, defaults.siteName);
   const pageDescription = truncateSeoDescription(description || defaults.description);
-  const imageUrl = absoluteUrl(image);
+  const imageUrl = absoluteUrl(image || defaults.defaultOgImage, defaults.siteUrl);
+  const shouldNoIndex = noIndex || !defaults.indexingEnabled;
 
   return {
     title: pageTitle,
@@ -88,7 +103,7 @@ export async function buildPageMetadata({
     alternates: {
       canonical
     },
-    robots: noIndex ? { index: false, follow: false } : { index: true, follow: true },
+    robots: shouldNoIndex ? { index: false, follow: false } : { index: true, follow: true },
     openGraph: {
       type,
       siteName: defaults.siteName,

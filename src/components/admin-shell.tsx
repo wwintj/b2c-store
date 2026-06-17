@@ -6,6 +6,7 @@ import { getSiteSettings } from "@/lib/settings/site-settings";
 const adminNav = [
   { href: "/admin", label: "儀表盤" },
   { href: "/admin/settings", label: "首頁選單設定" },
+  { href: "/admin/seo", label: "SEO 設置" },
   { href: "/admin/cart-settings", label: "購物車設定" },
   { href: "/admin/shipping", label: "配送設置" },
   { href: "/admin/tax", label: "稅費設置" },
