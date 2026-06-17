@@ -109,6 +109,10 @@ export function SeoSettingsForm({ settings }: { settings: SeoSettings }) {
         <section className="space-y-4 rounded-xl border bg-card p-5">
           <h2 className="text-xl font-semibold">Sitemap 設置</h2>
           <p className="text-sm text-muted-foreground">當前 sitemap 地址：{sitemapUrl}</p>
+          <p className="text-sm text-muted-foreground">
+            多語言 SEO 會根據目前啟用語言自動生成 hreflang 和多語言 sitemap。更換域名時，只需要修改 Site URL。
+          </p>
+          <p className="text-sm text-muted-foreground">多語言 sitemap 地址：{sitemapUrl}</p>
           <div className="grid gap-3 md:grid-cols-2">
             <CheckboxField name="sitemapEnabled" title="啟用 sitemap" defaultChecked={settings.sitemap.enabled} />
             <CheckboxField name="includeHome" title="包含首頁" defaultChecked={settings.sitemap.includeHome} />

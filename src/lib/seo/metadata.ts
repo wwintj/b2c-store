@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { Locale } from "@/i18n/routing";
 import { localePathFor } from "@/i18n/locale-detection";
 import { stripHtml } from "@/lib/html-sanitize";
+import { buildMetadataAlternates } from "@/lib/seo/alternate-languages";
 import { getSeoSettings, normalizeSiteUrl } from "@/lib/seo/seo-settings";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 
@@ -91,7 +92,8 @@ export async function buildPageMetadata({
   noIndex?: boolean;
 }): Promise<Metadata> {
   const defaults = await getSeoSiteDefaults();
-  const canonical = getCanonicalUrl(path, locale, defaults.siteUrl);
+  const alternates = buildMetadataAlternates(path, locale, defaults.siteUrl);
+  const canonical = alternates.canonical;
   const pageTitle = titleWithSite(title || defaults.siteName, defaults.siteName);
   const pageDescription = truncateSeoDescription(description || defaults.description);
   const imageUrl = absoluteUrl(image || defaults.defaultOgImage, defaults.siteUrl);
@@ -100,9 +102,7 @@ export async function buildPageMetadata({
   return {
     title: pageTitle,
     description: pageDescription,
-    alternates: {
-      canonical
-    },
+    alternates,
     robots: shouldNoIndex ? { index: false, follow: false } : { index: true, follow: true },
     openGraph: {
       type,
