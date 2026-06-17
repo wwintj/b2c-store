@@ -1,3 +1,4 @@
+import { noIndexMetadata } from "@/lib/seo/noindex";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { StorefrontShell } from "@/components/storefront-shell";
@@ -8,6 +9,8 @@ import type { Locale } from "@/i18n/routing";
 function first(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
 }
+
+export const metadata = noIndexMetadata;
 
 export default async function CheckoutCancelPage({
   params,

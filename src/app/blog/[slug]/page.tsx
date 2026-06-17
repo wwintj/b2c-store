@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
 import { unstable_noStore as noStore } from "next/cache";
 import { BlogPostContent } from "@/components/storefront/page-content";
 import { getPublishedBlogPostBySlug } from "@/lib/blog";
+import { buildPageMetadata, getSeoSiteDefaults, truncateSeoDescription } from "@/lib/seo/metadata";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -10,22 +10,32 @@ export async function generateMetadata({
   params
 }: {
   params: Promise<{ slug: string }>;
-}): Promise<Metadata> {
+}) {
   noStore();
 
   const { slug } = await params;
-  const post = await getPublishedBlogPostBySlug(slug);
+  const [post, defaults] = await Promise.all([
+    getPublishedBlogPostBySlug(slug),
+    getSeoSiteDefaults()
+  ]);
 
   if (!post) {
-    return {
-      title: "文章未找到 | B2C Store"
-    };
+    return buildPageMetadata({
+      locale: "zh",
+      path: `/blog/${slug}`,
+      title: "部落格",
+      description: defaults.description
+    });
   }
 
-  return {
+  return buildPageMetadata({
+    locale: "zh",
+    path: `/blog/${post.slug}`,
     title: post.seoTitle || post.title,
-    description: post.seoDescription || post.excerpt || undefined
-  };
+    description: truncateSeoDescription(post.seoDescription || post.excerpt || post.content || defaults.description),
+    image: post.coverImageUrl,
+    type: "article"
+  });
 }
 
 export default async function BlogPostPage({

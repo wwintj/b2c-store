@@ -1,8 +1,11 @@
+import { noIndexMetadata } from "@/lib/seo/noindex";
 import Link from "next/link";
 import { unstable_noStore as noStore } from "next/cache";
 import zhMessages from "../../../messages/zh.json";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LoginForm } from "@/components/login-form";
+
+export const metadata = noIndexMetadata;
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;

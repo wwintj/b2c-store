@@ -4,6 +4,26 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
+import { buildPageMetadata, getSeoSiteDefaults } from "@/lib/seo/metadata";
+import { getSiteSettings } from "@/lib/settings/site-settings";
+
+export async function generateMetadata({
+  params
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  const currentLocale = locale as Locale;
+  const [settings, defaults] = await Promise.all([getSiteSettings(), getSeoSiteDefaults()]);
+  const seo = settings.homeSeoSettings;
+
+  return buildPageMetadata({
+    locale: currentLocale,
+    path: "/",
+    title: seo.title || defaults.homeTitle,
+    description: seo.description || defaults.description
+  });
+}
 
 export default async function HomePage({
   params

@@ -1,3 +1,4 @@
+import { noIndexMetadata } from "@/lib/seo/noindex";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { auth } from "@/auth";
@@ -19,6 +20,8 @@ function formatDate(date: Date | null | undefined, locale: string) {
     day: "numeric"
   });
 }
+
+export const metadata = noIndexMetadata;
 
 export default async function AccountPage({
   params

@@ -1,4 +1,7 @@
+import { noIndexMetadata } from "@/lib/seo/noindex";
 import CheckoutSuccessPage from "@/app/[locale]/checkout/success/page";
+
+export const metadata = noIndexMetadata;
 
 export default function DefaultCheckoutSuccessPage({
   searchParams

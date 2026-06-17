@@ -1,3 +1,4 @@
+import { noIndexMetadata } from "@/lib/seo/noindex";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -14,6 +15,8 @@ import { prisma } from "@/lib/prisma";
 function first(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
 }
+
+export const metadata = noIndexMetadata;
 
 export default async function EditAddressPage({
   params,

@@ -1,4 +1,7 @@
+import { noIndexMetadata } from "@/lib/seo/noindex";
 import OrderDetailPage from "@/app/[locale]/account/orders/[id]/page";
+
+export const metadata = noIndexMetadata;
 
 export default async function DefaultOrderDetailPage({
   params,

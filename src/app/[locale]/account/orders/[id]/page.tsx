@@ -1,3 +1,4 @@
+import { noIndexMetadata } from "@/lib/seo/noindex";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -10,6 +11,8 @@ import type { Locale } from "@/i18n/routing";
 import { submitPaymentProof } from "@/lib/order-actions";
 import { formatOrderAmount, formatOrderDate } from "@/lib/order-format";
 import { prisma } from "@/lib/prisma";
+
+export const metadata = noIndexMetadata;
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;

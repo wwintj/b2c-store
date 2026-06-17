@@ -1,3 +1,4 @@
+import { noIndexMetadata } from "@/lib/seo/noindex";
 import { notFound } from "next/navigation";
 import { capturePaypalCheckout } from "@/lib/payment-actions";
 import type { Locale } from "@/i18n/routing";
@@ -5,6 +6,8 @@ import type { Locale } from "@/i18n/routing";
 function first(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
 }
+
+export const metadata = noIndexMetadata;
 
 export default async function PaypalReturnPage({
   params,

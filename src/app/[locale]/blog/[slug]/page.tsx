@@ -1,8 +1,38 @@
 import { BlogPostContent } from "@/components/storefront/page-content";
-import { generateMetadata } from "@/app/blog/[slug]/page";
 import type { Locale } from "@/i18n/routing";
+import { getPublishedBlogPostBySlug } from "@/lib/blog";
+import { buildPageMetadata, getSeoSiteDefaults, truncateSeoDescription } from "@/lib/seo/metadata";
 
-export { generateMetadata };
+export async function generateMetadata({
+  params
+}: {
+  params: Promise<{ locale: string; slug: string }>;
+}) {
+  const { locale, slug } = await params;
+  const currentLocale = locale as Locale;
+  const [post, defaults] = await Promise.all([
+    getPublishedBlogPostBySlug(slug),
+    getSeoSiteDefaults()
+  ]);
+
+  if (!post) {
+    return buildPageMetadata({
+      locale: currentLocale,
+      path: `/blog/${slug}`,
+      title: "Blog",
+      description: defaults.description
+    });
+  }
+
+  return buildPageMetadata({
+    locale: currentLocale,
+    path: `/blog/${post.slug}`,
+    title: post.seoTitle || post.title,
+    description: truncateSeoDescription(post.seoDescription || post.excerpt || post.content || defaults.description),
+    image: post.coverImageUrl,
+    type: "article"
+  });
+}
 
 export default async function LocalizedBlogPostPage({
   params

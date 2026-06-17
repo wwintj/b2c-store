@@ -1,4 +1,7 @@
+import { noIndexMetadata } from "@/lib/seo/noindex";
 import LocalizedCheckoutPaymentPage from "@/app/[locale]/checkout/payment/page";
+
+export const metadata = noIndexMetadata;
 
 export default function CheckoutPaymentPage({
   searchParams

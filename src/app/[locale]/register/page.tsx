@@ -1,9 +1,12 @@
+import { noIndexMetadata } from "@/lib/seo/noindex";
 import { getTranslations } from "next-intl/server";
 import { StorefrontShell } from "@/components/storefront-shell";
 import { RegisterForm } from "@/components/register-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
+
+export const metadata = noIndexMetadata;
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;

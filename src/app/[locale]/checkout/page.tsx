@@ -1,3 +1,4 @@
+import { noIndexMetadata } from "@/lib/seo/noindex";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { auth } from "@/auth";
@@ -16,6 +17,8 @@ import { prisma } from "@/lib/prisma";
 import { getCartSettings } from "@/lib/settings/cart-settings";
 import { getShippingSettings } from "@/lib/settings/shipping-settings";
 import { getTaxSettings } from "@/lib/settings/tax-settings";
+
+export const metadata = noIndexMetadata;
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;

@@ -1,3 +1,4 @@
+import { noIndexMetadata } from "@/lib/seo/noindex";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { auth } from "@/auth";
@@ -9,6 +10,8 @@ import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
 import { getCartSummary } from "@/lib/cart";
 import { getCartSettings } from "@/lib/settings/cart-settings";
+
+export const metadata = noIndexMetadata;
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
