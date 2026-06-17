@@ -81,7 +81,12 @@ export const defaultFooterSettings: FooterSettings = {
     { label: "關於我們", href: "/about-us" },
     { label: "部落格", href: "/blog" },
     { label: "FAQ", href: "/faq" },
-    { label: "聯絡我們", href: "/contact-us" }
+    { label: "聯絡我們", href: "/contact-us" },
+    { label: "Privacy Policy", href: "/privacy-policy" },
+    { label: "Terms of Service", href: "/terms-of-service" },
+    { label: "Shipping Policy", href: "/shipping-policy" },
+    { label: "Refund Policy", href: "/refund-policy" },
+    { label: "Payment Policy", href: "/payment-policy" }
   ],
   socialLinks: []
 };
