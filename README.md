@@ -144,6 +144,8 @@ Next.js 應用預設由 PM2 在 `127.0.0.1:3000` 執行，再由 Nginx 反向代
 NODE_OPTIONS=--max-old-space-size=6144 pnpm build
 ```
 
+資料庫備份腳本會使用 `mysqldump --no-tablespaces` 兼容 MySQL 8 普通應用帳號缺少 `PROCESS` 權限的情況，並會做 gzip、`CREATE TABLE` 與表數量校驗。校驗失敗時部署會在 migration 前停止，不會把不可靠備份當作成功。
+
 伺服器配置建議：
 
 - 最低運行：2C / 4GB

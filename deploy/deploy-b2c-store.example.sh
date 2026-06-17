@@ -24,8 +24,8 @@ pnpm install --frozen-lockfile
 echo "Generating Prisma client..."
 pnpm prisma generate
 
-echo "Creating database backup before migrations..."
-bash deploy/backup-database.sh || fail "Database backup failed. Deployment stopped before migrations."
+echo "Creating validated database backup before migrations..."
+bash deploy/backup-database.sh || fail "Database backup validation failed. Deployment stopped before migrations."
 
 echo "Applying database migrations..."
 pnpm prisma migrate deploy

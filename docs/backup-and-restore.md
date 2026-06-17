@@ -16,13 +16,27 @@ cd /opt/b2c-store
 bash deploy/backup-database.sh
 ```
 
-The script reads `DATABASE_URL` from `/opt/b2c-store/.env`, runs `mysqldump`, compresses the SQL dump, and writes a file like:
+The script reads `DATABASE_URL` from `/opt/b2c-store/.env`, runs `mysqldump`, compresses the SQL dump, validates the backup, and writes a file like:
 
 ```text
 /var/backups/b2c-store/database/b2c-store-db-20260617-030000.sql.gz
 ```
 
-The script does not print the database password.
+The script does not print the database password. It passes credentials through a temporary MySQL defaults file with `600` permissions and removes that file when it exits.
+
+MySQL 8 can require the `PROCESS` privilege when dumping tablespaces. The backup script uses `--no-tablespaces` so normal application database users do not need `PROCESS` just to create a backup. Do not grant `PROCESS` as the first solution for this error; first confirm the latest script is deployed.
+
+The database backup is only considered successful after all checks pass:
+
+1. `mysqldump` and `gzip` exit successfully.
+2. `mysqldump` stderr does not contain fatal errors such as `Error:`, `ERROR`, `Access denied`, `Unknown option`, or `Got error`.
+3. `gzip -t` confirms the archive is valid.
+4. The dump contains `CREATE TABLE` statements.
+5. If the `mysql` client can query `information_schema`, the dump table count is compared with the live database table count.
+
+If validation fails, the temporary backup file is deleted and the script exits non-zero. Deployments must stop before `pnpm prisma migrate deploy` when this happens.
+
+If you still see permission errors, check that the database account has the basic privileges needed for backup, such as `SELECT` and access to the application's schema. Depending on your MySQL setup and table types, `LOCK TABLES` may also be required. Avoid broad privileges unless truly necessary.
 
 ## Manual uploads backup
 
@@ -142,6 +156,8 @@ The safe deploy flow is:
 10. Save PM2 status and prune old backups.
 
 If the database backup fails, deployment stops before migration. If build fails, PM2 is not restarted, so the old service keeps running.
+
+The deploy template relies on `deploy/backup-database.sh` to fail fast. A backup that fails gzip validation, table validation, or `mysqldump` error scanning is not treated as successful and will block migrations.
 
 To install the template:
 
