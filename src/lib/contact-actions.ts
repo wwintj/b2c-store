@@ -21,6 +21,7 @@ import {
   normalizeContactPriority,
   normalizeContactStatus
 } from "@/lib/contact";
+import { validateContactPhone } from "@/lib/contact-phone-validation";
 import { getContactSettings } from "@/lib/settings/contact-settings";
 import { getNotificationSettings } from "@/lib/settings/notification-settings";
 import type { Locale } from "@/i18n/routing";
@@ -31,6 +32,7 @@ type ContactActionCopy = {
   formDisabled: string;
   required: string;
   invalidEmail: string;
+  invalidChinaPhone: string;
   submitFailed: string;
   successDefault: string;
 };
@@ -161,6 +163,19 @@ export async function submitContactMessage(formData: FormData) {
     return {
       ok: false,
       message: copy.invalidEmail
+    };
+  }
+
+  if (
+    !validateContactPhone({
+      countryCode: phoneCountryCode,
+      countryName: phoneCountryName,
+      phoneNumber
+    })
+  ) {
+    return {
+      ok: false,
+      message: copy.invalidChinaPhone
     };
   }
 

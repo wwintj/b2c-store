@@ -690,6 +690,7 @@
     "confirm": "OK",
     "required": "Introduzca su nombre, correo electrónico, teléfono y mensaje.",
     "invalidEmail": "Introduzca un correo electrónico válido.",
+    "invalidChinaPhone": "Introduce un número móvil de China válido o un número fijo válido.",
     "submitFailed": "No se pudo enviar. Inténtelo más tarde o contáctenos directamente con los datos de esta página.",
     "successDefault": "Su mensaje ha sido enviado. Nos pondremos en contacto pronto."
   },

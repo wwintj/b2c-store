@@ -19,7 +19,10 @@ export function AddToCartButton({
   showQuantity = false,
   disabled = false,
   disabledLabel,
-  maxQuantity = 99
+  maxQuantity = 99,
+  className = "",
+  controlsClassName = "",
+  buttonClassName = ""
 }: {
   productId: string;
   label: string;
@@ -33,6 +36,9 @@ export function AddToCartButton({
   disabled?: boolean;
   disabledLabel?: string;
   maxQuantity?: number;
+  className?: string;
+  controlsClassName?: string;
+  buttonClassName?: string;
 }) {
   const router = useRouter();
   const { refreshCart } = useSiteCart();
@@ -41,8 +47,14 @@ export function AddToCartButton({
   const [pending, startTransition] = useTransition();
 
   return (
-    <div>
-      <div className={showQuantity ? "flex flex-wrap items-end gap-3" : ""}>
+    <div className={className}>
+      <div
+        className={
+          showQuantity
+            ? `flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-end ${controlsClassName}`
+            : controlsClassName
+        }
+      >
         {showQuantity ? (
           <label className="space-y-1 text-sm">
             <span className="block text-xs uppercase tracking-wide text-muted-foreground">
@@ -59,7 +71,7 @@ export function AddToCartButton({
                 setQuantity(Math.max(1, Math.min(maxQuantity, normalized)));
               }}
               disabled={disabled}
-              className="h-10 w-24 rounded-md border bg-background px-3"
+              className="h-10 w-full rounded-md border bg-background px-3 sm:w-32"
             />
           </label>
         ) : null}
@@ -67,6 +79,7 @@ export function AddToCartButton({
         <Button
           type="button"
           size={showQuantity ? "default" : "sm"}
+          className={buttonClassName}
           disabled={pending || disabled}
           onClick={() => {
             startTransition(async () => {

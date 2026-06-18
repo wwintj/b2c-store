@@ -9,6 +9,7 @@ import {
 import { Button } from "@/components/ui/button";
 import type { Locale } from "@/i18n/routing";
 import { submitContactMessage } from "@/lib/contact-actions";
+import { validateContactPhone } from "@/lib/contact-phone-validation";
 
 const initialFormState = {
   name: "",
@@ -33,8 +34,29 @@ export function ContactForm({ locale = "zh" }: { locale?: Locale }) {
     message: ""
   });
   const [successModalOpen, setSuccessModalOpen] = useState(false);
+  const [phoneError, setPhoneError] = useState("");
   const [pending, startTransition] = useTransition();
   const countryOptions = getCountryCallingCodeOptions(locale === "zh" ? "zh" : "en");
+  const validatePhoneForCurrentSelection = ({
+    phoneCountryCode,
+    phoneNumber
+  }: {
+    phoneCountryCode: string;
+    phoneNumber: string;
+  }) => {
+    if (!phoneNumber.trim()) {
+      return "";
+    }
+
+    const phoneCountryName = getCountryNameByCallingCode(phoneCountryCode);
+    return validateContactPhone({
+      countryCode: phoneCountryCode,
+      countryName: phoneCountryName,
+      phoneNumber
+    })
+      ? ""
+      : t("invalidChinaPhone");
+  };
 
   return (
     <>
@@ -46,6 +68,16 @@ export function ContactForm({ locale = "zh" }: { locale?: Locale }) {
             type: "idle",
             message: ""
           });
+          const nextPhoneError = validatePhoneForCurrentSelection(formState);
+
+          if (nextPhoneError) {
+            setPhoneError(nextPhoneError);
+            setFeedback({
+              type: "error",
+              message: nextPhoneError
+            });
+            return;
+          }
 
           const formData = new FormData();
           Object.entries(formState).forEach(([key, value]) => {
@@ -163,10 +195,17 @@ export function ContactForm({ locale = "zh" }: { locale?: Locale }) {
             <select
               value={formState.phoneCountryCode}
               onChange={(event) => {
+                const nextPhoneCountryCode = event.target.value;
                 setFormState((current) => ({
                   ...current,
-                  phoneCountryCode: event.target.value
+                  phoneCountryCode: nextPhoneCountryCode
                 }));
+                setPhoneError(
+                  validatePhoneForCurrentSelection({
+                    phoneCountryCode: nextPhoneCountryCode,
+                    phoneNumber: formState.phoneNumber
+                  })
+                );
               }}
               className="h-10 w-full rounded-md border bg-background px-3"
               required
@@ -187,15 +226,26 @@ export function ContactForm({ locale = "zh" }: { locale?: Locale }) {
             <input
               value={formState.phoneNumber}
               onChange={(event) => {
+                const nextPhoneNumber = event.target.value;
                 setFormState((current) => ({
                   ...current,
-                  phoneNumber: event.target.value
+                  phoneNumber: nextPhoneNumber
                 }));
+                setPhoneError(
+                  validatePhoneForCurrentSelection({
+                    phoneCountryCode: formState.phoneCountryCode,
+                    phoneNumber: nextPhoneNumber
+                  })
+                );
               }}
               className="h-10 w-full rounded-md border bg-background px-3"
               placeholder={t("phonePlaceholder")}
+              aria-invalid={Boolean(phoneError)}
               required
             />
+            {phoneError ? (
+              <p className="text-xs text-destructive">{phoneError}</p>
+            ) : null}
           </label>
         </div>
 

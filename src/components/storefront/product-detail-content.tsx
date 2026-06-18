@@ -140,29 +140,14 @@ export async function ProductDetailContent({
           )}
 
           {cartSettings.enabled ? (
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-4">
-                <div>
+            <div className="space-y-3">
+              <div className="grid gap-3 sm:grid-cols-[minmax(130px,180px)_minmax(0,1fr)] sm:items-end">
+                <div className="min-w-0">
                   <p className="text-xs uppercase tracking-wide text-muted-foreground">
                     {detailT("price")}
                   </p>
                   <p className="text-2xl font-semibold">{product.price}</p>
                 </div>
-                {stockLabel ? (
-                  <div>
-                    <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                      {detailT("stock")}
-                    </p>
-                    <p className={`text-sm font-medium ${isOutOfStock ? "text-red-600" : product.inventoryStatus === "low_stock" ? "text-amber-600" : "text-green-700"}`}>
-                      {stockLabel}
-                    </p>
-                    {product.inventoryStatus === "low_stock" ? (
-                      <p className="text-xs text-muted-foreground">
-                        {productsT("onlyLeft", { count: product.stockQuantity })}
-                      </p>
-                    ) : null}
-                  </div>
-                ) : null}
                 <AddToCartButton
                   productId={product.id}
                   label={detailT("addToCart")}
@@ -176,8 +161,34 @@ export async function ProductDetailContent({
                   disabled={isOutOfStock}
                   disabledLabel={productsT("outOfStock")}
                   maxQuantity={product.availableStock}
+                  className="w-full sm:justify-self-end"
+                  controlsClassName="sm:justify-end"
+                  buttonClassName="h-10 w-full sm:w-[200px]"
                 />
               </div>
+              {stockLabel ? (
+                <div>
+                  <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                    {detailT("stock")}
+                  </p>
+                  <p
+                    className={`text-sm font-medium ${
+                      isOutOfStock
+                        ? "text-red-600"
+                        : product.inventoryStatus === "low_stock" || isBackorder
+                          ? "text-amber-600"
+                          : "text-green-700"
+                    }`}
+                  >
+                    {stockLabel}
+                  </p>
+                  {product.inventoryStatus === "low_stock" ? (
+                    <p className="text-xs text-muted-foreground">
+                      {productsT("onlyLeft", { count: product.stockQuantity })}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
               {isBackorder ? (
                 <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
                   {productsT("backorderNotice")}
