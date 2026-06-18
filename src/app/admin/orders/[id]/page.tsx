@@ -4,6 +4,7 @@ import { unstable_noStore as noStore } from "next/cache";
 import { AdminShell } from "@/components/admin-shell";
 import { AdminToast } from "@/components/admin/admin-toast";
 import { DeleteOrderButton } from "@/components/admin/delete-order-button";
+import { ManualMarkPaidForm } from "@/components/admin/manual-mark-paid-form";
 import { ReviewPaymentProofForm } from "@/components/admin/review-payment-proof-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -96,7 +97,8 @@ export default async function AdminOrderDetailPage({
     digital: "數字交付信息已保存。",
     service: "服務信息已保存。",
     payment_approved: "付款已確認。",
-    payment_rejected: "付款憑證已拒絕。"
+    payment_rejected: "付款憑證已拒絕。",
+    manual_paid: "訂單已手動標記為已支付。"
   };
   const isDeleted = Boolean(order.deletedAt);
   const shippedAtValue = order.shippedAt
@@ -390,6 +392,11 @@ export default async function AdminOrderDetailPage({
                     <p className="text-xs text-muted-foreground">已刪除訂單不能修改狀態。</p>
                   ) : null}
                 </form>
+                {!isDeleted && order.paymentStatus !== "paid" ? (
+                  <div className="mt-4 border-t pt-4">
+                    <ManualMarkPaidForm orderId={order.id} />
+                  </div>
+                ) : null}
               </CardContent>
             </Card>
 

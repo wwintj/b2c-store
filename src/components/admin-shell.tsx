@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { LogoutButton } from "@/components/admin/logout-button";
+import { getAdminMenuCounts, type AdminMenuCounts } from "@/lib/admin/admin-menu-counts";
 import { requireSuperAdmin } from "@/lib/auth/guards";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 
@@ -18,7 +19,7 @@ const adminNav = [
   { href: "/admin/shipping", label: "配送設置" },
   { href: "/admin/tax", label: "稅費設置" },
   { href: "/admin/about", label: "關於我們" },
-  { href: "/admin/contact", label: "聯絡我們" },
+  { href: "/admin/contact", label: "聯絡我們", badge: "contactMessages" },
   { href: "/admin/faqs", label: "FAQ 管理" },
   {
     href: "/admin/notifications",
@@ -32,7 +33,7 @@ const adminNav = [
   },
   { href: "/admin/blog", label: "部落格管理" },
   { href: "/admin/users", label: "用戶管理" },
-  { href: "/admin/orders", label: "訂單管理" },
+  { href: "/admin/orders", label: "訂單管理", badge: "orders" },
   { href: "/admin/reviews", label: "評價管理" },
   { href: "/admin/coupons", label: "優惠碼管理" },
   { href: "/admin/audit-logs", label: "操作日志" },
@@ -60,6 +61,29 @@ const adminNav = [
   { href: "/admin/change-password", label: "修改密碼" }
 ];
 
+function AdminMenuBadge({ count }: { count: number }) {
+  if (count <= 0) {
+    return null;
+  }
+
+  return (
+    <span className="ml-2 inline-flex min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white">
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
+
+function adminMenuBadgeCount(
+  badge: string | undefined,
+  counts: AdminMenuCounts
+) {
+  if (!badge) {
+    return 0;
+  }
+
+  return counts[badge as keyof AdminMenuCounts] ?? 0;
+}
+
 export async function AdminShell({
   title,
   description,
@@ -72,7 +96,10 @@ export async function AdminShell({
   callbackUrl?: string;
 }) {
   const session = await requireSuperAdmin(callbackUrl);
-  const settings = await getSiteSettings();
+  const [settings, menuCounts] = await Promise.all([
+    getSiteSettings(),
+    getAdminMenuCounts()
+  ]);
   const displayName = session?.user?.name || session?.user?.email || "管理員";
 
   return (
@@ -86,9 +113,10 @@ export async function AdminShell({
             <div key={item.href}>
               <Link
                 href={item.href}
-                className="block rounded-md px-3 py-2 text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="flex items-center justify-between rounded-md px-3 py-2 text-muted-foreground hover:bg-muted hover:text-foreground"
               >
-                {item.label}
+                <span>{item.label}</span>
+                <AdminMenuBadge count={adminMenuBadgeCount(item.badge, menuCounts)} />
               </Link>
               {item.children ? (
                 <div className="ml-3 border-l pl-3">

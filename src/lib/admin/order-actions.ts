@@ -581,3 +581,120 @@ export async function reviewManualPaymentProof(formData: FormData) {
 
   redirect(orderDetailPath(id, { saved: isApproved ? "payment_approved" : "payment_rejected" }));
 }
+
+export async function markOrderPaidManually(formData: FormData) {
+  await requireSuperAdmin("/admin/orders");
+
+  const id = text(formData.get("id"));
+  const adminNote = text(formData.get("adminNote"));
+
+  if (!id) {
+    redirect(ordersPath({ error: "invalid_payment_review" }));
+  }
+
+  const order = await prisma.order.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      orderNumber: true,
+      email: true,
+      name: true,
+      currency: true,
+      totalAmount: true,
+      status: true,
+      paymentStatus: true,
+      paymentProvider: true,
+      paymentReference: true,
+      paidAt: true,
+      adminNote: true,
+      deletedAt: true
+    }
+  });
+
+  if (!order) {
+    redirect(ordersPath({ error: "not_found" }));
+  }
+
+  if (order.deletedAt) {
+    redirect(orderDetailPath(id, { error: "deleted_order" }));
+  }
+
+  if (order.paymentStatus === "paid") {
+    redirect(orderDetailPath(id, { saved: "manual_paid" }));
+  }
+
+  const now = new Date();
+  const nextStatus = order.status === "pending" ? "confirmed" : order.status;
+  const nextAdminNote = adminNote
+    ? [order.adminNote, `手動確認收款：${adminNote}`].filter(Boolean).join("\n\n")
+    : order.adminNote;
+
+  await prisma.$transaction(async (tx) => {
+    await tx.order.update({
+      where: { id },
+      data: {
+        status: nextStatus,
+        paymentStatus: "paid",
+        paidAt: now,
+        adminNote: nextAdminNote || null
+      }
+    });
+
+    await deductInventoryForOrder(tx, id);
+  });
+
+  await writeAuditLog({
+    action: "mark_order_paid_manually",
+    entityType: "order",
+    entityId: order.id,
+    entityLabel: order.orderNumber,
+    before: {
+      status: order.status,
+      paymentStatus: order.paymentStatus,
+      paidAt: order.paidAt
+    },
+    after: {
+      status: nextStatus,
+      paymentStatus: "paid",
+      paidAt: now
+    },
+    metadata: {
+      paymentProvider: order.paymentProvider,
+      paymentReference: order.paymentReference,
+      hasAdminNote: Boolean(adminNote)
+    }
+  });
+
+  const customerEmail = paymentStatusUpdatedEmail({
+    siteName: "B2C Store",
+    orderNumber: order.orderNumber,
+    paymentStatus: paymentStatusLabels.paid,
+    orderUrl: storefrontUrl(`/account/orders/${order.id}`)
+  });
+  await notifyCustomer("payment_status_changed", {
+    to: order.email,
+    ...customerEmail
+  });
+
+  await notifyAdmin("payment_status_changed", {
+    subject: `手動確認收款：${order.orderNumber}`,
+    text: [
+      "✅ 管理員已手動標記訂單為已支付",
+      "",
+      `訂單號：${order.orderNumber}`,
+      `金額：${formatOrderAmount(order.totalAmount, order.currency, "zh")}`,
+      `支付方式：${paymentProviderLabel(order.paymentProvider)}`,
+      `客戶：${order.name} <${order.email}>`,
+      adminNote ? `管理員備註：${adminNote}` : "",
+      "",
+      `後台查看：${adminUrl(`/admin/orders/${order.id}`)}`
+    ].filter(Boolean).join("\n")
+  });
+
+  revalidatePath("/admin/orders");
+  revalidatePath(`/admin/orders/${id}`);
+  revalidatePath("/account/orders");
+  revalidatePath(`/account/orders/${id}`);
+
+  redirect(orderDetailPath(id, { saved: "manual_paid" }));
+}

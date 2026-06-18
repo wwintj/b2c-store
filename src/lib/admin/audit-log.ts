@@ -9,6 +9,7 @@ import { redactSensitive } from "@/lib/security/redact-sensitive";
 
 export const highRiskAuditActions = new Set([
   "delete_order",
+  "mark_order_paid_manually",
   "delete_product",
   "delete_user",
   "update_payment_status",
