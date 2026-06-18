@@ -22,7 +22,8 @@ export function AddToCartButton({
   maxQuantity = 99,
   className = "",
   controlsClassName = "",
-  buttonClassName = ""
+  buttonClassName = "",
+  inputClassName = ""
 }: {
   productId: string;
   label: string;
@@ -39,12 +40,14 @@ export function AddToCartButton({
   className?: string;
   controlsClassName?: string;
   buttonClassName?: string;
+  inputClassName?: string;
 }) {
   const router = useRouter();
   const { refreshCart } = useSiteCart();
   const { showToast } = useSiteToast();
   const [quantity, setQuantity] = useState(1);
   const [pending, startTransition] = useTransition();
+  const inputSizingClassName = inputClassName || "h-10 sm:w-32";
 
   return (
     <div className={className}>
@@ -71,7 +74,7 @@ export function AddToCartButton({
                 setQuantity(Math.max(1, Math.min(maxQuantity, normalized)));
               }}
               disabled={disabled}
-              className="h-10 w-full rounded-md border bg-background px-3 sm:w-32"
+              className={`w-full rounded-md border bg-background px-3 ${inputSizingClassName}`}
             />
           </label>
         ) : null}
