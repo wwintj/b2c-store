@@ -62,9 +62,9 @@ function comparePinnedProducts(
     return leftPinnedSort - rightPinnedSort;
   }
 
-  const leftPinnedAt = left.pinnedAt?.getTime() ?? Number.MAX_SAFE_INTEGER;
-  const rightPinnedAt = right.pinnedAt?.getTime() ?? Number.MAX_SAFE_INTEGER;
-  return leftPinnedAt - rightPinnedAt;
+  const leftPinnedAt = left.pinnedAt?.getTime() ?? 0;
+  const rightPinnedAt = right.pinnedAt?.getTime() ?? 0;
+  return rightPinnedAt - leftPinnedAt;
 }
 
 export function formatPrice(cents: bigint | number, currency: string, locale: Locale = "zh") {

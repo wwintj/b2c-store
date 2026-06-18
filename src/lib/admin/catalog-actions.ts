@@ -100,6 +100,15 @@ function parseTags(value: string) {
     .filter(Boolean);
 }
 
+async function nextFirstPinnedSort(client: Prisma.TransactionClient | typeof prisma = prisma) {
+  const minPinnedSort = (await client.product.aggregate({
+    _min: { pinnedSort: true },
+    where: { isPinned: true }
+  }))._min.pinnedSort;
+
+  return minPinnedSort == null ? 0 : minPinnedSort - 1;
+}
+
 function readLocalizedProductInput(formData: FormData, locale: Locale) {
   return {
     locale,
@@ -496,11 +505,7 @@ export async function saveProduct(formData: FormData) {
                 ? {
                     isPinned: true,
                     pinnedAt: new Date(),
-                    pinnedSort:
-                      ((await tx.product.aggregate({
-                        _max: { pinnedSort: true },
-                        where: { isPinned: true }
-                      }))._max.pinnedSort ?? 0) + 1
+                    pinnedSort: await nextFirstPinnedSort(tx)
                   }
                 : !shouldPin
                   ? {
@@ -528,11 +533,7 @@ export async function saveProduct(formData: FormData) {
                 ? {
                     isPinned: true,
                     pinnedAt: new Date(),
-                    pinnedSort:
-                      ((await tx.product.aggregate({
-                        _max: { pinnedSort: true },
-                        where: { isPinned: true }
-                      }))._max.pinnedSort ?? 0) + 1
+                    pinnedSort: await nextFirstPinnedSort(tx)
                   }
                 : {}),
               metadata: metadata as Prisma.InputJsonValue
@@ -853,12 +854,7 @@ export async function toggleProductPinned(formData: FormData) {
     redirectWithError("/admin/products", "missing_required_fields");
   }
 
-  const nextPinnedSort = shouldPin
-    ? ((await prisma.product.aggregate({
-        _max: { pinnedSort: true },
-        where: { isPinned: true }
-      }))._max.pinnedSort ?? 0) + 1
-    : null;
+  const nextPinnedSort = shouldPin ? await nextFirstPinnedSort() : null;
 
   await prisma.product.update({
     where: { id },
@@ -888,6 +884,71 @@ export async function toggleProductPinned(formData: FormData) {
   revalidatePath(`/admin/products/${id}/edit`);
   revalidatePath("/products");
   redirectWithSaved("/admin/products", shouldPin ? "product_pinned" : "product_unpinned");
+}
+
+export async function movePinnedProduct(formData: FormData) {
+  await requireSuperAdmin("/admin/products");
+
+  const id = text(formData.get("id"));
+  const direction = text(formData.get("direction"));
+
+  if (!id || !["up", "down"].includes(direction)) {
+    redirectWithError("/admin/products", "missing_required_fields");
+  }
+
+  const pinnedProducts = await prisma.product.findMany({
+    where: { isPinned: true },
+    select: {
+      id: true,
+      slug: true,
+      pinnedSort: true,
+      pinnedAt: true
+    },
+    orderBy: [
+      { pinnedSort: "asc" },
+      { pinnedAt: "desc" },
+      { createdAt: "desc" }
+    ]
+  });
+  const currentIndex = pinnedProducts.findIndex((product) => product.id === id);
+  const targetIndex = direction === "up" ? currentIndex - 1 : currentIndex + 1;
+
+  if (currentIndex < 0 || targetIndex < 0 || targetIndex >= pinnedProducts.length) {
+    redirectWithError("/admin/products", "pinned_sort_unavailable");
+  }
+
+  const normalizedPinnedProducts = pinnedProducts.map((product, index) => ({
+    ...product,
+    nextSort: product.pinnedSort ?? index
+  }));
+  const currentProduct = normalizedPinnedProducts[currentIndex];
+  const targetProduct = normalizedPinnedProducts[targetIndex];
+
+  await prisma.$transaction([
+    prisma.product.update({
+      where: { id: currentProduct.id },
+      data: { pinnedSort: targetProduct.nextSort }
+    }),
+    prisma.product.update({
+      where: { id: targetProduct.id },
+      data: { pinnedSort: currentProduct.nextSort }
+    })
+  ]);
+
+  await writeAuditLog({
+    action: "sort_pinned_products",
+    entityType: "product",
+    entityId: id,
+    entityLabel: currentProduct.slug,
+    after: {
+      direction,
+      swappedWith: targetProduct.id
+    }
+  });
+
+  revalidatePath("/admin/products");
+  revalidatePath("/products");
+  redirectWithSaved("/admin/products", "product_pinned_sorted");
 }
 
 export async function deleteProductMedia(formData: FormData) {

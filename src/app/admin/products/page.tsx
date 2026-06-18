@@ -3,7 +3,12 @@ import { unstable_noStore as noStore } from "next/cache";
 import { AdminShell } from "@/components/admin-shell";
 import { AdminToast } from "@/components/admin/admin-toast";
 import { Button } from "@/components/ui/button";
-import { deleteProduct, toggleProductPinned, toggleProductStatus } from "@/lib/admin/catalog-actions";
+import {
+  deleteProduct,
+  movePinnedProduct,
+  toggleProductPinned,
+  toggleProductStatus
+} from "@/lib/admin/catalog-actions";
 import { formatPrice } from "@/lib/catalog";
 import { prisma } from "@/lib/prisma";
 
@@ -11,7 +16,8 @@ const errorMessages: Record<string, string> = {
   missing_required_fields: "請填寫必填欄位。",
   slug_exists: "slug 已存在，請更換一個。",
   unsupported_file_type: "上傳檔案類型不支援。",
-  file_too_large: "上傳檔案超過大小限制。"
+  file_too_large: "上傳檔案超過大小限制。",
+  pinned_sort_unavailable: "置頂排序目前不可調整。"
 };
 
 const savedMessages: Record<string, string> = {
@@ -19,7 +25,8 @@ const savedMessages: Record<string, string> = {
   product_published: "產品已上架。",
   product_unpublished: "產品已下架。",
   product_pinned: "產品已置頂。",
-  product_unpinned: "已取消產品置頂。"
+  product_unpinned: "已取消產品置頂。",
+  product_pinned_sorted: "置頂排序已更新。"
 };
 
 function readTranslation<T extends { locale: string; name: string }>(items: T[]) {
@@ -65,6 +72,18 @@ export default async function AdminProductsPage({
       createdAt: "desc"
     }
   });
+  const pinnedOrder = products
+    .filter((product) => product.isPinned)
+    .sort((left, right) => {
+      const leftSort = left.pinnedSort ?? Number.MAX_SAFE_INTEGER;
+      const rightSort = right.pinnedSort ?? Number.MAX_SAFE_INTEGER;
+      if (leftSort !== rightSort) {
+        return leftSort - rightSort;
+      }
+
+      return (right.pinnedAt?.getTime() ?? 0) - (left.pinnedAt?.getTime() ?? 0);
+    })
+    .map((product) => product.id);
 
   return (
     <AdminShell title="全部產品" description="管理產品基礎資訊、價格、分類和上架狀態。">
@@ -87,7 +106,7 @@ export default async function AdminProductsPage({
           <p className="rounded-md border p-5 text-sm text-muted-foreground">暫無記錄</p>
         ) : (
           <div className="overflow-x-auto rounded-md border">
-            <table className="min-w-[1060px] w-full text-left text-sm">
+            <table className="min-w-[1180px] w-full text-left text-sm">
               <thead className="bg-muted/50">
                 <tr>
                   <th className="px-3 py-2 font-medium">產品標題</th>
@@ -99,7 +118,7 @@ export default async function AdminProductsPage({
                   <th className="px-3 py-2 font-medium">狀態</th>
                   <th className="px-3 py-2 font-medium">置頂</th>
                   <th className="px-3 py-2 font-medium">建立時間</th>
-                  <th className="px-3 py-2 font-medium">操作</th>
+                  <th className="min-w-[360px] px-3 py-2 font-medium">操作</th>
                 </tr>
               </thead>
               <tbody>
@@ -108,6 +127,7 @@ export default async function AdminProductsPage({
                   const categoryTranslation = product.category
                     ? readTranslation(product.category.translations)
                     : null;
+                  const pinnedIndex = pinnedOrder.indexOf(product.id);
 
                   return (
                     <tr key={product.id} className="border-t align-top">
@@ -137,11 +157,11 @@ export default async function AdminProductsPage({
                         )}
                       </td>
                       <td className="px-3 py-3">{product.createdAt.toLocaleString("zh-TW")}</td>
-                      <td className="space-y-2 px-3 py-3">
-                        <Button asChild variant="outline" size="sm">
-                          <Link href={`/admin/products/${product.id}/edit`}>編輯</Link>
-                        </Button>
-                        <div className="flex flex-wrap gap-2">
+                      <td className="px-3 py-3">
+                        <div className="flex flex-nowrap items-center gap-2 whitespace-nowrap">
+                          <Button asChild variant="outline" size="sm">
+                            <Link href={`/admin/products/${product.id}/edit`}>編輯</Link>
+                          </Button>
                           <form action={toggleProductStatus}>
                             <input type="hidden" name="id" value={product.id} />
                             <input type="hidden" name="status" value={product.status === "ACTIVE" ? "DRAFT" : "ACTIVE"} />
@@ -149,11 +169,29 @@ export default async function AdminProductsPage({
                               {product.status === "ACTIVE" ? "下架" : "上架"}
                             </Button>
                           </form>
+                          {product.isPinned ? (
+                            <>
+                              <form action={movePinnedProduct}>
+                                <input type="hidden" name="id" value={product.id} />
+                                <input type="hidden" name="direction" value="up" />
+                                <Button type="submit" variant="outline" size="sm" disabled={pinnedIndex <= 0}>
+                                  上移
+                                </Button>
+                              </form>
+                              <form action={movePinnedProduct}>
+                                <input type="hidden" name="id" value={product.id} />
+                                <input type="hidden" name="direction" value="down" />
+                                <Button type="submit" variant="outline" size="sm" disabled={pinnedIndex < 0 || pinnedIndex >= pinnedOrder.length - 1}>
+                                  下移
+                                </Button>
+                              </form>
+                            </>
+                          ) : null}
                           <form action={toggleProductPinned}>
                             <input type="hidden" name="id" value={product.id} />
                             <input type="hidden" name="isPinned" value={String(!product.isPinned)} />
                             <Button type="submit" variant="outline" size="sm">
-                              {product.isPinned ? "取消置頂" : "置頂"}
+                              {product.isPinned ? "取消" : "置頂"}
                             </Button>
                           </form>
                           <form action={deleteProduct}>
