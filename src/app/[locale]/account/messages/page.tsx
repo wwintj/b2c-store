@@ -57,10 +57,7 @@ export default async function AccountMessagesPage({
 
   const messages = await prisma.contactMessage.findMany({
     where: {
-      OR: [
-        { userId: session.user.id },
-        ...(session.user.email ? [{ email: session.user.email }] : [])
-      ]
+      userId: session.user.id
     },
     include: {
       replies: {
@@ -73,11 +70,8 @@ export default async function AccountMessagesPage({
           replies: {
             where: {
               isInternal: false,
-              readAt: null,
-              OR: [
-                { toUserId: session.user.id },
-                ...(session.user.email ? [{ toUserId: null, toEmail: session.user.email }] : [])
-              ]
+              senderType: "admin",
+              readByCustomerAt: null
             }
           }
         }
@@ -89,9 +83,14 @@ export default async function AccountMessagesPage({
   return (
     <StorefrontShell locale={currentLocale}>
       <section className="space-y-6 py-10">
-        <div>
-          <h1 className="text-3xl font-semibold">{t("title")}</h1>
-          <p className="mt-2 text-muted-foreground">{t("description")}</p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-3xl font-semibold">{t("title")}</h1>
+            <p className="mt-2 text-muted-foreground">{t("description")}</p>
+          </div>
+          <Button asChild>
+            <Link href={localePathFor("/account/messages/new", currentLocale)}>{t("openTicket")}</Link>
+          </Button>
         </div>
 
         {messages.length ? (

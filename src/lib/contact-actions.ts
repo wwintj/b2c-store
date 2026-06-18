@@ -94,6 +94,10 @@ function contactReplyErrorMessage(error: string | undefined) {
   return "郵件發送失敗，請稍後再試。";
 }
 
+function customerDisplayName(user: { name?: string | null; email?: string | null }) {
+  return user.name || user.email?.split("@")[0] || "Customer";
+}
+
 function readLocale(formData: FormData): Locale {
   const locale = readString(formData.get("locale"));
   return locale === "en" || locale === "es" || locale === "fr" || locale === "ru" || locale === "ar"
@@ -387,16 +391,8 @@ export async function replyContactMessage(formData: FormData) {
   }
 
   const emailValid = isValidEmail(message.email);
-  const [settings, emailUser] = await Promise.all([
-    getNotificationSettings(),
-    message.userId || !emailValid
-      ? Promise.resolve(null)
-      : prisma.user.findUnique({
-          where: { email: message.email.toLowerCase() },
-          select: { id: true }
-        }).catch(() => null)
-  ]);
-  const toUserId = message.userId ?? emailUser?.id ?? null;
+  const settings = await getNotificationSettings();
+  const toUserId = message.userId ?? null;
   const email = contactReplyEmail({
     customerName: message.name,
     body,
@@ -432,6 +428,7 @@ export async function replyContactMessage(formData: FormData) {
       data: {
         contactMessageId: message.id,
         adminUserId: session.user.id ?? null,
+        senderType: "admin",
         toUserId,
         toEmail: message.email,
         subject,
@@ -439,6 +436,7 @@ export async function replyContactMessage(formData: FormData) {
         isInternal: false,
         sentByEmail,
         emailSentAt,
+        readByAdminAt: sentAt,
         sentAt
       }
     });
@@ -446,7 +444,7 @@ export async function replyContactMessage(formData: FormData) {
     const nextMessage = await tx.contactMessage.update({
       where: { id: message.id },
       data: {
-        userId: message.userId ?? toUserId,
+        userId: message.userId,
         status: nextStatus,
         handledAt: nextStatus === "resolved" ? sentAt : null,
         handledById: nextStatus === "resolved" ? session.user.id : null
@@ -463,7 +461,7 @@ export async function replyContactMessage(formData: FormData) {
   });
 
   await writeAuditLog({
-    action: "reply_contact_message",
+    action: "admin_reply_contact_message",
     entityType: "contact_message",
     entityId: message.id,
     entityLabel: message.email,
@@ -498,6 +496,199 @@ export async function replyContactMessage(formData: FormData) {
       : sentByEmail
         ? "回覆已保存並通過郵件發送。"
         : "站內回覆已保存。"
+  };
+}
+
+export async function createContactTicket(formData: FormData) {
+  const session = await auth();
+
+  if (!session?.user?.id || !session.user.email) {
+    return {
+      ok: false,
+      message: "請先登入後再提交消息。"
+    };
+  }
+
+  const subject = sanitizeEmailSubject(readString(formData.get("subject")));
+  const category = normalizeContactCategory(readString(formData.get("category")));
+  const message = readString(formData.get("message"));
+
+  if (!subject || !message) {
+    return {
+      ok: false,
+      message: "請填寫主題和消息內容。"
+    };
+  }
+
+  if (message.length > 10000) {
+    return {
+      ok: false,
+      message: "消息內容不能超過 10000 字。"
+    };
+  }
+
+  const created = await prisma.contactMessage.create({
+    data: {
+      userId: session.user.id,
+      name: customerDisplayName(session.user),
+      companyName: null,
+      email: session.user.email,
+      phone: null,
+      phoneCountryCode: null,
+      phoneCountryName: null,
+      phoneNumber: null,
+      category,
+      priority: "normal",
+      subject,
+      message,
+      status: "new",
+      adminNote: null
+    },
+    select: {
+      id: true,
+      email: true,
+      subject: true,
+      status: true
+    }
+  });
+
+  await writeAuditLog({
+    action: "create_contact_ticket",
+    entityType: "contact_message",
+    entityId: created.id,
+    entityLabel: created.email,
+    after: {
+      subject: created.subject,
+      status: created.status,
+      userId: session.user.id
+    }
+  });
+
+  revalidatePath("/account/messages");
+  revalidatePath("/admin/contact");
+
+  return {
+    ok: true,
+    message: "消息已提交。",
+    id: created.id
+  };
+}
+
+export async function replyCustomerContactMessage(formData: FormData) {
+  const session = await auth();
+
+  if (!session?.user?.id || !session.user.email) {
+    return {
+      ok: false,
+      message: "請先登入後再回覆。"
+    };
+  }
+
+  const id = readString(formData.get("id"));
+  const body = readString(formData.get("body"));
+
+  if (!id) {
+    return {
+      ok: false,
+      message: "消息不存在。"
+    };
+  }
+
+  if (!body) {
+    return {
+      ok: false,
+      message: "請填寫回覆內容。"
+    };
+  }
+
+  if (body.length > 10000) {
+    return {
+      ok: false,
+      message: "回覆內容不能超過 10000 字。"
+    };
+  }
+
+  const message = await prisma.contactMessage.findFirst({
+    where: {
+      id,
+      userId: session.user.id
+    },
+    select: {
+      id: true,
+      email: true,
+      subject: true,
+      status: true,
+      userId: true
+    }
+  });
+
+  if (!message) {
+    return {
+      ok: false,
+      message: "消息不存在或無權回覆。"
+    };
+  }
+
+  if (normalizeContactStatus(message.status) === "archived") {
+    return {
+      ok: false,
+      message: "此消息已歸檔，暫時不能回覆。"
+    };
+  }
+
+  const sentAt = new Date();
+  const reply = await prisma.contactMessageReply.create({
+    data: {
+      contactMessageId: message.id,
+      customerUserId: session.user.id,
+      senderType: "customer",
+      toEmail: message.email,
+      subject: message.subject ? `Re: ${message.subject}` : "Customer reply",
+      body,
+      isInternal: false,
+      sentByEmail: false,
+      readByCustomerAt: sentAt,
+      sentAt
+    },
+    select: {
+      id: true
+    }
+  });
+
+  await prisma.contactMessage.update({
+    where: { id: message.id },
+    data: {
+      status: "in_progress",
+      handledAt: null,
+      handledById: null
+    }
+  });
+
+  await writeAuditLog({
+    action: "customer_reply_contact_message",
+    entityType: "contact_message",
+    entityId: message.id,
+    entityLabel: message.email,
+    before: {
+      status: message.status
+    },
+    after: {
+      status: "in_progress"
+    },
+    metadata: {
+      replyId: reply.id,
+      userId: session.user.id
+    }
+  });
+
+  revalidatePath("/account/messages");
+  revalidatePath(`/account/messages/${id}`);
+  revalidatePath("/admin/contact");
+  revalidatePath(`/admin/contact/${id}`);
+
+  return {
+    ok: true,
+    message: "回覆已發送。"
   };
 }
 

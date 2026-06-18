@@ -215,6 +215,13 @@ export async function getContactMessageById(id: string) {
                 name: true,
                 email: true
               }
+            },
+            customerUser: {
+              select: {
+                id: true,
+                name: true,
+                email: true
+              }
             }
           }
         }
@@ -244,15 +251,13 @@ export async function getContactMessageById(id: string) {
 }
 
 export async function getUnreadContactReplyCount({
-  userId,
-  email
+  userId
 }: {
   userId?: string | null;
-  email?: string | null;
 }) {
   noStore();
 
-  if (!userId && !email) {
+  if (!userId) {
     return 0;
   }
 
@@ -260,11 +265,11 @@ export async function getUnreadContactReplyCount({
     return prisma.contactMessageReply.count({
       where: {
         isInternal: false,
-        readAt: null,
-        OR: [
-          ...(userId ? [{ toUserId: userId }] : []),
-          ...(email ? [{ toUserId: null, toEmail: email }] : [])
-        ]
+        senderType: "admin",
+        readByCustomerAt: null,
+        contactMessage: {
+          userId
+        }
       }
     });
   } catch {

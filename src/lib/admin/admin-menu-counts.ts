@@ -9,9 +9,19 @@ export type AdminMenuCounts = {
 };
 
 export async function getAdminMenuCounts(): Promise<AdminMenuCounts> {
-  const [contactMessages, orders, pendingReviews, pendingReviewEdits] = await Promise.all([
+  const [newContactMessages, unreadCustomerReplies, orders, pendingReviews, pendingReviewEdits] = await Promise.all([
     prisma.contactMessage.count({
       where: { status: "new" }
+    }),
+    prisma.contactMessageReply.count({
+      where: {
+        isInternal: false,
+        senderType: "customer",
+        readByAdminAt: null,
+        contactMessage: {
+          status: { not: "archived" }
+        }
+      }
     }),
     prisma.order.count({
       where: {
@@ -28,5 +38,5 @@ export async function getAdminMenuCounts(): Promise<AdminMenuCounts> {
     })
   ]);
 
-  return { contactMessages, orders, reviews: pendingReviews + pendingReviewEdits };
+  return { contactMessages: newContactMessages + unreadCustomerReplies, orders, reviews: pendingReviews + pendingReviewEdits };
 }

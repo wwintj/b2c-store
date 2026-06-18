@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { auth } from "@/auth";
+import { ContactMessageThreadReplyForm } from "@/components/account/contact-message-thread-reply-form";
 import { StorefrontShell } from "@/components/storefront-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -59,10 +60,7 @@ export default async function AccountMessageDetailPage({
   const message = await prisma.contactMessage.findFirst({
     where: {
       id,
-      OR: [
-        { userId: session.user.id },
-        ...(session.user.email ? [{ email: session.user.email }] : [])
-      ]
+      userId: session.user.id
     },
     include: {
       replies: {
@@ -80,18 +78,17 @@ export default async function AccountMessageDetailPage({
     where: {
       contactMessageId: message.id,
       isInternal: false,
-      readAt: null,
-      OR: [
-        { toUserId: session.user.id },
-        ...(session.user.email ? [{ toUserId: null, toEmail: session.user.email }] : [])
-      ]
+      senderType: "admin",
+      readByCustomerAt: null
     },
     data: {
+      readByCustomerAt: new Date(),
       readAt: new Date()
     }
   });
 
   const status = normalizeContactStatus(message.status);
+  const isArchived = status === "archived";
 
   return (
     <StorefrontShell locale={currentLocale}>
@@ -121,15 +118,19 @@ export default async function AccountMessageDetailPage({
 
         <Card>
           <CardHeader>
-            <CardTitle>{t("replies")}</CardTitle>
+            <CardTitle>{t("thread")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             {message.replies.length ? (
               message.replies.map((reply) => (
                 <article key={reply.id} className="rounded-md border bg-muted/30 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                    <span>{formatDateTime(reply.createdAt, locale)}</span>
-                    <span>{reply.readAt ? t("read") : t("unread")}</span>
+                    <span>
+                      {reply.senderType === "customer" ? t("you") : t("admin")} · {formatDateTime(reply.createdAt, locale)}
+                    </span>
+                    {reply.senderType === "admin" ? (
+                      <span>{t("read")}</span>
+                    ) : null}
                   </div>
                   <h2 className="mt-2 text-sm font-semibold">{reply.subject}</h2>
                   <p className="mt-2 whitespace-pre-wrap text-sm leading-6">{reply.body}</p>
@@ -140,6 +141,19 @@ export default async function AccountMessageDetailPage({
             )}
           </CardContent>
         </Card>
+
+        <ContactMessageThreadReplyForm
+          id={message.id}
+          disabled={isArchived}
+          labels={{
+            writeReply: t("writeReply"),
+            sendReply: t("sendReply"),
+            submitting: t("submitting"),
+            replySent: t("replySent"),
+            replyFailed: t("replyFailed"),
+            archivedNotice: t("archivedNotice")
+          }}
+        />
       </section>
     </StorefrontShell>
   );

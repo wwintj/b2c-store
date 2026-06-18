@@ -121,8 +121,7 @@ export async function StorefrontShell({
   const accountMenuItems: AccountMenuItem[] = [];
   const unreadContactReplies = session?.user
     ? await getUnreadContactReplyCount({
-        userId: session.user.id,
-        email: session.user.email
+        userId: session.user.id
       })
     : 0;
 

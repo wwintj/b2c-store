@@ -14,6 +14,7 @@ import {
   normalizeContactPriority,
   normalizeContactStatus
 } from "@/lib/contact";
+import { prisma } from "@/lib/prisma";
 import { getNotificationSettings } from "@/lib/settings/notification-settings";
 
 function isEmailConfigured(settings: Awaited<ReturnType<typeof getNotificationSettings>>) {
@@ -90,6 +91,18 @@ export default async function AdminContactDetailPage({
   const normalizedStatus = normalizeContactStatus(message.status);
   const normalizedCategory = normalizeContactCategory(message.category);
   const normalizedPriority = normalizeContactPriority(message.priority);
+
+  await prisma.contactMessageReply.updateMany({
+    where: {
+      contactMessageId: message.id,
+      senderType: "customer",
+      readByAdminAt: null
+    },
+    data: {
+      readByAdminAt: new Date()
+    }
+  });
+
   const defaultReplySubject = message.subject
     ? `Re: ${message.subject}`
     : `Re: Contact message from ${message.name}`;
@@ -183,8 +196,10 @@ export default async function AdminContactDetailPage({
                     <div className="grid gap-2 text-muted-foreground md:grid-cols-2">
                       <p><span className="font-medium text-foreground">回复时间：</span>{formatDateTime(reply.sentAt)}</p>
                       <p>
-                        <span className="font-medium text-foreground">回复管理员：</span>
-                        {reply.adminUser?.name || reply.adminUser?.email || reply.adminUserId || "—"}
+                        <span className="font-medium text-foreground">发送者：</span>
+                        {reply.senderType === "customer"
+                          ? reply.customerUser?.name || reply.customerUser?.email || reply.customerUserId || "客户"
+                          : reply.adminUser?.name || reply.adminUser?.email || reply.adminUserId || "管理员"}
                       </p>
                       <p><span className="font-medium text-foreground">收件人：</span>{reply.toEmail}</p>
                       <p><span className="font-medium text-foreground">主题：</span>{reply.subject}</p>

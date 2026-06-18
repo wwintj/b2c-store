@@ -49,6 +49,7 @@ model User {
   contactMessageReplies ContactMessageReply[]
   contactMessages ContactMessage[]
   contactReplyMessages ContactMessageReply[] @relation("ContactReplyRecipient")
+  customerContactReplies ContactMessageReply[] @relation("ContactReplyCustomer")
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
@@ -218,7 +219,9 @@ model ContactMessageReply {
   id               String         @id @default(cuid())
   contactMessageId String         @map("contact_message_id")
   adminUserId      String?        @map("admin_user_id")
+  customerUserId   String?        @map("customer_user_id")
   toUserId         String?        @map("to_user_id")
+  senderType       String         @default("admin") @map("sender_type")
   toEmail          String         @map("to_email")
   subject          String
   body             String         @db.Text
@@ -226,18 +229,25 @@ model ContactMessageReply {
   sentByEmail      Boolean        @default(false) @map("sent_by_email")
   emailSentAt      DateTime?      @map("email_sent_at")
   readAt           DateTime?      @map("read_at")
+  readByCustomerAt DateTime?      @map("read_by_customer_at")
+  readByAdminAt    DateTime?      @map("read_by_admin_at")
   sentAt           DateTime       @map("sent_at")
   createdAt        DateTime       @default(now()) @map("created_at")
   updatedAt        DateTime       @updatedAt @map("updated_at")
 
   contactMessage   ContactMessage @relation(fields: [contactMessageId], references: [id], onDelete: Cascade)
   adminUser        User?          @relation(fields: [adminUserId], references: [id], onDelete: SetNull)
+  customerUser     User?          @relation("ContactReplyCustomer", fields: [customerUserId], references: [id], onDelete: SetNull)
   toUser           User?          @relation("ContactReplyRecipient", fields: [toUserId], references: [id], onDelete: SetNull)
 
   @@index([contactMessageId])
   @@index([adminUserId])
+  @@index([customerUserId])
   @@index([toUserId])
+  @@index([senderType])
   @@index([readAt])
+  @@index([readByCustomerAt])
+  @@index([readByAdminAt])
   @@index([sentAt])
   @@map("contact_message_replies")
 }
