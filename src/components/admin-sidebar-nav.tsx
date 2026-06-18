@@ -89,18 +89,24 @@ export function AdminSidebarNav({
       .map((section) => section.id),
     [activeItemHref, sections]
   );
-  const [manualOpenGroups, setManualOpenGroups] = useState<string[] | null>(null);
+  const [openGroupIds, setOpenGroupIds] = useState<string[]>([]);
+  const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
     const storedGroups = parseStoredGroups(window.sessionStorage.getItem(openGroupsStorageKey), validGroupIds);
-    setManualOpenGroups(storedGroups ?? activeGroupIds);
+    const nextGroups = new Set(storedGroups ?? activeGroupIds);
+    activeGroupIds.forEach((groupId) => nextGroups.add(groupId));
+    const next = Array.from(nextGroups);
+    setOpenGroupIds(next);
+    window.sessionStorage.setItem(openGroupsStorageKey, JSON.stringify(next));
+    setIsReady(true);
   }, [activeGroupIds, validGroupIds]);
 
-  const openGroups = new Set([...(manualOpenGroups ?? activeGroupIds), ...activeGroupIds]);
+  const openGroups = new Set(isReady ? openGroupIds : activeGroupIds);
 
   const toggleGroup = (groupId: string) => {
-    setManualOpenGroups((current) => {
-      const nextGroups = new Set(current ?? activeGroupIds);
+    setOpenGroupIds((current) => {
+      const nextGroups = new Set(current);
       if (nextGroups.has(groupId)) {
         nextGroups.delete(groupId);
       } else {

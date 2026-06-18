@@ -52,6 +52,28 @@ const adminNav: AdminNavSection[] = [
     ]
   },
   {
+    id: "payments",
+    label: "支付設置",
+    items: [
+      { href: "/admin/payments", label: "支付概覽" },
+      { href: "/admin/payments/stripe", label: "Stripe" },
+      { href: "/admin/payments/paypal", label: "PayPal" },
+      { href: "/admin/payments/alipay", label: "支付寶" },
+      { href: "/admin/payments/wechat-pay", label: "微信支付" }
+    ]
+  },
+  {
+    id: "notifications",
+    label: "通知管理",
+    items: [
+      { href: "/admin/notifications", label: "通知概覽" },
+      { href: "/admin/notifications/telegram", label: "Telegram 通知" },
+      { href: "/admin/notifications/smtp", label: "SMTP 通知" },
+      { href: "/admin/notifications/gmail", label: "Gmail API 通知" },
+      { href: "/admin/notifications/events", label: "通知事件設置" }
+    ]
+  },
+  {
     id: "marketing",
     label: "營銷與 SEO",
     items: [
@@ -67,16 +89,6 @@ const adminNav: AdminNavSection[] = [
       { href: "/admin/cart-settings", label: "購物車設定" },
       { href: "/admin/shipping", label: "配送設置" },
       { href: "/admin/tax", label: "稅費設置" },
-      { href: "/admin/payments", label: "支付設置" },
-      { href: "/admin/payments/stripe", label: "Stripe" },
-      { href: "/admin/payments/paypal", label: "PayPal" },
-      { href: "/admin/payments/alipay", label: "支付寶" },
-      { href: "/admin/payments/wechat-pay", label: "微信支付" },
-      { href: "/admin/notifications", label: "通知管理" },
-      { href: "/admin/notifications/telegram", label: "Telegram 通知" },
-      { href: "/admin/notifications/smtp", label: "SMTP 通知" },
-      { href: "/admin/notifications/gmail", label: "Gmail API 通知" },
-      { href: "/admin/notifications/events", label: "通知事件設置" },
       { href: "/admin/security/login-attempts", label: "登入安全" },
       { href: "/admin/change-password", label: "修改密碼" },
       { href: "/admin/audit-logs", label: "操作日志" }

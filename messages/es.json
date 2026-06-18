@@ -718,6 +718,17 @@
     "noResults": "No se encontraron productos que coincidan.",
     "resultCount": "{count} resultado(s)"
   },
+  "notFoundPage": {
+    "title": "Página no encontrada",
+    "description": "La página que buscas puede haber sido eliminada, movida o el enlace puede ser incorrecto.",
+    "redirecting": "Redirigiendo en {seconds} segundos.",
+    "goBack": "Volver",
+    "goHome": "Ir al inicio"
+  },
+  "adminNavigation": {
+    "paymentSettings": "Configuración de pagos",
+    "notificationManagement": "Gestión de notificaciones"
+  },
   "reviews": {
     "reviews": "Reseñas",
     "customerReviews": "Reseñas de clientes",

@@ -718,6 +718,17 @@
     "noResults": "لم يتم العثور على منتجات مطابقة.",
     "resultCount": "{count} نتيجة"
   },
+  "notFoundPage": {
+    "title": "الصفحة غير موجودة",
+    "description": "ربما تمت إزالة الصفحة التي تبحث عنها أو نقلها، أو قد يكون الرابط غير صحيح.",
+    "redirecting": "سيتم التحويل خلال {seconds} ثوانٍ.",
+    "goBack": "رجوع",
+    "goHome": "العودة إلى الرئيسية"
+  },
+  "adminNavigation": {
+    "paymentSettings": "إعدادات الدفع",
+    "notificationManagement": "إدارة الإشعارات"
+  },
   "reviews": {
     "reviews": "المراجعات",
     "customerReviews": "مراجعات العملاء",

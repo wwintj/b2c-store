@@ -718,6 +718,17 @@
     "noResults": "没有找到匹配的产品。",
     "resultCount": "{count} 个结果"
   },
+  "notFoundPage": {
+    "title": "页面不存在",
+    "description": "你访问的页面可能已被删除、移动，或链接地址有误。",
+    "redirecting": "{seconds} 秒后将自动跳转。",
+    "goBack": "返回上一页",
+    "goHome": "回到首页"
+  },
+  "adminNavigation": {
+    "paymentSettings": "支付设置",
+    "notificationManagement": "通知管理"
+  },
   "reviews": {
     "reviews": "评价",
     "customerReviews": "客户评价",

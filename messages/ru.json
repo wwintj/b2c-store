@@ -718,6 +718,17 @@
     "noResults": "Подходящие товары не найдены.",
     "resultCount": "{count} результат(ов)"
   },
+  "notFoundPage": {
+    "title": "Страница не найдена",
+    "description": "Страница могла быть удалена, перемещена или ссылка указана неверно.",
+    "redirecting": "Переход через {seconds} сек.",
+    "goBack": "Назад",
+    "goHome": "На главную"
+  },
+  "adminNavigation": {
+    "paymentSettings": "Настройки оплаты",
+    "notificationManagement": "Управление уведомлениями"
+  },
   "reviews": {
     "reviews": "Отзывы",
     "customerReviews": "Отзывы покупателей",

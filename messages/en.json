@@ -718,6 +718,17 @@
     "noResults": "No products matched your search.",
     "resultCount": "{count} result(s)"
   },
+  "notFoundPage": {
+    "title": "Page not found",
+    "description": "The page you are looking for may have been removed, moved, or the link may be incorrect.",
+    "redirecting": "Redirecting in {seconds} seconds.",
+    "goBack": "Go back",
+    "goHome": "Go home"
+  },
+  "adminNavigation": {
+    "paymentSettings": "Payment settings",
+    "notificationManagement": "Notification management"
+  },
   "reviews": {
     "reviews": "Reviews",
     "customerReviews": "Customer reviews",
