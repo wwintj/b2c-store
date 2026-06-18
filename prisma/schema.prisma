@@ -354,6 +354,9 @@ model Product {
   trackInventory Boolean              @default(true)
   allowBackorder Boolean              @default(false)
   lowStockThreshold Int               @default(5)
+  isPinned      Boolean              @default(false)
+  pinnedAt      DateTime?
+  pinnedSort    Int?
   metadata       Json?
   category       Category?            @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   translations   ProductTranslation[]
@@ -368,6 +371,7 @@ model Product {
 
   @@index([categoryId])
   @@index([type, status])
+  @@index([isPinned, pinnedSort])
   @@map("products")
 }
 
@@ -444,6 +448,7 @@ model ProductImage {
   url       String
   alt       String?
   sortOrder Int      @default(0)
+  isPrimary Boolean  @default(false)
   metadata  Json?
   product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())

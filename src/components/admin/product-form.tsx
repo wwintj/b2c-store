@@ -1,8 +1,14 @@
 /* eslint-disable @next/next/no-img-element */
 import { CopyMediaSnippetButton } from "@/components/admin/copy-media-snippet-button";
+import { PendingSubmitButton } from "@/components/admin/pending-submit-button";
 import { ProductImageUploadForm } from "@/components/admin/product-image-upload-form";
 import { Button } from "@/components/ui/button";
-import { deleteProductMedia, saveProduct } from "@/lib/admin/catalog-actions";
+import {
+  deleteProductMedia,
+  moveProductImage,
+  saveProduct,
+  setPrimaryProductImage
+} from "@/lib/admin/catalog-actions";
 import type { Locale } from "@/i18n/routing";
 
 type CategoryOption = {
@@ -54,7 +60,8 @@ export type ProductFormValue = {
   trackInventory?: boolean;
   allowBackorder?: boolean;
   lowStockThreshold?: number;
-  images?: Array<{ id: string; url: string; alt: string | null; fileName?: string }>;
+  isPinned?: boolean;
+  images?: Array<{ id: string; url: string; alt: string | null; fileName?: string; isPrimary?: boolean; sortOrder?: number }>;
   media?: ProductMediaItem[];
   translations?: Partial<Record<Locale, {
     name?: string | null;
@@ -222,6 +229,18 @@ export function ProductForm({
             </label>
             <label className="flex items-center gap-3 rounded-md border bg-background p-3 text-sm">
               <input
+                name="isPinned"
+                type="checkbox"
+                defaultChecked={product?.isPinned ?? false}
+                className="h-4 w-4"
+              />
+              <span>
+                <span className="block font-medium">置頂產品</span>
+                <span className="text-xs text-muted-foreground">置頂產品會在前台產品列表和分類列表中優先顯示。</span>
+              </span>
+            </label>
+            <label className="flex items-center gap-3 rounded-md border bg-background p-3 text-sm">
+              <input
                 name="allowBackorder"
                 type="checkbox"
                 defaultChecked={product?.allowBackorder ?? false}
@@ -316,7 +335,7 @@ export function ProductForm({
           <div className="space-y-3">
             <h3 className="text-sm font-medium">已上傳檔案</h3>
             <div className="space-y-2">
-              {product.images?.map((image) => (
+              {product.images?.map((image, index) => (
                 <MediaDeleteRow
                   key={image.id}
                   productId={product.id ?? ""}
@@ -325,6 +344,9 @@ export function ProductForm({
                   label={image.fileName || image.url.split("/").pop() || image.url}
                   previewUrl={image.url}
                   altText={image.alt ?? ""}
+                  isPrimary={image.isPrimary}
+                  imageCount={product.images?.length ?? 0}
+                  imageIndex={index}
                 />
               ))}
               {product.media?.map((item) => (
@@ -355,7 +377,10 @@ function MediaDeleteRow({
   label,
   previewUrl,
   altText = "",
-  caption = ""
+  caption = "",
+  isPrimary = false,
+  imageCount = 0,
+  imageIndex = 0
 }: {
   productId: string;
   mediaId: string;
@@ -364,6 +389,9 @@ function MediaDeleteRow({
   previewUrl?: string;
   altText?: string;
   caption?: string;
+  isPrimary?: boolean;
+  imageCount?: number;
+  imageIndex?: number;
 }) {
   const safeAlt = escapeAttribute(altText);
   const safeCaption = escapeAttribute(caption);
@@ -382,7 +410,12 @@ function MediaDeleteRow({
           />
         ) : null}
         <div className="min-w-0 space-y-1">
-          <span className="block break-all">{label}</span>
+          <span className="flex flex-wrap items-center gap-2 break-all">
+            {label}
+            {isPrimary ? (
+              <span className="rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700">主圖</span>
+            ) : null}
+          </span>
           {previewUrl ? (
             <code className="block break-all rounded bg-background px-2 py-1 text-xs text-muted-foreground">
               {previewUrl}
@@ -395,13 +428,40 @@ function MediaDeleteRow({
           <>
             <CopyMediaSnippetButton text={previewUrl} label="複製 URL" />
             <CopyMediaSnippetButton text={htmlSnippet} label="複製 HTML" />
+            {!isPrimary ? (
+              <form action={setPrimaryProductImage}>
+                <input type="hidden" name="productId" value={productId} />
+                <input type="hidden" name="imageId" value={mediaId} />
+                <PendingSubmitButton pendingLabel="設定中...">設為主圖</PendingSubmitButton>
+              </form>
+            ) : null}
+            {imageCount > 3 ? (
+              <>
+                <form action={moveProductImage}>
+                  <input type="hidden" name="productId" value={productId} />
+                  <input type="hidden" name="imageId" value={mediaId} />
+                  <input type="hidden" name="direction" value="up" />
+                  <PendingSubmitButton pendingLabel="移動中..." disabled={imageIndex === 0}>
+                    上移
+                  </PendingSubmitButton>
+                </form>
+                <form action={moveProductImage}>
+                  <input type="hidden" name="productId" value={productId} />
+                  <input type="hidden" name="imageId" value={mediaId} />
+                  <input type="hidden" name="direction" value="down" />
+                  <PendingSubmitButton pendingLabel="移動中..." disabled={imageIndex >= imageCount - 1}>
+                    下移
+                  </PendingSubmitButton>
+                </form>
+              </>
+            ) : null}
           </>
         ) : null}
         <form action={deleteProductMedia}>
           <input type="hidden" name="productId" value={productId} />
           <input type="hidden" name="mediaId" value={mediaId} />
           <input type="hidden" name="kind" value={kind} />
-          <Button type="submit" variant="outline" size="sm">刪除</Button>
+          <PendingSubmitButton pendingLabel="刪除中..." variant="outline">刪除</PendingSubmitButton>
         </form>
       </div>
     </div>

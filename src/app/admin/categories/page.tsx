@@ -1,5 +1,6 @@
 import { unstable_noStore as noStore } from "next/cache";
 import { AdminShell } from "@/components/admin-shell";
+import { AdminToast } from "@/components/admin/admin-toast";
 import { Button } from "@/components/ui/button";
 import {
   deleteCategory,
@@ -13,6 +14,14 @@ const errorMessages: Record<string, string> = {
   missing_required_fields: "請填寫名稱和 slug。",
   slug_exists: "slug 已存在，請更換一個。",
   category_has_products: "該分類下已有產品，不能刪除。"
+};
+
+const savedMessages: Record<string, string> = {
+  category_created: "分類已建立。",
+  category_saved: "分類已保存。",
+  category_deleted: "分類已刪除。",
+  category_enabled: "分類已啟用。",
+  category_disabled: "分類已停用。"
 };
 
 function categoryName(category: {
@@ -43,11 +52,11 @@ function translationFor(
 export default async function AdminCategoriesPage({
   searchParams
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; saved?: string }>;
 }) {
   noStore();
 
-  const { error } = await searchParams;
+  const { error, saved } = await searchParams;
   const categories = await prisma.category.findMany({
     include: {
       translations: true,
@@ -68,6 +77,10 @@ export default async function AdminCategoriesPage({
             {errorMessages[error] ?? "操作失敗，請稍後再試。"}
           </div>
         ) : null}
+        <AdminToast
+          type={error ? "error" : "success"}
+          message={error ? errorMessages[error] ?? "操作失敗，請稍後再試。" : saved ? savedMessages[saved] : undefined}
+        />
 
         <section className="rounded-md border bg-card p-5">
           <h2 className="text-lg font-semibold">新增分類</h2>

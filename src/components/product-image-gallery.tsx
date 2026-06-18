@@ -9,6 +9,7 @@ type GalleryImage = {
   id: string;
   url: string;
   alt: string | null;
+  isPrimary?: boolean;
 };
 
 const mobileVisibleCount = 4;
@@ -24,7 +25,8 @@ export function ProductImageGallery({
   title: string;
 }) {
   const t = useTranslations("productDetail");
-  const [selectedImageId, setSelectedImageId] = useState(images[0]?.id ?? "");
+  const initialImageId = images.find((image) => image.isPrimary)?.id ?? images[0]?.id ?? "";
+  const [selectedImageId, setSelectedImageId] = useState(initialImageId);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [isDesktop, setIsDesktop] = useState(false);
   const [desktopVisibleCount, setDesktopVisibleCount] = useState(defaultDesktopVisibleCount);
@@ -246,7 +248,9 @@ export function ProductImageGallery({
               </div>
             ) : null}
           </div>
-        ) : null}
+        ) : (
+          <div className="hidden w-20 sm:block" aria-hidden="true" />
+        )}
         {selectedImage ? (
           <button
             type="button"

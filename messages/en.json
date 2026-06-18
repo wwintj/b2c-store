@@ -75,6 +75,7 @@
     "notEnoughStock": "Not enough stock available.",
     "onlyLeft": "Only {count} left in stock.",
     "backorderAvailable": "Backorder available",
+    "backorderNotice": "This item can be ordered on backorder. Delivery may take longer.",
     "unavailable": "This item is currently unavailable.",
     "adjustCartQuantity": "Please adjust your cart quantity."
   },

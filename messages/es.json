@@ -75,6 +75,7 @@
     "notEnoughStock": "No hay suficiente stock disponible.",
     "onlyLeft": "Solo quedan {count} en stock.",
     "backorderAvailable": "Pedido pendiente disponible",
+    "backorderNotice": "Este artículo puede pedirse aunque no haya stock. La entrega puede tardar más.",
     "unavailable": "Este artículo no está disponible actualmente.",
     "adjustCartQuantity": "Ajusta la cantidad del carrito."
   },

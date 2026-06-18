@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AdminSidebarScroll } from "@/components/admin-sidebar-scroll";
 import { LogoutButton } from "@/components/admin/logout-button";
 import { getAdminMenuCounts, type AdminMenuCounts } from "@/lib/admin/admin-menu-counts";
 import { requireSuperAdmin } from "@/lib/auth/guards";
@@ -108,7 +109,7 @@ export async function AdminShell({
         <Link href="/" className="mb-6 block shrink-0 text-lg font-semibold hover:text-primary">
           {settings.adminSiteName}
         </Link>
-        <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto pr-1 text-sm">
+        <AdminSidebarScroll className="min-h-0 flex-1 space-y-1 overflow-y-auto pr-1 text-sm">
           {adminNav.map((item) => (
             <div key={item.href}>
               <Link
@@ -133,7 +134,7 @@ export async function AdminShell({
               ) : null}
             </div>
           ))}
-        </nav>
+        </AdminSidebarScroll>
       </aside>
       <main className="p-5 md:ml-56 md:p-8">
         <header className="mb-8 flex flex-col gap-4 border-b pb-5 md:flex-row md:items-start md:justify-between">

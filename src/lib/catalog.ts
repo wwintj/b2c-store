@@ -44,6 +44,29 @@ function intlLocaleFor(locale: Locale = "zh") {
   return localeMap[locale];
 }
 
+function comparePinnedProducts(
+  left: { isPinned: boolean; pinnedSort: number | null; pinnedAt: Date | null },
+  right: { isPinned: boolean; pinnedSort: number | null; pinnedAt: Date | null }
+) {
+  if (left.isPinned !== right.isPinned) {
+    return left.isPinned ? -1 : 1;
+  }
+
+  if (!left.isPinned || !right.isPinned) {
+    return 0;
+  }
+
+  const leftPinnedSort = left.pinnedSort ?? Number.MAX_SAFE_INTEGER;
+  const rightPinnedSort = right.pinnedSort ?? Number.MAX_SAFE_INTEGER;
+  if (leftPinnedSort !== rightPinnedSort) {
+    return leftPinnedSort - rightPinnedSort;
+  }
+
+  const leftPinnedAt = left.pinnedAt?.getTime() ?? Number.MAX_SAFE_INTEGER;
+  const rightPinnedAt = right.pinnedAt?.getTime() ?? Number.MAX_SAFE_INTEGER;
+  return leftPinnedAt - rightPinnedAt;
+}
+
 export function formatPrice(cents: bigint | number, currency: string, locale: Locale = "zh") {
   const amount = Number(cents) / 100;
 
@@ -63,9 +86,7 @@ export async function getActiveProducts(limit = 50, locale: Locale = "zh") {
     include: {
       translations: true,
       images: {
-        orderBy: {
-          sortOrder: "asc"
-        },
+        orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }, { createdAt: "asc" }],
         take: 1
       },
       category: {
@@ -102,10 +123,17 @@ export async function getActiveProducts(limit = 50, locale: Locale = "zh") {
         categoryName: categoryTranslation?.name ?? "",
         imageUrl: product.images[0]?.url ?? "",
         sortOrder: readSortOrder(product.metadata),
+        isPinned: product.isPinned,
+        pinnedSort: product.pinnedSort,
+        pinnedAt: product.pinnedAt,
         createdAt: product.createdAt
       };
     })
     .sort((left, right) => {
+      const pinnedComparison = comparePinnedProducts(left, right);
+      if (pinnedComparison !== 0) {
+        return pinnedComparison;
+      }
       if (left.sortOrder !== right.sortOrder) {
         return left.sortOrder - right.sortOrder;
       }
@@ -278,9 +306,7 @@ export async function getProductList({
     include: {
       translations: true,
       images: {
-        orderBy: {
-          sortOrder: "asc"
-        },
+        orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }, { createdAt: "asc" }],
         take: 1
       },
       category: {
@@ -316,10 +342,17 @@ export async function getProductList({
         categoryName: categoryTranslation?.name ?? "",
         imageUrl: product.images[0]?.url ?? "",
         sortOrder: readSortOrder(product.metadata),
+        isPinned: product.isPinned,
+        pinnedSort: product.pinnedSort,
+        pinnedAt: product.pinnedAt,
         createdAt: product.createdAt
       };
     })
     .sort((left, right) => {
+      const pinnedComparison = comparePinnedProducts(left, right);
+      if (pinnedComparison !== 0) {
+        return pinnedComparison;
+      }
       if (sort === "newest") {
         return right.createdAt.getTime() - left.createdAt.getTime();
       }
@@ -356,9 +389,7 @@ export async function getActiveProductBySlug(slug: string, locale: Locale = "zh"
     include: {
       translations: true,
       images: {
-        orderBy: {
-          sortOrder: "asc"
-        }
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }]
       },
       category: {
         include: {
@@ -395,7 +426,8 @@ export async function getActiveProductBySlug(slug: string, locale: Locale = "zh"
     images: product.images.map((image) => ({
       id: image.id,
       url: image.url,
-      alt: image.alt
+      alt: image.alt,
+      isPrimary: image.isPrimary
     })),
     media: Array.isArray((product.metadata as { media?: unknown[] } | null)?.media)
       ? ((product.metadata as { media: unknown[] }).media as Array<{

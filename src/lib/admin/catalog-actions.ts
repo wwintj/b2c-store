@@ -75,6 +75,10 @@ function redirectWithError(path: string, error: string): never {
   redirect(`${path}?error=${encodeURIComponent(error)}`);
 }
 
+function redirectWithSaved(path: string, saved: string): never {
+  redirect(`${path}?saved=${encodeURIComponent(saved)}`);
+}
+
 function parseMetadata(value: unknown): ProductMetadata {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return {};
@@ -292,7 +296,7 @@ export async function saveCategory(formData: FormData) {
 
   revalidatePath("/admin/categories");
   revalidatePath("/products");
-  redirect("/admin/categories");
+  redirectWithSaved("/admin/categories", id ? "category_saved" : "category_created");
 }
 
 export async function deleteCategory(formData: FormData) {
@@ -332,7 +336,7 @@ export async function deleteCategory(formData: FormData) {
   });
 
   revalidatePath("/admin/categories");
-  redirect("/admin/categories");
+  redirectWithSaved("/admin/categories", "category_deleted");
 }
 
 export async function toggleCategoryStatus(formData: FormData) {
@@ -369,7 +373,7 @@ export async function toggleCategoryStatus(formData: FormData) {
   });
 
   revalidatePath("/admin/categories");
-  redirect("/admin/categories");
+  redirectWithSaved("/admin/categories", isActive ? "category_enabled" : "category_disabled");
 }
 
 export async function saveProduct(formData: FormData) {
@@ -396,6 +400,7 @@ export async function saveProduct(formData: FormData) {
   const trackInventory = text(formData.get("trackInventory")) === "on";
   const allowBackorder = text(formData.get("allowBackorder")) === "on";
   const lowStockThreshold = parseNonNegativeInt(formData.get("lowStockThreshold"), 5);
+  const shouldPin = text(formData.get("isPinned")) === "on";
   const localizedProducts = nonDefaultTranslationLocales.map((locale) => readLocalizedProductInput(formData, locale));
 
   if (!title || !slug || !["PHYSICAL", "DIGITAL", "SERVICE"].includes(type)) {
@@ -419,6 +424,9 @@ export async function saveProduct(formData: FormData) {
           trackInventory: true,
           allowBackorder: true,
           lowStockThreshold: true,
+          isPinned: true,
+          pinnedAt: true,
+          pinnedSort: true,
           categoryId: true
         }
       })
@@ -484,6 +492,23 @@ export async function saveProduct(formData: FormData) {
               trackInventory,
               allowBackorder,
               lowStockThreshold,
+              ...(shouldPin && !beforeProduct?.isPinned
+                ? {
+                    isPinned: true,
+                    pinnedAt: new Date(),
+                    pinnedSort:
+                      ((await tx.product.aggregate({
+                        _max: { pinnedSort: true },
+                        where: { isPinned: true }
+                      }))._max.pinnedSort ?? 0) + 1
+                  }
+                : !shouldPin
+                  ? {
+                      isPinned: false,
+                      pinnedAt: null,
+                      pinnedSort: null
+                    }
+                  : {}),
               metadata: metadata as Prisma.InputJsonValue
             }
           })
@@ -499,6 +524,17 @@ export async function saveProduct(formData: FormData) {
               trackInventory,
               allowBackorder,
               lowStockThreshold,
+              ...(shouldPin
+                ? {
+                    isPinned: true,
+                    pinnedAt: new Date(),
+                    pinnedSort:
+                      ((await tx.product.aggregate({
+                        _max: { pinnedSort: true },
+                        where: { isPinned: true }
+                      }))._max.pinnedSort ?? 0) + 1
+                  }
+                : {}),
               metadata: metadata as Prisma.InputJsonValue
             }
           });
@@ -579,7 +615,8 @@ export async function saveProduct(formData: FormData) {
             productId: product.id,
             url: image.url,
             alt: title,
-            sortOrder: existingImageCount + index
+            sortOrder: existingImageCount + index,
+            isPrimary: existingImageCount === 0 && index === 0
           }))
         });
       }
@@ -621,6 +658,7 @@ export async function saveProduct(formData: FormData) {
       trackInventory,
       allowBackorder,
       lowStockThreshold,
+      isPinned: shouldPin,
       categoryId,
       imageAdded: Boolean(imageUrl),
       uploadedVideo: uploadedVideoAdded,
@@ -628,7 +666,7 @@ export async function saveProduct(formData: FormData) {
     }
   });
 
-  redirect(savedProductId ? `/admin/products/${savedProductId}/edit` : "/admin/products");
+  redirect(savedProductId ? `/admin/products/${savedProductId}/edit?saved=${id ? "product_saved" : "product_created"}` : "/admin/products");
 }
 
 export async function uploadProductImage(formData: FormData) {
@@ -665,6 +703,7 @@ export async function uploadProductImage(formData: FormData) {
         productId
       }
     });
+    const existingImageCount = sortOrder;
     const title = product.translations.find((item) => item.locale === "en")?.name ?? uploadedImage.fileName;
 
     await prisma.productImage.create({
@@ -673,6 +712,7 @@ export async function uploadProductImage(formData: FormData) {
         url: uploadedImage.url,
         alt: title,
         sortOrder,
+        isPrimary: existingImageCount === 0,
         metadata: {
           originalFileName: uploadedImage.originalFileName,
           storedFileName: uploadedImage.storedFileName,
@@ -709,7 +749,7 @@ export async function uploadProductImage(formData: FormData) {
   revalidatePath("/admin/products");
   revalidatePath(`/admin/products/${productId}/edit`);
   revalidatePath("/products");
-  redirect(`/admin/products/${productId}/edit`);
+  redirectWithSaved(`/admin/products/${productId}/edit`, "image_uploaded");
 }
 
 export async function deleteProduct(formData: FormData) {
@@ -753,7 +793,7 @@ export async function deleteProduct(formData: FormData) {
 
   revalidatePath("/admin/products");
   revalidatePath("/products");
-  redirect("/admin/products");
+  redirectWithSaved("/admin/products", "product_deleted");
 }
 
 export async function toggleProductStatus(formData: FormData) {
@@ -791,7 +831,63 @@ export async function toggleProductStatus(formData: FormData) {
 
   revalidatePath("/admin/products");
   revalidatePath("/products");
-  redirect("/admin/products");
+  redirectWithSaved("/admin/products", status === "ACTIVE" ? "product_published" : "product_unpublished");
+}
+
+export async function toggleProductPinned(formData: FormData) {
+  await requireSuperAdmin("/admin/products");
+
+  const id = text(formData.get("id"));
+  const shouldPin = text(formData.get("isPinned")) === "true";
+
+  if (!id) {
+    redirectWithError("/admin/products", "missing_required_fields");
+  }
+
+  const beforeProduct = await prisma.product.findUnique({
+    where: { id },
+    select: { id: true, slug: true, isPinned: true, pinnedAt: true, pinnedSort: true }
+  });
+
+  if (!beforeProduct) {
+    redirectWithError("/admin/products", "missing_required_fields");
+  }
+
+  const nextPinnedSort = shouldPin
+    ? ((await prisma.product.aggregate({
+        _max: { pinnedSort: true },
+        where: { isPinned: true }
+      }))._max.pinnedSort ?? 0) + 1
+    : null;
+
+  await prisma.product.update({
+    where: { id },
+    data: shouldPin
+      ? {
+          isPinned: true,
+          pinnedAt: new Date(),
+          pinnedSort: nextPinnedSort
+        }
+      : {
+          isPinned: false,
+          pinnedAt: null,
+          pinnedSort: null
+        }
+  });
+
+  await writeAuditLog({
+    action: shouldPin ? "pin_product" : "unpin_product",
+    entityType: "product",
+    entityId: id,
+    entityLabel: beforeProduct.slug,
+    before: beforeProduct,
+    after: { isPinned: shouldPin, pinnedSort: nextPinnedSort }
+  });
+
+  revalidatePath("/admin/products");
+  revalidatePath(`/admin/products/${id}/edit`);
+  revalidatePath("/products");
+  redirectWithSaved("/admin/products", shouldPin ? "product_pinned" : "product_unpinned");
 }
 
 export async function deleteProductMedia(formData: FormData) {
@@ -818,16 +914,33 @@ export async function deleteProductMedia(formData: FormData) {
         productId
       },
       select: {
-        url: true
+        url: true,
+        isPrimary: true
       }
     });
     if (!image) {
       redirectWithError(editPath, "media_not_found");
     }
 
-    await prisma.productImage.delete({
-      where: {
-        id: mediaId
+    await prisma.$transaction(async (tx) => {
+      await tx.productImage.delete({
+        where: {
+          id: mediaId
+        }
+      });
+
+      if (image.isPrimary) {
+        const nextPrimary = await tx.productImage.findFirst({
+          where: { productId },
+          orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }]
+        });
+
+        if (nextPrimary) {
+          await tx.productImage.update({
+            where: { id: nextPrimary.id },
+            data: { isPrimary: true }
+          });
+        }
       }
     });
     await deletePublicUpload(image.url);
@@ -880,5 +993,94 @@ export async function deleteProductMedia(formData: FormData) {
   revalidatePath("/admin/products");
   revalidatePath(`/admin/products/${productId}/edit`);
   revalidatePath("/products");
-  redirect(`/admin/products/${productId}/edit`);
+  redirectWithSaved(`/admin/products/${productId}/edit`, kind === "image" ? "image_deleted" : "media_deleted");
+}
+
+export async function setPrimaryProductImage(formData: FormData) {
+  const productId = text(formData.get("productId"));
+  await requireSuperAdmin(productId ? `/admin/products/${productId}/edit` : "/admin/products");
+
+  const imageId = text(formData.get("imageId"));
+  if (!productId || !imageId) {
+    redirectWithError("/admin/products", "missing_required_fields");
+  }
+
+  const image = await prisma.productImage.findFirst({
+    where: { id: imageId, productId },
+    select: { id: true, url: true }
+  });
+  if (!image) {
+    redirectWithError(`/admin/products/${productId}/edit`, "media_not_found");
+  }
+
+  await prisma.$transaction([
+    prisma.productImage.updateMany({
+      where: { productId },
+      data: { isPrimary: false }
+    }),
+    prisma.productImage.update({
+      where: { id: imageId },
+      data: { isPrimary: true }
+    })
+  ]);
+
+  await writeAuditLog({
+    action: "set_primary_product_image",
+    entityType: "product",
+    entityId: productId,
+    entityLabel: imageId,
+    after: { imageUrl: image.url }
+  });
+
+  revalidatePath("/admin/products");
+  revalidatePath(`/admin/products/${productId}/edit`);
+  revalidatePath("/products");
+  redirectWithSaved(`/admin/products/${productId}/edit`, "primary_image_saved");
+}
+
+export async function moveProductImage(formData: FormData) {
+  const productId = text(formData.get("productId"));
+  await requireSuperAdmin(productId ? `/admin/products/${productId}/edit` : "/admin/products");
+
+  const imageId = text(formData.get("imageId"));
+  const direction = text(formData.get("direction"));
+  if (!productId || !imageId || !["up", "down"].includes(direction)) {
+    redirectWithError("/admin/products", "missing_required_fields");
+  }
+
+  const images = await prisma.productImage.findMany({
+    where: { productId },
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+    select: { id: true, sortOrder: true }
+  });
+  const currentIndex = images.findIndex((image) => image.id === imageId);
+  const targetIndex = direction === "up" ? currentIndex - 1 : currentIndex + 1;
+
+  if (currentIndex < 0 || targetIndex < 0 || targetIndex >= images.length) {
+    redirectWithError(`/admin/products/${productId}/edit`, "media_not_found");
+  }
+
+  await prisma.$transaction([
+    prisma.productImage.update({
+      where: { id: images[currentIndex].id },
+      data: { sortOrder: images[targetIndex].sortOrder }
+    }),
+    prisma.productImage.update({
+      where: { id: images[targetIndex].id },
+      data: { sortOrder: images[currentIndex].sortOrder }
+    })
+  ]);
+
+  await writeAuditLog({
+    action: "sort_product_images",
+    entityType: "product",
+    entityId: productId,
+    entityLabel: imageId,
+    after: { direction }
+  });
+
+  revalidatePath("/admin/products");
+  revalidatePath(`/admin/products/${productId}/edit`);
+  revalidatePath("/products");
+  redirectWithSaved(`/admin/products/${productId}/edit`, "image_sort_saved");
 }

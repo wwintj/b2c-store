@@ -52,6 +52,10 @@ export async function ProductReviewsSection({
     ? reviews.reduce((total, review) => total + review.rating, 0) / reviews.length
     : 0;
 
+  if (!reviews.length) {
+    return null;
+  }
+
   return (
     <section className="space-y-5 border-t pt-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -68,10 +72,9 @@ export async function ProductReviewsSection({
         {reviews.length ? <Stars rating={Math.round(averageRating)} /> : null}
       </div>
 
-      {reviews.length ? (
-        <div className="space-y-4">
-          {reviews.map((review) => (
-            <article key={review.id} className="rounded-xl border bg-card p-5">
+      <div className="space-y-4">
+        {reviews.map((review) => (
+          <article key={review.id} className="rounded-xl border bg-card p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <Stars rating={review.rating} />
@@ -103,14 +106,9 @@ export async function ProductReviewsSection({
                   </span>
                 ) : null}
               </div>
-            </article>
-          ))}
-        </div>
-      ) : (
-        <p className="rounded-xl border bg-muted/30 p-5 text-sm text-muted-foreground">
-          {t("noReviewsYet")}
-        </p>
-      )}
+          </article>
+        ))}
+      </div>
     </section>
   );
 }

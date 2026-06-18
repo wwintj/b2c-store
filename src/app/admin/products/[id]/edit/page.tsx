@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { unstable_noStore as noStore } from "next/cache";
 import { AdminShell } from "@/components/admin-shell";
+import { AdminToast } from "@/components/admin/admin-toast";
 import { ProductForm, type ProductFormValue } from "@/components/admin/product-form";
 import type { Locale } from "@/i18n/routing";
 import { prisma } from "@/lib/prisma";
@@ -47,14 +48,34 @@ function centsToAmount(cents: bigint) {
   return (Number(cents) / 100).toFixed(2);
 }
 
+const savedMessages: Record<string, string> = {
+  product_created: "產品已建立。",
+  product_saved: "產品已保存。",
+  image_uploaded: "產品圖片上傳成功。",
+  image_deleted: "產品圖片已刪除。",
+  media_deleted: "媒體檔案已刪除。",
+  primary_image_saved: "主圖已更新。",
+  image_sort_saved: "圖片排序已保存。"
+};
+
+const errorMessages: Record<string, string> = {
+  missing_required_fields: "請填寫必填欄位。",
+  unsupported_file_type: "上傳檔案類型不支援。",
+  file_too_large: "上傳檔案超過大小限制。",
+  invalid_file_content: "圖片內容驗證失敗。",
+  media_not_found: "找不到指定圖片或媒體。"
+};
+
 export default async function EditProductPage({
-  params
+  params,
+  searchParams
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ saved?: string; error?: string }>;
 }) {
   noStore();
 
-  const { id } = await params;
+  const [{ id }, statusParams] = await Promise.all([params, searchParams]);
   const [product, categories] = await Promise.all([
     prisma.product.findUnique({
       where: {
@@ -103,6 +124,7 @@ export default async function EditProductPage({
     trackInventory: product.trackInventory,
     allowBackorder: product.allowBackorder,
     lowStockThreshold: product.lowStockThreshold,
+    isPinned: product.isPinned,
     seoTitle: metadata.seo?.title ?? "",
     seoDescription: metadata.seo?.description ?? "",
     seoFocusKeyword: metadata.seo?.focusKeyword ?? "",
@@ -111,6 +133,8 @@ export default async function EditProductPage({
       id: image.id,
       url: image.url,
       alt: image.alt,
+      isPrimary: image.isPrimary,
+      sortOrder: image.sortOrder,
       fileName:
         readString(readObject(image.metadata).originalFileName) ||
         readString(readObject(image.metadata).displayName)
@@ -129,6 +153,16 @@ export default async function EditProductPage({
 
   return (
     <AdminShell title="編輯產品" description="編輯產品基礎資訊、SEO 設定和媒體檔案。">
+      <AdminToast
+        type={statusParams.error ? "error" : "success"}
+        message={
+          statusParams.error
+            ? errorMessages[statusParams.error] ?? "操作失敗，請稍後再試。"
+            : statusParams.saved
+              ? savedMessages[statusParams.saved]
+              : undefined
+        }
+      />
       <ProductForm
         product={formValue}
         categories={categories.map((category) => ({

@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { unstable_noStore as noStore } from "next/cache";
 import { AdminShell } from "@/components/admin-shell";
+import { AdminToast } from "@/components/admin/admin-toast";
 import { Button } from "@/components/ui/button";
-import { deleteProduct, toggleProductStatus } from "@/lib/admin/catalog-actions";
+import { deleteProduct, toggleProductPinned, toggleProductStatus } from "@/lib/admin/catalog-actions";
 import { formatPrice } from "@/lib/catalog";
 import { prisma } from "@/lib/prisma";
 
@@ -11,6 +12,14 @@ const errorMessages: Record<string, string> = {
   slug_exists: "slug 已存在，請更換一個。",
   unsupported_file_type: "上傳檔案類型不支援。",
   file_too_large: "上傳檔案超過大小限制。"
+};
+
+const savedMessages: Record<string, string> = {
+  product_deleted: "產品已刪除。",
+  product_published: "產品已上架。",
+  product_unpublished: "產品已下架。",
+  product_pinned: "產品已置頂。",
+  product_unpinned: "已取消產品置頂。"
 };
 
 function readTranslation<T extends { locale: string; name: string }>(items: T[]) {
@@ -38,11 +47,11 @@ function inventoryStatus(product: {
 export default async function AdminProductsPage({
   searchParams
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; saved?: string }>;
 }) {
   noStore();
 
-  const { error } = await searchParams;
+  const { error, saved } = await searchParams;
   const products = await prisma.product.findMany({
     include: {
       translations: true,
@@ -65,6 +74,10 @@ export default async function AdminProductsPage({
             <Link href="/admin/products/new">新增產品</Link>
           </Button>
         </div>
+        <AdminToast
+          type={error ? "error" : "success"}
+          message={error ? errorMessages[error] ?? "操作失敗，請稍後再試。" : saved ? savedMessages[saved] : undefined}
+        />
         {error ? (
           <div className="rounded-md border bg-muted p-3 text-sm text-muted-foreground">
             {errorMessages[error] ?? "操作失敗，請稍後再試。"}
@@ -84,6 +97,7 @@ export default async function AdminProductsPage({
                   <th className="px-3 py-2 font-medium">價格</th>
                   <th className="px-3 py-2 font-medium">庫存</th>
                   <th className="px-3 py-2 font-medium">狀態</th>
+                  <th className="px-3 py-2 font-medium">置頂</th>
                   <th className="px-3 py-2 font-medium">建立時間</th>
                   <th className="px-3 py-2 font-medium">操作</th>
                 </tr>
@@ -113,6 +127,15 @@ export default async function AdminProductsPage({
                         </div>
                       </td>
                       <td className="px-3 py-3">{statusLabel(product.status)}</td>
+                      <td className="px-3 py-3">
+                        {product.isPinned ? (
+                          <span className="rounded-full bg-amber-50 px-2 py-1 text-xs font-medium text-amber-700">
+                            已置頂 #{product.pinnedSort ?? "-"}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">未置頂</span>
+                        )}
+                      </td>
                       <td className="px-3 py-3">{product.createdAt.toLocaleString("zh-TW")}</td>
                       <td className="space-y-2 px-3 py-3">
                         <Button asChild variant="outline" size="sm">
@@ -124,6 +147,13 @@ export default async function AdminProductsPage({
                             <input type="hidden" name="status" value={product.status === "ACTIVE" ? "DRAFT" : "ACTIVE"} />
                             <Button type="submit" variant="outline" size="sm">
                               {product.status === "ACTIVE" ? "下架" : "上架"}
+                            </Button>
+                          </form>
+                          <form action={toggleProductPinned}>
+                            <input type="hidden" name="id" value={product.id} />
+                            <input type="hidden" name="isPinned" value={String(!product.isPinned)} />
+                            <Button type="submit" variant="outline" size="sm">
+                              {product.isPinned ? "取消置頂" : "置頂"}
                             </Button>
                           </form>
                           <form action={deleteProduct}>

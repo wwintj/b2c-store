@@ -75,6 +75,7 @@
     "notEnoughStock": "库存不足",
     "onlyLeft": "仅剩 {count} 件库存",
     "backorderAvailable": "可缺货下单",
+    "backorderNotice": "该商品支持缺货下单，发货时间可能会延长。",
     "unavailable": "该商品当前不可购买",
     "adjustCartQuantity": "该商品库存不足，请调整数量。"
   },
