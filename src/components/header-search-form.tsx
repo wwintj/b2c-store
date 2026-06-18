@@ -24,7 +24,7 @@ export function HeaderSearchForm({
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    const trimmed = query.trim();
+    const trimmed = query.trim().slice(0, 100);
     const searchPath = localePathFor("/search", locale);
     router.push(trimmed ? `${searchPath}?q=${encodeURIComponent(trimmed)}` : searchPath);
   }
@@ -36,8 +36,9 @@ export function HeaderSearchForm({
     >
       <input
         value={query}
-        onChange={(event) => setQuery(event.target.value)}
+        onChange={(event) => setQuery(event.target.value.slice(0, 100))}
         placeholder={placeholder}
+        maxLength={100}
         className="h-9 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm"
       />
       <Button type="submit" size="icon" variant="outline" aria-label={t("search")}>

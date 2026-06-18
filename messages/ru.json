@@ -613,8 +613,8 @@
     "backToAddresses": "Назад к адресам"
   },
   "footer": {
-    "products": "Products",
-    "company": "Company"
+    "products": "Товары",
+    "company": "Компания"
   },
   "blog": {
     "title": "Блог",
@@ -703,10 +703,13 @@
     "qrAlt": "WeChat QR code"
   },
   "search": {
-    "title": "Search",
-    "description": "Search products or blog articles.",
-    "keyword": "Search keyword:",
-    "comingSoon": "Search is coming soon."
+    "title": "Поиск",
+    "description": "Ищите товары по названию, SKU, описанию или категории.",
+    "keyword": "Ключевое слово:",
+    "comingSoon": "Поиск скоро будет доступен.",
+    "emptyQuery": "Введите ключевое слово в верхнем поиске, чтобы найти товары.",
+    "noResults": "Подходящие товары не найдены.",
+    "resultCount": "{count} результат(ов)"
   },
   "reviews": {
     "reviews": "Отзывы",

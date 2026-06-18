@@ -50,7 +50,7 @@ export async function ProductsContent({
 }) {
   const page = Math.max(1, Number(searchParams.page) || 1);
   const selectedCategory = searchParams.category?.trim() || undefined;
-  const query = searchParams.q?.trim() || undefined;
+  const query = searchParams.q?.trim().slice(0, 100) || undefined;
   const [settings, categories, cartSettings, seoDefaults, t, commonT] = await Promise.all([
     getSiteSettings(),
     getActiveCategories(locale),

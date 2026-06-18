@@ -25,8 +25,8 @@ function readTranslation<
 >(translations: T[], locale: Locale = "zh") {
   return (
     translations.find((item) => item.locale === locale) ??
-    translations.find((item) => item.locale === "zh") ??
     translations.find((item) => item.locale === "en") ??
+    translations.find((item) => item.locale === "zh") ??
     translations[0]
   );
 }
@@ -138,6 +138,32 @@ export async function getActiveCategories(locale: Locale = "zh") {
   });
 }
 
+export async function getActiveTopCategories(locale: Locale = "zh", limit = 12) {
+  noStore();
+
+  const categories = await prisma.category.findMany({
+    where: {
+      isActive: true,
+      parentId: null
+    },
+    include: {
+      translations: true
+    },
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
+    take: limit
+  });
+
+  return categories.map((category) => {
+    const translation = readTranslation(category.translations, locale);
+
+    return {
+      id: category.id,
+      slug: category.slug,
+      name: translation?.name ?? category.slug
+    };
+  });
+}
+
 export async function getProductList({
   categorySlug,
   query,
@@ -200,6 +226,15 @@ export async function getProductList({
             }
           },
           {
+            variants: {
+              some: {
+                sku: {
+                  contains: searchQuery
+                }
+              }
+            }
+          },
+          {
             category: {
               is: {
                 OR: [
@@ -211,9 +246,18 @@ export async function getProductList({
                   {
                     translations: {
                       some: {
-                        name: {
-                          contains: searchQuery
-                        }
+                        OR: [
+                          {
+                            name: {
+                              contains: searchQuery
+                            }
+                          },
+                          {
+                            description: {
+                              contains: searchQuery
+                            }
+                          }
+                        ]
                       }
                     }
                   }

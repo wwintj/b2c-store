@@ -613,8 +613,8 @@
     "backToAddresses": "العودة إلى العناوين"
   },
   "footer": {
-    "products": "Products",
-    "company": "Company"
+    "products": "المنتجات",
+    "company": "الشركة"
   },
   "blog": {
     "title": "المدونة",
@@ -703,10 +703,13 @@
     "qrAlt": "WeChat QR code"
   },
   "search": {
-    "title": "Search",
-    "description": "Search products or blog articles.",
-    "keyword": "Search keyword:",
-    "comingSoon": "Search is coming soon."
+    "title": "بحث",
+    "description": "ابحث عن المنتجات بالاسم أو رمز SKU أو الوصف أو الفئة.",
+    "keyword": "كلمة البحث:",
+    "comingSoon": "ستتوفر ميزة البحث قريبًا.",
+    "emptyQuery": "أدخل كلمة بحث في مربع البحث العلوي للعثور على المنتجات.",
+    "noResults": "لم يتم العثور على منتجات مطابقة.",
+    "resultCount": "{count} نتيجة"
   },
   "reviews": {
     "reviews": "المراجعات",

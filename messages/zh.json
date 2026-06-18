@@ -704,9 +704,12 @@
   },
   "search": {
     "title": "搜索",
-    "description": "搜索产品或部落格文章。",
+    "description": "按产品名称、SKU、描述或分类搜索产品。",
     "keyword": "搜索关键词：",
-    "comingSoon": "搜索功能即将开放。"
+    "comingSoon": "搜索功能即将开放。",
+    "emptyQuery": "请在顶部搜索框输入关键词查找产品。",
+    "noResults": "没有找到匹配的产品。",
+    "resultCount": "{count} 个结果"
   },
   "reviews": {
     "reviews": "评价",

@@ -613,8 +613,8 @@
     "backToAddresses": "Volver a direcciones"
   },
   "footer": {
-    "products": "Products",
-    "company": "Company"
+    "products": "Productos",
+    "company": "Empresa"
   },
   "blog": {
     "title": "Blog",
@@ -703,10 +703,13 @@
     "qrAlt": "WeChat QR code"
   },
   "search": {
-    "title": "Search",
-    "description": "Search products or blog articles.",
-    "keyword": "Search keyword:",
-    "comingSoon": "Search is coming soon."
+    "title": "Buscar",
+    "description": "Busca productos por nombre, SKU, descripción o categoría.",
+    "keyword": "Palabra clave:",
+    "comingSoon": "La búsqueda estará disponible pronto.",
+    "emptyQuery": "Introduce una palabra clave en la búsqueda superior para encontrar productos.",
+    "noResults": "No se encontraron productos que coincidan.",
+    "resultCount": "{count} resultado(s)"
   },
   "reviews": {
     "reviews": "Reseñas",

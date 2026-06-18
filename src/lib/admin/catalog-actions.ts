@@ -9,6 +9,7 @@ import { redirect } from "next/navigation";
 import { requireSuperAdmin } from "@/lib/auth/guards";
 import { sanitizeHtml } from "@/lib/html-sanitize";
 import { writeAuditLog } from "@/lib/admin/audit-log";
+import { routing, type Locale } from "@/i18n/routing";
 import { prisma } from "@/lib/prisma";
 import { saveUploadedFile } from "@/lib/uploads/file-storage";
 
@@ -68,6 +69,8 @@ const allowedCurrencies = new Set([
   "CAD"
 ]);
 
+const nonDefaultTranslationLocales = routing.locales.filter((locale) => locale !== "en");
+
 function redirectWithError(path: string, error: string): never {
   redirect(`${path}?error=${encodeURIComponent(error)}`);
 }
@@ -91,6 +94,23 @@ function parseTags(value: string) {
     .split(",")
     .map((item) => item.trim())
     .filter(Boolean);
+}
+
+function readLocalizedProductInput(formData: FormData, locale: Locale) {
+  return {
+    locale,
+    name: text(formData.get(`translation_${locale}_name`)),
+    shortDescription: sanitizeHtml(text(formData.get(`translation_${locale}_shortDescription`))),
+    description: sanitizeHtml(text(formData.get(`translation_${locale}_description`)))
+  };
+}
+
+function readLocalizedCategoryInput(formData: FormData, locale: Locale) {
+  return {
+    locale,
+    name: text(formData.get(`translation_${locale}_name`)),
+    description: text(formData.get(`translation_${locale}_description`))
+  };
 }
 
 function getUploadBaseDir() {
@@ -167,6 +187,7 @@ export async function saveCategory(formData: FormData) {
   const description = text(formData.get("description"));
   const sortOrder = parseSortOrder(formData.get("sortOrder"));
   const isActive = text(formData.get("status")) === "active";
+  const localizedCategories = nonDefaultTranslationLocales.map((locale) => readLocalizedCategoryInput(formData, locale));
 
   if (!name || !slug) {
     redirectWithError("/admin/categories", "missing_required_fields");
@@ -216,6 +237,36 @@ export async function saveCategory(formData: FormData) {
           description: description || null
         }
       });
+
+      for (const translation of localizedCategories) {
+        if (translation.name) {
+          await tx.categoryTranslation.upsert({
+            where: {
+              categoryId_locale: {
+                categoryId: category.id,
+                locale: translation.locale
+              }
+            },
+            update: {
+              name: translation.name,
+              description: translation.description || null
+            },
+            create: {
+              categoryId: category.id,
+              locale: translation.locale,
+              name: translation.name,
+              description: translation.description || null
+            }
+          });
+        } else if (id) {
+          await tx.categoryTranslation.deleteMany({
+            where: {
+              categoryId: category.id,
+              locale: translation.locale
+            }
+          });
+        }
+      }
     });
 
     await writeAuditLog({
@@ -345,6 +396,7 @@ export async function saveProduct(formData: FormData) {
   const trackInventory = text(formData.get("trackInventory")) === "on";
   const allowBackorder = text(formData.get("allowBackorder")) === "on";
   const lowStockThreshold = parseNonNegativeInt(formData.get("lowStockThreshold"), 5);
+  const localizedProducts = nonDefaultTranslationLocales.map((locale) => readLocalizedProductInput(formData, locale));
 
   if (!title || !slug || !["PHYSICAL", "DIGITAL", "SERVICE"].includes(type)) {
     redirectWithError("/admin/products", "missing_required_fields");
@@ -472,6 +524,38 @@ export async function saveProduct(formData: FormData) {
           description: description || null
         }
       });
+
+      for (const translation of localizedProducts) {
+        if (translation.name) {
+          await tx.productTranslation.upsert({
+            where: {
+              productId_locale: {
+                productId: product.id,
+                locale: translation.locale
+              }
+            },
+            update: {
+              name: translation.name,
+              shortDescription: translation.shortDescription || null,
+              description: translation.description || null
+            },
+            create: {
+              productId: product.id,
+              locale: translation.locale,
+              name: translation.name,
+              shortDescription: translation.shortDescription || null,
+              description: translation.description || null
+            }
+          });
+        } else if (id) {
+          await tx.productTranslation.deleteMany({
+            where: {
+              productId: product.id,
+              locale: translation.locale
+            }
+          });
+        }
+      }
 
       const existingImageCount = await tx.productImage.count({
         where: {

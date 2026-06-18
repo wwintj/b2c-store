@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { unstable_noStore as noStore } from "next/cache";
 import { AdminShell } from "@/components/admin-shell";
 import { ProductForm, type ProductFormValue } from "@/components/admin/product-form";
+import type { Locale } from "@/i18n/routing";
 import { prisma } from "@/lib/prisma";
 
 type ProductMetadata = {
@@ -116,6 +117,15 @@ export default async function EditProductPage({
     })),
     media: metadata.media ?? []
   };
+  formValue.translations = product.translations.reduce<ProductFormValue["translations"]>((accumulator, item) => {
+    accumulator = accumulator ?? {};
+    accumulator[item.locale as Locale] = {
+      name: item.name,
+      shortDescription: item.shortDescription,
+      description: item.description
+    };
+    return accumulator;
+  }, {});
 
   return (
     <AdminShell title="編輯產品" description="編輯產品基礎資訊、SEO 設定和媒體檔案。">

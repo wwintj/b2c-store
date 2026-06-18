@@ -11,6 +11,7 @@ import { SiteToastProvider } from "@/components/site-toast";
 import { SiteContainer } from "@/components/site-container";
 import { Button } from "@/components/ui/button";
 import { getCartItemCount } from "@/lib/cart";
+import { getActiveTopCategories } from "@/lib/catalog";
 import { getUnreadContactReplyCount } from "@/lib/contact";
 import { sanitizePhoneDigits } from "@/lib/country-calling-codes";
 import { localePathFor } from "@/i18n/locale-detection";
@@ -77,11 +78,12 @@ export async function StorefrontShell({
   children: React.ReactNode;
   locale?: Locale;
 }) {
-  const [settings, cartSettings, contactSettings, session] = await Promise.all([
+  const [settings, cartSettings, contactSettings, session, footerCategories] = await Promise.all([
     getSiteSettings(),
     getCartSettings(),
     getContactSettings(),
-    auth()
+    auth(),
+    getActiveTopCategories(locale, 12)
   ]);
   const [messages, navT, headerT, cartT, commonT, orderLookupT] = await Promise.all([
     import(`../../messages/${locale}.json`).then((module) => module.default),
@@ -92,6 +94,24 @@ export async function StorefrontShell({
     getTranslations({ locale, namespace: "orderLookup" })
   ]);
   const footer = settings.footerSettings;
+  const productsPath = localePathFor("/products", locale);
+  const footerProductLinks: FooterLink[] = footerCategories.length
+    ? [
+        ...footerCategories.map((category) => ({
+          label: category.name,
+          href: `${productsPath}?category=${encodeURIComponent(category.slug)}`
+        })),
+        {
+          label: navT("products"),
+          href: productsPath
+        }
+      ]
+    : [
+        {
+          label: navT("products"),
+          href: productsPath
+        }
+      ];
   const navigationItems = settings.headerNavigationItems
     .filter((item) => item.enabled && storefrontNavigationHrefs.has(item.href))
     .sort((left, right) => left.sortOrder - right.sortOrder);
@@ -252,7 +272,7 @@ export async function StorefrontShell({
 
         <footer className="mt-12 border-t bg-muted/30">
           <SiteContainer
-            className="grid gap-8 py-10 md:grid-cols-[minmax(0,1.4fr)_1fr_1fr]"
+            className="grid gap-8 py-10 md:grid-cols-[minmax(0,1.4fr)_1fr_1fr_1fr]"
           >
             <div className="min-w-0 space-y-3">
               <h2 className="text-lg font-semibold">{footer.companyName}</h2>
@@ -282,6 +302,7 @@ export async function StorefrontShell({
                 </div>
               ) : null}
             </div>
+            <FooterLinks title={navT("products")} links={footerProductLinks} />
             <FooterLinks title={footer.column1Title} links={footer.column1Links} />
             <div className="min-w-0 space-y-4">
               <FooterLinks title={footer.column2Title} links={footer.column2Links} />

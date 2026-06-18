@@ -6,6 +6,7 @@ import {
   saveCategory,
   toggleCategoryStatus
 } from "@/lib/admin/catalog-actions";
+import type { Locale } from "@/i18n/routing";
 import { prisma } from "@/lib/prisma";
 
 const errorMessages: Record<string, string> = {
@@ -22,6 +23,21 @@ function categoryName(category: {
     category.translations.find((item) => item.locale === "en") ??
     category.translations[0]
   );
+}
+
+const translationLocales: Array<{ locale: Exclude<Locale, "en">; label: string }> = [
+  { locale: "zh", label: "中文" },
+  { locale: "es", label: "Español" },
+  { locale: "fr", label: "Français" },
+  { locale: "ru", label: "Русский" },
+  { locale: "ar", label: "العربية" }
+];
+
+function translationFor(
+  translations: Array<{ name: string; description: string | null; locale: string }>,
+  locale: Locale
+) {
+  return translations.find((item) => item.locale === locale);
 }
 
 export default async function AdminCategoriesPage({
@@ -56,9 +72,27 @@ export default async function AdminCategoriesPage({
         <section className="rounded-md border bg-card p-5">
           <h2 className="text-lg font-semibold">新增分類</h2>
           <form action={saveCategory} className="mt-4 grid gap-4 md:grid-cols-2">
-            <input name="name" placeholder="名稱" className="h-10 rounded-md border bg-background px-3" required />
+            <input name="name" placeholder="英文 / 預設名稱" className="h-10 rounded-md border bg-background px-3" required />
             <input name="slug" placeholder="slug" className="h-10 rounded-md border bg-background px-3" required />
-            <textarea name="description" placeholder="描述" className="min-h-24 rounded-md border bg-background px-3 py-2 md:col-span-2" />
+            <textarea name="description" placeholder="英文 / 預設描述" className="min-h-24 rounded-md border bg-background px-3 py-2 md:col-span-2" />
+            <div className="space-y-4 rounded-md border bg-muted/20 p-4 md:col-span-2">
+              <h3 className="text-sm font-semibold">多語言名稱與描述</h3>
+              {translationLocales.map(({ locale, label }) => (
+                <fieldset key={locale} className="grid gap-3 rounded-md border bg-background p-3 md:grid-cols-2">
+                  <legend className="px-1 text-sm font-medium">{label}</legend>
+                  <input
+                    name={`translation_${locale}_name`}
+                    placeholder={`${label}名稱`}
+                    className="h-10 rounded-md border bg-background px-3"
+                  />
+                  <textarea
+                    name={`translation_${locale}_description`}
+                    placeholder={`${label}描述`}
+                    className="min-h-20 rounded-md border bg-background px-3 py-2 md:col-span-2"
+                  />
+                </fieldset>
+              ))}
+            </div>
             <input name="sortOrder" type="number" defaultValue="0" placeholder="排序" className="h-10 rounded-md border bg-background px-3" />
             <select name="status" defaultValue="active" className="h-10 rounded-md border bg-background px-3">
               <option value="active">啟用</option>
@@ -106,6 +140,30 @@ export default async function AdminCategoriesPage({
                               <input name="name" defaultValue={translation?.name ?? ""} className="h-9 rounded-md border bg-background px-2" required />
                               <input name="slug" defaultValue={category.slug} className="h-9 rounded-md border bg-background px-2" required />
                               <textarea name="description" defaultValue={translation?.description ?? ""} className="min-h-20 rounded-md border bg-background px-2 py-2" />
+                              <div className="space-y-3 rounded-md border bg-background p-3">
+                                <h4 className="text-sm font-semibold">多語言內容</h4>
+                                {translationLocales.map(({ locale, label }) => {
+                                  const localized = translationFor(category.translations, locale);
+
+                                  return (
+                                    <fieldset key={locale} className="grid gap-2 rounded-md border p-3">
+                                      <legend className="px-1 text-xs font-medium">{label}</legend>
+                                      <input
+                                        name={`translation_${locale}_name`}
+                                        defaultValue={localized?.name ?? ""}
+                                        placeholder={`${label}名稱`}
+                                        className="h-9 rounded-md border bg-background px-2"
+                                      />
+                                      <textarea
+                                        name={`translation_${locale}_description`}
+                                        defaultValue={localized?.description ?? ""}
+                                        placeholder={`${label}描述`}
+                                        className="min-h-16 rounded-md border bg-background px-2 py-2"
+                                      />
+                                    </fieldset>
+                                  );
+                                })}
+                              </div>
                               <input name="sortOrder" type="number" defaultValue={category.sortOrder} className="h-9 rounded-md border bg-background px-2" />
                               <select name="status" defaultValue={category.isActive ? "active" : "disabled"} className="h-9 rounded-md border bg-background px-2">
                                 <option value="active">啟用</option>

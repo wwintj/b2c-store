@@ -704,9 +704,12 @@
   },
   "search": {
     "title": "Search",
-    "description": "Search products or blog articles.",
+    "description": "Search products by name, SKU, description, or category.",
     "keyword": "Search keyword:",
-    "comingSoon": "Search is coming soon."
+    "comingSoon": "Search is coming soon.",
+    "emptyQuery": "Enter a keyword in the header search box to find products.",
+    "noResults": "No products matched your search.",
+    "resultCount": "{count} result(s)"
   },
   "reviews": {
     "reviews": "Reviews",

@@ -3,6 +3,7 @@ import { CopyMediaSnippetButton } from "@/components/admin/copy-media-snippet-bu
 import { ProductImageUploadForm } from "@/components/admin/product-image-upload-form";
 import { Button } from "@/components/ui/button";
 import { deleteProductMedia, saveProduct } from "@/lib/admin/catalog-actions";
+import type { Locale } from "@/i18n/routing";
 
 type CategoryOption = {
   id: string;
@@ -55,7 +56,20 @@ export type ProductFormValue = {
   lowStockThreshold?: number;
   images?: Array<{ id: string; url: string; alt: string | null; fileName?: string }>;
   media?: ProductMediaItem[];
+  translations?: Partial<Record<Locale, {
+    name?: string | null;
+    shortDescription?: string | null;
+    description?: string | null;
+  }>>;
 };
+
+const translationLocales: Array<{ locale: Exclude<Locale, "en">; label: string }> = [
+  { locale: "zh", label: "中文" },
+  { locale: "es", label: "Español" },
+  { locale: "fr", label: "Français" },
+  { locale: "ru", label: "Русский" },
+  { locale: "ar", label: "العربية" }
+];
 
 export function ProductForm({
   product,
@@ -72,7 +86,7 @@ export function ProductForm({
           <h2 className="text-lg font-semibold">產品基礎資訊</h2>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <label className="space-y-2 text-sm">
-              <span className="font-medium">產品標題</span>
+              <span className="font-medium">產品標題（英文 / 預設）</span>
               <input name="title" defaultValue={product?.title ?? ""} className="h-10 w-full rounded-md border bg-background px-3" required />
             </label>
             <label className="space-y-2 text-sm">
@@ -128,19 +142,63 @@ export function ProductForm({
               <input name="sortOrder" type="number" defaultValue={product?.sortOrder ?? 0} className="h-10 w-full rounded-md border bg-background px-3" />
             </label>
             <label className="space-y-2 text-sm md:col-span-2">
-              <span className="font-medium">短描述</span>
+              <span className="font-medium">短描述（英文 / 預設）</span>
               <textarea name="shortDescription" defaultValue={product?.shortDescription ?? ""} className="min-h-24 w-full rounded-md border bg-background px-3 py-2" />
               <span className="block text-xs text-muted-foreground">
                 支援安全 HTML，例如段落、表格、圖片和 WordPress caption。前台會過濾危險標籤與事件屬性。
               </span>
             </label>
             <label className="space-y-2 text-sm md:col-span-2">
-              <span className="font-medium">詳情描述</span>
+              <span className="font-medium">詳情描述（英文 / 預設）</span>
               <textarea name="description" defaultValue={product?.description ?? ""} className="min-h-40 w-full rounded-md border bg-background px-3 py-2" />
               <span className="block text-xs text-muted-foreground">
                 可輸入 HTML 內容；禁止 script、iframe、事件屬性和 javascript: 連結。
               </span>
             </label>
+          </div>
+        </section>
+
+        <section className="rounded-md border bg-card p-5">
+          <h2 className="text-lg font-semibold">產品多語言內容</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            英文內容使用上方預設欄位；其他語言可手動填寫。留空時前台會依序回退到英文、中文或 slug。
+          </p>
+          <div className="mt-4 space-y-5">
+            {translationLocales.map(({ locale, label }) => {
+              const translation = product?.translations?.[locale];
+
+              return (
+                <fieldset key={locale} className="rounded-md border bg-background p-4">
+                  <legend className="px-1 text-sm font-semibold">{label}</legend>
+                  <div className="mt-3 grid gap-4 md:grid-cols-2">
+                    <label className="space-y-2 text-sm md:col-span-2">
+                      <span className="font-medium">產品標題</span>
+                      <input
+                        name={`translation_${locale}_name`}
+                        defaultValue={translation?.name ?? ""}
+                        className="h-10 w-full rounded-md border bg-background px-3"
+                      />
+                    </label>
+                    <label className="space-y-2 text-sm md:col-span-2">
+                      <span className="font-medium">短描述</span>
+                      <textarea
+                        name={`translation_${locale}_shortDescription`}
+                        defaultValue={translation?.shortDescription ?? ""}
+                        className="min-h-20 w-full rounded-md border bg-background px-3 py-2"
+                      />
+                    </label>
+                    <label className="space-y-2 text-sm md:col-span-2">
+                      <span className="font-medium">詳情描述</span>
+                      <textarea
+                        name={`translation_${locale}_description`}
+                        defaultValue={translation?.description ?? ""}
+                        className="min-h-28 w-full rounded-md border bg-background px-3 py-2"
+                      />
+                    </label>
+                  </div>
+                </fieldset>
+              );
+            })}
           </div>
         </section>
 
