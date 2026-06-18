@@ -15,6 +15,7 @@ import {
 } from "@/lib/notifications/email-templates";
 import { formatOrderAmount, formatOrderDate } from "@/lib/order-format";
 import { prisma } from "@/lib/prisma";
+import { getPaymentSettings } from "@/lib/settings/payment-settings";
 import { getCartSettings } from "@/lib/settings/cart-settings";
 import { getShippingSettings } from "@/lib/settings/shipping-settings";
 import { getTaxSettings } from "@/lib/settings/tax-settings";
@@ -511,7 +512,16 @@ export async function submitPaymentProof(formData: FormData) {
     redirectWith("proofInvalidPayment");
   }
 
+  const paymentSettings = await getPaymentSettings();
+  const proofMode = currentOrder.paymentProvider === "alipay"
+    ? paymentSettings.alipay.paymentProofMode
+    : paymentSettings.wechatPay.paymentProofMode;
+
   if (!(proofImage instanceof File) || proofImage.size <= 0) {
+    if (proofMode !== "required") {
+      redirectWith("proofSkipped");
+    }
+
     redirectWith("proofMissingFile");
   }
 

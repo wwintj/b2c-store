@@ -274,6 +274,22 @@ function ChinaPayModeFields({
   );
 }
 
+function PaymentProofModeField({ defaultValue }: { defaultValue: string }) {
+  return (
+    <label className="block space-y-2 text-sm">
+      <span className="font-medium">付款憑證上傳</span>
+      <select name="paymentProofMode" defaultValue={defaultValue || "optional"} className={inputClass()}>
+        <option value="required">必填</option>
+        <option value="optional">選填</option>
+        <option value="disabled">關閉</option>
+      </select>
+      <span className="block text-xs text-muted-foreground">
+        選填時客戶可以不提交憑證，管理員仍可在訂單詳情手動確認收款。
+      </span>
+    </label>
+  );
+}
+
 export function AlipayPaymentSettingsForm({ settings }: { settings: PublicPaymentSettings["alipay"] }) {
   const feedback = useFeedback();
 
@@ -340,6 +356,7 @@ export function AlipayPaymentSettingsForm({ settings }: { settings: PublicPaymen
           <span className="font-medium">支付說明</span>
           <textarea name="paymentInstructions" defaultValue={settings.paymentInstructions} className="min-h-24 w-full rounded-md border bg-background px-3 py-2" />
         </label>
+        <PaymentProofModeField defaultValue={settings.paymentProofMode} />
         <div className="grid gap-3 md:grid-cols-2">
           <Toggle name="clearAppPrivateKey" title="清除應用私鑰" defaultChecked={false} />
           <Toggle name="clearAlipayPublicKey" title="清除支付寶公鑰" defaultChecked={false} />
@@ -444,6 +461,7 @@ export function WechatPayPaymentSettingsForm({ settings }: { settings: PublicPay
           <span className="font-medium">支付說明</span>
           <textarea name="paymentInstructions" defaultValue={settings.paymentInstructions} className="min-h-24 w-full rounded-md border bg-background px-3 py-2" />
         </label>
+        <PaymentProofModeField defaultValue={settings.paymentProofMode} />
         <div className="grid gap-3 md:grid-cols-3">
           <Toggle name="clearApiV3Key" title="清除 API v3 Key" defaultChecked={false} />
           <Toggle name="clearMerchantPrivateKey" title="清除商戶私鑰" defaultChecked={false} />

@@ -19,7 +19,7 @@ export function PaymentProofToast({
       return;
     }
 
-    const isSuccess = status === "proofSubmitted";
+    const isSuccess = status === "proofSubmitted" || status === "proofSkipped";
     showToast({
       type: isSuccess ? "success" : "error",
       title: messages[status] ?? messages.failed

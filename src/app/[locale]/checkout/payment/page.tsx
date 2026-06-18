@@ -11,10 +11,95 @@ import { formatOrderAmount } from "@/lib/order-format";
 import { selectManualQrPayment, startPaypalCheckout, startStripeCheckout } from "@/lib/payment-actions";
 import { submitPaymentProof } from "@/lib/order-actions";
 import { prisma } from "@/lib/prisma";
-import { getPaymentSettings } from "@/lib/settings/payment-settings";
+import { getPaymentSettings, type PaymentProofMode } from "@/lib/settings/payment-settings";
 
 function first(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
+}
+
+function ManualPaymentProofPanel({
+  order,
+  locale,
+  returnTo,
+  proofMode,
+  labels
+}: {
+  order: {
+    id: string;
+    paymentStatus: string;
+    paymentProofOriginalFileName: string | null;
+    paymentProofNote: string | null;
+    paymentReviewStatus: string | null;
+    paymentReviewNote: string | null;
+  };
+  locale: Locale;
+  returnTo: string;
+  proofMode: PaymentProofMode;
+  labels: Record<string, string>;
+}) {
+  if (proofMode === "disabled") {
+    return (
+      <div className="mt-5 rounded-xl border bg-background p-4 text-left">
+        <h3 className="font-semibold">{labels.manualPaymentReview}</h3>
+        <p className="mt-1 text-sm text-muted-foreground">{labels.paymentProofDisabledNotice}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-5 rounded-xl border bg-background p-4 text-left">
+      <h3 className="font-semibold">{labels.uploadPaymentProof}</h3>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {order.paymentReviewStatus === "submitted"
+          ? labels.waitingForAdminConfirmation
+          : order.paymentReviewStatus === "approved"
+            ? labels.paymentConfirmed
+            : order.paymentReviewStatus === "rejected"
+              ? labels.paymentProofRejected
+              : proofMode === "required"
+                ? labels.paymentProofRequiredNotice
+                : labels.paymentProofOptionalNotice}
+      </p>
+      {order.paymentReviewStatus === "rejected" && order.paymentReviewNote ? (
+        <p className="mt-2 rounded-md bg-red-50 p-3 text-sm text-red-700">{order.paymentReviewNote}</p>
+      ) : null}
+      {order.paymentProofOriginalFileName ? (
+        <p className="mt-3 rounded-md bg-background p-3 text-xs text-muted-foreground">
+          {labels.paymentProofFileName}: {order.paymentProofOriginalFileName}
+        </p>
+      ) : null}
+      {order.paymentStatus !== "paid" && order.paymentReviewStatus !== "submitted" ? (
+        <form action={submitPaymentProof} className="mt-4 space-y-3">
+          <input type="hidden" name="orderId" value={order.id} />
+          <input type="hidden" name="locale" value={locale} />
+          <input type="hidden" name="returnTo" value={returnTo} />
+          <label className="block space-y-2 text-sm">
+            <span className="font-medium">{labels.paymentProof}</span>
+            <input
+              name="paymentProofImage"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,application/pdf,.pdf"
+              required={proofMode === "required"}
+              className="w-full rounded-md border bg-background px-3 py-2"
+            />
+          </label>
+          <label className="block space-y-2 text-sm">
+            <span className="font-medium">{labels.paymentProofNote}</span>
+            <textarea
+              name="paymentProofNote"
+              rows={3}
+              defaultValue={order.paymentProofNote || ""}
+              className="w-full rounded-md border bg-background px-3 py-2"
+            />
+          </label>
+          <SubmitPaymentProofButton label={labels.submitPaymentProof} pendingLabel={labels.submitting} />
+          {proofMode === "optional" ? (
+            <p className="text-xs text-muted-foreground">{labels.paymentProofSkipNotice}</p>
+          ) : null}
+        </form>
+      ) : null}
+    </div>
+  );
 }
 
 export const metadata = noIndexMetadata;
@@ -32,14 +117,15 @@ export default async function CheckoutPaymentPage({
   const selectedMethod = first(query.method);
   const proofStatus =
     first(query.proofSubmitted) ? "proofSubmitted" :
-      first(query.proofNotFound) ? "proofNotFound" :
-        first(query.proofUnauthorized) ? "proofUnauthorized" :
-          first(query.proofAlreadyPaid) ? "proofAlreadyPaid" :
-            first(query.proofInvalidPayment) ? "proofInvalidPayment" :
-              first(query.proofMissingFile) ? "proofMissingFile" :
-                first(query.proofFileTooLarge) ? "proofFileTooLarge" :
-                  first(query.proofInvalidFile) ? "proofInvalidFile" :
-                    undefined;
+      first(query.proofSkipped) ? "proofSkipped" :
+        first(query.proofNotFound) ? "proofNotFound" :
+          first(query.proofUnauthorized) ? "proofUnauthorized" :
+            first(query.proofAlreadyPaid) ? "proofAlreadyPaid" :
+              first(query.proofInvalidPayment) ? "proofInvalidPayment" :
+                first(query.proofMissingFile) ? "proofMissingFile" :
+                  first(query.proofFileTooLarge) ? "proofFileTooLarge" :
+                    first(query.proofInvalidFile) ? "proofInvalidFile" :
+                      undefined;
   const [t, settings] = await Promise.all([
     getTranslations({ locale, namespace: "checkout" }),
     getPaymentSettings()
@@ -76,6 +162,7 @@ export default async function CheckoutPaymentPage({
         status={proofStatus}
         messages={{
           proofSubmitted: t("paymentProofSubmittedSuccessfully"),
+          proofSkipped: t("paymentProofSkipped"),
           proofNotFound: t("failedToSubmitPaymentProof"),
           proofUnauthorized: t("failedToSubmitPaymentProof"),
           proofAlreadyPaid: t("paymentConfirmed"),
@@ -123,57 +210,28 @@ export default async function CheckoutPaymentPage({
                 </p>
               ) : null}
               <p className="mt-3 text-xs text-muted-foreground">{t("manualConfirmationRequired")}</p>
-              <div className="mt-5 rounded-xl border bg-background p-4 text-left">
-                <h3 className="font-semibold">{t("uploadPaymentProof")}</h3>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {order.paymentReviewStatus === "submitted"
-                    ? t("waitingForAdminConfirmation")
-                    : order.paymentReviewStatus === "approved"
-                      ? t("paymentConfirmed")
-                      : order.paymentReviewStatus === "rejected"
-                        ? t("paymentProofRejected")
-                        : t("pleaseUploadPaymentScreenshot")}
-                </p>
-                {order.paymentReviewStatus === "rejected" && order.paymentReviewNote ? (
-                  <p className="mt-2 rounded-md bg-red-50 p-3 text-sm text-red-700">{order.paymentReviewNote}</p>
-                ) : null}
-                {order.paymentProofOriginalFileName ? (
-                  <p className="mt-3 rounded-md bg-background p-3 text-xs text-muted-foreground">
-                    {t("paymentProofFileName")}: {order.paymentProofOriginalFileName}
-                  </p>
-                ) : null}
-                {order.paymentStatus !== "paid" && order.paymentReviewStatus !== "submitted" ? (
-                  <form action={submitPaymentProof} className="mt-4 space-y-3">
-                    <input type="hidden" name="orderId" value={order.id} />
-                    <input type="hidden" name="locale" value={currentLocale} />
-                    <input
-                      type="hidden"
-                      name="returnTo"
-                      value={`${localePathFor("/checkout/payment", currentLocale)}?order=${order.id}&method=alipay`}
-                    />
-                    <label className="block space-y-2 text-sm">
-                      <span className="font-medium">{t("paymentProof")}</span>
-                      <input
-                        name="paymentProofImage"
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp,application/pdf,.pdf"
-                        required
-                        className="w-full rounded-md border bg-background px-3 py-2"
-                      />
-                    </label>
-                    <label className="block space-y-2 text-sm">
-                      <span className="font-medium">{t("paymentProofNote")}</span>
-                      <textarea
-                        name="paymentProofNote"
-                        rows={3}
-                        defaultValue={order.paymentProofNote || ""}
-                        className="w-full rounded-md border bg-background px-3 py-2"
-                      />
-                    </label>
-                    <SubmitPaymentProofButton label={t("submitPaymentProof")} pendingLabel={t("submitting")} />
-                  </form>
-                ) : null}
-              </div>
+              <ManualPaymentProofPanel
+                order={order}
+                locale={currentLocale}
+                returnTo={`${localePathFor("/checkout/payment", currentLocale)}?order=${order.id}&method=alipay`}
+                proofMode={settings.alipay.paymentProofMode}
+                labels={{
+                  manualPaymentReview: t("manualPaymentReview"),
+                  paymentProofDisabledNotice: t("paymentProofDisabledNotice"),
+                  uploadPaymentProof: t("uploadPaymentProof"),
+                  waitingForAdminConfirmation: t("waitingForAdminConfirmation"),
+                  paymentConfirmed: t("paymentConfirmed"),
+                  paymentProofRejected: t("paymentProofRejected"),
+                  paymentProofRequiredNotice: t("paymentProofRequiredNotice"),
+                  paymentProofOptionalNotice: t("paymentProofOptionalNotice"),
+                  paymentProofFileName: t("paymentProofFileName"),
+                  paymentProof: t("paymentProof"),
+                  paymentProofNote: t("paymentProofNote"),
+                  submitPaymentProof: t("submitPaymentProof"),
+                  submitting: t("submitting"),
+                  paymentProofSkipNotice: t("paymentProofSkipNotice")
+                }}
+              />
             </div>
           ) : selectedMethod === "wechat_pay" && settings.wechatPay.enabled && settings.wechatPay.mode === "manual_qr" ? (
             <div className="mt-6 rounded-xl border bg-muted/30 p-5 text-center">
@@ -190,57 +248,28 @@ export default async function CheckoutPaymentPage({
                 </p>
               ) : null}
               <p className="mt-3 text-xs text-muted-foreground">{t("manualConfirmationRequired")}</p>
-              <div className="mt-5 rounded-xl border bg-background p-4 text-left">
-                <h3 className="font-semibold">{t("uploadPaymentProof")}</h3>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {order.paymentReviewStatus === "submitted"
-                    ? t("waitingForAdminConfirmation")
-                    : order.paymentReviewStatus === "approved"
-                      ? t("paymentConfirmed")
-                      : order.paymentReviewStatus === "rejected"
-                        ? t("paymentProofRejected")
-                        : t("pleaseUploadPaymentScreenshot")}
-                </p>
-                {order.paymentReviewStatus === "rejected" && order.paymentReviewNote ? (
-                  <p className="mt-2 rounded-md bg-red-50 p-3 text-sm text-red-700">{order.paymentReviewNote}</p>
-                ) : null}
-                {order.paymentProofOriginalFileName ? (
-                  <p className="mt-3 rounded-md bg-background p-3 text-xs text-muted-foreground">
-                    {t("paymentProofFileName")}: {order.paymentProofOriginalFileName}
-                  </p>
-                ) : null}
-                {order.paymentStatus !== "paid" && order.paymentReviewStatus !== "submitted" ? (
-                  <form action={submitPaymentProof} className="mt-4 space-y-3">
-                    <input type="hidden" name="orderId" value={order.id} />
-                    <input type="hidden" name="locale" value={currentLocale} />
-                    <input
-                      type="hidden"
-                      name="returnTo"
-                      value={`${localePathFor("/checkout/payment", currentLocale)}?order=${order.id}&method=wechat_pay`}
-                    />
-                    <label className="block space-y-2 text-sm">
-                      <span className="font-medium">{t("paymentProof")}</span>
-                      <input
-                        name="paymentProofImage"
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp,application/pdf,.pdf"
-                        required
-                        className="w-full rounded-md border bg-background px-3 py-2"
-                      />
-                    </label>
-                    <label className="block space-y-2 text-sm">
-                      <span className="font-medium">{t("paymentProofNote")}</span>
-                      <textarea
-                        name="paymentProofNote"
-                        rows={3}
-                        defaultValue={order.paymentProofNote || ""}
-                        className="w-full rounded-md border bg-background px-3 py-2"
-                      />
-                    </label>
-                    <SubmitPaymentProofButton label={t("submitPaymentProof")} pendingLabel={t("submitting")} />
-                  </form>
-                ) : null}
-              </div>
+              <ManualPaymentProofPanel
+                order={order}
+                locale={currentLocale}
+                returnTo={`${localePathFor("/checkout/payment", currentLocale)}?order=${order.id}&method=wechat_pay`}
+                proofMode={settings.wechatPay.paymentProofMode}
+                labels={{
+                  manualPaymentReview: t("manualPaymentReview"),
+                  paymentProofDisabledNotice: t("paymentProofDisabledNotice"),
+                  uploadPaymentProof: t("uploadPaymentProof"),
+                  waitingForAdminConfirmation: t("waitingForAdminConfirmation"),
+                  paymentConfirmed: t("paymentConfirmed"),
+                  paymentProofRejected: t("paymentProofRejected"),
+                  paymentProofRequiredNotice: t("paymentProofRequiredNotice"),
+                  paymentProofOptionalNotice: t("paymentProofOptionalNotice"),
+                  paymentProofFileName: t("paymentProofFileName"),
+                  paymentProof: t("paymentProof"),
+                  paymentProofNote: t("paymentProofNote"),
+                  submitPaymentProof: t("submitPaymentProof"),
+                  submitting: t("submitting"),
+                  paymentProofSkipNotice: t("paymentProofSkipNotice")
+                }}
+              />
             </div>
           ) : settings.stripe.enabled || settings.paypal.enabled || settings.alipay.enabled || settings.wechatPay.enabled ? (
             <div className="mt-6 grid gap-3">

@@ -8,6 +8,7 @@ import {
   getPaymentSettings,
   type ChinaPayEnvironment,
   type ChinaPayMode,
+  type PaymentProofMode,
   type PaymentSettings,
   type PaypalMode,
   type StripeMode
@@ -51,6 +52,10 @@ function chinaPayMode(value: string): ChinaPayMode {
 
 function chinaPayEnvironment(value: string): ChinaPayEnvironment {
   return value === "sandbox" ? "sandbox" : "production";
+}
+
+function paymentProofMode(value: string): PaymentProofMode {
+  return value === "required" || value === "disabled" ? value : "optional";
 }
 
 async function readQrCodeUpload(formData: FormData, current: {
@@ -275,7 +280,8 @@ export async function saveAlipayPaymentSettings(formData: FormData) {
       gatewayUrl: text(formData.get("gatewayUrl")),
       currency,
       ...qrCode,
-      paymentInstructions: text(formData.get("paymentInstructions"))
+      paymentInstructions: text(formData.get("paymentInstructions")),
+      paymentProofMode: paymentProofMode(text(formData.get("paymentProofMode")))
     }
   }, "update_alipay_settings");
 }
@@ -323,7 +329,8 @@ export async function saveWechatPayPaymentSettings(formData: FormData) {
       ),
       currency,
       ...qrCode,
-      paymentInstructions: text(formData.get("paymentInstructions"))
+      paymentInstructions: text(formData.get("paymentInstructions")),
+      paymentProofMode: paymentProofMode(text(formData.get("paymentProofMode")))
     }
   }, "update_wechat_pay_settings");
 }

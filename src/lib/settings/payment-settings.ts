@@ -7,6 +7,7 @@ export type StripeMode = "test" | "live";
 export type PaypalMode = "sandbox" | "live";
 export type ChinaPayMode = "disabled" | "manual_qr" | "api";
 export type ChinaPayEnvironment = "sandbox" | "production";
+export type PaymentProofMode = "required" | "optional" | "disabled";
 
 export type PaymentSettings = {
   stripe: {
@@ -39,6 +40,7 @@ export type PaymentSettings = {
     qrCodeMimeType: string;
     qrCodeSize: number | null;
     paymentInstructions: string;
+    paymentProofMode: PaymentProofMode;
   };
   wechatPay: {
     enabled: boolean;
@@ -57,6 +59,7 @@ export type PaymentSettings = {
     qrCodeMimeType: string;
     qrCodeSize: number | null;
     paymentInstructions: string;
+    paymentProofMode: PaymentProofMode;
   };
 };
 
@@ -90,7 +93,8 @@ export const defaultPaymentSettings: PaymentSettings = {
     qrCodeStoredFileName: "",
     qrCodeMimeType: "",
     qrCodeSize: null,
-    paymentInstructions: ""
+    paymentInstructions: "",
+    paymentProofMode: "optional"
   },
   wechatPay: {
     enabled: false,
@@ -108,7 +112,8 @@ export const defaultPaymentSettings: PaymentSettings = {
     qrCodeStoredFileName: "",
     qrCodeMimeType: "",
     qrCodeSize: null,
-    paymentInstructions: ""
+    paymentInstructions: "",
+    paymentProofMode: "optional"
   }
 };
 
@@ -145,6 +150,10 @@ function readChinaPayMode(value: unknown): ChinaPayMode {
 
 function readChinaPayEnvironment(value: unknown): ChinaPayEnvironment {
   return value === "sandbox" ? "sandbox" : "production";
+}
+
+function readPaymentProofMode(value: unknown): PaymentProofMode {
+  return value === "required" || value === "disabled" ? value : "optional";
 }
 
 function normalizePaymentSettings(value: Prisma.JsonValue | undefined): PaymentSettings {
@@ -196,7 +205,8 @@ function normalizePaymentSettings(value: Prisma.JsonValue | undefined): PaymentS
       qrCodeStoredFileName: readString(alipay.qrCodeStoredFileName),
       qrCodeMimeType: readString(alipay.qrCodeMimeType),
       qrCodeSize: readNullableNumber(alipay.qrCodeSize),
-      paymentInstructions: readString(alipay.paymentInstructions)
+      paymentInstructions: readString(alipay.paymentInstructions),
+      paymentProofMode: readPaymentProofMode(alipay.paymentProofMode)
     },
     wechatPay: {
       enabled: typeof wechatPay.enabled === "boolean" ? wechatPay.enabled : false,
@@ -214,7 +224,8 @@ function normalizePaymentSettings(value: Prisma.JsonValue | undefined): PaymentS
       qrCodeStoredFileName: readString(wechatPay.qrCodeStoredFileName),
       qrCodeMimeType: readString(wechatPay.qrCodeMimeType),
       qrCodeSize: readNullableNumber(wechatPay.qrCodeSize),
-      paymentInstructions: readString(wechatPay.paymentInstructions)
+      paymentInstructions: readString(wechatPay.paymentInstructions),
+      paymentProofMode: readPaymentProofMode(wechatPay.paymentProofMode)
     }
   };
 }
@@ -268,6 +279,7 @@ export function toPublicPaymentSettings(settings: PaymentSettings): PublicPaymen
       qrCodeMimeType: settings.alipay.qrCodeMimeType,
       qrCodeSize: settings.alipay.qrCodeSize,
       paymentInstructions: settings.alipay.paymentInstructions,
+      paymentProofMode: settings.alipay.paymentProofMode,
       hasAppPrivateKey: Boolean(settings.alipay.appPrivateKey),
       hasAlipayPublicKey: Boolean(settings.alipay.alipayPublicKey)
     },
@@ -285,6 +297,7 @@ export function toPublicPaymentSettings(settings: PaymentSettings): PublicPaymen
       qrCodeMimeType: settings.wechatPay.qrCodeMimeType,
       qrCodeSize: settings.wechatPay.qrCodeSize,
       paymentInstructions: settings.wechatPay.paymentInstructions,
+      paymentProofMode: settings.wechatPay.paymentProofMode,
       hasApiV3Key: Boolean(settings.wechatPay.apiV3Key),
       hasMerchantPrivateKey: Boolean(settings.wechatPay.merchantPrivateKey),
       hasPlatformCertificate: Boolean(settings.wechatPay.platformCertificate)

@@ -255,7 +255,15 @@ export default async function AdminOrderDetailPage({
                       )}
                     </div>
                   ) : (
-                    <p className="rounded-md border bg-muted/40 p-3 text-muted-foreground">客戶尚未提交付款憑證。</p>
+                    <p className={`rounded-md border p-3 ${
+                      order.paymentStatus === "paid" && order.paymentReviewStatus === "approved"
+                        ? "border-green-200 bg-green-50 text-green-700"
+                        : "bg-muted/40 text-muted-foreground"
+                    }`}>
+                      {order.paymentStatus === "paid" && order.paymentReviewStatus === "approved"
+                        ? "未上傳付款憑證，已由管理員人工確認收款。"
+                        : "客戶尚未提交付款憑證，可由管理員人工確認收款。"}
+                    </p>
                   )}
                   {order.paymentProofNote ? (
                     <div>
