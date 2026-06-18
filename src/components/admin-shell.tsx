@@ -22,6 +22,7 @@ const adminNav: AdminNavSection[] = [
       { href: "/admin/products", label: "全部產品" },
       { href: "/admin/products/new", label: "新增產品" },
       { href: "/admin/categories", label: "商品分類" },
+      { href: "/admin/products/deleted", label: "已刪除產品" },
       { href: "/admin/reviews", label: "商品評價", badge: "reviews" }
     ]
   },

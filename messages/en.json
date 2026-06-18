@@ -77,7 +77,13 @@
     "backorderAvailable": "Backorder available",
     "backorderNotice": "This item can be ordered on backorder. Delivery may take longer.",
     "unavailable": "This item is currently unavailable.",
-    "adjustCartQuantity": "Please adjust your cart quantity."
+    "adjustCartQuantity": "Please adjust your cart quantity.",
+    "deletedProducts": "Deleted Products",
+    "movedToDeletedProducts": "Product moved to Deleted Products",
+    "restoreProduct": "Restore product",
+    "productRestored": "Product restored",
+    "deleteToTrashConfirm": "This product will be moved to Deleted Products and hidden from the storefront. You can restore it later.",
+    "restoreConfirm": "After restoration, this product may appear on the storefront again if its status is active."
   },
   "productDetail": {
     "placeholder": "Product details",

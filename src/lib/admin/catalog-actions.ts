@@ -103,7 +103,7 @@ function parseTags(value: string) {
 async function nextFirstPinnedSort(client: Prisma.TransactionClient | typeof prisma = prisma) {
   const minPinnedSort = (await client.product.aggregate({
     _min: { pinnedSort: true },
-    where: { isPinned: true }
+    where: { isPinned: true, deletedAt: null }
   }))._min.pinnedSort;
 
   return minPinnedSort == null ? 0 : minPinnedSort - 1;
@@ -754,15 +754,15 @@ export async function uploadProductImage(formData: FormData) {
 }
 
 export async function deleteProduct(formData: FormData) {
-  await requireSuperAdmin("/admin/products");
+  const session = await requireSuperAdmin("/admin/products");
 
   const id = text(formData.get("id"));
   if (!id) {
     redirectWithError("/admin/products", "missing_required_fields");
   }
 
-  const product = await prisma.product.findUnique({
-    where: { id },
+  const product = await prisma.product.findFirst({
+    where: { id, deletedAt: null },
     select: {
       id: true,
       slug: true,
@@ -770,6 +770,9 @@ export async function deleteProduct(formData: FormData) {
       basePriceCents: true,
       currency: true,
       stockQuantity: true,
+      isPinned: true,
+      pinnedAt: true,
+      pinnedSort: true,
       translations: {
         where: { locale: "en" },
         select: { name: true }
@@ -777,24 +780,116 @@ export async function deleteProduct(formData: FormData) {
     }
   });
 
-  await prisma.product.delete({
-    where: {
-      id
+  if (!product) {
+    redirectWithError("/admin/products", "missing_required_fields");
+  }
+
+  const deletedAt = new Date();
+  await prisma.product.update({
+    where: { id },
+    data: {
+      deletedAt,
+      deletedById: session.user.id,
+      isPinned: false,
+      pinnedAt: null,
+      pinnedSort: null
     }
   });
 
   await writeAuditLog({
-    action: "delete_product",
+    action: "soft_delete_product",
     entityType: "product",
     entityId: id,
-    entityLabel: product?.translations[0]?.name ?? product?.slug,
+    entityLabel: product.translations[0]?.name ?? product.slug,
     before: product,
-    after: { deleted: true }
+    after: {
+      deletedAt,
+      deletedById: session.user.id,
+      isPinned: false,
+      pinnedAt: null,
+      pinnedSort: null
+    },
+    metadata: {
+      productId: id,
+      productName: product.translations[0]?.name ?? product.slug,
+      deletedAt
+    }
   });
 
   revalidatePath("/admin/products");
+  revalidatePath("/admin/products/deleted");
   revalidatePath("/products");
   redirectWithSaved("/admin/products", "product_deleted");
+}
+
+export async function restoreProduct(formData: FormData) {
+  await requireSuperAdmin("/admin/products/deleted");
+
+  const id = text(formData.get("id"));
+  if (!id) {
+    redirectWithError("/admin/products/deleted", "missing_required_fields");
+  }
+
+  const product = await prisma.product.findFirst({
+    where: {
+      id,
+      deletedAt: {
+        not: null
+      }
+    },
+    select: {
+      id: true,
+      slug: true,
+      status: true,
+      deletedAt: true,
+      deletedById: true,
+      translations: {
+        where: { locale: "en" },
+        select: { name: true }
+      }
+    }
+  });
+
+  if (!product) {
+    redirectWithError("/admin/products/deleted", "missing_required_fields");
+  }
+
+  const restoredAt = new Date();
+  await prisma.product.update({
+    where: { id },
+    data: {
+      deletedAt: null,
+      deletedById: null,
+      isPinned: false,
+      pinnedAt: null,
+      pinnedSort: null
+    }
+  });
+
+  await writeAuditLog({
+    action: "restore_product",
+    entityType: "product",
+    entityId: id,
+    entityLabel: product.translations[0]?.name ?? product.slug,
+    before: product,
+    after: {
+      deletedAt: null,
+      deletedById: null,
+      isPinned: false,
+      pinnedAt: null,
+      pinnedSort: null
+    },
+    metadata: {
+      productId: id,
+      productName: product.translations[0]?.name ?? product.slug,
+      restoredAt
+    }
+  });
+
+  revalidatePath("/admin/products");
+  revalidatePath("/admin/products/deleted");
+  revalidatePath("/products");
+  redirectWithSaved("/admin/products/deleted", "product_restored");
 }
 
 export async function toggleProductStatus(formData: FormData) {
@@ -811,6 +906,10 @@ export async function toggleProductStatus(formData: FormData) {
     where: { id },
     select: { id: true, slug: true, status: true }
   });
+
+  if (!beforeProduct) {
+    redirectWithError("/admin/products", "missing_required_fields");
+  }
 
   await prisma.product.update({
     where: {
@@ -847,10 +946,10 @@ export async function toggleProductPinned(formData: FormData) {
 
   const beforeProduct = await prisma.product.findUnique({
     where: { id },
-    select: { id: true, slug: true, isPinned: true, pinnedAt: true, pinnedSort: true }
+    select: { id: true, slug: true, isPinned: true, pinnedAt: true, pinnedSort: true, deletedAt: true }
   });
 
-  if (!beforeProduct) {
+  if (!beforeProduct || beforeProduct.deletedAt) {
     redirectWithError("/admin/products", "missing_required_fields");
   }
 
@@ -897,7 +996,7 @@ export async function movePinnedProduct(formData: FormData) {
   }
 
   const pinnedProducts = await prisma.product.findMany({
-    where: { isPinned: true },
+    where: { isPinned: true, deletedAt: null },
     select: {
       id: true,
       slug: true,

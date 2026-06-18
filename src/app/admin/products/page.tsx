@@ -2,6 +2,7 @@ import Link from "next/link";
 import { unstable_noStore as noStore } from "next/cache";
 import { AdminShell } from "@/components/admin-shell";
 import { AdminToast } from "@/components/admin/admin-toast";
+import { ConfirmSubmitButton } from "@/components/admin/confirm-submit-button";
 import { Button } from "@/components/ui/button";
 import {
   deleteProduct,
@@ -21,7 +22,7 @@ const errorMessages: Record<string, string> = {
 };
 
 const savedMessages: Record<string, string> = {
-  product_deleted: "產品已刪除。",
+  product_deleted: "產品已移入已刪除產品。",
   product_published: "產品已上架。",
   product_unpublished: "產品已下架。",
   product_pinned: "產品已置頂。",
@@ -60,6 +61,9 @@ export default async function AdminProductsPage({
 
   const { error, saved } = await searchParams;
   const products = await prisma.product.findMany({
+    where: {
+      deletedAt: null
+    },
     include: {
       translations: true,
       category: {
@@ -88,7 +92,10 @@ export default async function AdminProductsPage({
   return (
     <AdminShell title="全部產品" description="管理產品基礎資訊、價格、分類和上架狀態。">
       <div className="space-y-5">
-        <div className="flex justify-end">
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button asChild variant="outline">
+            <Link href="/admin/products/deleted">已刪除產品</Link>
+          </Button>
           <Button asChild>
             <Link href="/admin/products/new">新增產品</Link>
           </Button>
@@ -196,7 +203,12 @@ export default async function AdminProductsPage({
                           </form>
                           <form action={deleteProduct}>
                             <input type="hidden" name="id" value={product.id} />
-                            <Button type="submit" variant="destructive" size="sm">刪除</Button>
+                            <ConfirmSubmitButton
+                              message="該產品將移入已刪除產品列表，前台將不再顯示。你可以稍後恢復。"
+                              variant="destructive"
+                            >
+                              刪除
+                            </ConfirmSubmitButton>
                           </form>
                         </div>
                       </td>

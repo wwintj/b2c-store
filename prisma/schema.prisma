@@ -357,6 +357,8 @@ model Product {
   isPinned      Boolean              @default(false)
   pinnedAt      DateTime?
   pinnedSort    Int?
+  deletedAt     DateTime?
+  deletedById   String?
   metadata       Json?
   category       Category?            @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   translations   ProductTranslation[]
@@ -372,6 +374,7 @@ model Product {
   @@index([categoryId])
   @@index([type, status])
   @@index([isPinned, pinnedSort])
+  @@index([deletedAt])
   @@map("products")
 }
 

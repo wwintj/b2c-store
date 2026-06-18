@@ -171,7 +171,7 @@ export async function createCheckoutOrder(formData: FormData) {
     orderBy: { createdAt: "asc" }
   });
 
-  const activeItems = cartItems.filter((item) => item.product.status === "ACTIVE");
+  const activeItems = cartItems.filter((item) => item.product.status === "ACTIVE" && !item.product.deletedAt);
   if (!activeItems.length) {
     redirect(checkoutPath(locale, "empty_cart"));
   }

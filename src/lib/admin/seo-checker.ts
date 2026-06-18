@@ -98,7 +98,7 @@ export async function runSeoHealthCheck() {
     getSeoSettings(),
     getSeoSiteDefaults(),
     prisma.product.findMany({
-      where: { status: "ACTIVE" },
+      where: { status: "ACTIVE", deletedAt: null },
       include: {
         translations: true,
         images: {

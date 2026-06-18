@@ -77,7 +77,13 @@
     "backorderAvailable": "可缺货下单",
     "backorderNotice": "该商品支持缺货下单，发货时间可能会延长。",
     "unavailable": "该商品当前不可购买",
-    "adjustCartQuantity": "该商品库存不足，请调整数量。"
+    "adjustCartQuantity": "该商品库存不足，请调整数量。",
+    "deletedProducts": "已删除产品",
+    "movedToDeletedProducts": "产品已移入已删除产品",
+    "restoreProduct": "恢复产品",
+    "productRestored": "产品已恢复",
+    "deleteToTrashConfirm": "该产品将移入已删除产品列表，前台将不再显示。你可以稍后恢复。",
+    "restoreConfirm": "恢复后，如果该产品状态为已发布/启用，将重新显示到前台。"
   },
   "productDetail": {
     "placeholder": "产品详情",

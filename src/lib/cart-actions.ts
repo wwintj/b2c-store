@@ -47,7 +47,8 @@ export async function addToCart(input: {
   const product = await prisma.product.findFirst({
     where: {
       id: productId,
-      status: "ACTIVE"
+      status: "ACTIVE",
+      deletedAt: null
     },
     select: {
       id: true,

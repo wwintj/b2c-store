@@ -77,7 +77,13 @@
     "backorderAvailable": "Pedido pendiente disponible",
     "backorderNotice": "Este artículo puede pedirse aunque no haya stock. La entrega puede tardar más.",
     "unavailable": "Este artículo no está disponible actualmente.",
-    "adjustCartQuantity": "Ajusta la cantidad del carrito."
+    "adjustCartQuantity": "Ajusta la cantidad del carrito.",
+    "deletedProducts": "Productos eliminados",
+    "movedToDeletedProducts": "Producto movido a Productos eliminados",
+    "restoreProduct": "Restaurar producto",
+    "productRestored": "Producto restaurado",
+    "deleteToTrashConfirm": "Este producto se moverá a Productos eliminados y se ocultará de la tienda. Podrás restaurarlo más tarde.",
+    "restoreConfirm": "Después de restaurarlo, este producto puede aparecer de nuevo en la tienda si su estado está activo."
   },
   "productDetail": {
     "placeholder": "Detalles del producto",

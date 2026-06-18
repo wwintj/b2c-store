@@ -81,7 +81,8 @@ export async function getActiveProducts(limit = 50, locale: Locale = "zh") {
 
   const products = await prisma.product.findMany({
     where: {
-      status: "ACTIVE"
+      status: "ACTIVE",
+      deletedAt: null
     },
     include: {
       translations: true,
@@ -298,6 +299,7 @@ export async function getProductList({
     : {};
   const where = {
     status: "ACTIVE" as const,
+    deletedAt: null,
     ...(categorySlug ? { categoryId: category?.id ?? "__missing__" } : {}),
     ...searchFilter
   };
@@ -384,7 +386,8 @@ export async function getActiveProductBySlug(slug: string, locale: Locale = "zh"
   const product = await prisma.product.findFirst({
     where: {
       slug,
-      status: "ACTIVE"
+      status: "ACTIVE",
+      deletedAt: null
     },
     include: {
       translations: true,

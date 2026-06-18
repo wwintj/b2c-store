@@ -210,6 +210,9 @@ export async function getMediaLibraryData({
       }
     }),
     prisma.product.findMany({
+      where: {
+        deletedAt: null
+      },
       include: {
         translations: true
       },

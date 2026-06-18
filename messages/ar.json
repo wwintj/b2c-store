@@ -77,7 +77,13 @@
     "backorderAvailable": "الطلب المسبق متاح",
     "backorderNotice": "يمكن طلب هذا المنتج عند نفاد المخزون. قد يستغرق التسليم وقتًا أطول.",
     "unavailable": "هذا المنتج غير متاح حالياً.",
-    "adjustCartQuantity": "يرجى تعديل كمية السلة."
+    "adjustCartQuantity": "يرجى تعديل كمية السلة.",
+    "deletedProducts": "المنتجات المحذوفة",
+    "movedToDeletedProducts": "تم نقل المنتج إلى المنتجات المحذوفة",
+    "restoreProduct": "استعادة المنتج",
+    "productRestored": "تمت استعادة المنتج",
+    "deleteToTrashConfirm": "سيتم نقل هذا المنتج إلى المنتجات المحذوفة وإخفاؤه من واجهة المتجر. يمكنك استعادته لاحقًا.",
+    "restoreConfirm": "بعد الاستعادة، قد يظهر هذا المنتج في واجهة المتجر مرة أخرى إذا كانت حالته نشطة."
   },
   "productDetail": {
     "placeholder": "تفاصيل المنتج",
