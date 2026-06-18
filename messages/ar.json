@@ -487,7 +487,24 @@
     "writeReview": "اكتب مراجعة",
     "reviewSubmitted": "تم إرسال المراجعة",
     "myReviews": "مراجعاتي",
-    "orderNotCompleted": "يمكنك مراجعة هذا المنتج بعد اكتمال الطلب ودفعه."
+    "orderNotCompleted": "يمكنك مراجعة هذا المنتج بعد اكتمال الطلب.",
+    "availableAfterOrderCompletion": "متاح بعد اكتمال الطلب",
+    "paymentNotCompleted": "يمكنك مراجعة هذا المنتج بعد اكتمال الدفع.",
+    "reviewPeriodExpired": "انتهت فترة المراجعة",
+    "yourReview": "مراجعتك",
+    "addFollowUpReview": "إضافة مراجعة متابعة",
+    "followUpPeriodExpired": "انتهت فترة مراجعة المتابعة",
+    "reviewStatuses": {
+      "pending": "المراجعة بانتظار الموافقة",
+      "approved": "تمت الموافقة على المراجعة",
+      "hidden": "المراجعة مخفية",
+      "rejected": "تم رفض المراجعة"
+    },
+    "followUpStatuses": {
+      "pending": "مراجعة المتابعة بانتظار الموافقة",
+      "approved": "تمت الموافقة على مراجعة المتابعة",
+      "rejected": "تم رفض مراجعة المتابعة"
+    }
   },
   "common": {
     "home": "الرئيسية",
@@ -710,16 +727,23 @@
     "basedOnReviews": "بناءً على {count} مراجعات",
     "onlyPurchased": "يمكنك مراجعة المنتجات التي اشتريتها فقط.",
     "alreadyReviewed": "لقد راجعت هذا المنتج بالفعل.",
-    "orderNotCompleted": "يمكنك مراجعة هذا المنتج بعد اكتمال الطلب ودفعه.",
+    "orderNotCompleted": "يمكنك مراجعة هذا المنتج بعد اكتمال الطلب.",
     "myReviews": "مراجعاتي",
-    "myReviewsDescription": "اعرض مراجعاتك وحالة مراجعة طلبات التعديل.",
+    "myReviewsDescription": "اعرض مراجعاتك وحالة مراجعات المتابعة.",
     "noOwnReviews": "لم ترسل أي مراجعات بعد.",
-    "editReview": "تعديل المراجعة",
-    "submitEdit": "إرسال طلب التعديل",
-    "editSubmitted": "تم إرسال طلب التعديل",
-    "editSubmittedDescription": "تم إرسال المراجعة المحدثة للموافقة. ستبقى المراجعة الأصلية المعتمدة ظاهرة حتى الموافقة.",
-    "editPending": "طلب التعديل بانتظار الموافقة. لا تزال الصفحة العامة تعرض المراجعة الأصلية.",
-    "editStatus": "حالة التعديل",
+    "editReview": "مراجعة متابعة",
+    "followUpReview": "مراجعة متابعة",
+    "addFollowUpReview": "إضافة مراجعة متابعة",
+    "submitFollowUp": "إرسال مراجعة المتابعة",
+    "followUpSubmitted": "تم إرسال مراجعة المتابعة",
+    "followUpSubmittedDescription": "تم إرسال مراجعة المتابعة وهي بانتظار الموافقة.",
+    "followUpPending": "مراجعة المتابعة بانتظار الموافقة",
+    "followUpContent": "محتوى مراجعة المتابعة",
+    "followUpPeriodExpired": "انتهت فترة مراجعة المتابعة",
+    "followUpAlreadyExists": "لقد أرسلت مراجعة متابعة بالفعل.",
+    "reviewNotApproved": "يمكنك إضافة مراجعة متابعة بعد الموافقة على المراجعة الأصلية.",
+    "paymentNotCompleted": "يمكنك مراجعة هذا المنتج بعد اكتمال الدفع.",
+    "reviewPeriodExpired": "انتهت فترة المراجعة",
     "status": "الحالة",
     "statusPending": "قيد المراجعة",
     "statusApproved": "مقبولة",
@@ -727,6 +751,12 @@
     "statusRejected": "مرفوضة",
     "backToReviews": "العودة إلى مراجعاتي",
     "viewProduct": "عرض المنتج",
-    "customer": "عميل"
+    "customer": "عميل",
+    "orderNumber": "رقم الطلب",
+    "followUpStatuses": {
+      "pending": "مراجعة المتابعة بانتظار الموافقة",
+      "approved": "تمت الموافقة على مراجعة المتابعة",
+      "rejected": "تم رفض مراجعة المتابعة"
+    }
   }
 }

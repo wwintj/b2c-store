@@ -487,7 +487,24 @@
     "writeReview": "Escribir una reseña",
     "reviewSubmitted": "Reseña enviada",
     "myReviews": "Mis reseñas",
-    "orderNotCompleted": "Puedes reseñar este producto cuando el pedido esté completado y pagado."
+    "orderNotCompleted": "Puedes reseñar este producto después de completar el pedido.",
+    "availableAfterOrderCompletion": "Disponible después de completar el pedido",
+    "paymentNotCompleted": "Puedes reseñar este producto después de completar el pago.",
+    "reviewPeriodExpired": "El periodo para reseñar ha expirado",
+    "yourReview": "Tu reseña",
+    "addFollowUpReview": "Añadir reseña adicional",
+    "followUpPeriodExpired": "El periodo para la reseña adicional ha expirado",
+    "reviewStatuses": {
+      "pending": "Reseña pendiente de aprobación",
+      "approved": "Reseña aprobada",
+      "hidden": "Reseña oculta",
+      "rejected": "Reseña rechazada"
+    },
+    "followUpStatuses": {
+      "pending": "Reseña adicional pendiente de aprobación",
+      "approved": "Reseña adicional aprobada",
+      "rejected": "Reseña adicional rechazada"
+    }
   },
   "common": {
     "home": "Inicio",
@@ -710,16 +727,23 @@
     "basedOnReviews": "Basado en {count} reseñas",
     "onlyPurchased": "Solo puedes reseñar productos que hayas comprado.",
     "alreadyReviewed": "Ya has reseñado este producto.",
-    "orderNotCompleted": "Puedes reseñar este producto cuando el pedido esté completado y pagado.",
+    "orderNotCompleted": "Puedes reseñar este producto después de completar el pedido.",
     "myReviews": "Mis reseñas",
-    "myReviewsDescription": "Consulta tus reseñas y el estado de revisión de las solicitudes de edición.",
+    "myReviewsDescription": "Consulta tus reseñas y el estado de las reseñas adicionales.",
     "noOwnReviews": "Aún no has enviado ninguna reseña.",
-    "editReview": "Editar reseña",
-    "submitEdit": "Enviar solicitud de edición",
-    "editSubmitted": "Solicitud de edición enviada",
-    "editSubmittedDescription": "Tu reseña actualizada fue enviada para aprobación. La reseña aprobada original seguirá pública hasta entonces.",
-    "editPending": "Tu solicitud de edición está pendiente de aprobación. La página pública sigue mostrando la reseña original.",
-    "editStatus": "Estado de edición",
+    "editReview": "Reseña adicional",
+    "followUpReview": "Reseña adicional",
+    "addFollowUpReview": "Añadir reseña adicional",
+    "submitFollowUp": "Enviar reseña adicional",
+    "followUpSubmitted": "Reseña adicional enviada",
+    "followUpSubmittedDescription": "Tu reseña adicional se ha enviado y espera aprobación.",
+    "followUpPending": "Reseña adicional pendiente de aprobación",
+    "followUpContent": "Contenido de la reseña adicional",
+    "followUpPeriodExpired": "El periodo para la reseña adicional ha expirado",
+    "followUpAlreadyExists": "Ya has enviado una reseña adicional.",
+    "reviewNotApproved": "Puedes añadir una reseña adicional cuando la reseña original esté aprobada.",
+    "paymentNotCompleted": "Puedes reseñar este producto después de completar el pago.",
+    "reviewPeriodExpired": "El periodo para reseñar ha expirado",
     "status": "Estado",
     "statusPending": "Pendiente",
     "statusApproved": "Aprobada",
@@ -727,6 +751,12 @@
     "statusRejected": "Rechazada",
     "backToReviews": "Volver a mis reseñas",
     "viewProduct": "Ver producto",
-    "customer": "Cliente"
+    "customer": "Cliente",
+    "orderNumber": "Número de pedido",
+    "followUpStatuses": {
+      "pending": "Reseña adicional pendiente de aprobación",
+      "approved": "Reseña adicional aprobada",
+      "rejected": "Reseña adicional rechazada"
+    }
   }
 }

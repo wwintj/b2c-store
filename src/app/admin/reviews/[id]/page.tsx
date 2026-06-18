@@ -67,7 +67,7 @@ export default async function AdminReviewDetailPage({
   const pendingEdit = review.editRequests.find((item) => item.status === "pending");
 
   return (
-    <AdminShell title="評價詳情" description="查看評價來源，審核顯示狀態，或刪除不合規評價。" callbackUrl={`/admin/reviews/${id}`}>
+    <AdminShell title="評價詳情" description="查看評價來源，審核首次評價與追加評價。" callbackUrl={`/admin/reviews/${id}`}>
       <div className="space-y-6">
         {saved ? (
           <div className="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700">
@@ -96,13 +96,11 @@ export default async function AdminReviewDetailPage({
 
             {pendingEdit ? (
               <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-5">
-                <h2 className="text-xl font-semibold">待审核修改申请</h2>
+                <h2 className="text-xl font-semibold">待审核追加评价</h2>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  客户提交了新的修改内容。审核通过前，前台仍显示上方已通过的原评价内容。
+                  客户提交了追加评价。审核通过前，前台不会公开显示追加内容，原评价保持不变。
                 </p>
                 <div className="mt-4 rounded-md border bg-background p-4">
-                  <div className="text-amber-500">{"★".repeat(pendingEdit.rating)}</div>
-                  {pendingEdit.title ? <h3 className="mt-3 font-semibold">{pendingEdit.title}</h3> : null}
                   <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{pendingEdit.content}</p>
                 </div>
                 <form action={reviewProductReviewEditRequest} className="mt-4 space-y-3">
@@ -121,14 +119,14 @@ export default async function AdminReviewDetailPage({
                       value="approved"
                       className="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
                     >
-                      通过修改申请
+                      通过追评
                     </button>
                     <button
                       name="decision"
                       value="rejected"
                       className="inline-flex h-10 items-center rounded-md border border-red-200 px-4 text-sm text-red-700 hover:bg-red-50"
                     >
-                      拒绝修改申请
+                      拒绝追评
                     </button>
                   </div>
                 </form>

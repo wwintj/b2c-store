@@ -13,6 +13,16 @@ export const metadata = noIndexMetadata;
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
+const FOLLOW_UP_WINDOW_DAYS = 180;
+
+function isWithinFollowUpWindow(orderUpdatedAt?: Date | null) {
+  if (!orderUpdatedAt) {
+    return false;
+  }
+
+  return Date.now() <= orderUpdatedAt.getTime() + FOLLOW_UP_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+}
+
 export default async function EditProductReviewPage({
   params
 }: {
@@ -39,7 +49,8 @@ export default async function EditProductReviewPage({
         select: {
           id: true,
           status: true,
-          paymentStatus: true
+          paymentStatus: true,
+          updatedAt: true
         }
       },
       product: {
@@ -54,8 +65,7 @@ export default async function EditProductReviewPage({
         }
       },
       editRequests: {
-        where: { status: "pending" },
-        take: 1
+        orderBy: { createdAt: "desc" }
       }
     }
   });
@@ -64,7 +74,13 @@ export default async function EditProductReviewPage({
     notFound();
   }
 
-  const canEdit = review.order?.status === "completed" && review.order.paymentStatus === "paid";
+  const latestFollowUp = review.editRequests[0];
+  const canFollowUp =
+    review.status === "approved" &&
+    review.order?.status === "completed" &&
+    review.order.paymentStatus === "paid" &&
+    isWithinFollowUpWindow(review.order.updatedAt) &&
+    !latestFollowUp;
   const backHref = localePathFor("/account/reviews", currentLocale);
 
   return (
@@ -74,23 +90,31 @@ export default async function EditProductReviewPage({
           ← {t("backToReviews")}
         </Link>
         <div>
-          <h1 className="text-3xl font-semibold">{t("editReview")}</h1>
+          <h1 className="text-3xl font-semibold">{t("followUpReview")}</h1>
           <p className="mt-2 text-muted-foreground">{review.product.translations[0]?.name || review.product.slug}</p>
         </div>
 
-        {review.editRequests.length ? (
+        {latestFollowUp ? (
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-amber-800">
-            {t("editPending")}
+            {t(`followUpStatuses.${latestFollowUp.status}`)}
           </div>
         ) : null}
 
-        {!canEdit ? (
+        {!canFollowUp ? (
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-amber-800">
-            {t("orderNotCompleted")}
+            {review.status !== "approved"
+              ? t("reviewNotApproved")
+              : review.order?.status !== "completed"
+                ? t("orderNotCompleted")
+                : review.order.paymentStatus !== "paid"
+                  ? t("paymentNotCompleted")
+                  : !isWithinFollowUpWindow(review.order.updatedAt)
+                    ? t("followUpPeriodExpired")
+                    : t("followUpAlreadyExists")}
           </div>
         ) : (
           <ProductReviewForm
-            mode="edit"
+            mode="followUp"
             reviewId={review.id}
             orderId={review.order?.id || ""}
             orderItemId={review.orderItemId || ""}
@@ -104,16 +128,22 @@ export default async function EditProductReviewPage({
               reviewTitle: t("reviewTitle"),
               reviewContent: t("reviewContent"),
               submitReview: t("submitReview"),
-              submitEdit: t("submitEdit"),
+              submitFollowUp: t("submitFollowUp"),
               submitting: t("submitting"),
               reviewSubmitted: t("reviewSubmitted"),
               reviewSubmittedDescription: t("reviewSubmittedDescription"),
-              editSubmitted: t("editSubmitted"),
-              editSubmittedDescription: t("editSubmittedDescription"),
+              followUpSubmitted: t("followUpSubmitted"),
+              followUpSubmittedDescription: t("followUpSubmittedDescription"),
               submitFailed: t("submitFailed"),
               alreadyReviewed: t("alreadyReviewed"),
               onlyPurchased: t("onlyPurchased"),
-              orderNotCompleted: t("orderNotCompleted")
+              orderNotCompleted: t("orderNotCompleted"),
+              paymentNotCompleted: t("paymentNotCompleted"),
+              reviewPeriodExpired: t("reviewPeriodExpired"),
+              followUpPeriodExpired: t("followUpPeriodExpired"),
+              followUpAlreadyExists: t("followUpAlreadyExists"),
+              reviewNotApproved: t("reviewNotApproved"),
+              followUpContent: t("followUpContent")
             }}
           />
         )}

@@ -26,7 +26,7 @@ export function ProductReviewForm({
   initialRating?: number;
   initialTitle?: string;
   initialContent?: string;
-  mode?: "create" | "edit";
+  mode?: "create" | "followUp";
 }) {
   const router = useRouter();
   const { showToast } = useSiteToast();
@@ -37,7 +37,7 @@ export function ProductReviewForm({
     formData.set("rating", rating);
 
     startTransition(async () => {
-      const result = mode === "edit"
+      const result = mode === "followUp"
         ? await submitProductReviewEditRequest(formData)
         : await submitProductReview(formData);
 
@@ -45,6 +45,16 @@ export function ProductReviewForm({
         const errorMessage =
           result.error === "already_reviewed"
             ? labels.alreadyReviewed
+            : result.error === "payment_not_completed"
+              ? labels.paymentNotCompleted
+            : result.error === "review_period_expired"
+              ? labels.reviewPeriodExpired
+            : result.error === "follow_up_period_expired"
+              ? labels.followUpPeriodExpired
+            : result.error === "follow_up_already_exists"
+              ? labels.followUpAlreadyExists
+            : result.error === "review_not_approved"
+              ? labels.reviewNotApproved
             : result.error === "order_not_completed"
               ? labels.orderNotCompleted
               : result.error === "not_found"
@@ -63,8 +73,8 @@ export function ProductReviewForm({
 
       showToast({
         type: "success",
-        title: mode === "edit" ? labels.editSubmitted : labels.reviewSubmitted,
-        description: mode === "edit" ? labels.editSubmittedDescription : labels.reviewSubmittedDescription
+        title: mode === "followUp" ? labels.followUpSubmitted : labels.reviewSubmitted,
+        description: mode === "followUp" ? labels.followUpSubmittedDescription : labels.reviewSubmittedDescription
       });
       router.push(backHref);
       router.refresh();
@@ -78,39 +88,43 @@ export function ProductReviewForm({
       <input type="hidden" name="productId" value={productId} />
       {reviewId ? <input type="hidden" name="reviewId" value={reviewId} /> : null}
 
-      <label className="block space-y-2 text-sm font-medium">
-        <span>{labels.rating}</span>
-        <select
-          value={rating}
-          onChange={(event) => setRating(event.target.value)}
-          className="h-11 w-full rounded-md border bg-background px-3"
-          required
-        >
-          {[5, 4, 3, 2, 1].map((value) => (
-            <option key={value} value={value}>
-              {"★".repeat(value)} ({value}/5)
-            </option>
-          ))}
-        </select>
-      </label>
+      {mode === "create" ? (
+        <label className="block space-y-2 text-sm font-medium">
+          <span>{labels.rating}</span>
+          <select
+            value={rating}
+            onChange={(event) => setRating(event.target.value)}
+            className="h-11 w-full rounded-md border bg-background px-3"
+            required
+          >
+            {[5, 4, 3, 2, 1].map((value) => (
+              <option key={value} value={value}>
+                {"★".repeat(value)} ({value}/5)
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+
+      {mode === "create" ? (
+        <label className="block space-y-2 text-sm font-medium">
+          <span>{labels.reviewTitle}</span>
+          <input
+            name="title"
+            defaultValue={initialTitle}
+            className="h-11 w-full rounded-md border bg-background px-3"
+            maxLength={191}
+          />
+        </label>
+      ) : null}
 
       <label className="block space-y-2 text-sm font-medium">
-        <span>{labels.reviewTitle}</span>
-        <input
-          name="title"
-          defaultValue={initialTitle}
-          className="h-11 w-full rounded-md border bg-background px-3"
-          maxLength={191}
-        />
-      </label>
-
-      <label className="block space-y-2 text-sm font-medium">
-        <span>{labels.reviewContent}</span>
+        <span>{mode === "followUp" ? labels.followUpContent : labels.reviewContent}</span>
         <textarea
           name="content"
           rows={7}
           required
-          defaultValue={initialContent}
+          defaultValue={mode === "followUp" ? "" : initialContent}
           className="w-full rounded-md border bg-background px-3 py-2"
         />
       </label>
@@ -120,7 +134,7 @@ export function ProductReviewForm({
         disabled={isPending}
         className="inline-flex h-11 items-center justify-center rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
       >
-        {isPending ? labels.submitting : mode === "edit" ? labels.submitEdit : labels.submitReview}
+        {isPending ? labels.submitting : mode === "followUp" ? labels.submitFollowUp : labels.submitReview}
       </button>
     </form>
   );

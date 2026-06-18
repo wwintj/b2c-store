@@ -18,6 +18,8 @@ export const highRiskAuditActions = new Set([
   "reject_payment_proof",
   "approve_review",
   "reject_review",
+  "approve_review_follow_up",
+  "reject_review_follow_up",
   "approve_review_edit_request",
   "reject_review_edit_request",
   "update_payment_settings",

@@ -145,26 +145,14 @@ export async function reviewProductReviewEditRequest(formData: FormData) {
   const now = new Date();
 
   if (decision === "approved") {
-    await prisma.$transaction(async (tx) => {
-      await tx.productReview.update({
-        where: { id: editRequest.reviewId },
-        data: {
-          rating: editRequest.rating,
-          title: editRequest.title,
-          content: editRequest.content,
-          status: "approved"
-        }
-      });
-
-      await tx.productReviewEditRequest.update({
-        where: { id },
-        data: {
-          status: "approved",
-          adminNote: adminNote || null,
-          reviewedAt: now,
-          reviewedById: session.user.id
-        }
-      });
+    await prisma.productReviewEditRequest.update({
+      where: { id },
+      data: {
+        status: "approved",
+        adminNote: adminNote || null,
+        reviewedAt: now,
+        reviewedById: session.user.id
+      }
     });
   } else {
     await prisma.productReviewEditRequest.update({
@@ -179,7 +167,7 @@ export async function reviewProductReviewEditRequest(formData: FormData) {
   }
 
   await writeAuditLog({
-    action: decision === "approved" ? "approve_review_edit_request" : "reject_review_edit_request",
+    action: decision === "approved" ? "approve_review_follow_up" : "reject_review_follow_up",
     entityType: "product_review_edit_request",
     entityId: id,
     entityLabel: editRequest.title || editRequest.review.title,
@@ -194,7 +182,7 @@ export async function reviewProductReviewEditRequest(formData: FormData) {
     after: {
       status: decision,
       reviewedAt: now,
-      appliedToReview: decision === "approved"
+      publishedFollowUp: decision === "approved"
     }
   });
 
@@ -202,5 +190,5 @@ export async function reviewProductReviewEditRequest(formData: FormData) {
   revalidatePath(`/admin/reviews/${editRequest.reviewId}`);
   revalidatePath("/products");
 
-  redirect(reviewDetailPath(editRequest.reviewId, { saved: decision === "approved" ? "edit_approved" : "edit_rejected" }));
+  redirect(reviewDetailPath(editRequest.reviewId, { saved: decision === "approved" ? "follow_up_approved" : "follow_up_rejected" }));
 }

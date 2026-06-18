@@ -14,6 +14,8 @@ export const metadata = noIndexMetadata;
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
+const REVIEW_WINDOW_DAYS = 90;
+
 function first(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
 }
@@ -63,7 +65,10 @@ export default async function NewProductReviewPage({
   if (!order || !item) {
     notFound();
   }
-  const canReview = order && item && order.status === "completed" && order.paymentStatus === "paid";
+  const reviewPeriodExpired =
+    order.status === "completed" &&
+    Date.now() > order.updatedAt.getTime() + REVIEW_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+  const canReview = order.status === "completed" && order.paymentStatus === "paid" && !reviewPeriodExpired;
 
   const existingReview = await prisma.productReview.findFirst({
     where: {
@@ -92,7 +97,11 @@ export default async function NewProductReviewPage({
         </div>
         {!canReview ? (
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-amber-800">
-            {t("orderNotCompleted")}
+            {order.status !== "completed"
+              ? t("orderNotCompleted")
+              : order.paymentStatus !== "paid"
+                ? t("paymentNotCompleted")
+                : t("reviewPeriodExpired")}
           </div>
         ) : (
           <ProductReviewForm
@@ -105,16 +114,22 @@ export default async function NewProductReviewPage({
               reviewTitle: t("reviewTitle"),
               reviewContent: t("reviewContent"),
               submitReview: t("submitReview"),
-              submitEdit: t("submitEdit"),
+              submitFollowUp: t("submitFollowUp"),
               submitting: t("submitting"),
               reviewSubmitted: t("reviewSubmitted"),
               reviewSubmittedDescription: t("reviewSubmittedDescription"),
-              editSubmitted: t("editSubmitted"),
-              editSubmittedDescription: t("editSubmittedDescription"),
+              followUpSubmitted: t("followUpSubmitted"),
+              followUpSubmittedDescription: t("followUpSubmittedDescription"),
               submitFailed: t("submitFailed"),
               alreadyReviewed: t("alreadyReviewed"),
               onlyPurchased: t("onlyPurchased"),
-              orderNotCompleted: t("orderNotCompleted")
+              orderNotCompleted: t("orderNotCompleted"),
+              paymentNotCompleted: t("paymentNotCompleted"),
+              reviewPeriodExpired: t("reviewPeriodExpired"),
+              followUpPeriodExpired: t("followUpPeriodExpired"),
+              followUpAlreadyExists: t("followUpAlreadyExists"),
+              reviewNotApproved: t("reviewNotApproved"),
+              followUpContent: t("followUpContent")
             }}
           />
         )}

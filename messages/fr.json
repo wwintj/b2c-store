@@ -487,7 +487,24 @@
     "writeReview": "Écrire un avis",
     "reviewSubmitted": "Avis envoyé",
     "myReviews": "Mes avis",
-    "orderNotCompleted": "Vous pourrez évaluer ce produit lorsque la commande sera terminée et payée."
+    "orderNotCompleted": "Vous pourrez évaluer ce produit après la fin de la commande.",
+    "availableAfterOrderCompletion": "Disponible après la fin de la commande",
+    "paymentNotCompleted": "Vous pourrez évaluer ce produit après le paiement.",
+    "reviewPeriodExpired": "La période d’avis a expiré",
+    "yourReview": "Votre avis",
+    "addFollowUpReview": "Ajouter un avis complémentaire",
+    "followUpPeriodExpired": "La période d’avis complémentaire a expiré",
+    "reviewStatuses": {
+      "pending": "Avis en attente d’approbation",
+      "approved": "Avis approuvé",
+      "hidden": "Avis masqué",
+      "rejected": "Avis rejeté"
+    },
+    "followUpStatuses": {
+      "pending": "Avis complémentaire en attente d’approbation",
+      "approved": "Avis complémentaire approuvé",
+      "rejected": "Avis complémentaire rejeté"
+    }
   },
   "common": {
     "home": "Accueil",
@@ -710,16 +727,23 @@
     "basedOnReviews": "Basé sur {count} avis",
     "onlyPurchased": "Vous ne pouvez évaluer que les produits que vous avez achetés.",
     "alreadyReviewed": "Vous avez déjà évalué ce produit.",
-    "orderNotCompleted": "Vous pourrez évaluer ce produit lorsque la commande sera terminée et payée.",
+    "orderNotCompleted": "Vous pourrez évaluer ce produit après la fin de la commande.",
     "myReviews": "Mes avis",
-    "myReviewsDescription": "Consultez vos avis et le statut de modération des demandes de modification.",
+    "myReviewsDescription": "Consultez vos avis et le statut des avis complémentaires.",
     "noOwnReviews": "Vous n’avez encore envoyé aucun avis.",
-    "editReview": "Modifier l’avis",
-    "submitEdit": "Envoyer la demande de modification",
-    "editSubmitted": "Demande de modification envoyée",
-    "editSubmittedDescription": "Votre avis modifié a été envoyé pour approbation. L’avis approuvé d’origine reste public jusque-là.",
-    "editPending": "Votre demande de modification attend l’approbation. La page publique affiche encore l’avis original.",
-    "editStatus": "Statut de modification",
+    "editReview": "Avis complémentaire",
+    "followUpReview": "Avis complémentaire",
+    "addFollowUpReview": "Ajouter un avis complémentaire",
+    "submitFollowUp": "Envoyer l’avis complémentaire",
+    "followUpSubmitted": "Avis complémentaire envoyé",
+    "followUpSubmittedDescription": "Votre avis complémentaire a été envoyé et attend approbation.",
+    "followUpPending": "Avis complémentaire en attente d’approbation",
+    "followUpContent": "Contenu de l’avis complémentaire",
+    "followUpPeriodExpired": "La période d’avis complémentaire a expiré",
+    "followUpAlreadyExists": "Vous avez déjà envoyé un avis complémentaire.",
+    "reviewNotApproved": "Vous pourrez ajouter un avis complémentaire une fois l’avis original approuvé.",
+    "paymentNotCompleted": "Vous pourrez évaluer ce produit après le paiement.",
+    "reviewPeriodExpired": "La période d’avis a expiré",
     "status": "Statut",
     "statusPending": "En attente",
     "statusApproved": "Approuvé",
@@ -727,6 +751,12 @@
     "statusRejected": "Rejeté",
     "backToReviews": "Retour à mes avis",
     "viewProduct": "Voir le produit",
-    "customer": "Client"
+    "customer": "Client",
+    "orderNumber": "Numéro de commande",
+    "followUpStatuses": {
+      "pending": "Avis complémentaire en attente d’approbation",
+      "approved": "Avis complémentaire approuvé",
+      "rejected": "Avis complémentaire rejeté"
+    }
   }
 }

@@ -14,6 +14,16 @@ export const metadata = noIndexMetadata;
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
+const FOLLOW_UP_WINDOW_DAYS = 180;
+
+function isWithinFollowUpWindow(orderUpdatedAt?: Date | null) {
+  if (!orderUpdatedAt) {
+    return false;
+  }
+
+  return Date.now() <= orderUpdatedAt.getTime() + FOLLOW_UP_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+}
+
 function statusLabel(status: string, labels: Record<string, string>) {
   return labels[status] ?? status;
 }
@@ -47,6 +57,15 @@ export default async function AccountReviewsPage({
           }
         }
       },
+      order: {
+        select: {
+          orderNumber: true,
+          createdAt: true,
+          updatedAt: true,
+          status: true,
+          paymentStatus: true
+        }
+      },
       editRequests: {
         orderBy: { createdAt: "desc" },
         take: 1
@@ -75,6 +94,12 @@ export default async function AccountReviewsPage({
             {reviews.map((review) => {
               const latestEdit = review.editRequests[0];
               const productName = review.product.translations[0]?.name || review.product.slug;
+              const canFollowUp =
+                review.status === "approved" &&
+                review.order?.status === "completed" &&
+                review.order.paymentStatus === "paid" &&
+                isWithinFollowUpWindow(review.order.updatedAt) &&
+                !latestEdit;
 
               return (
                 <article key={review.id} className="rounded-xl border bg-card p-5">
@@ -86,6 +111,11 @@ export default async function AccountReviewsPage({
                       <p className="mt-2 line-clamp-3 whitespace-pre-wrap text-sm text-muted-foreground">
                         {review.content}
                       </p>
+                      {review.order?.orderNumber ? (
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          {t("orderNumber")}: {review.order.orderNumber}
+                        </p>
+                      ) : null}
                     </div>
                     <div className="space-y-2 text-sm md:text-right">
                       <p>
@@ -94,7 +124,7 @@ export default async function AccountReviewsPage({
                       </p>
                       {latestEdit ? (
                         <p>
-                          {t("editStatus")}:{" "}
+                          {t("followUpReview")}:{" "}
                           <span className="font-medium">{statusLabel(latestEdit.status, labels)}</span>
                         </p>
                       ) : null}
@@ -102,14 +132,22 @@ export default async function AccountReviewsPage({
                     </div>
                   </div>
 
+                  {latestEdit ? (
+                    <div className="mt-4 rounded-md border bg-muted/30 px-3 py-2 text-sm">
+                      <p className="font-medium">{t("followUpReview")}</p>
+                      <p className="mt-1 text-muted-foreground">{t(`followUpStatuses.${latestEdit.status}`)}</p>
+                      <p className="mt-2 whitespace-pre-wrap text-muted-foreground">{latestEdit.content}</p>
+                      {latestEdit.status === "rejected" && latestEdit.adminNote ? (
+                        <p className="mt-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-red-700">
+                          {latestEdit.adminNote}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
+
                   {latestEdit?.status === "pending" ? (
                     <p className="mt-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-                      {t("editPending")}
-                    </p>
-                  ) : null}
-                  {latestEdit?.status === "rejected" && latestEdit.adminNote ? (
-                    <p className="mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-                      {latestEdit.adminNote}
+                      {t("followUpPending")}
                     </p>
                   ) : null}
 
@@ -119,11 +157,17 @@ export default async function AccountReviewsPage({
                         {t("viewProduct")}
                       </Link>
                     </Button>
-                    <Button asChild size="sm">
-                      <Link href={localePathFor(`/account/reviews/${review.id}/edit`, currentLocale)}>
-                        {t("editReview")}
-                      </Link>
-                    </Button>
+                    {canFollowUp ? (
+                      <Button asChild size="sm">
+                        <Link href={localePathFor(`/account/reviews/${review.id}/edit`, currentLocale)}>
+                          {t("addFollowUpReview")}
+                        </Link>
+                      </Button>
+                    ) : !latestEdit && review.status === "approved" ? (
+                      <span className="inline-flex h-9 items-center rounded-md border px-3 text-sm text-muted-foreground">
+                        {t("followUpPeriodExpired")}
+                      </span>
+                    ) : null}
                   </div>
                 </article>
               );

@@ -36,6 +36,13 @@ export async function ProductReviewsSection({
         productId,
         status: "approved"
       },
+      include: {
+        editRequests: {
+          where: { status: "approved" },
+          orderBy: { createdAt: "asc" },
+          take: 1
+        }
+      },
       orderBy: {
         createdAt: "desc"
       }
@@ -77,6 +84,17 @@ export async function ProductReviewsSection({
               <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">
                 {review.content}
               </p>
+              {review.editRequests[0] ? (
+                <div className="mt-4 rounded-lg border bg-muted/30 p-4">
+                  <p className="text-sm font-semibold">{t("followUpReview")}</p>
+                  <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">
+                    {review.editRequests[0].content}
+                  </p>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {formatOrderDate(review.editRequests[0].createdAt, locale)}
+                  </p>
+                </div>
+              ) : null}
               <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
                 <span className="font-medium">{displayName(review, t("customer"))}</span>
                 {review.isVerifiedPurchase ? (

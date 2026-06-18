@@ -92,7 +92,7 @@ export default async function AdminReviewsPage({
   });
 
   return (
-    <AdminShell title="評價管理" description="審核、隱藏或刪除客戶商品評價。" callbackUrl="/admin/reviews">
+    <AdminShell title="評價管理" description="審核客戶首次評價與追加評價。" callbackUrl="/admin/reviews">
       <div className="space-y-5">
         {deleted ? (
           <div className="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700">
@@ -165,7 +165,7 @@ export default async function AdminReviewsPage({
                     {statusLabels[review.status] ?? review.status}
                     {review.editRequests.length ? (
                       <p className="mt-1 inline-flex rounded-full bg-amber-50 px-2 py-1 text-xs text-amber-700">
-                        有待审核修改
+                        有待审核追評
                       </p>
                     ) : null}
                   </td>

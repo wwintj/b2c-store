@@ -421,7 +421,24 @@
     "writeReview": "写评价",
     "reviewSubmitted": "已评价",
     "myReviews": "我的评价",
-    "orderNotCompleted": "订单完成并付款后才可以评价该商品。"
+    "orderNotCompleted": "订单完成后才可以评价该商品。",
+    "availableAfterOrderCompletion": "订单完成后可评价",
+    "paymentNotCompleted": "付款完成后才可以评价该商品。",
+    "reviewPeriodExpired": "评价期限已过",
+    "yourReview": "你的评价",
+    "addFollowUpReview": "追加评价",
+    "followUpPeriodExpired": "追加评价期限已过",
+    "reviewStatuses": {
+      "pending": "评价待审核",
+      "approved": "评价已通过",
+      "hidden": "评价已隐藏",
+      "rejected": "评价已拒绝"
+    },
+    "followUpStatuses": {
+      "pending": "追评待审核",
+      "approved": "追评已通过",
+      "rejected": "追评已拒绝"
+    }
   },
   "orderLookup": {
     "title": "订单查询",
@@ -712,14 +729,21 @@
     "alreadyReviewed": "您已经评价过这个商品。",
     "orderNotCompleted": "订单完成并付款后才可以评价该商品。",
     "myReviews": "我的评价",
-    "myReviewsDescription": "查看你提交过的评价，以及修改申请的审核状态。",
+    "myReviewsDescription": "查看你提交过的评价和追加评价状态。",
     "noOwnReviews": "你还没有提交任何评价。",
-    "editReview": "修改评价",
-    "submitEdit": "提交修改申请",
-    "editSubmitted": "修改申请已提交",
-    "editSubmittedDescription": "新的评价内容已提交，等待管理员审核。审核通过前前台仍显示原评价。",
-    "editPending": "修改申请正在审核中，审核通过前公开页面仍显示原评价。",
-    "editStatus": "修改状态",
+    "editReview": "追加评价",
+    "followUpReview": "追加评价",
+    "addFollowUpReview": "追加评价",
+    "submitFollowUp": "提交追加评价",
+    "followUpSubmitted": "追加评价已提交",
+    "followUpSubmittedDescription": "你的追加评价已提交，等待管理员审核。",
+    "followUpPending": "追评待审核",
+    "followUpContent": "追加评价内容",
+    "followUpPeriodExpired": "追加评价期限已过",
+    "followUpAlreadyExists": "你已经提交过追加评价。",
+    "reviewNotApproved": "原评价审核通过后才可以追加评价。",
+    "paymentNotCompleted": "付款完成后才可以评价该商品。",
+    "reviewPeriodExpired": "评价期限已过",
     "status": "状态",
     "statusPending": "待审核",
     "statusApproved": "已通过",
@@ -727,6 +751,12 @@
     "statusRejected": "已拒绝",
     "backToReviews": "返回我的评价",
     "viewProduct": "查看商品",
-    "customer": "客户"
+    "customer": "客户",
+    "orderNumber": "订单号",
+    "followUpStatuses": {
+      "pending": "追评待审核",
+      "approved": "追评已通过",
+      "rejected": "追评已拒绝"
+    }
   }
 }

@@ -17,6 +17,13 @@ export const metadata = noIndexMetadata;
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
+const REVIEW_WINDOW_DAYS = 90;
+const FOLLOW_UP_WINDOW_DAYS = 180;
+
+function isWithinDays(date: Date, days: number) {
+  return Date.now() <= date.getTime() + days * 24 * 60 * 60 * 1000;
+}
+
 export default async function OrderDetailPage({
   params,
   searchParams
@@ -61,12 +68,33 @@ export default async function OrderDetailPage({
           }
         },
         select: {
-          orderItemId: true
+          id: true,
+          orderItemId: true,
+          rating: true,
+          title: true,
+          content: true,
+          status: true,
+          editRequests: {
+            orderBy: { createdAt: "desc" },
+            take: 1,
+            select: {
+              id: true,
+              content: true,
+              status: true,
+              createdAt: true
+            }
+          }
         }
       })
     : [];
-  const reviewedOrderItemIds = new Set(existingReviews.map((review) => review.orderItemId).filter(Boolean));
-  const canReviewOrder = order.status === "completed" && order.paymentStatus === "paid";
+  const reviewsByOrderItemId = new Map(
+    existingReviews
+      .filter((review) => review.orderItemId)
+      .map((review) => [review.orderItemId as string, review])
+  );
+  const reviewPeriodExpired = order.status === "completed" && !isWithinDays(order.updatedAt, REVIEW_WINDOW_DAYS);
+  const followUpPeriodExpired = order.status === "completed" && !isWithinDays(order.updatedAt, FOLLOW_UP_WINDOW_DAYS);
+  const canReviewOrder = order.status === "completed" && order.paymentStatus === "paid" && !reviewPeriodExpired;
   const physicalItems = order.items.filter((item) => item.productType === "physical");
   const digitalItems = order.items.filter((item) => item.productType === "digital");
   const serviceItems = order.items.filter((item) => item.productType === "service");
@@ -225,40 +253,71 @@ export default async function OrderDetailPage({
             <div className="rounded-xl border bg-card p-5">
               <h2 className="text-xl font-semibold">{t("items")}</h2>
               <div className="mt-5 space-y-4">
-                {order.items.map((item) => (
-                  <div key={item.id} className="grid grid-cols-[64px_minmax(0,1fr)] gap-3 border-b pb-4 last:border-b-0 last:pb-0">
-                    {item.imageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={item.imageUrl}
-                        alt={item.productName}
-                        className="h-16 w-16 rounded-md border object-contain"
-                      />
-                    ) : (
-                      <span className="h-16 w-16 rounded-md bg-muted" />
-                    )}
-                    <div className="min-w-0">
-                      <p className="font-medium">{item.productName}</p>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {t("quantity")}: {item.quantity}
-                      </p>
-                      <div className="mt-2 flex justify-between gap-3 text-sm">
-                        <span>{formatOrderAmount(item.unitPrice, order.currency, currentLocale)}</span>
-                        <span className="font-medium">
-                          {formatOrderAmount(item.totalPrice, order.currency, currentLocale)}
-                        </span>
-                      </div>
-                      {item.productId && canReviewOrder ? (
-                        reviewedOrderItemIds.has(item.id) ? (
+                {order.items.map((item) => {
+                  const review = reviewsByOrderItemId.get(item.id);
+                  const followUp = review?.editRequests[0];
+                  const reviewUnavailableMessage =
+                    order.status !== "completed"
+                      ? t("availableAfterOrderCompletion")
+                      : order.paymentStatus !== "paid"
+                        ? t("paymentNotCompleted")
+                        : t("reviewPeriodExpired");
+
+                  return (
+                    <div key={item.id} className="grid grid-cols-[64px_minmax(0,1fr)] gap-3 border-b pb-4 last:border-b-0 last:pb-0">
+                      {item.imageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={item.imageUrl}
+                          alt={item.productName}
+                          className="h-16 w-16 rounded-md border object-contain"
+                        />
+                      ) : (
+                        <span className="h-16 w-16 rounded-md bg-muted" />
+                      )}
+                      <div className="min-w-0">
+                        <p className="font-medium">{item.productName}</p>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          {t("quantity")}: {item.quantity}
+                        </p>
+                        <div className="mt-2 flex justify-between gap-3 text-sm">
+                          <span>{formatOrderAmount(item.unitPrice, order.currency, currentLocale)}</span>
+                          <span className="font-medium">
+                            {formatOrderAmount(item.totalPrice, order.currency, currentLocale)}
+                          </span>
+                        </div>
+
+                        {item.productId && review ? (
                           <div className="mt-3 space-y-2">
-                            <p className="text-sm font-medium text-green-700">{t("reviewSubmitted")}</p>
+                            <div className="rounded-md border bg-muted/30 p-3 text-sm">
+                              <p className="font-medium">{t("yourReview")}</p>
+                              <p className="mt-1 text-amber-500">{"★".repeat(review.rating)}</p>
+                              {review.title ? <p className="mt-1 font-medium">{review.title}</p> : null}
+                              <p className="mt-1 whitespace-pre-wrap text-muted-foreground">{review.content}</p>
+                              <p className="mt-2 text-xs text-muted-foreground">
+                                {t("status")}: {t(`reviewStatuses.${review.status}`)}
+                              </p>
+                              {followUp ? (
+                                <p className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                                  {t(`followUpStatuses.${followUp.status}`)}
+                                </p>
+                              ) : review.status === "approved" && !followUpPeriodExpired ? (
+                                <Button asChild size="sm" variant="outline" className="mt-3">
+                                  <Link href={localePathFor(`/account/reviews/${review.id}/edit`, currentLocale)}>
+                                    {t("addFollowUpReview")}
+                                  </Link>
+                                </Button>
+                              ) : review.status === "approved" ? (
+                                <p className="mt-2 text-xs text-muted-foreground">{t("followUpPeriodExpired")}</p>
+                              ) : null}
+                            </div>
                             <Button asChild size="sm" variant="outline">
                               <Link href={localePathFor("/account/reviews", currentLocale)}>
                                 {t("myReviews")}
                               </Link>
                             </Button>
                           </div>
-                        ) : (
+                        ) : item.productId && canReviewOrder ? (
                           <Button asChild size="sm" variant="outline" className="mt-3">
                             <Link
                               href={`${localePathFor("/account/reviews/new", currentLocale)}?orderId=${encodeURIComponent(order.id)}&productId=${encodeURIComponent(item.productId)}&orderItemId=${encodeURIComponent(item.id)}`}
@@ -266,15 +325,15 @@ export default async function OrderDetailPage({
                               {t("writeReview")}
                             </Link>
                           </Button>
-                        )
-                      ) : item.productId ? (
-                        <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-                          {t("orderNotCompleted")}
-                        </p>
-                      ) : null}
+                        ) : item.productId ? (
+                          <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                            {reviewUnavailableMessage}
+                          </p>
+                        ) : null}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </div>
