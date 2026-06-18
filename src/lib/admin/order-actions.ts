@@ -84,6 +84,9 @@ export async function updateAdminOrderStatus(formData: FormData) {
       email: true,
       status: true,
       paymentStatus: true,
+      paidAt: true,
+      paymentReviewStatus: true,
+      paymentReviewedAt: true,
       deletedAt: true
     }
   });
@@ -96,12 +99,24 @@ export async function updateAdminOrderStatus(formData: FormData) {
     redirect(orderDetailPath(id, { error: "deleted_order" }));
   }
 
+  const shouldMarkPaid = paymentStatus === "paid";
+  const nextPaidAt = shouldMarkPaid ? (order.paidAt ?? new Date()) : order.paidAt;
+  const shouldSyncPaymentReview = shouldMarkPaid && order.paymentReviewStatus !== "approved";
+  const nextPaymentReviewedAt = shouldSyncPaymentReview ? (order.paymentReviewedAt ?? new Date()) : order.paymentReviewedAt;
+
   await prisma.$transaction(async (tx) => {
     await tx.order.update({
       where: { id },
       data: {
         status,
-        paymentStatus
+        paymentStatus,
+        ...(shouldMarkPaid ? { paidAt: nextPaidAt } : {}),
+        ...(shouldSyncPaymentReview
+          ? {
+              paymentReviewStatus: "approved",
+              paymentReviewedAt: nextPaymentReviewedAt
+            }
+          : {})
       }
     });
 
@@ -156,7 +171,16 @@ export async function updateAdminOrderStatus(formData: FormData) {
       entityId: order.id,
       entityLabel: order.orderNumber,
       before: { paymentStatus: order.paymentStatus },
-      after: { paymentStatus }
+      after: {
+        paymentStatus,
+        ...(shouldMarkPaid ? { paidAt: nextPaidAt } : {}),
+        ...(shouldSyncPaymentReview
+          ? {
+              paymentReviewStatus: "approved",
+              paymentReviewedAt: nextPaymentReviewedAt
+            }
+          : {})
+      }
     });
 
     const customerEmail = paymentStatusUpdatedEmail({
@@ -181,6 +205,27 @@ export async function updateAdminOrderStatus(formData: FormData) {
         "",
         `後台查看：${adminUrl(`/admin/orders/${order.id}`)}`
       ].join("\n")
+    });
+  }
+
+  if (shouldSyncPaymentReview) {
+    await writeAuditLog({
+      action: "sync_payment_review_status",
+      entityType: "order",
+      entityId: order.id,
+      entityLabel: order.orderNumber,
+      before: {
+        paymentReviewStatus: order.paymentReviewStatus,
+        paymentReviewedAt: order.paymentReviewedAt
+      },
+      after: {
+        paymentReviewStatus: "approved",
+        paymentReviewedAt: nextPaymentReviewedAt
+      },
+      metadata: {
+        paymentStatus,
+        status
+      }
     });
   }
 
@@ -607,6 +652,7 @@ export async function markOrderPaidManually(formData: FormData) {
       paymentReference: true,
       paidAt: true,
       adminNote: true,
+      paymentReviewStatus: true,
       deletedAt: true
     }
   });
@@ -636,6 +682,8 @@ export async function markOrderPaidManually(formData: FormData) {
         status: nextStatus,
         paymentStatus: "paid",
         paidAt: now,
+        paymentReviewStatus: "approved",
+        paymentReviewedAt: now,
         adminNote: nextAdminNote || null
       }
     });
@@ -651,12 +699,15 @@ export async function markOrderPaidManually(formData: FormData) {
     before: {
       status: order.status,
       paymentStatus: order.paymentStatus,
-      paidAt: order.paidAt
+      paidAt: order.paidAt,
+      paymentReviewStatus: order.paymentReviewStatus
     },
     after: {
       status: nextStatus,
       paymentStatus: "paid",
-      paidAt: now
+      paidAt: now,
+      paymentReviewStatus: "approved",
+      paymentReviewedAt: now
     },
     metadata: {
       paymentProvider: order.paymentProvider,

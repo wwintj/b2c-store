@@ -60,6 +60,22 @@ function paymentReviewStatusClass(status: string | null) {
   return "bg-muted text-muted-foreground";
 }
 
+function orderStatusClass(status: string) {
+  if (status === "pending") return "bg-amber-50 text-amber-700";
+  if (status === "confirmed") return "bg-blue-50 text-blue-700";
+  if (status === "shipped") return "bg-purple-50 text-purple-700";
+  if (status === "completed") return "bg-green-50 text-green-700";
+  if (status === "cancelled") return "bg-red-50 text-red-700";
+  return "bg-muted text-muted-foreground";
+}
+
+function paymentStatusClass(status: string) {
+  if (status === "paid") return "bg-green-50 text-green-700";
+  if (status === "unpaid") return "bg-amber-50 text-amber-700";
+  if (status === "refunded") return "bg-purple-50 text-purple-700";
+  return "bg-muted text-muted-foreground";
+}
+
 export default async function AdminOrdersPage({
   searchParams
 }: {
@@ -286,10 +302,14 @@ export default async function AdminOrdersPage({
                       )}
                     </td>
                     <td className="px-3 py-3">
-                      {orderStatusLabels[order.status as keyof typeof orderStatusLabels] ?? order.status}
+                      <span className={`rounded-full px-2 py-1 text-xs ${orderStatusClass(order.status)}`}>
+                        {orderStatusLabels[order.status as keyof typeof orderStatusLabels] ?? order.status}
+                      </span>
                     </td>
                     <td className="px-3 py-3">
-                      {paymentStatusLabels[order.paymentStatus as keyof typeof paymentStatusLabels] ?? order.paymentStatus}
+                      <span className={`rounded-full px-2 py-1 text-xs ${paymentStatusClass(order.paymentStatus)}`}>
+                        {paymentStatusLabels[order.paymentStatus as keyof typeof paymentStatusLabels] ?? order.paymentStatus}
+                      </span>
                     </td>
                     <td className="px-3 py-3">{paymentProviderLabel(order.paymentProvider)}</td>
                     <td className="px-3 py-3">

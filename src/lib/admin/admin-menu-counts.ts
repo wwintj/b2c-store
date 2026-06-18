@@ -15,11 +15,8 @@ export async function getAdminMenuCounts(): Promise<AdminMenuCounts> {
     prisma.order.count({
       where: {
         deletedAt: null,
-        OR: [
-          { status: "pending" },
-          { paymentStatus: "unpaid" },
-          { paymentReviewStatus: "submitted" }
-        ]
+        status: { notIn: ["completed", "cancelled"] },
+        OR: [{ status: "pending" }, { paymentStatus: "unpaid" }, { paymentReviewStatus: "submitted" }]
       }
     })
   ]);
