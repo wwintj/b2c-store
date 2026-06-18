@@ -46,6 +46,7 @@ model User {
   couponRedemptions CouponRedemption[]
   productReviews  ProductReview[]
   productReviewEditRequests ProductReviewEditRequest[]
+  contactMessageReplies ContactMessageReply[]
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
@@ -199,11 +200,32 @@ model ContactMessage {
   createdAt        DateTime @default(now()) @map("created_at")
   updatedAt        DateTime @updatedAt @map("updated_at")
 
+  replies          ContactMessageReply[]
+
   @@index([status])
   @@index([category])
   @@index([priority])
   @@index([createdAt])
   @@map("contact_messages")
+}
+
+model ContactMessageReply {
+  id               String         @id @default(cuid())
+  contactMessageId String         @map("contact_message_id")
+  adminUserId      String?        @map("admin_user_id")
+  toEmail          String         @map("to_email")
+  subject          String
+  body             String         @db.Text
+  sentAt           DateTime       @map("sent_at")
+  createdAt        DateTime       @default(now()) @map("created_at")
+
+  contactMessage   ContactMessage @relation(fields: [contactMessageId], references: [id], onDelete: Cascade)
+  adminUser        User?          @relation(fields: [adminUserId], references: [id], onDelete: SetNull)
+
+  @@index([contactMessageId])
+  @@index([adminUserId])
+  @@index([sentAt])
+  @@map("contact_message_replies")
 }
 
 model FaqCategory {

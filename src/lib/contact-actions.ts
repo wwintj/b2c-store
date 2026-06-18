@@ -4,11 +4,9 @@ import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { requireSuperAdmin } from "@/lib/auth/guards";
 import { getClientIp, getUserAgent } from "@/lib/auth/request-info";
-import {
-  getCountryNameByCallingCode,
-  sanitizeDialCode
-} from "@/lib/country-calling-codes";
+import { getCountryNameByCallingCode, sanitizeDialCode } from "@/lib/country-calling-codes";
 import { adminUrl, notifyAdmin, notifyCustomer } from "@/lib/notifications";
+import { sendConfiguredEmail } from "@/lib/notifications";
 import {
   adminContactMessageEmail,
   contactAutoReplyEmail
@@ -23,6 +21,7 @@ import {
   normalizeContactStatus
 } from "@/lib/contact";
 import { getContactSettings } from "@/lib/settings/contact-settings";
+import { getNotificationSettings } from "@/lib/settings/notification-settings";
 import type { Locale } from "@/i18n/routing";
 
 const defaultSuccessMessage = "您的留言已提交，我們會盡快聯絡您。";
@@ -41,6 +40,57 @@ function readString(value: FormDataEntryValue | null) {
 
 function isValidEmail(value: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
+function sanitizeEmailSubject(value: string) {
+  return value.replace(/[\r\n]+/g, " ").trim().slice(0, 180);
+}
+
+function escapeHtml(value: string) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+}
+
+function contactReplyEmail({
+  customerName,
+  body,
+  messageId
+}: {
+  customerName: string;
+  body: string;
+  messageId: string;
+}) {
+  const greeting = customerName ? `Hello ${customerName},` : "Hello,";
+  const footer = [
+    "---",
+    "This message is a reply to your contact request on B2C Store.",
+    `Original message reference: #${messageId.slice(0, 8)}`
+  ].join("\n");
+  const text = [greeting, "", body, "", footer].join("\n");
+  const html = [
+    `<p>${escapeHtml(greeting)}</p>`,
+    `<div style="white-space:pre-wrap">${escapeHtml(body)}</div>`,
+    "<hr />",
+    `<p style="color:#64748b;font-size:13px">${escapeHtml(footer).replaceAll("\n", "<br />")}</p>`
+  ].join("");
+
+  return { text, html };
+}
+
+function contactReplyErrorMessage(error: string | undefined) {
+  if (error === "email_disabled" || error === "smtp_not_configured" || error === "gmail_not_configured") {
+    return "郵件發送未配置，請先到通知設置中配置 SMTP 或 Gmail。";
+  }
+
+  if (error?.startsWith("gmail_")) {
+    return "Gmail 發送失敗，請檢查通知設置。";
+  }
+
+  return "郵件發送失敗，請稍後再試。";
 }
 
 function readLocale(formData: FormData): Locale {
@@ -282,6 +332,136 @@ export async function updateContactMessage(formData: FormData) {
 
   return {
     ok: true
+  };
+}
+
+export async function replyContactMessage(formData: FormData) {
+  const session = await requireSuperAdmin("/admin/contact");
+
+  const id = readString(formData.get("id"));
+  const subject = sanitizeEmailSubject(readString(formData.get("subject")));
+  const body = readString(formData.get("body"));
+  const nextStatus = normalizeContactStatus(readString(formData.get("nextStatus")) || "resolved");
+
+  if (!id) {
+    return { ok: false, message: "留言不存在。" };
+  }
+
+  if (!body) {
+    return { ok: false, message: "請填寫回覆內容。" };
+  }
+
+  if (body.length > 10000) {
+    return { ok: false, message: "回覆內容不能超過 10000 字。" };
+  }
+
+  if (nextStatus !== "in_progress" && nextStatus !== "resolved") {
+    return { ok: false, message: "回覆後狀態不正確。" };
+  }
+
+  const message = await prisma.contactMessage.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      subject: true,
+      status: true
+    }
+  });
+
+  if (!message) {
+    return { ok: false, message: "留言不存在。" };
+  }
+
+  if (normalizeContactStatus(message.status) === "archived") {
+    return { ok: false, message: "此留言已歸檔，請先恢復狀態後再回覆。" };
+  }
+
+  if (!isValidEmail(message.email)) {
+    return { ok: false, message: "客戶郵箱無效，無法發送回覆。" };
+  }
+
+  if (!subject) {
+    return { ok: false, message: "請填寫郵件主題。" };
+  }
+
+  const settings = await getNotificationSettings();
+  const email = contactReplyEmail({
+    customerName: message.name,
+    body,
+    messageId: message.id
+  });
+  const sendResult = await sendConfiguredEmail(settings, {
+    to: message.email,
+    subject,
+    text: email.text,
+    html: email.html
+  });
+
+  if (!sendResult.ok) {
+    return {
+      ok: false,
+      message: contactReplyErrorMessage(sendResult.error)
+    };
+  }
+
+  const sentAt = new Date();
+  const updatedMessage = await prisma.$transaction(async (tx) => {
+    await tx.contactMessageReply.create({
+      data: {
+        contactMessageId: message.id,
+        adminUserId: session.user.id ?? null,
+        toEmail: message.email,
+        subject,
+        body,
+        sentAt
+      }
+    });
+
+    return tx.contactMessage.update({
+      where: { id: message.id },
+      data: {
+        status: nextStatus,
+        handledAt: nextStatus === "resolved" ? sentAt : null,
+        handledById: nextStatus === "resolved" ? session.user.id : null
+      },
+      select: {
+        id: true,
+        status: true,
+        handledAt: true,
+        handledById: true
+      }
+    });
+  });
+
+  await writeAuditLog({
+    action: "reply_contact_message",
+    entityType: "contact_message",
+    entityId: message.id,
+    entityLabel: message.email,
+    before: {
+      status: message.status
+    },
+    after: {
+      status: updatedMessage.status,
+      handledAt: updatedMessage.handledAt,
+      handledById: updatedMessage.handledById
+    },
+    metadata: {
+      toEmail: message.email,
+      subject,
+      oldStatus: message.status,
+      newStatus: nextStatus
+    }
+  });
+
+  revalidatePath("/admin/contact");
+  revalidatePath(`/admin/contact/${id}`);
+
+  return {
+    ok: true,
+    message: "回覆已發送並保存。"
   };
 }
 

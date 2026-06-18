@@ -197,6 +197,20 @@ export async function getContactMessageById(id: string) {
     const message = await prisma.contactMessage.findUnique({
       where: {
         id
+      },
+      include: {
+        replies: {
+          orderBy: { sentAt: "desc" },
+          include: {
+            adminUser: {
+              select: {
+                id: true,
+                name: true,
+                email: true
+              }
+            }
+          }
+        }
       }
     });
 

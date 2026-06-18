@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
 import { ContactMessageEditor } from "@/components/admin/contact-message-editor";
+import { ContactMessageReplyForm } from "@/components/admin/contact-message-reply-form";
 import { Button } from "@/components/ui/button";
 import {
   contactMessagePhone,
@@ -71,6 +72,9 @@ export default async function AdminContactDetailPage({
   const normalizedStatus = normalizeContactStatus(message.status);
   const normalizedCategory = normalizeContactCategory(message.category);
   const normalizedPriority = normalizeContactPriority(message.priority);
+  const defaultReplySubject = message.subject
+    ? `Re: ${message.subject}`
+    : `Re: Contact message from ${message.name}`;
 
   return (
     <AdminShell
@@ -149,9 +153,42 @@ export default async function AdminContactDetailPage({
               {message.message}
             </p>
           </div>
+
+          <div className="rounded-md border bg-card p-4">
+            <h2 className="text-base font-semibold">回复历史</h2>
+            {message.replies.length ? (
+              <div className="mt-4 space-y-4">
+                {message.replies.map((reply) => (
+                  <article key={reply.id} className="rounded-md border bg-background p-4 text-sm">
+                    <div className="grid gap-2 text-muted-foreground md:grid-cols-2">
+                      <p><span className="font-medium text-foreground">回复时间：</span>{formatDateTime(reply.sentAt)}</p>
+                      <p>
+                        <span className="font-medium text-foreground">回复管理员：</span>
+                        {reply.adminUser?.name || reply.adminUser?.email || reply.adminUserId || "—"}
+                      </p>
+                      <p><span className="font-medium text-foreground">收件人：</span>{reply.toEmail}</p>
+                      <p><span className="font-medium text-foreground">主题：</span>{reply.subject}</p>
+                    </div>
+                    <p className="mt-3 whitespace-pre-wrap rounded-md bg-muted/30 p-3 leading-6">
+                      {reply.body}
+                    </p>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-3 text-sm text-muted-foreground">暂无回复记录</p>
+            )}
+          </div>
         </section>
 
         <aside className="space-y-4">
+          <ContactMessageReplyForm
+            id={message.id}
+            toEmail={message.email}
+            defaultSubject={defaultReplySubject}
+            disabled={normalizedStatus === "archived"}
+          />
+
           <ContactMessageEditor
             id={message.id}
             status={normalizedStatus}
