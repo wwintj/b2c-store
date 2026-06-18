@@ -7,6 +7,7 @@ import { writeAuditLog } from "@/lib/admin/audit-log";
 import { prisma } from "@/lib/prisma";
 
 const reviewStatuses = ["pending", "approved", "hidden", "rejected"] as const;
+const editRequestStatuses = ["approved", "rejected"] as const;
 
 function text(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -14,6 +15,10 @@ function text(value: FormDataEntryValue | null) {
 
 function isReviewStatus(value: string): value is (typeof reviewStatuses)[number] {
   return reviewStatuses.includes(value as (typeof reviewStatuses)[number]);
+}
+
+function isEditRequestStatus(value: string): value is (typeof editRequestStatuses)[number] {
+  return editRequestStatuses.includes(value as (typeof editRequestStatuses)[number]);
 }
 
 function reviewDetailPath(id: string, params?: Record<string, string>) {
@@ -113,4 +118,89 @@ export async function deleteProductReview(formData: FormData) {
   revalidatePath("/products");
 
   redirect("/admin/reviews?deleted=1");
+}
+
+export async function reviewProductReviewEditRequest(formData: FormData) {
+  const session = await requireSuperAdmin("/admin/reviews");
+
+  const id = text(formData.get("id"));
+  const decision = text(formData.get("decision"));
+  const adminNote = text(formData.get("adminNote"));
+
+  if (!id || !isEditRequestStatus(decision)) {
+    redirect("/admin/reviews?error=invalid_status");
+  }
+
+  const editRequest = await prisma.productReviewEditRequest.findUnique({
+    where: { id },
+    include: {
+      review: true
+    }
+  });
+
+  if (!editRequest || editRequest.status !== "pending") {
+    redirect("/admin/reviews?error=not_found");
+  }
+
+  const now = new Date();
+
+  if (decision === "approved") {
+    await prisma.$transaction(async (tx) => {
+      await tx.productReview.update({
+        where: { id: editRequest.reviewId },
+        data: {
+          rating: editRequest.rating,
+          title: editRequest.title,
+          content: editRequest.content,
+          status: "approved"
+        }
+      });
+
+      await tx.productReviewEditRequest.update({
+        where: { id },
+        data: {
+          status: "approved",
+          adminNote: adminNote || null,
+          reviewedAt: now,
+          reviewedById: session.user.id
+        }
+      });
+    });
+  } else {
+    await prisma.productReviewEditRequest.update({
+      where: { id },
+      data: {
+        status: "rejected",
+        adminNote: adminNote || null,
+        reviewedAt: now,
+        reviewedById: session.user.id
+      }
+    });
+  }
+
+  await writeAuditLog({
+    action: decision === "approved" ? "approve_review_edit_request" : "reject_review_edit_request",
+    entityType: "product_review_edit_request",
+    entityId: id,
+    entityLabel: editRequest.title || editRequest.review.title,
+    before: {
+      reviewId: editRequest.reviewId,
+      status: editRequest.status,
+      review: {
+        rating: editRequest.review.rating,
+        title: editRequest.review.title
+      }
+    },
+    after: {
+      status: decision,
+      reviewedAt: now,
+      appliedToReview: decision === "approved"
+    }
+  });
+
+  revalidatePath("/admin/reviews");
+  revalidatePath(`/admin/reviews/${editRequest.reviewId}`);
+  revalidatePath("/products");
+
+  redirect(reviewDetailPath(editRequest.reviewId, { saved: decision === "approved" ? "edit_approved" : "edit_rejected" }));
 }

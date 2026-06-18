@@ -66,8 +66,7 @@ export default async function OrderDetailPage({
       })
     : [];
   const reviewedOrderItemIds = new Set(existingReviews.map((review) => review.orderItemId).filter(Boolean));
-  const canReviewOrder =
-    order.paymentStatus === "paid" || ["confirmed", "shipped", "completed"].includes(order.status);
+  const canReviewOrder = order.status === "completed" && order.paymentStatus === "paid";
   const physicalItems = order.items.filter((item) => item.productType === "physical");
   const digitalItems = order.items.filter((item) => item.productType === "digital");
   const serviceItems = order.items.filter((item) => item.productType === "service");
@@ -251,7 +250,14 @@ export default async function OrderDetailPage({
                       </div>
                       {item.productId && canReviewOrder ? (
                         reviewedOrderItemIds.has(item.id) ? (
-                          <p className="mt-3 text-sm font-medium text-green-700">{t("reviewSubmitted")}</p>
+                          <div className="mt-3 space-y-2">
+                            <p className="text-sm font-medium text-green-700">{t("reviewSubmitted")}</p>
+                            <Button asChild size="sm" variant="outline">
+                              <Link href={localePathFor("/account/reviews", currentLocale)}>
+                                {t("myReviews")}
+                              </Link>
+                            </Button>
+                          </div>
                         ) : (
                           <Button asChild size="sm" variant="outline" className="mt-3">
                             <Link
@@ -261,6 +267,10 @@ export default async function OrderDetailPage({
                             </Link>
                           </Button>
                         )
+                      ) : item.productId ? (
+                        <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                          {t("orderNotCompleted")}
+                        </p>
                       ) : null}
                     </div>
                   </div>

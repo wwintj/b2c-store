@@ -45,6 +45,7 @@ model User {
   addresses       UserAddress[]
   couponRedemptions CouponRedemption[]
   productReviews  ProductReview[]
+  productReviewEditRequests ProductReviewEditRequest[]
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
@@ -315,6 +316,7 @@ model Product {
   cartItems      CartItem[]
   orderItems     OrderItem[]
   reviews        ProductReview[]
+  reviewEditRequests ProductReviewEditRequest[]
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
 
@@ -559,6 +561,7 @@ model ProductReview {
   product            Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
   order              Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
   user               User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  editRequests       ProductReviewEditRequest[]
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
@@ -569,4 +572,29 @@ model ProductReview {
   @@index([status])
   @@index([rating])
   @@map("product_reviews")
+}
+
+model ProductReviewEditRequest {
+  id           String        @id @default(cuid())
+  reviewId     String
+  productId    String
+  userId       String?
+  rating       Int
+  title        String?
+  content      String        @db.Text
+  status       String        @default("pending")
+  adminNote    String?       @db.Text
+  reviewedAt   DateTime?
+  reviewedById String?
+  review       ProductReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  product      Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@index([reviewId])
+  @@index([productId])
+  @@index([userId])
+  @@index([status])
+  @@map("product_review_edit_requests")
 }

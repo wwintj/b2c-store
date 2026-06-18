@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
+import { writeAuditLog } from "@/lib/admin/audit-log";
 import { adminUrl, notifyAdmin } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 
@@ -44,10 +45,7 @@ export async function submitProductReview(formData: FormData) {
   });
 
   const item = order?.items[0];
-  const canReview =
-    order &&
-    item &&
-    (order.paymentStatus === "paid" || ["confirmed", "shipped", "completed"].includes(order.status));
+  const canReview = order && item && order.status === "completed" && order.paymentStatus === "paid";
 
   if (!canReview) {
     return { ok: false, error: "not_allowed" as const };
@@ -96,6 +94,22 @@ export async function submitProductReview(formData: FormData) {
         `後台查看：${adminUrl(`/admin/reviews/${review.id}`)}`
       ].join("\n")
     });
+
+    await writeAuditLog({
+      action: "submit_product_review",
+      entityType: "product_review",
+      entityId: review.id,
+      entityLabel: review.title,
+      before: null,
+      after: {
+        productId,
+        orderId,
+        orderItemId,
+        userId: session.user.id,
+        rating,
+        status: "pending"
+      }
+    });
   } catch (error) {
     if (typeof error === "object" && error && "code" in error && error.code === "P2002") {
       return { ok: false, error: "already_reviewed" as const };
@@ -106,6 +120,119 @@ export async function submitProductReview(formData: FormData) {
 
   revalidatePath(`/account/orders/${orderId}`);
   revalidatePath(`/products`);
+
+  return { ok: true as const };
+}
+
+export async function submitProductReviewEditRequest(formData: FormData) {
+  const session = await auth();
+
+  if (!session?.user?.id) {
+    return { ok: false, error: "not_signed_in" as const };
+  }
+
+  const reviewId = text(formData.get("reviewId"));
+  const rating = Number(text(formData.get("rating")));
+  const title = text(formData.get("title"));
+  const content = text(formData.get("content"));
+
+  if (!reviewId || !Number.isInteger(rating) || rating < 1 || rating > 5 || !content) {
+    return { ok: false, error: "invalid_fields" as const };
+  }
+
+  const review = await prisma.productReview.findFirst({
+    where: {
+      id: reviewId,
+      userId: session.user.id
+    },
+    include: {
+      order: {
+        select: {
+          id: true,
+          status: true,
+          paymentStatus: true,
+          orderNumber: true
+        }
+      },
+      product: {
+        select: {
+          id: true,
+          slug: true,
+          translations: {
+            select: { name: true },
+            take: 1
+          }
+        }
+      }
+    }
+  });
+
+  if (!review) {
+    return { ok: false, error: "not_found" as const };
+  }
+
+  if (review.order?.status !== "completed" || review.order.paymentStatus !== "paid") {
+    return { ok: false, error: "order_not_completed" as const };
+  }
+
+  await prisma.productReviewEditRequest.updateMany({
+    where: {
+      reviewId: review.id,
+      status: "pending"
+    },
+    data: {
+      status: "rejected",
+      adminNote: "Superseded by a newer customer edit request.",
+      reviewedAt: new Date()
+    }
+  });
+
+  const request = await prisma.productReviewEditRequest.create({
+    data: {
+      reviewId: review.id,
+      productId: review.productId,
+      userId: session.user.id,
+      rating,
+      title: title || null,
+      content,
+      status: "pending"
+    }
+  });
+
+  await notifyAdmin("new_product_review", {
+    subject: `收到商品評價修改申請：${review.product.translations[0]?.name || review.product.slug}`,
+    text: [
+      "✏️ 收到商品評價修改申請",
+      "",
+      `商品：${review.product.translations[0]?.name || review.product.slug}`,
+      `評分：${rating}/5`,
+      `用戶：${session.user.email || review.email || "-"}`,
+      review.order?.orderNumber ? `訂單號：${review.order.orderNumber}` : "",
+      "",
+      `後台查看：${adminUrl(`/admin/reviews/${review.id}`)}`
+    ].filter(Boolean).join("\n")
+  });
+
+  await writeAuditLog({
+    action: "submit_review_edit_request",
+    entityType: "product_review_edit_request",
+    entityId: request.id,
+    entityLabel: title || review.title,
+    before: {
+      reviewId: review.id,
+      rating: review.rating,
+      title: review.title
+    },
+    after: {
+      reviewId: review.id,
+      rating,
+      title: title || null,
+      status: "pending"
+    }
+  });
+
+  revalidatePath("/account/reviews");
+  revalidatePath(`/account/reviews/${review.id}/edit`);
 
   return { ok: true as const };
 }

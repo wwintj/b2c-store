@@ -478,7 +478,9 @@
       "rejected": "Rechazado"
     },
     "writeReview": "Escribir una reseña",
-    "reviewSubmitted": "Reseña enviada"
+    "reviewSubmitted": "Reseña enviada",
+    "myReviews": "Mis reseñas",
+    "orderNotCompleted": "Puedes reseñar este producto cuando el pedido esté completado y pagado."
   },
   "common": {
     "home": "Inicio",
@@ -662,6 +664,23 @@
     "basedOnReviews": "Basado en {count} reseñas",
     "onlyPurchased": "Solo puedes reseñar productos que hayas comprado.",
     "alreadyReviewed": "Ya has reseñado este producto.",
+    "orderNotCompleted": "Puedes reseñar este producto cuando el pedido esté completado y pagado.",
+    "myReviews": "Mis reseñas",
+    "myReviewsDescription": "Consulta tus reseñas y el estado de revisión de las solicitudes de edición.",
+    "noOwnReviews": "Aún no has enviado ninguna reseña.",
+    "editReview": "Editar reseña",
+    "submitEdit": "Enviar solicitud de edición",
+    "editSubmitted": "Solicitud de edición enviada",
+    "editSubmittedDescription": "Tu reseña actualizada fue enviada para aprobación. La reseña aprobada original seguirá pública hasta entonces.",
+    "editPending": "Tu solicitud de edición está pendiente de aprobación. La página pública sigue mostrando la reseña original.",
+    "editStatus": "Estado de edición",
+    "status": "Estado",
+    "statusPending": "Pendiente",
+    "statusApproved": "Aprobada",
+    "statusHidden": "Oculta",
+    "statusRejected": "Rechazada",
+    "backToReviews": "Volver a mis reseñas",
+    "viewProduct": "Ver producto",
     "customer": "Cliente"
   }
 }

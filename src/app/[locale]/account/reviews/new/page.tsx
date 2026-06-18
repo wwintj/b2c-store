@@ -60,14 +60,10 @@ export default async function NewProductReviewPage({
     }
   });
   const item = order?.items[0];
-  const canReview =
-    order &&
-    item &&
-    (order.paymentStatus === "paid" || ["confirmed", "shipped", "completed"].includes(order.status));
-
-  if (!canReview) {
+  if (!order || !item) {
     notFound();
   }
+  const canReview = order && item && order.status === "completed" && order.paymentStatus === "paid";
 
   const existingReview = await prisma.productReview.findFirst({
     where: {
@@ -94,24 +90,34 @@ export default async function NewProductReviewPage({
           <h1 className="text-3xl font-semibold">{t("writeReview")}</h1>
           <p className="mt-2 text-muted-foreground">{item.productName}</p>
         </div>
-        <ProductReviewForm
-          orderId={orderId}
-          orderItemId={orderItemId}
-          productId={productId}
-          backHref={backHref}
-          labels={{
-            rating: t("rating"),
-            reviewTitle: t("reviewTitle"),
-            reviewContent: t("reviewContent"),
-            submitReview: t("submitReview"),
-            submitting: t("submitting"),
-            reviewSubmitted: t("reviewSubmitted"),
-            reviewSubmittedDescription: t("reviewSubmittedDescription"),
-            submitFailed: t("submitFailed"),
-            alreadyReviewed: t("alreadyReviewed"),
-            onlyPurchased: t("onlyPurchased")
-          }}
-        />
+        {!canReview ? (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-amber-800">
+            {t("orderNotCompleted")}
+          </div>
+        ) : (
+          <ProductReviewForm
+            orderId={orderId}
+            orderItemId={orderItemId}
+            productId={productId}
+            backHref={backHref}
+            labels={{
+              rating: t("rating"),
+              reviewTitle: t("reviewTitle"),
+              reviewContent: t("reviewContent"),
+              submitReview: t("submitReview"),
+              submitEdit: t("submitEdit"),
+              submitting: t("submitting"),
+              reviewSubmitted: t("reviewSubmitted"),
+              reviewSubmittedDescription: t("reviewSubmittedDescription"),
+              editSubmitted: t("editSubmitted"),
+              editSubmittedDescription: t("editSubmittedDescription"),
+              submitFailed: t("submitFailed"),
+              alreadyReviewed: t("alreadyReviewed"),
+              onlyPurchased: t("onlyPurchased"),
+              orderNotCompleted: t("orderNotCompleted")
+            }}
+          />
+        )}
       </section>
     </StorefrontShell>
   );

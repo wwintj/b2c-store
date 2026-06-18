@@ -416,7 +416,9 @@
       "rejected": "Rejected"
     },
     "writeReview": "Write a review",
-    "reviewSubmitted": "Review submitted"
+    "reviewSubmitted": "Review submitted",
+    "myReviews": "My reviews",
+    "orderNotCompleted": "You can review this product after your order is completed and paid."
   },
   "orderLookup": {
     "title": "Order lookup",
@@ -662,6 +664,23 @@
     "basedOnReviews": "Based on {count} reviews",
     "onlyPurchased": "You can only review products you have purchased.",
     "alreadyReviewed": "You have already reviewed this product.",
+    "orderNotCompleted": "You can review this product after your order is completed and paid.",
+    "myReviews": "My reviews",
+    "myReviewsDescription": "View your submitted reviews and the moderation status of edit requests.",
+    "noOwnReviews": "You have not submitted any reviews yet.",
+    "editReview": "Edit review",
+    "submitEdit": "Submit edit request",
+    "editSubmitted": "Edit request submitted",
+    "editSubmittedDescription": "Your updated review has been submitted for approval. The original approved review remains public until approval.",
+    "editPending": "Your edit request is waiting for approval. The public page still shows the original review.",
+    "editStatus": "Edit status",
+    "status": "Status",
+    "statusPending": "Pending",
+    "statusApproved": "Approved",
+    "statusHidden": "Hidden",
+    "statusRejected": "Rejected",
+    "backToReviews": "Back to my reviews",
+    "viewProduct": "View product",
     "customer": "Customer"
   }
 }

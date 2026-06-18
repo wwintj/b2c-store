@@ -2,37 +2,53 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { submitProductReview } from "@/lib/review-actions";
+import { submitProductReview, submitProductReviewEditRequest } from "@/lib/review-actions";
 import { useSiteToast } from "@/components/site-toast";
 
 export function ProductReviewForm({
   orderId,
   orderItemId,
   productId,
+  reviewId,
   backHref,
-  labels
+  labels,
+  initialRating = 5,
+  initialTitle = "",
+  initialContent = "",
+  mode = "create"
 }: {
   orderId: string;
   orderItemId: string;
   productId: string;
+  reviewId?: string;
   backHref: string;
   labels: Record<string, string>;
+  initialRating?: number;
+  initialTitle?: string;
+  initialContent?: string;
+  mode?: "create" | "edit";
 }) {
   const router = useRouter();
   const { showToast } = useSiteToast();
-  const [rating, setRating] = useState("5");
+  const [rating, setRating] = useState(String(initialRating));
   const [isPending, startTransition] = useTransition();
 
   function handleSubmit(formData: FormData) {
     formData.set("rating", rating);
 
     startTransition(async () => {
-      const result = await submitProductReview(formData);
+      const result = mode === "edit"
+        ? await submitProductReviewEditRequest(formData)
+        : await submitProductReview(formData);
 
       if (!result.ok) {
         const errorMessage =
           result.error === "already_reviewed"
             ? labels.alreadyReviewed
+            : result.error === "order_not_completed"
+              ? labels.orderNotCompleted
+              : result.error === "not_found"
+                ? labels.submitFailed
             : result.error === "not_allowed"
               ? labels.onlyPurchased
               : labels.submitFailed;
@@ -47,8 +63,8 @@ export function ProductReviewForm({
 
       showToast({
         type: "success",
-        title: labels.reviewSubmitted,
-        description: labels.reviewSubmittedDescription
+        title: mode === "edit" ? labels.editSubmitted : labels.reviewSubmitted,
+        description: mode === "edit" ? labels.editSubmittedDescription : labels.reviewSubmittedDescription
       });
       router.push(backHref);
       router.refresh();
@@ -60,6 +76,7 @@ export function ProductReviewForm({
       <input type="hidden" name="orderId" value={orderId} />
       <input type="hidden" name="orderItemId" value={orderItemId} />
       <input type="hidden" name="productId" value={productId} />
+      {reviewId ? <input type="hidden" name="reviewId" value={reviewId} /> : null}
 
       <label className="block space-y-2 text-sm font-medium">
         <span>{labels.rating}</span>
@@ -81,6 +98,7 @@ export function ProductReviewForm({
         <span>{labels.reviewTitle}</span>
         <input
           name="title"
+          defaultValue={initialTitle}
           className="h-11 w-full rounded-md border bg-background px-3"
           maxLength={191}
         />
@@ -92,6 +110,7 @@ export function ProductReviewForm({
           name="content"
           rows={7}
           required
+          defaultValue={initialContent}
           className="w-full rounded-md border bg-background px-3 py-2"
         />
       </label>
@@ -101,7 +120,7 @@ export function ProductReviewForm({
         disabled={isPending}
         className="inline-flex h-11 items-center justify-center rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
       >
-        {isPending ? labels.submitting : labels.submitReview}
+        {isPending ? labels.submitting : mode === "edit" ? labels.submitEdit : labels.submitReview}
       </button>
     </form>
   );

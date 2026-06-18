@@ -2,7 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
 import { ReviewDeleteButton } from "@/components/admin/review-delete-button";
-import { updateProductReviewStatus, deleteProductReview } from "@/lib/admin/review-actions";
+import {
+  deleteProductReview,
+  reviewProductReviewEditRequest,
+  updateProductReviewStatus
+} from "@/lib/admin/review-actions";
 import { requireSuperAdmin } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
 
@@ -50,6 +54,9 @@ export default async function AdminReviewDetailPage({
           email: true,
           name: true
         }
+      },
+      editRequests: {
+        orderBy: { createdAt: "desc" }
       }
     }
   });
@@ -57,6 +64,7 @@ export default async function AdminReviewDetailPage({
   if (!review) {
     notFound();
   }
+  const pendingEdit = review.editRequests.find((item) => item.status === "pending");
 
   return (
     <AdminShell title="評價詳情" description="查看評價來源，審核顯示狀態，或刪除不合規評價。" callbackUrl={`/admin/reviews/${id}`}>
@@ -85,6 +93,47 @@ export default async function AdminReviewDetailPage({
               {review.title ? <h3 className="mt-3 text-lg font-semibold">{review.title}</h3> : null}
               <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{review.content}</p>
             </div>
+
+            {pendingEdit ? (
+              <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-5">
+                <h2 className="text-xl font-semibold">待审核修改申请</h2>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  客户提交了新的修改内容。审核通过前，前台仍显示上方已通过的原评价内容。
+                </p>
+                <div className="mt-4 rounded-md border bg-background p-4">
+                  <div className="text-amber-500">{"★".repeat(pendingEdit.rating)}</div>
+                  {pendingEdit.title ? <h3 className="mt-3 font-semibold">{pendingEdit.title}</h3> : null}
+                  <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{pendingEdit.content}</p>
+                </div>
+                <form action={reviewProductReviewEditRequest} className="mt-4 space-y-3">
+                  <input type="hidden" name="id" value={pendingEdit.id} />
+                  <label className="block space-y-2 text-sm font-medium">
+                    <span>审核备注</span>
+                    <textarea
+                      name="adminNote"
+                      rows={3}
+                      className="w-full rounded-md border bg-background px-3 py-2"
+                    />
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      name="decision"
+                      value="approved"
+                      className="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+                    >
+                      通过修改申请
+                    </button>
+                    <button
+                      name="decision"
+                      value="rejected"
+                      className="inline-flex h-10 items-center rounded-md border border-red-200 px-4 text-sm text-red-700 hover:bg-red-50"
+                    >
+                      拒绝修改申请
+                    </button>
+                  </div>
+                </form>
+              </div>
+            ) : null}
 
             <form action={updateProductReviewStatus} className="rounded-xl border bg-card p-5">
               <input type="hidden" name="id" value={review.id} />

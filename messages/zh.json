@@ -412,7 +412,9 @@
       "rejected": "已拒绝"
     },
     "writeReview": "写评价",
-    "reviewSubmitted": "已评价"
+    "reviewSubmitted": "已评价",
+    "myReviews": "我的评价",
+    "orderNotCompleted": "订单完成并付款后才可以评价该商品。"
   },
   "orderLookup": {
     "title": "订单查询",
@@ -662,6 +664,23 @@
     "basedOnReviews": "基于 {count} 条评价",
     "onlyPurchased": "您只能评价已购买的商品。",
     "alreadyReviewed": "您已经评价过这个商品。",
+    "orderNotCompleted": "订单完成并付款后才可以评价该商品。",
+    "myReviews": "我的评价",
+    "myReviewsDescription": "查看你提交过的评价，以及修改申请的审核状态。",
+    "noOwnReviews": "你还没有提交任何评价。",
+    "editReview": "修改评价",
+    "submitEdit": "提交修改申请",
+    "editSubmitted": "修改申请已提交",
+    "editSubmittedDescription": "新的评价内容已提交，等待管理员审核。审核通过前前台仍显示原评价。",
+    "editPending": "修改申请正在审核中，审核通过前公开页面仍显示原评价。",
+    "editStatus": "修改状态",
+    "status": "状态",
+    "statusPending": "待审核",
+    "statusApproved": "已通过",
+    "statusHidden": "已隐藏",
+    "statusRejected": "已拒绝",
+    "backToReviews": "返回我的评价",
+    "viewProduct": "查看商品",
     "customer": "客户"
   }
 }

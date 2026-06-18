@@ -478,7 +478,9 @@
       "rejected": "مرفوض"
     },
     "writeReview": "اكتب مراجعة",
-    "reviewSubmitted": "تم إرسال المراجعة"
+    "reviewSubmitted": "تم إرسال المراجعة",
+    "myReviews": "مراجعاتي",
+    "orderNotCompleted": "يمكنك مراجعة هذا المنتج بعد اكتمال الطلب ودفعه."
   },
   "common": {
     "home": "الرئيسية",
@@ -662,6 +664,23 @@
     "basedOnReviews": "بناءً على {count} مراجعات",
     "onlyPurchased": "يمكنك مراجعة المنتجات التي اشتريتها فقط.",
     "alreadyReviewed": "لقد راجعت هذا المنتج بالفعل.",
+    "orderNotCompleted": "يمكنك مراجعة هذا المنتج بعد اكتمال الطلب ودفعه.",
+    "myReviews": "مراجعاتي",
+    "myReviewsDescription": "اعرض مراجعاتك وحالة مراجعة طلبات التعديل.",
+    "noOwnReviews": "لم ترسل أي مراجعات بعد.",
+    "editReview": "تعديل المراجعة",
+    "submitEdit": "إرسال طلب التعديل",
+    "editSubmitted": "تم إرسال طلب التعديل",
+    "editSubmittedDescription": "تم إرسال المراجعة المحدثة للموافقة. ستبقى المراجعة الأصلية المعتمدة ظاهرة حتى الموافقة.",
+    "editPending": "طلب التعديل بانتظار الموافقة. لا تزال الصفحة العامة تعرض المراجعة الأصلية.",
+    "editStatus": "حالة التعديل",
+    "status": "الحالة",
+    "statusPending": "قيد المراجعة",
+    "statusApproved": "مقبولة",
+    "statusHidden": "مخفية",
+    "statusRejected": "مرفوضة",
+    "backToReviews": "العودة إلى مراجعاتي",
+    "viewProduct": "عرض المنتج",
     "customer": "عميل"
   }
 }

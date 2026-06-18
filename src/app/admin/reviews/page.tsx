@@ -79,6 +79,11 @@ export default async function AdminReviewsPage({
         select: {
           orderNumber: true
         }
+      },
+      editRequests: {
+        where: { status: "pending" },
+        select: { id: true },
+        take: 1
       }
     },
     orderBy: {
@@ -156,7 +161,14 @@ export default async function AdminReviewsPage({
                   </td>
                   <td className="px-4 py-3 text-amber-500">{"★".repeat(review.rating)}</td>
                   <td className="px-4 py-3">{review.title || "-"}</td>
-                  <td className="px-4 py-3">{statusLabels[review.status] ?? review.status}</td>
+                  <td className="px-4 py-3">
+                    {statusLabels[review.status] ?? review.status}
+                    {review.editRequests.length ? (
+                      <p className="mt-1 inline-flex rounded-full bg-amber-50 px-2 py-1 text-xs text-amber-700">
+                        有待审核修改
+                      </p>
+                    ) : null}
+                  </td>
                   <td className="px-4 py-3">{review.isVerifiedPurchase ? "是" : "否"}</td>
                   <td className="px-4 py-3">{review.createdAt.toLocaleString("zh-CN")}</td>
                   <td className="px-4 py-3">
