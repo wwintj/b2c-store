@@ -13,18 +13,23 @@ export function ContactMessageReplyForm({
   id,
   toEmail,
   defaultSubject,
-  disabled
+  disabled,
+  emailConfigured,
+  linkedCustomer
 }: {
   id: string;
   toEmail: string;
   defaultSubject: string;
   disabled: boolean;
+  emailConfigured: boolean;
+  linkedCustomer: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const emailValid = isValidEmail(toEmail);
-  const cannotSend = disabled || !emailValid || pending;
+  const canSendEmail = emailConfigured && emailValid;
+  const cannotSend = disabled || pending;
 
   return (
     <form
@@ -61,7 +66,7 @@ export function ContactMessageReplyForm({
           {toEmail || "—"}
         </p>
         {!emailValid ? (
-          <p className="text-xs text-destructive">客戶郵箱無效，無法發送回覆。</p>
+          <p className="text-xs text-amber-700">客戶郵箱無效，仍可保存站內回覆，但不能同時發送郵件。</p>
         ) : null}
       </div>
 
@@ -100,6 +105,30 @@ export function ContactMessageReplyForm({
           <option value="in_progress">處理中</option>
         </select>
       </label>
+
+      <label className="flex items-start gap-2 rounded-md border bg-muted/30 p-3 text-sm">
+        <input
+          type="checkbox"
+          name="sendEmail"
+          value="true"
+          disabled={disabled || !canSendEmail}
+          className="mt-1"
+        />
+        <span>
+          <span className="block font-medium">同時發送郵件給客戶</span>
+          <span className="block text-xs text-muted-foreground">
+            {canSendEmail
+              ? "勾選後會嘗試通過已配置的 SMTP / Gmail 發送郵件。"
+              : "郵件未配置或客戶郵箱無效，本次將僅保存為站內回覆。"}
+          </span>
+        </span>
+      </label>
+
+      {!linkedCustomer && !canSendEmail ? (
+        <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+          該留言未關聯登入客戶，且目前不能發送郵件；客戶可能無法主動收到這次回覆。
+        </p>
+      ) : null}
 
       {disabled ? (
         <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">

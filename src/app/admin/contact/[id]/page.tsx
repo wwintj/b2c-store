@@ -14,6 +14,24 @@ import {
   normalizeContactPriority,
   normalizeContactStatus
 } from "@/lib/contact";
+import { getNotificationSettings } from "@/lib/settings/notification-settings";
+
+function isEmailConfigured(settings: Awaited<ReturnType<typeof getNotificationSettings>>) {
+  if (!settings.emailEnabled || settings.emailProvider === "disabled") {
+    return false;
+  }
+
+  if (settings.emailProvider === "gmail_api") {
+    return Boolean(
+      settings.gmailClientId &&
+        settings.gmailClientSecret &&
+        settings.gmailRefreshToken &&
+        settings.gmailSenderEmail
+    );
+  }
+
+  return Boolean(settings.smtpHost && settings.smtpPort && settings.smtpUser && settings.smtpPassword);
+}
 
 function formatDateTime(value: Date) {
   return new Intl.DateTimeFormat("zh-TW", {
@@ -75,6 +93,8 @@ export default async function AdminContactDetailPage({
   const defaultReplySubject = message.subject
     ? `Re: ${message.subject}`
     : `Re: Contact message from ${message.name}`;
+  const notificationSettings = await getNotificationSettings();
+  const emailConfigured = isEmailConfigured(notificationSettings);
 
   return (
     <AdminShell
@@ -187,6 +207,8 @@ export default async function AdminContactDetailPage({
             toEmail={message.email}
             defaultSubject={defaultReplySubject}
             disabled={normalizedStatus === "archived"}
+            emailConfigured={emailConfigured}
+            linkedCustomer={Boolean(message.user)}
           />
 
           <ContactMessageEditor

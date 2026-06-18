@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { auth } from "@/auth";
 import { requireSuperAdmin } from "@/lib/auth/guards";
 import { getClientIp, getUserAgent } from "@/lib/auth/request-info";
 import { getCountryNameByCallingCode, sanitizeDialCode } from "@/lib/country-calling-codes";
@@ -160,12 +161,13 @@ export async function submitContactMessage(formData: FormData) {
   }
 
   try {
-    const requestHeaders = await headers();
+    const [requestHeaders, session] = await Promise.all([headers(), auth()]);
     const ipAddress = getClientIp(requestHeaders);
     const userAgent = getUserAgent(requestHeaders);
 
     const contactMessage = await prisma.contactMessage.create({
       data: {
+        userId: session?.user?.id ?? null,
         name,
         companyName: companyName || null,
         email,
@@ -342,6 +344,7 @@ export async function replyContactMessage(formData: FormData) {
   const subject = sanitizeEmailSubject(readString(formData.get("subject")));
   const body = readString(formData.get("body"));
   const nextStatus = normalizeContactStatus(readString(formData.get("nextStatus")) || "resolved");
+  const shouldSendEmail = readString(formData.get("sendEmail")) === "true";
 
   if (!id) {
     return { ok: false, message: "留言不存在。" };
@@ -366,7 +369,8 @@ export async function replyContactMessage(formData: FormData) {
       name: true,
       email: true,
       subject: true,
-      status: true
+      status: true,
+      userId: true
     }
   });
 
@@ -378,50 +382,71 @@ export async function replyContactMessage(formData: FormData) {
     return { ok: false, message: "此留言已歸檔，請先恢復狀態後再回覆。" };
   }
 
-  if (!isValidEmail(message.email)) {
-    return { ok: false, message: "客戶郵箱無效，無法發送回覆。" };
-  }
-
   if (!subject) {
     return { ok: false, message: "請填寫郵件主題。" };
   }
 
-  const settings = await getNotificationSettings();
+  const emailValid = isValidEmail(message.email);
+  const [settings, emailUser] = await Promise.all([
+    getNotificationSettings(),
+    message.userId || !emailValid
+      ? Promise.resolve(null)
+      : prisma.user.findUnique({
+          where: { email: message.email.toLowerCase() },
+          select: { id: true }
+        }).catch(() => null)
+  ]);
+  const toUserId = message.userId ?? emailUser?.id ?? null;
   const email = contactReplyEmail({
     customerName: message.name,
     body,
     messageId: message.id
   });
-  const sendResult = await sendConfiguredEmail(settings, {
-    to: message.email,
-    subject,
-    text: email.text,
-    html: email.html
-  });
+  let sentByEmail = false;
+  let emailSentAt: Date | null = null;
+  let emailWarning = "";
 
-  if (!sendResult.ok) {
-    return {
-      ok: false,
-      message: contactReplyErrorMessage(sendResult.error)
-    };
+  if (shouldSendEmail) {
+    if (!emailValid) {
+      emailWarning = "客戶郵箱無效，郵件未發送。";
+    } else {
+      const sendResult = await sendConfiguredEmail(settings, {
+        to: message.email,
+        subject,
+        text: email.text,
+        html: email.html
+      });
+
+      if (sendResult.ok) {
+        sentByEmail = true;
+        emailSentAt = new Date();
+      } else {
+        emailWarning = contactReplyErrorMessage(sendResult.error);
+      }
+    }
   }
 
   const sentAt = new Date();
-  const updatedMessage = await prisma.$transaction(async (tx) => {
-    await tx.contactMessageReply.create({
+  const { reply, updatedMessage } = await prisma.$transaction(async (tx) => {
+    const createdReply = await tx.contactMessageReply.create({
       data: {
         contactMessageId: message.id,
         adminUserId: session.user.id ?? null,
+        toUserId,
         toEmail: message.email,
         subject,
         body,
+        isInternal: false,
+        sentByEmail,
+        emailSentAt,
         sentAt
       }
     });
 
-    return tx.contactMessage.update({
+    const nextMessage = await tx.contactMessage.update({
       where: { id: message.id },
       data: {
+        userId: message.userId ?? toUserId,
         status: nextStatus,
         handledAt: nextStatus === "resolved" ? sentAt : null,
         handledById: nextStatus === "resolved" ? session.user.id : null
@@ -433,6 +458,8 @@ export async function replyContactMessage(formData: FormData) {
         handledById: true
       }
     });
+
+    return { reply: createdReply, updatedMessage: nextMessage };
   });
 
   await writeAuditLog({
@@ -449,10 +476,15 @@ export async function replyContactMessage(formData: FormData) {
       handledById: updatedMessage.handledById
     },
     metadata: {
+      contactMessageId: message.id,
+      replyId: reply.id,
       toEmail: message.email,
       subject,
       oldStatus: message.status,
-      newStatus: nextStatus
+      newStatus: nextStatus,
+      sentByEmail,
+      requestedEmail: shouldSendEmail,
+      emailFailed: Boolean(emailWarning)
     }
   });
 
@@ -461,7 +493,11 @@ export async function replyContactMessage(formData: FormData) {
 
   return {
     ok: true,
-    message: "回覆已發送並保存。"
+    message: emailWarning
+      ? `站內回覆已保存，但郵件未發送：${emailWarning}`
+      : sentByEmail
+        ? "回覆已保存並通過郵件發送。"
+        : "站內回覆已保存。"
   };
 }
 

@@ -11,6 +11,7 @@ import { SiteToastProvider } from "@/components/site-toast";
 import { SiteContainer } from "@/components/site-container";
 import { Button } from "@/components/ui/button";
 import { getCartItemCount } from "@/lib/cart";
+import { getUnreadContactReplyCount } from "@/lib/contact";
 import { sanitizePhoneDigits } from "@/lib/country-calling-codes";
 import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
@@ -118,6 +119,12 @@ export async function StorefrontShell({
     session?.user?.role === "super_admin" && session.user.status === "active";
   const displayName = session?.user ? accountDisplayName(session.user) : "";
   const accountMenuItems: AccountMenuItem[] = [];
+  const unreadContactReplies = session?.user
+    ? await getUnreadContactReplyCount({
+        userId: session.user.id,
+        email: session.user.email
+      })
+    : 0;
 
   if (isActiveAdmin) {
     accountMenuItems.push({
@@ -137,6 +144,11 @@ export async function StorefrontShell({
   }
 
   if (cartSettings.enabled && session?.user) {
+    accountMenuItems.push({
+      href: localePathFor("/account/messages", locale),
+      label: headerT("myMessages"),
+      badge: unreadContactReplies
+    });
     accountMenuItems.push({
       href: localePathFor("/account/addresses", locale),
       label: headerT("addresses")

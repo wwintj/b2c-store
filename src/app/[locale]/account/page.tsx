@@ -131,6 +131,9 @@ export default async function AccountPage({
                 <Button asChild className="w-full" variant="outline">
                   <Link href={localePathFor("/account/addresses", locale as Locale)}>{t("account.viewAddresses")}</Link>
                 </Button>
+                <Button asChild className="w-full" variant="outline">
+                  <Link href={localePathFor("/account/messages", locale as Locale)}>{t("account.viewMessages")}</Link>
+                </Button>
                 <Button className="w-full" variant="outline" disabled>
                   {t("account.editProfileSoon")}
                 </Button>

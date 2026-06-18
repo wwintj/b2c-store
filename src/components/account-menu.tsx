@@ -10,6 +10,7 @@ export type AccountMenuItem = {
   href: string;
   label: string;
   highlight?: boolean;
+  badge?: number;
 };
 
 export function AccountMenu({
@@ -72,12 +73,17 @@ export function AccountMenu({
             <Link
               key={item.href}
               href={item.href}
-              className={`block rounded-sm px-3 py-2 hover:bg-muted ${
+              className={`flex items-center justify-between gap-2 rounded-sm px-3 py-2 hover:bg-muted ${
                 item.highlight ? "font-semibold text-primary" : "text-foreground"
               }`}
               onClick={() => setOpen(false)}
             >
-              {item.label}
+              <span>{item.label}</span>
+              {item.badge ? (
+                <span className="ml-2 rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">
+                  {item.badge}
+                </span>
+              ) : null}
             </Link>
           ))}
           <button
