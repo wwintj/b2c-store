@@ -166,50 +166,6 @@ export function ProductForm({
         </section>
 
         <section className="rounded-md border bg-card p-5">
-          <h2 className="text-lg font-semibold">產品多語言內容</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            英文內容使用上方預設欄位；其他語言可手動填寫。留空時前台會依序回退到英文、中文或 slug。
-          </p>
-          <div className="mt-4 space-y-5">
-            {translationLocales.map(({ locale, label }) => {
-              const translation = product?.translations?.[locale];
-
-              return (
-                <fieldset key={locale} className="rounded-md border bg-background p-4">
-                  <legend className="px-1 text-sm font-semibold">{label}</legend>
-                  <div className="mt-3 grid gap-4 md:grid-cols-2">
-                    <label className="space-y-2 text-sm md:col-span-2">
-                      <span className="font-medium">產品標題</span>
-                      <input
-                        name={`translation_${locale}_name`}
-                        defaultValue={translation?.name ?? ""}
-                        className="h-10 w-full rounded-md border bg-background px-3"
-                      />
-                    </label>
-                    <label className="space-y-2 text-sm md:col-span-2">
-                      <span className="font-medium">短描述</span>
-                      <textarea
-                        name={`translation_${locale}_shortDescription`}
-                        defaultValue={translation?.shortDescription ?? ""}
-                        className="min-h-20 w-full rounded-md border bg-background px-3 py-2"
-                      />
-                    </label>
-                    <label className="space-y-2 text-sm md:col-span-2">
-                      <span className="font-medium">詳情描述</span>
-                      <textarea
-                        name={`translation_${locale}_description`}
-                        defaultValue={translation?.description ?? ""}
-                        className="min-h-28 w-full rounded-md border bg-background px-3 py-2"
-                      />
-                    </label>
-                  </div>
-                </fieldset>
-              );
-            })}
-          </div>
-        </section>
-
-        <section className="rounded-md border bg-card p-5">
           <h2 className="text-lg font-semibold">庫存設定</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             啟用庫存追蹤後，系統會在加入購物車、下單和支付確認時校驗庫存。不允許缺貨下單時，庫存不足的商品不能購買。
@@ -313,6 +269,50 @@ export function ProductForm({
             </label>
           </div>
         </section>
+
+        <details className="rounded-md border bg-card p-5">
+          <summary className="cursor-pointer text-lg font-semibold">產品多語言內容</summary>
+          <p className="mt-3 text-sm text-muted-foreground">
+            英文內容使用上方預設欄位；其他語言可手動填寫。留空時前台會依序回退到英文、中文或 slug。
+          </p>
+          <div className="mt-4 space-y-5">
+            {translationLocales.map(({ locale, label }) => {
+              const translation = product?.translations?.[locale];
+
+              return (
+                <fieldset key={locale} className="rounded-md border bg-background p-4">
+                  <legend className="px-1 text-sm font-semibold">{label}</legend>
+                  <div className="mt-3 grid gap-4 md:grid-cols-2">
+                    <label className="space-y-2 text-sm md:col-span-2">
+                      <span className="font-medium">產品標題</span>
+                      <input
+                        name={`translation_${locale}_name`}
+                        defaultValue={translation?.name ?? ""}
+                        className="h-10 w-full rounded-md border bg-background px-3"
+                      />
+                    </label>
+                    <label className="space-y-2 text-sm md:col-span-2">
+                      <span className="font-medium">短描述</span>
+                      <textarea
+                        name={`translation_${locale}_shortDescription`}
+                        defaultValue={translation?.shortDescription ?? ""}
+                        className="min-h-20 w-full rounded-md border bg-background px-3 py-2"
+                      />
+                    </label>
+                    <label className="space-y-2 text-sm md:col-span-2">
+                      <span className="font-medium">詳情描述</span>
+                      <textarea
+                        name={`translation_${locale}_description`}
+                        defaultValue={translation?.description ?? ""}
+                        className="min-h-28 w-full rounded-md border bg-background px-3 py-2"
+                      />
+                    </label>
+                  </div>
+                </fieldset>
+              );
+            })}
+          </div>
+        </details>
 
         <Button type="submit">儲存產品</Button>
       </form>
