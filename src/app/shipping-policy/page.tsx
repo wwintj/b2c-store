@@ -1,14 +1,8 @@
-import { PolicyPageContent, getPolicyPage } from "@/components/storefront/policy-page-content";
-import { buildPageMetadata } from "@/lib/seo/metadata";
+import { PolicyPageContent } from "@/components/storefront/policy-page-content";
+import { buildPolicyPageMetadata } from "@/lib/content/policy-metadata";
 
 export function generateMetadata() {
-  const page = getPolicyPage("shipping-policy");
-  return buildPageMetadata({
-    locale: "zh",
-    path: "/shipping-policy",
-    title: page.title,
-    description: page.description
-  });
+  return buildPolicyPageMetadata("shipping-policy", "zh");
 }
 
 export default function ShippingPolicyPage() {

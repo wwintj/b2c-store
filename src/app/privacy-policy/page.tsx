@@ -1,14 +1,8 @@
-import { PolicyPageContent, getPolicyPage } from "@/components/storefront/policy-page-content";
-import { buildPageMetadata } from "@/lib/seo/metadata";
+import { PolicyPageContent } from "@/components/storefront/policy-page-content";
+import { buildPolicyPageMetadata } from "@/lib/content/policy-metadata";
 
 export function generateMetadata() {
-  const page = getPolicyPage("privacy-policy");
-  return buildPageMetadata({
-    locale: "zh",
-    path: "/privacy-policy",
-    title: page.title,
-    description: page.description
-  });
+  return buildPolicyPageMetadata("privacy-policy", "zh");
 }
 
 export default function PrivacyPolicyPage() {

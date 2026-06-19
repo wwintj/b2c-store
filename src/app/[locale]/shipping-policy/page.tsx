@@ -1,6 +1,6 @@
-import { PolicyPageContent, getPolicyPage } from "@/components/storefront/policy-page-content";
+import { PolicyPageContent } from "@/components/storefront/policy-page-content";
 import type { Locale } from "@/i18n/routing";
-import { buildPageMetadata } from "@/lib/seo/metadata";
+import { buildPolicyPageMetadata } from "@/lib/content/policy-metadata";
 
 export async function generateMetadata({
   params
@@ -9,13 +9,7 @@ export async function generateMetadata({
 }) {
   const { locale } = await params;
   const currentLocale = locale as Locale;
-  const page = getPolicyPage("shipping-policy");
-  return buildPageMetadata({
-    locale: currentLocale,
-    path: "/shipping-policy",
-    title: page.title,
-    description: page.description
-  });
+  return buildPolicyPageMetadata("shipping-policy", currentLocale);
 }
 
 export default async function LocalizedShippingPolicyPage({

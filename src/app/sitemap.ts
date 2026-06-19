@@ -6,6 +6,7 @@ import {
   buildSitemapAlternates,
   getSupportedLocales
 } from "@/lib/seo/alternate-languages";
+import { getPublishedPolicySitemapPages } from "@/lib/content/policies";
 import { absoluteUrl } from "@/lib/seo/metadata";
 import { getSeoSettings } from "@/lib/seo/seo-settings";
 
@@ -55,11 +56,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (settings.sitemap.includeBlog) baseEntries.push(...localizedEntries("/blog", siteUrl, { changeFrequency: "weekly", priority: 0.8 }));
   if (settings.sitemap.includeAbout) baseEntries.push(...localizedEntries("/about-us", siteUrl, { changeFrequency: "monthly", priority: 0.6 }));
   baseEntries.push(...localizedEntries("/faq", siteUrl, { changeFrequency: "weekly", priority: 0.7 }));
-  baseEntries.push(...localizedEntries("/privacy-policy", siteUrl, { changeFrequency: "yearly", priority: 0.4 }));
-  baseEntries.push(...localizedEntries("/terms-of-service", siteUrl, { changeFrequency: "yearly", priority: 0.4 }));
-  baseEntries.push(...localizedEntries("/shipping-policy", siteUrl, { changeFrequency: "yearly", priority: 0.4 }));
-  baseEntries.push(...localizedEntries("/refund-policy", siteUrl, { changeFrequency: "yearly", priority: 0.4 }));
-  baseEntries.push(...localizedEntries("/payment-policy", siteUrl, { changeFrequency: "yearly", priority: 0.4 }));
+  const policyPages = await getPublishedPolicySitemapPages();
+  baseEntries.push(
+    ...policyPages.flatMap((page) =>
+      localizedEntries(`/${page.key}`, siteUrl, {
+        lastModified: page.updatedAt,
+        changeFrequency: "yearly",
+        priority: 0.4
+      })
+    )
+  );
   if (settings.sitemap.includeContact) baseEntries.push(...localizedEntries("/contact-us", siteUrl, { changeFrequency: "monthly", priority: 0.6 }));
 
   try {

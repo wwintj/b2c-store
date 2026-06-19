@@ -12,6 +12,7 @@ import { SiteContainer } from "@/components/site-container";
 import { Button } from "@/components/ui/button";
 import { getCartItemCount } from "@/lib/cart";
 import { getActiveTopCategories } from "@/lib/catalog";
+import { getFooterPolicyLinks } from "@/lib/content/policies";
 import { getUnreadContactReplyCount } from "@/lib/contact";
 import { sanitizePhoneDigits } from "@/lib/country-calling-codes";
 import { localePathFor } from "@/i18n/locale-detection";
@@ -116,67 +117,6 @@ function mapFooterConfigLinks(links: FooterConfigLink[], locale: Locale): Footer
     .filter((link) => Boolean(link.label && link.href));
 }
 
-const legalFooterLinks: Array<{
-  href: string;
-  label: FooterLocalizedText;
-}> = [
-  {
-    href: "/privacy-policy",
-    label: {
-      zh: "隐私政策",
-      en: "Privacy Policy",
-      es: "Política de privacidad",
-      fr: "Politique de confidentialité",
-      ru: "Политика конфиденциальности",
-      ar: "سياسة الخصوصية"
-    }
-  },
-  {
-    href: "/terms-of-service",
-    label: {
-      zh: "服务条款",
-      en: "Terms of Service",
-      es: "Términos del servicio",
-      fr: "Conditions d’utilisation",
-      ru: "Условия обслуживания",
-      ar: "شروط الخدمة"
-    }
-  },
-  {
-    href: "/shipping-policy",
-    label: {
-      zh: "运输政策",
-      en: "Shipping Policy",
-      es: "Política de envíos",
-      fr: "Politique de livraison",
-      ru: "Политика доставки",
-      ar: "سياسة الشحن"
-    }
-  },
-  {
-    href: "/refund-policy",
-    label: {
-      zh: "退款政策",
-      en: "Refund Policy",
-      es: "Política de reembolsos",
-      fr: "Politique de remboursement",
-      ru: "Политика возврата",
-      ar: "سياسة الاسترداد"
-    }
-  },
-  {
-    href: "/payment-policy",
-    label: {
-      zh: "支付政策",
-      en: "Payment Policy",
-      es: "Política de pagos",
-      fr: "Politique de paiement",
-      ru: "Политика оплаты",
-      ar: "سياسة الدفع"
-    }
-  }
-];
-
 export async function StorefrontShell({
   children,
   locale = "zh"
@@ -184,12 +124,13 @@ export async function StorefrontShell({
   children: React.ReactNode;
   locale?: Locale;
 }) {
-  const [settings, cartSettings, contactSettings, session, footerCategories] = await Promise.all([
+  const [settings, cartSettings, contactSettings, session, footerCategories, footerPolicyLinks] = await Promise.all([
     getSiteSettings(),
     getCartSettings(),
     getContactSettings(),
     auth(),
-    getActiveTopCategories(locale, 12)
+    getActiveTopCategories(locale, 12),
+    getFooterPolicyLinks(locale)
   ]);
   const [messages, navT, headerT, cartT, commonT] = await Promise.all([
     import(`../../messages/${locale}.json`).then((module) => module.default),
@@ -327,8 +268,8 @@ export async function StorefrontShell({
     }
 
     if (column.type === "legalPages") {
-      const links = legalFooterLinks.map((link) => ({
-        label: localizedFooterText(link.label, locale),
+      const links = footerPolicyLinks.map((link) => ({
+        label: link.label,
         href: localePathFor(link.href, locale)
       }));
 

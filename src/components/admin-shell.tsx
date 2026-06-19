@@ -46,6 +46,7 @@ const adminNav: AdminNavSection[] = [
     label: "內容管理",
     items: [
       { href: "/admin/faqs", label: "FAQ 管理" },
+      { href: "/admin/content/policies", label: "政策頁面" },
       { href: "/admin/blog", label: "部落格管理" },
       { href: "/admin/media", label: "媒體" },
       { href: "/admin/about", label: "關於我們" }

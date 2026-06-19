@@ -309,6 +309,46 @@ model BlogPost {
   @@map("blog_posts")
 }
 
+model ContentPage {
+  id           String                   @id @default(cuid())
+  type         String
+  key          String                   @unique
+  status       String                   @default("published")
+  sortOrder    Int                      @default(0)
+  translations ContentPageTranslation[]
+  createdAt    DateTime                 @default(now()) @map("created_at")
+  updatedAt    DateTime                 @updatedAt @map("updated_at")
+
+  @@index([type])
+  @@index([status])
+  @@index([sortOrder])
+  @@map("content_pages")
+}
+
+model ContentPageTranslation {
+  id              String      @id @default(cuid())
+  pageId          String      @map("page_id")
+  locale          String
+  title           String
+  slug            String
+  content         String      @db.LongText
+  seoTitle        String?     @map("seo_title")
+  focusKeyword    String?     @map("focus_keyword")
+  metaDescription String?     @db.Text @map("meta_description")
+  ogTitle         String?     @map("og_title")
+  ogDescription   String?     @db.Text @map("og_description")
+  ogImageUrl      String?     @map("og_image_url")
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
+
+  page            ContentPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@unique([pageId, locale])
+  @@index([locale])
+  @@index([slug])
+  @@map("content_page_translations")
+}
+
 model Category {
   id           String                @id @default(cuid())
   slug         String                @unique
