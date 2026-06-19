@@ -1,20 +1,44 @@
+import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
-import { SiteSettingsForm } from "@/components/admin/site-settings-form";
-import { getSiteSettings } from "@/lib/settings/site-settings";
 
-export default async function AdminSettingsPage() {
-  const settings = await getSiteSettings();
+const settingsCards = [
+  {
+    href: "/admin/settings/site",
+    title: "基础设置",
+    description: "管理站点名称、后台标题、公司信息、联系信息与产品列表基础参数。"
+  },
+  {
+    href: "/admin/settings/home",
+    title: "首页设置",
+    description: "管理首页 SEO 标题、关键词、描述和首页专属 metadata。"
+  },
+  {
+    href: "/admin/settings/header",
+    title: "Header 导航",
+    description: "管理前台顶部导航菜单、链接、排序和启用状态。"
+  },
+  {
+    href: "/admin/settings/footer",
+    title: "Footer 页脚",
+    description: "管理前台 Footer 栏目、栏目顺序、多语言链接和显示内容。"
+  }
+];
 
+export default function AdminSettingsPage() {
   return (
-    <AdminShell title="首頁選單設定" description="管理前台標題、後台標題、首頁 SEO、頁腳與 Header 導航。">
-      <SiteSettingsForm
-        frontendSiteName={settings.frontendSiteName}
-        adminSiteName={settings.adminSiteName}
-        headerNavigationItems={settings.headerNavigationItems}
-        productsPerPage={settings.productsPerPage}
-        homeSeoSettings={settings.homeSeoSettings}
-        footerSettings={settings.footerSettings}
-      />
+    <AdminShell title="站点配置" description="按职责拆分管理基础设置、首页、Header 与 Footer。">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {settingsCards.map((card) => (
+          <Link
+            key={card.href}
+            href={card.href}
+            className="rounded-lg border bg-card p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+          >
+            <h2 className="text-lg font-semibold">{card.title}</h2>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">{card.description}</p>
+          </Link>
+        ))}
+      </div>
     </AdminShell>
   );
 }

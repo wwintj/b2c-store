@@ -74,12 +74,21 @@ const adminNav: AdminNavSection[] = [
     ]
   },
   {
+    id: "site-config",
+    label: "站點配置",
+    items: [
+      { href: "/admin/settings/site", label: "基礎設定" },
+      { href: "/admin/settings/home", label: "首頁設定" },
+      { href: "/admin/settings/header", label: "Header 導航" },
+      { href: "/admin/settings/footer", label: "Footer 頁腳" }
+    ]
+  },
+  {
     id: "marketing",
     label: "營銷與 SEO",
     items: [
       { href: "/admin/seo", label: "SEO 設置" },
-      { href: "/admin/coupons", label: "優惠碼管理" },
-      { href: "/admin/settings", label: "首頁選單設定" }
+      { href: "/admin/coupons", label: "優惠碼管理" }
     ]
   },
   {

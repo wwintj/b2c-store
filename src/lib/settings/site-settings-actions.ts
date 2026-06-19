@@ -1,11 +1,13 @@
 "use server";
 
+import type { Prisma } from "@prisma/client";
 import { requireSuperAdmin } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
 import {
   defaultHeaderNavigationItems,
   defaultSiteSettings,
   defaultFooterSettings,
+  getSiteSettings,
   type FooterColumn,
   type FooterColumnType,
   type FooterConfigLink,
@@ -255,6 +257,171 @@ function normalizeFooterSettings(formData: FormData) {
     column2Links: column2Links.length ? column2Links : defaultFooterSettings.column2Links,
     socialLinks: socialLinks.length ? socialLinks : defaultFooterSettings.socialLinks,
     footerConfig
+  };
+}
+
+function mergeFooterBasics(formData: FormData, current: Awaited<ReturnType<typeof getSiteSettings>>["footerSettings"]) {
+  const socialLinks = parseFooterLinks(formData.get("footerSocialLinks"));
+
+  return {
+    ...current,
+    companyName:
+      String(formData.get("footerCompanyName") ?? "").trim() ||
+      defaultFooterSettings.companyName,
+    description: String(formData.get("footerDescription") ?? "").trim(),
+    contactEmail: String(formData.get("footerContactEmail") ?? "").trim(),
+    phone: String(formData.get("footerPhone") ?? "").trim(),
+    address: String(formData.get("footerAddress") ?? "").trim(),
+    copyright:
+      String(formData.get("footerCopyright") ?? "").trim() ||
+      defaultFooterSettings.copyright,
+    socialLinks: socialLinks.length ? socialLinks : defaultFooterSettings.socialLinks
+  };
+}
+
+function upsertSystemSetting(key: string, value: Prisma.InputJsonValue, description: string) {
+  return prisma.systemSetting.upsert({
+    where: {
+      key
+    },
+    update: {
+      value,
+      description
+    },
+    create: {
+      key,
+      value,
+      description
+    }
+  });
+}
+
+export async function updateSiteBasicsSettings(formData: FormData) {
+  await requireSuperAdmin("/admin/settings/site");
+
+  const current = await getSiteSettings();
+  const frontendSiteName =
+    String(formData.get("frontendSiteName") ?? "").trim() ||
+    defaultSiteSettings.frontendSiteName;
+  const adminSiteName =
+    String(formData.get("adminSiteName") ?? "").trim() ||
+    defaultSiteSettings.adminSiteName;
+  const productsPerPage = normalizeProductsPerPage(formData.get("productsPerPage"));
+  const footerSettings = mergeFooterBasics(formData, current.footerSettings);
+
+  await prisma.$transaction([
+    upsertSystemSetting("frontend_site_name", frontendSiteName, "Frontend website title."),
+    upsertSystemSetting("admin_site_name", adminSiteName, "Admin system title."),
+    upsertSystemSetting(
+      "products_per_page",
+      productsPerPage,
+      "Number of products shown per page on the storefront product list."
+    ),
+    upsertSystemSetting("footer_settings", footerSettings, "Storefront footer settings.")
+  ]);
+
+  await writeAuditLog({
+    action: "update_site_basics_settings",
+    entityType: "settings",
+    entityId: "site_basics_settings",
+    entityLabel: "基础设置",
+    after: {
+      frontendSiteName,
+      adminSiteName,
+      productsPerPage,
+      footerCompanyName: footerSettings.companyName
+    }
+  });
+
+  return {
+    ok: true
+  };
+}
+
+export async function updateHomeSettings(formData: FormData) {
+  await requireSuperAdmin("/admin/settings/home");
+
+  const homeSeoSettings = normalizeHomeSeoSettings(formData);
+
+  await upsertSystemSetting("home_seo_settings", homeSeoSettings, "Homepage SEO settings.");
+
+  await writeAuditLog({
+    action: "update_home_settings",
+    entityType: "settings",
+    entityId: "home_settings",
+    entityLabel: "首页设置",
+    after: {
+      homeSeoSettings
+    }
+  });
+
+  return {
+    ok: true
+  };
+}
+
+export async function updateHeaderNavigationSettings(formData: FormData) {
+  await requireSuperAdmin("/admin/settings/header");
+
+  const headerNavigationItems = normalizeNavigationItems(
+    typeof formData.get("headerNavigationItems") === "string"
+      ? String(formData.get("headerNavigationItems"))
+      : null
+  );
+
+  await upsertSystemSetting(
+    "header_navigation_items",
+    headerNavigationItems,
+    "Frontend header navigation items."
+  );
+
+  await writeAuditLog({
+    action: "update_header_navigation_settings",
+    entityType: "settings",
+    entityId: "header_navigation_settings",
+    entityLabel: "Header 导航",
+    after: {
+      navigationItemCount: headerNavigationItems.length
+    }
+  });
+
+  return {
+    ok: true
+  };
+}
+
+export async function updateFooterSettings(formData: FormData) {
+  await requireSuperAdmin("/admin/settings/footer");
+
+  const current = await getSiteSettings();
+  const footerConfig = normalizeFooterConfig(
+    typeof formData.get("footerConfig") === "string"
+      ? String(formData.get("footerConfig"))
+      : null
+  );
+  const footerSettings = {
+    ...current.footerSettings,
+    footerConfig
+  };
+
+  await upsertSystemSetting("footer_settings", footerSettings, "Storefront footer settings.");
+
+  await writeAuditLog({
+    action: "update_footer_settings",
+    entityType: "settings",
+    entityId: "footer_settings",
+    entityLabel: "Footer 页脚",
+    after: {
+      footerColumnCount: footerSettings.footerConfig.columns.length,
+      footerLinkCount: footerSettings.footerConfig.columns.reduce(
+        (total, column) => total + column.links.length,
+        0
+      )
+    }
+  });
+
+  return {
+    ok: true
   };
 }
 
