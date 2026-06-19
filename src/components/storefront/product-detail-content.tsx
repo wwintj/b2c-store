@@ -141,8 +141,8 @@ export async function ProductDetailContent({
 
           {cartSettings.enabled ? (
             <div className="space-y-3">
-              <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_170px_210px] sm:items-end sm:gap-6">
-                <div className="min-w-0">
+              <div className="flex flex-col gap-4 lg:flex-row lg:flex-wrap lg:items-end lg:justify-between">
+                <div className="shrink-0 whitespace-nowrap">
                   <p className="text-xs uppercase tracking-wide text-muted-foreground">
                     {detailT("price")}
                   </p>
@@ -161,10 +161,10 @@ export async function ProductDetailContent({
                   disabled={isOutOfStock}
                   disabledLabel={productsT("outOfStock")}
                   maxQuantity={product.availableStock}
-                  className="w-full sm:col-span-2"
-                  controlsClassName="sm:grid sm:w-full sm:grid-cols-[170px_210px] sm:items-end sm:gap-6"
-                  inputClassName="h-14 text-base sm:w-full"
-                  buttonClassName="h-14 w-full"
+                  className="w-full lg:ml-auto lg:w-auto lg:shrink-0"
+                  controlsClassName="sm:flex-row sm:items-end lg:justify-end"
+                  inputClassName="h-14 text-base sm:w-24"
+                  buttonClassName="h-14 w-full lg:w-[200px]"
                 />
               </div>
               {stockLabel ? (
