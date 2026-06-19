@@ -141,32 +141,32 @@ export async function ProductDetailContent({
 
           {cartSettings.enabled ? (
             <div className="space-y-3">
-              <div className="flex flex-col gap-4 lg:flex-row lg:flex-wrap lg:items-end lg:justify-between">
-                <div className="shrink-0 whitespace-nowrap">
-                  <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                    {detailT("price")}
-                  </p>
-                  <p className="text-3xl font-semibold leading-none">{product.price}</p>
-                </div>
-                <AddToCartButton
-                  productId={product.id}
-                  label={detailT("addToCart")}
-                  successLabel={productsT("addedToCart")}
-                  errorLabel={productsT("addToCartFailed")}
-                  stockErrorLabel={productsT("notEnoughStock")}
-                  viewCartLabel={productsT("viewCart")}
-                  cartHref={cartPath}
-                  quantityLabel={detailT("quantity")}
-                  showQuantity
-                  disabled={isOutOfStock}
-                  disabledLabel={productsT("outOfStock")}
-                  maxQuantity={product.availableStock}
-                  className="w-full lg:ml-auto lg:w-auto lg:shrink-0"
-                  controlsClassName="sm:flex-row sm:items-end lg:justify-end"
-                  inputClassName="h-14 text-base sm:w-24"
-                  buttonClassName="h-14 w-full lg:w-[200px]"
-                />
-              </div>
+              <AddToCartButton
+                productId={product.id}
+                label={detailT("addToCart")}
+                successLabel={productsT("addedToCart")}
+                errorLabel={productsT("addToCartFailed")}
+                stockErrorLabel={productsT("notEnoughStock")}
+                viewCartLabel={productsT("viewCart")}
+                cartHref={cartPath}
+                quantityLabel={detailT("quantity")}
+                showQuantity
+                disabled={isOutOfStock}
+                disabledLabel={productsT("outOfStock")}
+                maxQuantity={product.availableStock}
+                leadingContent={
+                  <div className="shrink-0 whitespace-nowrap">
+                    <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                      {detailT("price")}
+                    </p>
+                    <p className="text-3xl font-semibold leading-none">{product.price}</p>
+                  </div>
+                }
+                className="w-full space-y-4"
+                controlsClassName="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
+                inputClassName="h-14 text-base sm:w-24"
+                buttonClassName="h-14 w-full"
+              />
               {stockLabel ? (
                 <div>
                   <p className="text-xs uppercase tracking-wide text-muted-foreground">
