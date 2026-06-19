@@ -311,6 +311,7 @@ export async function BlogContent({ locale = "zh" }: { locale?: Locale }) {
                   <div className="flex flex-1 flex-col p-5">
                     <p className="text-xs text-muted-foreground">{formatBlogDate(post.publishedAt, locale)}</p>
                     {post.categoryName ? <p className="mt-2 text-xs font-medium uppercase tracking-wide text-primary">{post.categoryName}</p> : null}
+                    {post.tags.length ? <div className="mt-2 flex flex-wrap gap-1">{post.tags.slice(0, 3).map((tag) => <span key={tag.id} className="rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground">{tag.name}</span>)}</div> : null}
                     <h2 className="mt-2 text-xl font-semibold transition-colors hover:text-primary">{post.title}</h2>
                     {post.excerpt ? (
                       <p className="mt-3 line-clamp-3 text-sm leading-6 text-muted-foreground">{post.excerpt}</p>
@@ -388,6 +389,7 @@ export async function BlogPostContent({
             {post.categoryName ? <p className="text-sm font-medium text-primary">{post.categoryName}</p> : null}
             <h1 className="text-4xl font-semibold leading-tight">{post.title}</h1>
             {post.excerpt ? <p className="text-lg leading-8 text-muted-foreground">{post.excerpt}</p> : null}
+            {post.tags.length ? <div className="flex flex-wrap gap-2">{post.tags.map((tag) => <span key={tag.id} className="rounded-full border bg-muted/40 px-3 py-1 text-sm text-muted-foreground">{tag.name}</span>)}</div> : null}
           </header>
           <div className="mt-8 space-y-6 text-base leading-8 text-foreground">
             {contentBlocks.map((block, index) =>

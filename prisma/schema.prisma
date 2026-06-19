@@ -307,6 +307,7 @@ model BlogPost {
 
   category       BlogCategory?          @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   translations   BlogPostTranslation[]
+  tags           BlogPostTag[]
 
   @@index([status])
   @@index([categoryId])
@@ -375,6 +376,52 @@ model BlogCategoryTranslation {
   @@index([locale])
   @@index([slug])
   @@map("blog_category_translations")
+}
+
+model BlogTag {
+  id           String               @id @default(cuid())
+  status       String               @default("active")
+  sortOrder    Int                  @default(0) @map("sort_order")
+  createdAt    DateTime             @default(now()) @map("created_at")
+  updatedAt    DateTime             @updatedAt @map("updated_at")
+  posts        BlogPostTag[]
+  translations BlogTagTranslation[]
+
+  @@index([status])
+  @@index([sortOrder])
+  @@map("blog_tags")
+}
+
+model BlogTagTranslation {
+  id              String   @id @default(cuid())
+  tagId           String   @map("tag_id")
+  locale          String
+  name            String
+  slug            String
+  description     String?  @db.Text
+  seoTitle        String?  @map("seo_title")
+  focusKeyword    String?  @map("focus_keyword")
+  metaDescription String?  @db.Text @map("meta_description")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+  tag             BlogTag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@unique([tagId, locale])
+  @@unique([locale, slug])
+  @@index([locale])
+  @@index([slug])
+  @@map("blog_tag_translations")
+}
+
+model BlogPostTag {
+  postId String   @map("post_id")
+  tagId  String   @map("tag_id")
+  post   BlogPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  tag    BlogTag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([postId, tagId])
+  @@index([tagId])
+  @@map("blog_post_tags")
 }
 
 model ContentPage {

@@ -6,8 +6,10 @@ import { prisma } from "@/lib/prisma";
 
 export const blogPostStatuses = ["draft", "published"] as const;
 export const blogCategoryStatuses = ["active", "hidden"] as const;
+export const blogTagStatuses = ["active", "hidden"] as const;
 export type BlogPostStatus = (typeof blogPostStatuses)[number];
 export type BlogCategoryStatus = (typeof blogCategoryStatuses)[number];
+export type BlogTagStatus = (typeof blogTagStatuses)[number];
 
 export const blogPostStatusLabels: Record<BlogPostStatus, string> = {
   draft: "草稿",
@@ -25,6 +27,10 @@ export function isBlogPostStatus(value: string): value is BlogPostStatus {
 
 export function isBlogCategoryStatus(value: string): value is BlogCategoryStatus {
   return blogCategoryStatuses.includes(value as BlogCategoryStatus);
+}
+
+export function isBlogTagStatus(value: string): value is BlogTagStatus {
+  return blogTagStatuses.includes(value as BlogTagStatus);
 }
 
 export function normalizeBlogSlug(value: string) {
@@ -96,9 +102,15 @@ function resolvePost(post: {
   sortOrder: number; publishedAt: Date | null; createdAt: Date; updatedAt: Date;
   translations: Translation[];
   category: null | { status: string; translations: Array<{ locale: string; name: string; slug: string }> };
+  tags: Array<{ tag: { id: string; status: string; translations: Array<{ locale: string; name: string; slug: string }> } }>;
 }, locale: Locale) {
   const translation = pickTranslation(post.translations, locale);
   const category = post.category?.status === "active" ? pickTranslation(post.category.translations, locale) : null;
+  const tags = post.tags.flatMap(({ tag }) => {
+    if (tag.status !== "active") return [];
+    const resolved = pickTranslation(tag.translations, locale);
+    return resolved ? [{ id: tag.id, name: resolved.name, slug: resolved.slug }] : [];
+  });
   return {
     id: post.id,
     slug: translation?.slug || post.slug,
@@ -117,6 +129,7 @@ function resolvePost(post: {
     ogImageUrl: translation?.ogImageUrl || null,
     categoryName: category?.name || null,
     categorySlug: category?.slug || null,
+    tags,
     publishedAt: post.publishedAt,
     createdAt: post.createdAt,
     updatedAt: translation?.updatedAt && translation.updatedAt > post.updatedAt ? translation.updatedAt : post.updatedAt
@@ -125,7 +138,8 @@ function resolvePost(post: {
 
 const storefrontInclude = {
   translations: true,
-  category: { include: { translations: true } }
+  category: { include: { translations: true } },
+  tags: { include: { tag: { include: { translations: true } } } }
 } as const;
 
 export async function getPublishedBlogPosts(locale: Locale = "zh") {
@@ -159,4 +173,13 @@ export async function getBlogCategories(locale: Locale = "zh", activeOnly = fals
     ...category,
     translation: pickTranslation(category.translations, locale)
   }));
+}
+
+export async function getBlogTags(locale: Locale = "zh", activeOnly = false) {
+  const tags = await prisma.blogTag.findMany({
+    where: activeOnly ? { status: "active" } : undefined,
+    include: { translations: true, _count: { select: { posts: true } } },
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }]
+  });
+  return tags.map((tag) => ({ ...tag, translation: pickTranslation(tag.translations, locale) }));
 }

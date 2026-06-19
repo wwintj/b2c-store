@@ -19,6 +19,7 @@ type TranslationValue = {
 export type BlogPostFormValue = {
   id?: string; status?: string; categoryId?: string | null; coverImageUrl?: string | null;
   sortOrder?: number; publishedAt?: Date | null; translations?: TranslationValue[];
+  tags?: Array<{ tagId: string }>;
 };
 
 function datetimeLocalValue(value?: Date | null) {
@@ -34,10 +35,12 @@ function SubmitButton() {
 
 export function BlogPostForm({
   post,
-  categories
+  categories,
+  tags
 }: {
   post?: BlogPostFormValue;
   categories: Array<{ id: string; name: string }>;
+  tags: Array<{ id: string; name: string }>;
 }) {
   const [coverImageUrl, setCoverImageUrl] = useState(post?.coverImageUrl ?? "");
   const [uploading, startUpload] = useTransition();
@@ -65,6 +68,12 @@ export function BlogPostForm({
         <label className="space-y-2 text-sm"><span className="font-medium">發布時間</span><input type="datetime-local" name="publishedAt" defaultValue={datetimeLocalValue(post?.publishedAt)} className="h-10 w-full rounded-md border bg-background px-3" /></label>
         <label className="space-y-2 text-sm"><span className="font-medium">排序</span><input type="number" name="sortOrder" defaultValue={post?.sortOrder ?? 0} className="h-10 w-full rounded-md border bg-background px-3" /></label>
         <div className="flex items-end"><SubmitButton /></div>
+      </section>
+
+      <section className="space-y-4 rounded-md border bg-card p-5">
+        <div><h2 className="text-lg font-semibold">標籤</h2><p className="mt-1 text-sm text-muted-foreground">可為文章選擇多個啟用中的標籤。</p></div>
+        {post?.tags?.filter((selected) => !tags.some((tag) => tag.id === selected.tagId)).map((selected) => <input key={selected.tagId} type="hidden" name="tagIds" value={selected.tagId} />)}
+        {tags.length ? <div className="flex flex-wrap gap-3">{tags.map((tag) => <label key={tag.id} className="flex items-center gap-2 rounded-full border bg-background px-3 py-2 text-sm"><input type="checkbox" name="tagIds" value={tag.id} defaultChecked={post?.tags?.some((item) => item.tagId === tag.id)} className="h-4 w-4" />{tag.name}</label>)}</div> : <p className="text-sm text-muted-foreground">尚無可用標籤，可先到「標籤」頁新增。</p>}
       </section>
 
       <section className="space-y-4 rounded-md border bg-card p-5">
