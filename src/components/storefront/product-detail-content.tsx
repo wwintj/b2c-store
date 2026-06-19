@@ -164,7 +164,7 @@ export async function ProductDetailContent({
                 }
                 className="w-full space-y-4"
                 controlsClassName="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
-                inputClassName="h-14 text-base sm:w-24"
+                inputClassName="h-12"
                 buttonClassName="h-14 w-full"
               />
               {stockLabel ? (
