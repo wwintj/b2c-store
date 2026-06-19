@@ -11,7 +11,7 @@ export async function generateMetadata({
   const { locale, slug } = await params;
   const currentLocale = locale as Locale;
   const [post, defaults] = await Promise.all([
-    getPublishedBlogPostBySlug(slug),
+    getPublishedBlogPostBySlug(slug, currentLocale),
     getSeoSiteDefaults()
   ]);
 
@@ -29,7 +29,10 @@ export async function generateMetadata({
     path: `/blog/${post.slug}`,
     title: post.seoTitle || post.title,
     description: truncateSeoDescription(post.seoDescription || post.excerpt || post.content || defaults.description),
-    image: post.coverImageUrl,
+    image: post.ogImageUrl || post.coverImageUrl,
+    keywords: post.focusKeyword ? [post.focusKeyword] : undefined,
+    openGraphTitle: post.ogTitle || undefined,
+    openGraphDescription: post.ogDescription || undefined,
     type: "article"
   });
 }

@@ -451,7 +451,7 @@ export async function runSeoHealthCheck() {
       issueCount: suggestions.length,
       suggestions,
       viewHref: buildLocalizedPath(`/blog/${post.slug}`, defaultLocale),
-      editHref: `/admin/blog/${post.id}`
+      editHref: `/admin/blog/posts/${post.id}/edit`
     };
   });
 

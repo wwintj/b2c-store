@@ -1,26 +1,34 @@
+import "server-only";
+
+import type { Locale } from "@/i18n/routing";
+import { routing } from "@/i18n/routing";
 import { prisma } from "@/lib/prisma";
 
 export const blogPostStatuses = ["draft", "published"] as const;
-
+export const blogCategoryStatuses = ["active", "hidden"] as const;
 export type BlogPostStatus = (typeof blogPostStatuses)[number];
+export type BlogCategoryStatus = (typeof blogCategoryStatuses)[number];
 
 export const blogPostStatusLabels: Record<BlogPostStatus, string> = {
   draft: "草稿",
   published: "已發布"
 };
 
+export const blogCategoryStatusLabels: Record<BlogCategoryStatus, string> = {
+  active: "啟用",
+  hidden: "隱藏"
+};
+
 export function isBlogPostStatus(value: string): value is BlogPostStatus {
   return blogPostStatuses.includes(value as BlogPostStatus);
 }
 
+export function isBlogCategoryStatus(value: string): value is BlogCategoryStatus {
+  return blogCategoryStatuses.includes(value as BlogCategoryStatus);
+}
+
 export function normalizeBlogSlug(value: string) {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, "")
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "");
+  return value.trim().toLowerCase().replace(/[^a-z0-9\s-]/g, "").replace(/\s+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
 }
 
 export function createBlogSlugFallback() {
@@ -28,81 +36,127 @@ export function createBlogSlugFallback() {
 }
 
 export function formatBlogDate(date: Date | null, locale = "zh") {
-  if (!date) {
-    return "未發布";
-  }
-
-  const localeMap: Record<string, string> = {
-    zh: "zh-CN",
-    en: "en-US",
-    es: "es-ES",
-    fr: "fr-FR",
-    ru: "ru-RU",
-    ar: "ar-SA"
-  };
-
-  return date.toLocaleDateString(localeMap[locale] ?? "zh-CN", {
-    year: "numeric",
-    month: "long",
-    day: "numeric"
-  });
+  if (!date) return "未發布";
+  const localeMap: Record<string, string> = { zh: "zh-CN", en: "en-US", es: "es-ES", fr: "fr-FR", ru: "ru-RU", ar: "ar-SA" };
+  return date.toLocaleDateString(localeMap[locale] ?? "zh-CN", { year: "numeric", month: "long", day: "numeric" });
 }
 
 export type BlogContentBlock =
-  | {
-      type: "paragraph";
-      text: string;
-    }
-  | {
-      type: "image";
-      alt: string;
-      src: string;
-    };
+  | { type: "paragraph"; text: string }
+  | { type: "heading"; level: 2 | 3; text: string }
+  | { type: "list"; items: string[] }
+  | { type: "image"; alt: string; src: string };
 
 const markdownImagePattern = /^!\[([^\]]*)\]\(([^)\s]+)\)$/;
 
 export function renderBlogContentBlocks(content: string, fallbackImageAlt = "文章圖片"): BlogContentBlock[] {
-  return content
-    .split(/\n{2,}/)
-    .map((paragraph) => paragraph.trim())
-    .filter(Boolean)
-    .map((paragraph) => {
-      const imageMatch = paragraph.match(markdownImagePattern);
-      if (imageMatch) {
-        return {
-          type: "image",
-          alt: imageMatch[1] || fallbackImageAlt,
-          src: imageMatch[2]
-        };
-      }
-
-      return {
-        type: "paragraph",
-        text: paragraph
-      };
-    });
-}
-
-export async function getPublishedBlogPosts() {
-  return prisma.blogPost.findMany({
-    where: {
-      status: "published",
-      publishedAt: {
-        not: null
-      }
-    },
-    orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }]
-  });
-}
-
-export async function getPublishedBlogPostBySlug(slug: string) {
-  return prisma.blogPost.findFirst({
-    where: {
-      slug,
-      status: "published",
-      publishedAt: {
-        not: null
-      }
+  return content.split(/\n{2,}/).map((part) => part.trim()).filter(Boolean).map((part) => {
+    const image = part.match(markdownImagePattern);
+    if (image) return { type: "image", alt: image[1] || fallbackImageAlt, src: image[2] };
+    if (part.startsWith("### ")) return { type: "heading", level: 3, text: part.slice(4).trim() };
+    if (part.startsWith("## ")) return { type: "heading", level: 2, text: part.slice(3).trim() };
+    const lines = part.split("\n");
+    if (lines.every((line) => line.trim().startsWith("- "))) {
+      return { type: "list", items: lines.map((line) => line.trim().slice(2)) };
     }
+    return { type: "paragraph", text: part };
   });
+}
+
+type Translation = {
+  locale: string;
+  title: string;
+  slug: string;
+  excerpt: string | null;
+  content: string;
+  seoTitle: string | null;
+  focusKeyword: string | null;
+  metaDescription: string | null;
+  ogTitle: string | null;
+  ogDescription: string | null;
+  ogImageUrl: string | null;
+  updatedAt: Date;
+};
+
+function localeOrder(locale: Locale) {
+  return Array.from(new Set([locale, "en", "zh", ...routing.locales]));
+}
+
+function pickTranslation<T extends { locale: string }>(translations: T[], locale: Locale) {
+  for (const candidate of localeOrder(locale)) {
+    const translation = translations.find((item) => item.locale === candidate);
+    if (translation) return translation;
+  }
+  return translations[0] ?? null;
+}
+
+function resolvePost(post: {
+  id: string; slug: string; title: string; excerpt: string | null; content: string;
+  coverImageUrl: string | null; status: string; seoTitle: string | null; seoDescription: string | null;
+  sortOrder: number; publishedAt: Date | null; createdAt: Date; updatedAt: Date;
+  translations: Translation[];
+  category: null | { status: string; translations: Array<{ locale: string; name: string; slug: string }> };
+}, locale: Locale) {
+  const translation = pickTranslation(post.translations, locale);
+  const category = post.category?.status === "active" ? pickTranslation(post.category.translations, locale) : null;
+  return {
+    id: post.id,
+    slug: translation?.slug || post.slug,
+    title: translation?.title || post.title,
+    excerpt: translation?.excerpt ?? post.excerpt,
+    content: translation?.content || post.content,
+    coverImageUrl: post.coverImageUrl,
+    status: post.status,
+    sortOrder: post.sortOrder,
+    seoTitle: translation?.seoTitle || post.seoTitle,
+    focusKeyword: translation?.focusKeyword || null,
+    metaDescription: translation?.metaDescription || post.seoDescription,
+    seoDescription: translation?.metaDescription || post.seoDescription,
+    ogTitle: translation?.ogTitle || null,
+    ogDescription: translation?.ogDescription || null,
+    ogImageUrl: translation?.ogImageUrl || null,
+    categoryName: category?.name || null,
+    categorySlug: category?.slug || null,
+    publishedAt: post.publishedAt,
+    createdAt: post.createdAt,
+    updatedAt: translation?.updatedAt && translation.updatedAt > post.updatedAt ? translation.updatedAt : post.updatedAt
+  };
+}
+
+const storefrontInclude = {
+  translations: true,
+  category: { include: { translations: true } }
+} as const;
+
+export async function getPublishedBlogPosts(locale: Locale = "zh") {
+  const posts = await prisma.blogPost.findMany({
+    where: { status: "published", publishedAt: { not: null } },
+    include: storefrontInclude,
+    orderBy: [{ sortOrder: "asc" }, { publishedAt: "desc" }, { createdAt: "desc" }]
+  });
+  return posts.map((post) => resolvePost(post, locale));
+}
+
+export async function getPublishedBlogPostBySlug(slug: string, locale: Locale = "zh") {
+  const post = await prisma.blogPost.findFirst({
+    where: {
+      status: "published",
+      publishedAt: { not: null },
+      OR: [{ slug }, { translations: { some: { slug } } }]
+    },
+    include: storefrontInclude
+  });
+  return post ? resolvePost(post, locale) : null;
+}
+
+export async function getBlogCategories(locale: Locale = "zh", activeOnly = false) {
+  const categories = await prisma.blogCategory.findMany({
+    where: activeOnly ? { status: "active" } : undefined,
+    include: { translations: true, _count: { select: { posts: true } } },
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }]
+  });
+  return categories.map((category) => ({
+    ...category,
+    translation: pickTranslation(category.translations, locale)
+  }));
 }

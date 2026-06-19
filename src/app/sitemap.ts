@@ -93,7 +93,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         select: {
           slug: true,
           updatedAt: true,
-          publishedAt: true
+          publishedAt: true,
+          translations: {
+            select: { locale: true, slug: true, updatedAt: true }
+          }
         },
         orderBy: [{ publishedAt: "desc" }, { updatedAt: "desc" }]
       })
@@ -109,10 +112,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         })
       ) : []),
       ...(settings.sitemap.includeBlogPosts ? posts.flatMap((post) =>
-        localizedEntries(`/blog/${post.slug}`, siteUrl, {
-          lastModified: post.updatedAt || post.publishedAt || undefined,
-          changeFrequency: "monthly",
-          priority: 0.7
+        getSupportedLocales().map((locale) => {
+          const translation =
+            post.translations.find((item) => item.locale === locale) ||
+            post.translations.find((item) => item.locale === "en") ||
+            post.translations.find((item) => item.locale === "zh") ||
+            post.translations[0];
+          return entry(buildLocalizedPath(`/blog/${translation?.slug || post.slug}`, locale as Locale), siteUrl, {
+            lastModified: translation?.updatedAt || post.updatedAt || post.publishedAt || undefined,
+            changeFrequency: "monthly",
+            priority: 0.7
+          });
         })
       ) : [])
     ];

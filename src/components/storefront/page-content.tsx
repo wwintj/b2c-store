@@ -261,7 +261,7 @@ export async function ContactUsContent({ locale = "zh" }: { locale?: Locale }) {
 export async function BlogContent({ locale = "zh" }: { locale?: Locale }) {
   noStore();
   const [posts, seoDefaults, t, commonT] = await Promise.all([
-    getPublishedBlogPosts(),
+    getPublishedBlogPosts(locale),
     getSeoSiteDefaults(),
     getTranslations({ locale, namespace: "blog" }),
     getTranslations({ locale, namespace: "common" })
@@ -310,6 +310,7 @@ export async function BlogContent({ locale = "zh" }: { locale?: Locale }) {
                   ) : null}
                   <div className="flex flex-1 flex-col p-5">
                     <p className="text-xs text-muted-foreground">{formatBlogDate(post.publishedAt, locale)}</p>
+                    {post.categoryName ? <p className="mt-2 text-xs font-medium uppercase tracking-wide text-primary">{post.categoryName}</p> : null}
                     <h2 className="mt-2 text-xl font-semibold transition-colors hover:text-primary">{post.title}</h2>
                     {post.excerpt ? (
                       <p className="mt-3 line-clamp-3 text-sm leading-6 text-muted-foreground">{post.excerpt}</p>
@@ -339,7 +340,7 @@ export async function BlogPostContent({
 }) {
   noStore();
   const [post, seoDefaults, t, commonT] = await Promise.all([
-    getPublishedBlogPostBySlug(slug),
+    getPublishedBlogPostBySlug(slug, locale),
     getSeoSiteDefaults(),
     getTranslations({ locale, namespace: "blog" }),
     getTranslations({ locale, namespace: "common" })
@@ -384,6 +385,7 @@ export async function BlogPostContent({
           ) : null}
           <header className="mt-8 space-y-4">
             <p className="text-sm text-muted-foreground">{formatBlogDate(post.publishedAt, locale)}</p>
+            {post.categoryName ? <p className="text-sm font-medium text-primary">{post.categoryName}</p> : null}
             <h1 className="text-4xl font-semibold leading-tight">{post.title}</h1>
             {post.excerpt ? <p className="text-lg leading-8 text-muted-foreground">{post.excerpt}</p> : null}
           </header>
@@ -391,6 +393,12 @@ export async function BlogPostContent({
             {contentBlocks.map((block, index) =>
               block.type === "image" ? (
                 <img key={`${block.src}-${index}`} src={block.src} alt={block.alt} className="w-full rounded-md border bg-muted object-contain" />
+              ) : block.type === "heading" ? (
+                block.level === 2
+                  ? <h2 key={`${block.text}-${index}`} className="pt-3 text-2xl font-semibold">{block.text}</h2>
+                  : <h3 key={`${block.text}-${index}`} className="pt-2 text-xl font-semibold">{block.text}</h3>
+              ) : block.type === "list" ? (
+                <ul key={`list-${index}`} className="list-disc space-y-2 ps-6">{block.items.map((item) => <li key={item}>{item}</li>)}</ul>
               ) : (
                 <p key={`${block.text}-${index}`} className="whitespace-pre-line">{block.text}</p>
               )

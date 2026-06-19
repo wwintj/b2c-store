@@ -3,13 +3,15 @@
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { routing } from "@/i18n/routing";
+import { writeAuditLog } from "@/lib/admin/audit-log";
 import { requireSuperAdmin } from "@/lib/auth/guards";
 import {
   createBlogSlugFallback,
+  isBlogCategoryStatus,
   isBlogPostStatus,
   normalizeBlogSlug
 } from "@/lib/blog";
-import { writeAuditLog } from "@/lib/admin/audit-log";
 import { prisma } from "@/lib/prisma";
 import { saveUploadedFile } from "@/lib/uploads/file-storage";
 
@@ -18,190 +20,201 @@ function text(value: FormDataEntryValue | null) {
 }
 
 function redirectWithError(path: string, error: string): never {
-  redirect(`${path}?error=${encodeURIComponent(error)}`);
+  redirect(`${path}${path.includes("?") ? "&" : "?"}error=${encodeURIComponent(error)}`);
 }
 
-function parsePublishedAt(value: string) {
-  if (!value) {
-    return null;
-  }
-
+function parseDate(value: string) {
+  if (!value) return null;
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function editPath(id?: string) {
-  return id ? `/admin/blog/${id}` : "/admin/blog/new";
+function int(value: FormDataEntryValue | null) {
+  const parsed = Number.parseInt(text(value), 10);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function postEditPath(id?: string) {
+  return id ? `/admin/blog/posts/${id}/edit` : "/admin/blog/posts/new";
+}
+
+function readPostTranslations(formData: FormData) {
+  return routing.locales.flatMap((locale) => {
+    const title = text(formData.get(`title_${locale}`));
+    const content = text(formData.get(`content_${locale}`));
+    const hasAny = title || content || text(formData.get(`slug_${locale}`));
+    if (!hasAny) return [];
+    const slug = normalizeBlogSlug(text(formData.get(`slug_${locale}`))) || `${createBlogSlugFallback()}-${locale}`;
+    return [{
+      locale,
+      title,
+      slug,
+      excerpt: text(formData.get(`excerpt_${locale}`)) || null,
+      content,
+      seoTitle: text(formData.get(`seoTitle_${locale}`)) || null,
+      focusKeyword: text(formData.get(`focusKeyword_${locale}`)) || null,
+      metaDescription: text(formData.get(`metaDescription_${locale}`)) || null,
+      ogTitle: text(formData.get(`ogTitle_${locale}`)) || null,
+      ogDescription: text(formData.get(`ogDescription_${locale}`)) || null,
+      ogImageUrl: text(formData.get(`ogImageUrl_${locale}`)) || null
+    }];
+  });
 }
 
 export async function saveBlogPost(formData: FormData) {
   const id = text(formData.get("id"));
-  await requireSuperAdmin(editPath(id));
+  const path = postEditPath(id);
+  await requireSuperAdmin(path);
+  const translations = readPostTranslations(formData);
+  if (!translations.length || translations.some((item) => !item.title || !item.content || !item.slug)) {
+    redirectWithError(path, "missing_required_fields");
+  }
 
-  const title = text(formData.get("title"));
-  const rawSlug = text(formData.get("slug")) || createBlogSlugFallback();
-  const slug = normalizeBlogSlug(rawSlug);
-  const excerpt = text(formData.get("excerpt"));
-  const content = text(formData.get("content"));
-  const coverImageUrl = text(formData.get("coverImageUrl"));
+  const primary = translations.find((item) => item.locale === "zh") || translations.find((item) => item.locale === "en") || translations[0];
   const statusInput = text(formData.get("status"));
   const status = isBlogPostStatus(statusInput) ? statusInput : "draft";
-  const seoTitle = text(formData.get("seoTitle"));
-  const seoDescription = text(formData.get("seoDescription"));
-  const submittedPublishedAt = parsePublishedAt(text(formData.get("publishedAt")));
+  const submittedPublishedAt = parseDate(text(formData.get("publishedAt")));
   const publishedAt = status === "published" ? submittedPublishedAt ?? new Date() : null;
-
-  if (!title || !slug || !content || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
-    redirectWithError(editPath(id), "missing_required_fields");
-  }
-
-  let savedId = id;
-  const beforePost = id
-    ? await prisma.blogPost.findUnique({
-        where: { id },
-        select: {
-          id: true,
-          slug: true,
-          title: true,
-          status: true,
-          publishedAt: true,
-          seoTitle: true,
-          seoDescription: true
-        }
-      })
-    : null;
+  const categoryId = text(formData.get("categoryId")) || null;
+  const coverImageUrl = text(formData.get("coverImageUrl")) || null;
+  const sortOrder = int(formData.get("sortOrder"));
+  const before = id ? await prisma.blogPost.findUnique({ where: { id }, select: { id: true, status: true, categoryId: true, publishedAt: true } }) : null;
 
   try {
-    const post = id
-      ? await prisma.blogPost.update({
-          where: { id },
-          data: {
-            slug,
-            title,
-            excerpt: excerpt || null,
-            content,
-            coverImageUrl: coverImageUrl || null,
-            status,
-            seoTitle: seoTitle || null,
-            seoDescription: seoDescription || null,
-            publishedAt
-          }
-        })
-      : await prisma.blogPost.create({
-          data: {
-            slug,
-            title,
-            excerpt: excerpt || null,
-            content,
-            coverImageUrl: coverImageUrl || null,
-            status,
-            seoTitle: seoTitle || null,
-            seoDescription: seoDescription || null,
-            publishedAt
-          }
+    const saved = await prisma.$transaction(async (tx) => {
+      const post = id
+        ? await tx.blogPost.update({
+            where: { id },
+            data: {
+              slug: primary.slug, title: primary.title, excerpt: primary.excerpt, content: primary.content,
+              seoTitle: primary.seoTitle, seoDescription: primary.metaDescription,
+              coverImageUrl, categoryId, sortOrder, status, publishedAt
+            }
+          })
+        : await tx.blogPost.create({
+            data: {
+              slug: primary.slug, title: primary.title, excerpt: primary.excerpt, content: primary.content,
+              seoTitle: primary.seoTitle, seoDescription: primary.metaDescription,
+              coverImageUrl, categoryId, sortOrder, status, publishedAt
+            }
+          });
+
+      await tx.blogPostTranslation.deleteMany({
+        where: { postId: post.id, locale: { notIn: translations.map((item) => item.locale) } }
+      });
+      for (const translation of translations) {
+        await tx.blogPostTranslation.upsert({
+          where: { postId_locale: { postId: post.id, locale: translation.locale } },
+          create: { postId: post.id, ...translation },
+          update: translation
         });
-    savedId = post.id;
-    await writeAuditLog({
-      action: id
-        ? beforePost?.status !== status
-          ? status === "published"
-            ? "publish_blog_post"
-            : "unpublish_blog_post"
-          : "update_blog_post"
-        : "create_blog_post",
-      entityType: "blog_post",
-      entityId: post.id,
-      entityLabel: title,
-      before: beforePost,
-      after: {
-        slug,
-        title,
-        excerptLength: excerpt.length,
-        contentLength: content.length,
-        coverImageUrl,
-        status,
-        seoTitle,
-        seoDescription,
-        publishedAt
       }
+      return post;
     });
+
+    await writeAuditLog({
+      action: id ? "update_blog_post" : "create_blog_post",
+      entityType: "blog_post",
+      entityId: saved.id,
+      entityLabel: primary.title,
+      before,
+      after: { status, categoryId, sortOrder, publishedAt, locales: translations.map((item) => item.locale) }
+    });
+    revalidatePath("/admin/blog/posts");
+    revalidatePath("/blog");
+    redirect(`/admin/blog/posts/${saved.id}/edit?saved=${status}`);
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      redirectWithError(editPath(id), "slug_exists");
+      redirectWithError(path, "slug_exists");
     }
-
     throw error;
   }
-
-  revalidatePath("/admin/blog");
-  revalidatePath(`/admin/blog/${savedId}`);
-  revalidatePath("/blog");
-  revalidatePath(`/blog/${slug}`);
-  redirect(`/admin/blog/${savedId}?saved=${status}`);
 }
 
-export async function deleteBlogPost(formData: FormData) {
-  await requireSuperAdmin("/admin/blog");
+function readCategoryTranslations(formData: FormData) {
+  return routing.locales.flatMap((locale) => {
+    const name = text(formData.get(`name_${locale}`));
+    const rawSlug = text(formData.get(`slug_${locale}`));
+    if (!name && !rawSlug) return [];
+    return [{
+      locale,
+      name,
+      slug: normalizeBlogSlug(rawSlug) || `category-${Date.now()}-${locale}`,
+      description: text(formData.get(`description_${locale}`)) || null,
+      seoTitle: text(formData.get(`seoTitle_${locale}`)) || null,
+      focusKeyword: text(formData.get(`focusKeyword_${locale}`)) || null,
+      metaDescription: text(formData.get(`metaDescription_${locale}`)) || null
+    }];
+  });
+}
 
+export async function saveBlogCategory(formData: FormData) {
   const id = text(formData.get("id"));
-  if (!id) {
-    redirectWithError("/admin/blog", "missing_required_fields");
+  await requireSuperAdmin("/admin/blog/categories");
+  const translations = readCategoryTranslations(formData);
+  if (!translations.length || translations.some((item) => !item.name || !item.slug)) {
+    redirectWithError(`/admin/blog/categories${id ? `?edit=${id}` : ""}`, "missing_required_fields");
   }
+  const statusInput = text(formData.get("status"));
+  const status = isBlogCategoryStatus(statusInput) ? statusInput : "active";
+  const sortOrder = int(formData.get("sortOrder"));
+  try {
+    const category = await prisma.$transaction(async (tx) => {
+      const saved = id
+        ? await tx.blogCategory.update({ where: { id }, data: { status, sortOrder } })
+        : await tx.blogCategory.create({ data: { status, sortOrder } });
+      await tx.blogCategoryTranslation.deleteMany({ where: { categoryId: saved.id, locale: { notIn: translations.map((item) => item.locale) } } });
+      for (const translation of translations) {
+        await tx.blogCategoryTranslation.upsert({
+          where: { categoryId_locale: { categoryId: saved.id, locale: translation.locale } },
+          create: { categoryId: saved.id, ...translation },
+          update: translation
+        });
+      }
+      return saved;
+    });
+    await writeAuditLog({
+      action: id ? "update_blog_category" : "create_blog_category",
+      entityType: "blog_category",
+      entityId: category.id,
+      entityLabel: translations[0].name,
+      after: { status, sortOrder, locales: translations.map((item) => item.locale) }
+    });
+    revalidatePath("/admin/blog/categories");
+    redirect("/admin/blog/categories?saved=1");
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      redirectWithError(`/admin/blog/categories${id ? `?edit=${id}` : ""}`, "slug_exists");
+    }
+    throw error;
+  }
+}
 
-  const post = await prisma.blogPost.delete({
-    where: { id },
-    select: { id: true, slug: true, title: true, status: true }
-  });
-
-  await writeAuditLog({
-    action: "delete_blog_post",
-    entityType: "blog_post",
-    entityId: post.id,
-    entityLabel: post.title,
-    before: post,
-    after: { deleted: true }
-  });
-
-  revalidatePath("/admin/blog");
-  revalidatePath("/blog");
-  revalidatePath(`/blog/${post.slug}`);
-  redirect("/admin/blog");
+export async function moveBlogCategory(formData: FormData) {
+  await requireSuperAdmin("/admin/blog/categories");
+  const id = text(formData.get("id"));
+  const direction = text(formData.get("direction"));
+  const categories = await prisma.blogCategory.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], select: { id: true } });
+  const index = categories.findIndex((item) => item.id === id);
+  const targetIndex = direction === "up" ? index - 1 : index + 1;
+  if (index >= 0 && targetIndex >= 0 && targetIndex < categories.length) {
+    await prisma.$transaction([
+      prisma.blogCategory.update({ where: { id }, data: { sortOrder: targetIndex } }),
+      prisma.blogCategory.update({ where: { id: categories[targetIndex].id }, data: { sortOrder: index } })
+    ]);
+    await writeAuditLog({ action: "reorder_blog_category", entityType: "blog_category", entityId: id, after: { direction } });
+  }
+  revalidatePath("/admin/blog/categories");
 }
 
 export async function uploadBlogImage(formData: FormData) {
-  await requireSuperAdmin("/admin/blog");
-
+  await requireSuperAdmin("/admin/blog/posts");
   const file = formData.get("image");
-  if (!(file instanceof File) || !file.name || file.size === 0) {
-    return {
-      ok: false,
-      message: "請選擇要上傳的圖片。"
-    };
-  }
-
+  if (!(file instanceof File) || !file.name || file.size === 0) return { ok: false, message: "請選擇要上傳的圖片。" };
   try {
     const metadata = await saveUploadedFile(file, "blogImage", "uploads/blog/images");
-
-    return {
-      ok: true,
-      message: "圖片已上傳並插入正文。",
-      url: metadata.url,
-      originalFileName: metadata.originalFileName,
-      storedFileName: metadata.storedFileName,
-      mimeType: metadata.mimeType,
-      size: metadata.size
-    };
-  } catch (error) {
-    if (error instanceof Error && error.message === "file_too_large") {
-      return {
-        ok: false,
-        message: "圖片超過 10MB，請壓縮後再上傳。"
-      };
-    }
-
-    return {
-      ok: false,
-      message: "圖片格式不支援，請上傳 jpg、png 或 webp。"
-    };
+    return { ok: true, message: "圖片已上傳。", url: metadata.url };
+  } catch {
+    return { ok: false, message: "圖片上傳失敗，請確認格式與大小。" };
   }
 }

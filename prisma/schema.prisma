@@ -299,14 +299,82 @@ model BlogPost {
   status         String    @default("draft")
   seoTitle       String?   @map("seo_title")
   seoDescription String?   @db.Text @map("seo_description")
+  categoryId     String?   @map("category_id")
+  sortOrder      Int       @default(0) @map("sort_order")
   publishedAt    DateTime? @map("published_at")
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
 
+  category       BlogCategory?          @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  translations   BlogPostTranslation[]
+
   @@index([status])
+  @@index([categoryId])
   @@index([publishedAt])
+  @@index([sortOrder])
   @@index([createdAt])
   @@map("blog_posts")
+}
+
+model BlogPostTranslation {
+  id              String   @id @default(cuid())
+  postId          String   @map("post_id")
+  locale          String
+  title           String
+  slug            String
+  excerpt         String?  @db.Text
+  content         String   @db.LongText
+  seoTitle        String?  @map("seo_title")
+  focusKeyword    String?  @map("focus_keyword")
+  metaDescription String?  @db.Text @map("meta_description")
+  ogTitle         String?  @map("og_title")
+  ogDescription   String?  @db.Text @map("og_description")
+  ogImageUrl      String?  @map("og_image_url")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  post            BlogPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, locale])
+  @@unique([locale, slug])
+  @@index([locale])
+  @@index([slug])
+  @@map("blog_post_translations")
+}
+
+model BlogCategory {
+  id           String                    @id @default(cuid())
+  status       String                    @default("active")
+  sortOrder    Int                       @default(0) @map("sort_order")
+  createdAt    DateTime                  @default(now()) @map("created_at")
+  updatedAt    DateTime                  @updatedAt @map("updated_at")
+  posts        BlogPost[]
+  translations BlogCategoryTranslation[]
+
+  @@index([status])
+  @@index([sortOrder])
+  @@map("blog_categories")
+}
+
+model BlogCategoryTranslation {
+  id              String       @id @default(cuid())
+  categoryId      String       @map("category_id")
+  locale          String
+  name            String
+  slug            String
+  description     String?      @db.Text
+  seoTitle        String?      @map("seo_title")
+  focusKeyword    String?      @map("focus_keyword")
+  metaDescription String?      @db.Text @map("meta_description")
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
+  category        BlogCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([categoryId, locale])
+  @@unique([locale, slug])
+  @@index([locale])
+  @@index([slug])
+  @@map("blog_category_translations")
 }
 
 model ContentPage {

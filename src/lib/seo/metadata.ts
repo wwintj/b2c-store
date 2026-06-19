@@ -80,6 +80,9 @@ export async function buildPageMetadata({
   title,
   description,
   image,
+  keywords,
+  openGraphTitle,
+  openGraphDescription,
   type = "website",
   noIndex = false
 }: {
@@ -88,6 +91,9 @@ export async function buildPageMetadata({
   title: string;
   description?: string;
   image?: string | null;
+  keywords?: string[];
+  openGraphTitle?: string;
+  openGraphDescription?: string;
   type?: "website" | "article";
   noIndex?: boolean;
 }): Promise<Metadata> {
@@ -102,13 +108,14 @@ export async function buildPageMetadata({
   return {
     title: pageTitle,
     description: pageDescription,
+    keywords,
     alternates,
     robots: shouldNoIndex ? { index: false, follow: false } : { index: true, follow: true },
     openGraph: {
       type,
       siteName: defaults.siteName,
-      title: pageTitle,
-      description: pageDescription,
+      title: openGraphTitle || pageTitle,
+      description: truncateSeoDescription(openGraphDescription || pageDescription),
       url: canonical,
       locale: localeMap[locale],
       images: imageUrl ? [{ url: imageUrl }] : undefined

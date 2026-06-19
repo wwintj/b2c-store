@@ -101,7 +101,7 @@ export default async function AdminSeoCheckPage() {
           <Link href="/admin/products" className="rounded-md border px-4 py-2 text-sm hover:bg-muted">
             查看產品列表
           </Link>
-          <Link href="/admin/blog" className="rounded-md border px-4 py-2 text-sm hover:bg-muted">
+          <Link href="/admin/blog/posts" className="rounded-md border px-4 py-2 text-sm hover:bg-muted">
             查看 Blog 管理
           </Link>
         </div>

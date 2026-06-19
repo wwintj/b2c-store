@@ -1,316 +1,107 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useFormStatus } from "react-dom";
+import { routing, type Locale } from "@/i18n/routing";
 import { saveBlogPost, uploadBlogImage } from "@/lib/admin/blog-actions";
 import { Button } from "@/components/ui/button";
 
-export type BlogPostFormValue = {
-  id?: string;
-  title?: string;
-  slug?: string;
-  excerpt?: string | null;
-  content?: string;
-  coverImageUrl?: string | null;
-  status?: string;
-  seoTitle?: string | null;
-  seoDescription?: string | null;
-  publishedAt?: Date | null;
+const localeLabels: Record<Locale, string> = {
+  zh: "中文", en: "English", es: "Español", fr: "Français", ru: "Русский", ar: "العربية"
 };
 
-function slugifyTitle(value: string) {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, "")
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "");
-}
+type TranslationValue = {
+  locale: string; title: string; slug: string; excerpt: string | null; content: string;
+  seoTitle: string | null; focusKeyword: string | null; metaDescription: string | null;
+  ogTitle: string | null; ogDescription: string | null; ogImageUrl: string | null;
+};
 
-function normalizeSlugInput(value: string) {
-  return value
-    .toLowerCase()
-    .replace(/\s+/g, "-")
-    .replace(/[^a-z0-9-]/g, "")
-    .replace(/-+/g, "-");
-}
-
-function fallbackSlug() {
-  return `post-${Date.now()}`;
-}
+export type BlogPostFormValue = {
+  id?: string; status?: string; categoryId?: string | null; coverImageUrl?: string | null;
+  sortOrder?: number; publishedAt?: Date | null; translations?: TranslationValue[];
+};
 
 function datetimeLocalValue(value?: Date | null) {
-  if (!value) {
-    return "";
-  }
-
+  if (!value) return "";
   const offset = value.getTimezoneOffset();
-  const localDate = new Date(value.getTime() - offset * 60 * 1000);
-  return localDate.toISOString().slice(0, 16);
-}
-
-export function BlogPostForm({ post }: { post?: BlogPostFormValue }) {
-  const [title, setTitle] = useState(post?.title ?? "");
-  const [slug, setSlug] = useState(post?.slug ?? "");
-  const [slugEdited, setSlugEdited] = useState(Boolean(post?.slug));
-  const [content, setContent] = useState(post?.content ?? "");
-  const [imageFeedback, setImageFeedback] = useState<{
-    type: "idle" | "success" | "error";
-    message: string;
-  }>({
-    type: "idle",
-    message: ""
-  });
-  const [isUploading, startUploadTransition] = useTransition();
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const imageInputRef = useRef<HTMLInputElement>(null);
-
-  function insertImageMarkdown(url: string, alt = "圖片描述") {
-    const markdown = `\n\n![${alt}](${url})\n\n`;
-    const textarea = textareaRef.current;
-    if (!textarea) {
-      setContent((current) => `${current}${markdown}`);
-      return;
-    }
-
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    const nextContent = `${content.slice(0, start)}${markdown}${content.slice(end)}`;
-    setContent(nextContent);
-
-    requestAnimationFrame(() => {
-      textarea.focus();
-      const cursor = start + markdown.length;
-      textarea.setSelectionRange(cursor, cursor);
-    });
-  }
-
-  function handleImageUpload() {
-    const file = imageInputRef.current?.files?.[0];
-    if (!file) {
-      setImageFeedback({
-        type: "error",
-        message: "請先選擇圖片。"
-      });
-      return;
-    }
-
-    setImageFeedback({
-      type: "idle",
-      message: ""
-    });
-
-    const formData = new FormData();
-    formData.append("image", file);
-
-    startUploadTransition(async () => {
-      const result = await uploadBlogImage(formData);
-      if (result.ok && result.url) {
-        insertImageMarkdown(result.url, file.name.replace(/\.[^.]+$/, "") || "圖片描述");
-        setImageFeedback({
-          type: "success",
-          message: result.message
-        });
-        if (imageInputRef.current) {
-          imageInputRef.current.value = "";
-        }
-      } else {
-        setImageFeedback({
-          type: "error",
-          message: result.message
-        });
-      }
-    });
-  }
-
-  return (
-    <form action={saveBlogPost} className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
-      {post?.id ? <input type="hidden" name="id" value={post.id} /> : null}
-
-      <div className="space-y-6">
-        <section className="rounded-md border bg-card p-5">
-          <h2 className="text-lg font-semibold">文章內容</h2>
-          <div className="mt-4 space-y-4">
-            <label className="space-y-2 text-sm">
-              <span className="font-medium">標題</span>
-              <input
-                name="title"
-                value={title}
-                onChange={(event) => {
-                  const nextTitle = event.target.value;
-                  setTitle(nextTitle);
-                  if (!slugEdited) {
-                    setSlug(slugifyTitle(nextTitle) || fallbackSlug());
-                  }
-                }}
-                className="h-11 w-full rounded-md border bg-background px-3 text-lg"
-                required
-              />
-            </label>
-
-            <label className="space-y-2 text-sm">
-              <span className="font-medium">Slug</span>
-              <input
-                name="slug"
-                value={slug}
-                onChange={(event) => {
-                  setSlugEdited(true);
-                  setSlug(normalizeSlugInput(event.target.value));
-                }}
-                pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
-                className="h-10 w-full rounded-md border bg-background px-3 font-mono text-sm"
-                placeholder="my-blog-post"
-                required
-              />
-              <span className="block text-xs text-muted-foreground">
-                僅允許小寫英文、數字和短橫線；空格會自動轉為短橫線。
-              </span>
-            </label>
-
-            <label className="space-y-2 text-sm">
-              <span className="font-medium">摘要</span>
-              <textarea
-                name="excerpt"
-                defaultValue={post?.excerpt ?? ""}
-                className="min-h-24 w-full rounded-md border bg-background px-3 py-2"
-              />
-            </label>
-
-            <section className="space-y-3 rounded-md border bg-muted/30 p-4">
-              <div>
-                <h3 className="text-sm font-medium">上傳圖片並插入正文</h3>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  支援 jpg、png、webp，最大 10MB。插入格式為 Markdown 圖片語法。
-                </p>
-              </div>
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                <input
-                  ref={imageInputRef}
-                  type="file"
-                  accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleImageUpload}
-                  disabled={isUploading}
-                  className="shrink-0"
-                >
-                  {isUploading ? "上傳中..." : "上傳並插入"}
-                </Button>
-              </div>
-              {imageFeedback.type !== "idle" ? (
-                <div
-                  className={`rounded-md border px-3 py-2 text-sm ${
-                    imageFeedback.type === "success"
-                      ? "border-green-200 bg-green-50 text-green-700"
-                      : "border-destructive/30 bg-destructive/10 text-destructive"
-                  }`}
-                >
-                  {imageFeedback.message}
-                </div>
-              ) : null}
-            </section>
-
-            <label className="space-y-2 text-sm">
-              <span className="font-medium">正文</span>
-              <textarea
-                ref={textareaRef}
-                name="content"
-                value={content}
-                onChange={(event) => setContent(event.target.value)}
-                className="min-h-[28rem] w-full rounded-md border bg-background px-3 py-2 font-mono text-sm leading-7"
-                required
-              />
-              <span className="block text-xs text-muted-foreground">
-                支援純文字段落與 Markdown 圖片語法：![圖片描述](圖片URL)。
-              </span>
-            </label>
-          </div>
-        </section>
-      </div>
-
-      <aside className="space-y-6 lg:sticky lg:top-24">
-        <section className="rounded-md border bg-card p-5">
-          <h2 className="text-lg font-semibold">發布</h2>
-          <div className="mt-4 space-y-4">
-            <label className="space-y-2 text-sm">
-              <span className="font-medium">狀態</span>
-              <select
-                name="status"
-                defaultValue={post?.status ?? "draft"}
-                className="h-10 w-full rounded-md border bg-background px-3"
-              >
-                <option value="draft">草稿</option>
-                <option value="published">已發布</option>
-              </select>
-            </label>
-
-            <label className="space-y-2 text-sm">
-              <span className="font-medium">發布時間</span>
-              <input
-                name="publishedAt"
-                type="datetime-local"
-                defaultValue={datetimeLocalValue(post?.publishedAt)}
-                className="h-10 w-full rounded-md border bg-background px-3"
-              />
-              <span className="block text-xs text-muted-foreground">
-                已發布且留空時會自動使用儲存時間。
-              </span>
-            </label>
-
-            <SubmitButton />
-          </div>
-        </section>
-
-        <section className="rounded-md border bg-card p-5">
-          <h2 className="text-lg font-semibold">封面圖</h2>
-          <label className="mt-4 block space-y-2 text-sm">
-            <span className="font-medium">封面圖 URL</span>
-            <input
-              name="coverImageUrl"
-              defaultValue={post?.coverImageUrl ?? ""}
-              className="h-10 w-full rounded-md border bg-background px-3"
-              placeholder="/uploads/blog/images/example.webp"
-            />
-          </label>
-        </section>
-
-        <section className="rounded-md border bg-card p-5">
-          <h2 className="text-lg font-semibold">SEO 設定</h2>
-          <div className="mt-4 space-y-4">
-            <label className="space-y-2 text-sm">
-              <span className="font-medium">SEO 標題</span>
-              <input
-                name="seoTitle"
-                defaultValue={post?.seoTitle ?? ""}
-                className="h-10 w-full rounded-md border bg-background px-3"
-              />
-            </label>
-
-            <label className="space-y-2 text-sm">
-              <span className="font-medium">SEO 描述</span>
-              <textarea
-                name="seoDescription"
-                defaultValue={post?.seoDescription ?? ""}
-                className="min-h-28 w-full rounded-md border bg-background px-3 py-2"
-              />
-            </label>
-          </div>
-        </section>
-      </aside>
-    </form>
-  );
+  return new Date(value.getTime() - offset * 60_000).toISOString().slice(0, 16);
 }
 
 function SubmitButton() {
   const { pending } = useFormStatus();
+  return <Button type="submit" disabled={pending} className="w-full">{pending ? "儲存中..." : "儲存文章"}</Button>;
+}
+
+export function BlogPostForm({
+  post,
+  categories
+}: {
+  post?: BlogPostFormValue;
+  categories: Array<{ id: string; name: string }>;
+}) {
+  const [coverImageUrl, setCoverImageUrl] = useState(post?.coverImageUrl ?? "");
+  const [uploading, startUpload] = useTransition();
+  const [uploadMessage, setUploadMessage] = useState("");
+  const translations = new Map(post?.translations?.map((item) => [item.locale, item]));
+
+  function uploadCover(file: File | undefined) {
+    if (!file) return;
+    const data = new FormData();
+    data.set("image", file);
+    setUploadMessage("");
+    startUpload(async () => {
+      const result = await uploadBlogImage(data);
+      if (result.ok && result.url) setCoverImageUrl(result.url);
+      setUploadMessage(result.message);
+    });
+  }
 
   return (
-    <Button type="submit" disabled={pending} className="w-full">
-      {pending ? "保存中..." : "儲存文章"}
-    </Button>
+    <form action={saveBlogPost} className="space-y-6">
+      {post?.id ? <input type="hidden" name="id" value={post.id} /> : null}
+      <section className="grid gap-5 rounded-md border bg-card p-5 md:grid-cols-2 xl:grid-cols-5">
+        <label className="space-y-2 text-sm"><span className="font-medium">狀態</span><select name="status" defaultValue={post?.status ?? "draft"} className="h-10 w-full rounded-md border bg-background px-3"><option value="draft">草稿</option><option value="published">已發布</option></select></label>
+        <label className="space-y-2 text-sm"><span className="font-medium">分類</span><select name="categoryId" defaultValue={post?.categoryId ?? ""} className="h-10 w-full rounded-md border bg-background px-3"><option value="">未分類</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+        <label className="space-y-2 text-sm"><span className="font-medium">發布時間</span><input type="datetime-local" name="publishedAt" defaultValue={datetimeLocalValue(post?.publishedAt)} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+        <label className="space-y-2 text-sm"><span className="font-medium">排序</span><input type="number" name="sortOrder" defaultValue={post?.sortOrder ?? 0} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+        <div className="flex items-end"><SubmitButton /></div>
+      </section>
+
+      <section className="space-y-4 rounded-md border bg-card p-5">
+        <h2 className="text-lg font-semibold">封面圖</h2>
+        <input name="coverImageUrl" value={coverImageUrl} onChange={(event) => setCoverImageUrl(event.target.value)} placeholder="/uploads/blog/images/example.webp" className="h-10 w-full rounded-md border bg-background px-3" />
+        <input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" disabled={uploading} onChange={(event) => uploadCover(event.target.files?.[0])} className="block text-sm" />
+        {uploadMessage ? <p className="rounded-md border bg-muted/30 px-3 py-2 text-sm">{uploadMessage}</p> : null}
+        {coverImageUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={coverImageUrl} alt="文章封面預覽" className="h-44 w-full max-w-sm rounded-md border object-cover" />
+        ) : null}
+      </section>
+
+      <section className="space-y-4">
+        <div><h2 className="text-lg font-semibold">多語言文章內容與 SEO</h2><p className="text-sm text-muted-foreground">至少完整填寫一種語言。空白語言不會建立翻譯。</p></div>
+        {routing.locales.map((locale, index) => {
+          const value = translations.get(locale);
+          return (
+            <details key={locale} open={index === 0 || Boolean(value)} className="rounded-md border bg-card">
+              <summary className="cursor-pointer px-5 py-4 font-semibold">{localeLabels[locale]} ({locale})</summary>
+              <div className="grid gap-4 border-t p-5 md:grid-cols-2">
+                <label className="space-y-2 text-sm"><span className="font-medium">標題</span><input name={`title_${locale}`} defaultValue={value?.title ?? ""} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+                <label className="space-y-2 text-sm"><span className="font-medium">Slug</span><input name={`slug_${locale}`} defaultValue={value?.slug ?? ""} placeholder="lowercase-slug" className="h-10 w-full rounded-md border bg-background px-3 font-mono" /></label>
+                <label className="space-y-2 text-sm md:col-span-2"><span className="font-medium">摘要</span><textarea name={`excerpt_${locale}`} defaultValue={value?.excerpt ?? ""} rows={3} className="w-full rounded-md border bg-background px-3 py-2" /></label>
+                <label className="space-y-2 text-sm md:col-span-2"><span className="font-medium">正文（簡單 Markdown）</span><textarea name={`content_${locale}`} defaultValue={value?.content ?? ""} rows={18} className="w-full rounded-md border bg-background px-3 py-2 font-mono leading-7" /><span className="block text-xs text-muted-foreground">支援 ## 標題、### 小標題、- 列表、段落及 ![alt](url) 圖片。</span></label>
+                <label className="space-y-2 text-sm"><span className="font-medium">SEO Title</span><input name={`seoTitle_${locale}`} defaultValue={value?.seoTitle ?? ""} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+                <label className="space-y-2 text-sm"><span className="font-medium">Focus Keyword</span><input name={`focusKeyword_${locale}`} defaultValue={value?.focusKeyword ?? ""} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+                <label className="space-y-2 text-sm md:col-span-2"><span className="font-medium">Meta Description</span><textarea name={`metaDescription_${locale}`} defaultValue={value?.metaDescription ?? ""} rows={3} className="w-full rounded-md border bg-background px-3 py-2" /></label>
+                <label className="space-y-2 text-sm"><span className="font-medium">OG Title</span><input name={`ogTitle_${locale}`} defaultValue={value?.ogTitle ?? ""} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+                <label className="space-y-2 text-sm"><span className="font-medium">OG Image URL</span><input name={`ogImageUrl_${locale}`} defaultValue={value?.ogImageUrl ?? ""} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+                <label className="space-y-2 text-sm md:col-span-2"><span className="font-medium">OG Description</span><textarea name={`ogDescription_${locale}`} defaultValue={value?.ogDescription ?? ""} rows={3} className="w-full rounded-md border bg-background px-3 py-2" /></label>
+              </div>
+            </details>
+          );
+        })}
+      </section>
+      <div className="flex justify-end"><div className="w-full sm:w-56"><SubmitButton /></div></div>
+    </form>
   );
 }
