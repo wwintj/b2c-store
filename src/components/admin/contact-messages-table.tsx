@@ -17,6 +17,7 @@ import {
 
 type ContactTableMessage = {
   id: string;
+  userId: string | null;
   name: string;
   companyName: string | null;
   email: string;
@@ -30,6 +31,7 @@ type ContactTableMessage = {
   category: string | null;
   priority: string | null;
   createdAt: Date;
+  replies: { id: string }[];
 };
 
 function formatDateTime(value: Date) {
@@ -165,7 +167,7 @@ export function ContactMessagesTable({
       ) : null}
 
       <div className="overflow-x-auto rounded-md border">
-        <table className="w-full min-w-[1240px] text-left text-sm">
+        <table className="w-full min-w-[1320px] text-left text-sm">
           <thead className="bg-muted/40">
             <tr>
               <th className="px-3 py-2 font-medium">
@@ -182,6 +184,7 @@ export function ContactMessagesTable({
               <th className="px-3 py-2 font-medium">郵箱</th>
               <th className="px-3 py-2 font-medium">電話</th>
               <th className="px-3 py-2 font-medium">主題</th>
+              <th className="px-3 py-2 font-medium">來源</th>
               <th className="px-3 py-2 font-medium">分類</th>
               <th className="px-3 py-2 font-medium">優先級</th>
               <th className="px-3 py-2 font-medium">狀態</th>
@@ -191,7 +194,7 @@ export function ContactMessagesTable({
           </thead>
           <tbody>
             {messages.map((message) => (
-              <tr key={message.id} className="border-t align-top">
+              <tr key={message.id} className={message.status === "new" || message.replies.length ? "border-t bg-amber-50/50 align-top" : "border-t align-top"}>
                 <td className="px-3 py-3">
                   <input
                     type="checkbox"
@@ -212,6 +215,16 @@ export function ContactMessagesTable({
                 <td className="px-3 py-3">{contactMessagePhone(message) || "—"}</td>
                 <td className="px-3 py-3">{message.subject || "—"}</td>
                 <td className="px-3 py-3">
+                  <div className="flex items-center gap-2 whitespace-nowrap">
+                    <span className={message.userId ? "rounded-full bg-blue-100 px-2 py-1 text-xs font-medium text-blue-700" : "rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700"}>
+                      {message.userId ? "客戶工單" : "訪客留言"}
+                    </span>
+                    {message.status === "new" || message.replies.length ? (
+                      <span className="rounded-full bg-red-600 px-2 py-1 text-xs font-medium text-white">未讀</span>
+                    ) : null}
+                  </div>
+                </td>
+                <td className="px-3 py-3">
                   {contactCategoryLabels[normalizeContactCategory(message.category)]}
                 </td>
                 <td className="px-3 py-3">
@@ -226,7 +239,7 @@ export function ContactMessagesTable({
                 <td className="px-3 py-3">
                   <div className="flex gap-2">
                     <Button asChild size="sm" variant="outline">
-                      <Link href={`/admin/contact/${message.id}`}>查看詳情</Link>
+                      <Link href={`/admin/customers/tickets/${message.id}`}>查看詳情</Link>
                     </Button>
                     <Button
                       type="button"

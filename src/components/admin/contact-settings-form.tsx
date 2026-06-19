@@ -286,10 +286,14 @@ export function ContactSettingsForm({
       </section>
 
       {status === "saved" ? (
-        <p className="text-sm text-muted-foreground">聯絡我們設定已儲存。</p>
+        <div role="status" className="rounded-md border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+          Contact Us 頁面設定已成功儲存。
+        </div>
       ) : null}
       {status === "error" ? (
-        <p className="text-sm text-destructive">儲存失敗，請稍後再試。</p>
+        <div role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm font-medium text-destructive">
+          儲存失敗，請稍後再試。
+        </div>
       ) : null}
 
       <Button type="submit" disabled={pending}>

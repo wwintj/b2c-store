@@ -57,9 +57,9 @@ export default async function AdminContactDetailPage({
   if (result.migrationPending) {
     return (
       <AdminShell
-        title="留言詳情"
-        description="查看客戶留言內容、來源資訊，並更新處理狀態與後台備註。"
-        callbackUrl={`/admin/contact/${id}`}
+        title="工單詳情"
+        description="查看客戶溝通內容、回覆記錄與處理狀態。"
+        callbackUrl={`/admin/customers/tickets/${id}`}
       >
         <div className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           联络我们数据库迁移尚未完成，请在 VPS 执行 deploy-b2c-store。
@@ -71,9 +71,9 @@ export default async function AdminContactDetailPage({
   if (result.hasError) {
     return (
       <AdminShell
-        title="留言詳情"
-        description="查看客戶留言內容、來源資訊，並更新處理狀態與後台備註。"
-        callbackUrl={`/admin/contact/${id}`}
+        title="工單詳情"
+        description="查看客戶溝通內容、回覆記錄與處理狀態。"
+        callbackUrl={`/admin/customers/tickets/${id}`}
       >
         <div className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
           聯絡我們資料讀取失敗，請稍後再試。
@@ -111,9 +111,9 @@ export default async function AdminContactDetailPage({
 
   return (
     <AdminShell
-      title="留言詳情"
-      description="查看客戶留言內容、來源資訊，並更新處理狀態與後台備註。"
-      callbackUrl={`/admin/contact/${id}`}
+      title="工單詳情"
+      description="查看客戶溝通內容、回覆記錄與處理狀態。"
+      callbackUrl={`/admin/customers/tickets/${id}`}
     >
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <section className="space-y-4">
@@ -139,6 +139,14 @@ export default async function AdminContactDetailPage({
                 <tr className="border-b">
                   <th className="bg-muted/50 px-3 py-2 font-medium">主題</th>
                   <td className="px-3 py-2">{message.subject || "—"}</td>
+                </tr>
+                <tr className="border-b">
+                  <th className="bg-muted/50 px-3 py-2 font-medium">來源</th>
+                  <td className="px-3 py-2">
+                    <span className={message.user ? "rounded-full bg-blue-100 px-2 py-1 text-xs font-medium text-blue-700" : "rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700"}>
+                      {message.user ? "客戶工單" : "訪客留言"}
+                    </span>
+                  </td>
                 </tr>
                 <tr className="border-b">
                   <th className="bg-muted/50 px-3 py-2 font-medium">留言狀態</th>
@@ -235,7 +243,7 @@ export default async function AdminContactDetailPage({
           />
 
           <Button asChild variant="outline" className="w-full">
-            <Link href="/admin/contact">返回留言列表</Link>
+            <Link href="/admin/customers/tickets">返回工單中心</Link>
           </Button>
         </aside>
       </div>

@@ -91,11 +91,13 @@ function isContactMigrationPendingError(error: unknown) {
 
 export async function getContactMessages({
   status,
+  source,
   category,
   priority,
   query
 }: {
   status?: string;
+  source?: string;
   category?: string;
   priority?: string;
   query?: string;
@@ -109,28 +111,45 @@ export async function getContactMessages({
   const normalizedPriority =
     priority === "all" || !priority ? "all" : normalizeContactPriority(priority);
   const keyword = readSearchString(query);
+  const normalizedSource =
+    source === "guest" || source === "customer" || source === "unread" ? source : "all";
 
-  const where =
-    normalizedStatus === "all" && normalizedCategory === "all" && normalizedPriority === "all" && !keyword
-      ? undefined
-      : {
-          ...(normalizedStatus !== "all" ? { status: normalizedStatus } : {}),
-          ...(normalizedCategory !== "all" ? { category: normalizedCategory } : {}),
-          ...(normalizedPriority !== "all" ? { priority: normalizedPriority } : {}),
-          ...(keyword
-            ? {
-                OR: [
-                  { name: { contains: keyword } },
-                  { companyName: { contains: keyword } },
-                  { email: { contains: keyword } },
-                  { subject: { contains: keyword } },
-                  { message: { contains: keyword } },
-                  { phone: { contains: keyword } },
-                  { phoneNumber: { contains: keyword } }
-                ]
-              }
-            : {})
-        };
+  const sourceWhere: Prisma.ContactMessageWhereInput =
+    normalizedSource === "guest"
+      ? { userId: null }
+      : normalizedSource === "customer"
+        ? { userId: { not: null } }
+        : normalizedSource === "unread"
+          ? {
+              OR: [
+                { status: "new" },
+                { replies: { some: { senderType: "customer", readByAdminAt: null } } }
+              ]
+            }
+          : {};
+
+  const conditions: Prisma.ContactMessageWhereInput[] = [
+    sourceWhere,
+    ...(normalizedStatus !== "all" ? [{ status: normalizedStatus }] : []),
+    ...(normalizedCategory !== "all" ? [{ category: normalizedCategory }] : []),
+    ...(normalizedPriority !== "all" ? [{ priority: normalizedPriority }] : []),
+    ...(keyword
+      ? [{
+          OR: [
+            { name: { contains: keyword } },
+            { companyName: { contains: keyword } },
+            { email: { contains: keyword } },
+            { subject: { contains: keyword } },
+            { message: { contains: keyword } },
+            { phone: { contains: keyword } },
+            { phoneNumber: { contains: keyword } }
+          ]
+        }]
+      : [])
+  ];
+  const where = conditions.length === 1 && Object.keys(sourceWhere).length === 0
+    ? undefined
+    : { AND: conditions };
 
   try {
     const messages = await prisma.contactMessage.findMany({
@@ -140,6 +159,7 @@ export async function getContactMessages({
       },
       select: {
         id: true,
+        userId: true,
         name: true,
         companyName: true,
         email: true,
@@ -152,12 +172,18 @@ export async function getContactMessages({
         status: true,
         category: true,
         priority: true,
-        createdAt: true
+        createdAt: true,
+        replies: {
+          where: { senderType: "customer", readByAdminAt: null },
+          select: { id: true },
+          take: 1
+        }
       }
     });
 
     return {
       selectedStatus: normalizedStatus,
+      selectedSource: normalizedSource,
       selectedCategory: normalizedCategory,
       selectedPriority: normalizedPriority,
       query: keyword,
@@ -169,6 +195,7 @@ export async function getContactMessages({
     if (isContactMigrationPendingError(error)) {
       return {
         selectedStatus: normalizedStatus,
+        selectedSource: normalizedSource,
         selectedCategory: normalizedCategory,
         selectedPriority: normalizedPriority,
         query: keyword,
@@ -180,6 +207,7 @@ export async function getContactMessages({
 
     return {
       selectedStatus: normalizedStatus,
+      selectedSource: normalizedSource,
       selectedCategory: normalizedCategory,
       selectedPriority: normalizedPriority,
       query: keyword,

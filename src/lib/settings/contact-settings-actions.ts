@@ -16,7 +16,7 @@ function readString(value: FormDataEntryValue | null) {
 }
 
 export async function updateContactSettings(formData: FormData) {
-  await requireSuperAdmin("/admin/contact");
+  await requireSuperAdmin("/admin/content/contact-us");
 
   const currentSettings = await getContactSettings();
   const formEnabled = readString(formData.get("formEnabled")) === "true";
@@ -144,7 +144,7 @@ export async function updateContactSettings(formData: FormData) {
     }
   });
 
-  revalidatePath("/admin/contact");
+  revalidatePath("/admin/content/contact-us");
   revalidatePath("/contact-us");
   revalidatePath("/");
   revalidatePath("/products");
