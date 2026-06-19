@@ -1,11 +1,10 @@
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
+import { TaxonomyTranslationFields } from "@/components/admin/blog/taxonomy-translation-fields";
 import { Button } from "@/components/ui/button";
-import { routing, type Locale } from "@/i18n/routing";
+import { routing } from "@/i18n/routing";
 import { moveBlogCategory, saveBlogCategory } from "@/lib/admin/blog-actions";
 import { blogCategoryStatusLabels, getBlogCategories } from "@/lib/blog";
-
-const localeLabels: Record<Locale, string> = { zh: "中文", en: "English", es: "Español", fr: "Français", ru: "Русский", ar: "العربية" };
 
 export default async function AdminBlogCategoriesPage({ searchParams }: { searchParams: Promise<{ edit?: string; saved?: string; error?: string; q?: string }> }) {
   const query = await searchParams;
@@ -13,7 +12,6 @@ export default async function AdminBlogCategoriesPage({ searchParams }: { search
   const keyword = query.q?.trim().toLowerCase() || "";
   const categories = keyword ? allCategories.filter((category) => category.translations.some((item) => item.name.toLowerCase().includes(keyword) || item.slug.toLowerCase().includes(keyword))) : allCategories;
   const editing = allCategories.find((item) => item.id === query.edit);
-  const translations = new Map(editing?.translations.map((item) => [item.locale, item]));
   return (
     <AdminShell title="分類目錄" description="管理多語言文章分類、可見狀態與排序。" callbackUrl="/admin/blog/categories">
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_480px]">
@@ -24,9 +22,9 @@ export default async function AdminBlogCategoriesPage({ searchParams }: { search
             const completed = routing.locales.filter((locale) => category.translations.some((item) => item.locale === locale && item.name && item.slug));
             const seoComplete = Boolean(category.translation?.seoTitle && category.translation.metaDescription);
             return (
-            <article key={category.id} className="flex items-center justify-between gap-4 rounded-md border bg-card p-4">
+            <article key={category.id} className="flex flex-col justify-between gap-4 rounded-md border bg-card p-4 md:flex-row md:items-center">
               <div><h2 className="font-semibold">{category.translation?.name || "未命名分類"}</h2><p className="mt-1 font-mono text-xs text-muted-foreground">{category.translation?.slug || "—"}</p><p className="mt-1 text-xs text-muted-foreground">{blogCategoryStatusLabels[category.status as keyof typeof blogCategoryStatusLabels] || category.status} · {category._count.posts} 篇文章 · 排序 {category.sortOrder}</p><p className="mt-2 text-xs text-muted-foreground">語言：{routing.locales.map((locale) => `${locale}${completed.includes(locale) ? " ✓" : " -"}`).join("  ")} · {seoComplete ? "SEO 完整" : "SEO 待完善"}</p></div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <form action={moveBlogCategory}><input type="hidden" name="id" value={category.id} /><input type="hidden" name="direction" value="up" /><Button type="submit" size="sm" variant="outline" disabled={index === 0}>上移</Button></form>
                 <form action={moveBlogCategory}><input type="hidden" name="id" value={category.id} /><input type="hidden" name="direction" value="down" /><Button type="submit" size="sm" variant="outline" disabled={index === categories.length - 1}>下移</Button></form>
                 <Button asChild size="sm" variant="outline"><Link href={`/admin/blog/categories?edit=${category.id}`}>編輯</Link></Button>
@@ -43,17 +41,7 @@ export default async function AdminBlogCategoriesPage({ searchParams }: { search
             <label className="space-y-1 text-sm"><span className="font-medium">狀態</span><select name="status" defaultValue={editing?.status || "active"} className="h-10 w-full rounded-md border bg-background px-3"><option value="active">啟用</option><option value="hidden">隱藏</option></select></label>
             <label className="space-y-1 text-sm"><span className="font-medium">排序</span><input type="number" name="sortOrder" defaultValue={editing?.sortOrder ?? allCategories.length} className="h-10 w-full rounded-md border bg-background px-3" /></label>
           </div>
-          {routing.locales.map((locale, index) => {
-            const value = translations.get(locale);
-            return <details key={locale} open={index === 0 || Boolean(value)} className="rounded-md border"><summary className="cursor-pointer px-3 py-2 text-sm font-semibold">{localeLabels[locale]}</summary><div className="space-y-3 border-t p-3">
-              <input name={`name_${locale}`} defaultValue={value?.name || ""} placeholder="分類名稱" className="h-10 w-full rounded-md border bg-background px-3" />
-              <input name={`slug_${locale}`} defaultValue={value?.slug || ""} placeholder="category-slug" className="h-10 w-full rounded-md border bg-background px-3 font-mono" />
-              <textarea name={`description_${locale}`} defaultValue={value?.description || ""} rows={2} placeholder="分類說明" className="w-full rounded-md border bg-background px-3 py-2" />
-              <input name={`seoTitle_${locale}`} defaultValue={value?.seoTitle || ""} placeholder="SEO Title" className="h-10 w-full rounded-md border bg-background px-3" />
-              <input name={`focusKeyword_${locale}`} defaultValue={value?.focusKeyword || ""} placeholder="Focus Keyword" className="h-10 w-full rounded-md border bg-background px-3" />
-              <textarea name={`metaDescription_${locale}`} defaultValue={value?.metaDescription || ""} rows={2} placeholder="Meta Description" className="w-full rounded-md border bg-background px-3 py-2" />
-            </div></details>;
-          })}
+          <TaxonomyTranslationFields translations={editing?.translations || []} entityLabel="分類" />
           <div className="flex gap-2"><Button type="submit" className="flex-1">儲存分類</Button>{editing ? <Button asChild type="button" variant="outline"><Link href="/admin/blog/categories">取消</Link></Button> : null}</div>
         </form>
       </div>
