@@ -18,7 +18,13 @@ import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
 import { getCartSettings } from "@/lib/settings/cart-settings";
 import { getContactSettings } from "@/lib/settings/contact-settings";
-import { getSiteSettings, type FooterLink } from "@/lib/settings/site-settings";
+import {
+  getSiteSettings,
+  type FooterColumn,
+  type FooterConfigLink,
+  type FooterLink,
+  type FooterLocalizedText
+} from "@/lib/settings/site-settings";
 
 const storefrontNavigationHrefs = new Set([
   "/products",
@@ -35,7 +41,30 @@ const navigationMessageKeys: Record<string, string> = {
 };
 
 function isExternalHref(href: string) {
-  return href.startsWith("http://") || href.startsWith("https://");
+  return (
+    href.startsWith("http://") ||
+    href.startsWith("https://") ||
+    href.startsWith("mailto:") ||
+    href.startsWith("tel:")
+  );
+}
+
+function localizedFooterText(text: FooterLocalizedText, locale: Locale) {
+  return (
+    text[locale] ||
+    text.en ||
+    text.zh ||
+    Object.values(text).find(Boolean) ||
+    ""
+  );
+}
+
+function footerHrefFor(href: string, locale: Locale) {
+  if (isExternalHref(href)) {
+    return href;
+  }
+
+  return localePathFor(href.startsWith("/") ? href : `/${href}`, locale);
 }
 
 function accountDisplayName(user: {
@@ -51,6 +80,10 @@ function accountDisplayName(user: {
 }
 
 function FooterLinks({ title, links }: { title: string; links: FooterLink[] }) {
+  if (!title || !links.length) {
+    return null;
+  }
+
   return (
     <div className="min-w-0">
       <h3 className="text-sm font-semibold">{title}</h3>
@@ -59,8 +92,8 @@ function FooterLinks({ title, links }: { title: string; links: FooterLink[] }) {
           <a
             key={`${link.label}-${link.href}`}
             href={link.href}
-            target={isExternalHref(link.href) ? "_blank" : undefined}
-            rel={isExternalHref(link.href) ? "noopener noreferrer" : undefined}
+            target={link.openInNewTab || isExternalHref(link.href) ? "_blank" : undefined}
+            rel={link.openInNewTab || isExternalHref(link.href) ? "noopener noreferrer" : undefined}
             className="block break-words hover:text-foreground"
           >
             {link.label}
@@ -70,6 +103,79 @@ function FooterLinks({ title, links }: { title: string; links: FooterLink[] }) {
     </div>
   );
 }
+
+function mapFooterConfigLinks(links: FooterConfigLink[], locale: Locale): FooterLink[] {
+  return links
+    .filter((link) => link.enabled)
+    .sort((left, right) => left.sortOrder - right.sortOrder)
+    .map((link) => ({
+      label: localizedFooterText(link.label, locale),
+      href: footerHrefFor(link.href, locale),
+      openInNewTab: link.openInNewTab
+    }))
+    .filter((link) => Boolean(link.label && link.href));
+}
+
+const legalFooterLinks: Array<{
+  href: string;
+  label: FooterLocalizedText;
+}> = [
+  {
+    href: "/privacy-policy",
+    label: {
+      zh: "隐私政策",
+      en: "Privacy Policy",
+      es: "Política de privacidad",
+      fr: "Politique de confidentialité",
+      ru: "Политика конфиденциальности",
+      ar: "سياسة الخصوصية"
+    }
+  },
+  {
+    href: "/terms-of-service",
+    label: {
+      zh: "服务条款",
+      en: "Terms of Service",
+      es: "Términos del servicio",
+      fr: "Conditions d’utilisation",
+      ru: "Условия обслуживания",
+      ar: "شروط الخدمة"
+    }
+  },
+  {
+    href: "/shipping-policy",
+    label: {
+      zh: "运输政策",
+      en: "Shipping Policy",
+      es: "Política de envíos",
+      fr: "Politique de livraison",
+      ru: "Политика доставки",
+      ar: "سياسة الشحن"
+    }
+  },
+  {
+    href: "/refund-policy",
+    label: {
+      zh: "退款政策",
+      en: "Refund Policy",
+      es: "Política de reembolsos",
+      fr: "Politique de remboursement",
+      ru: "Политика возврата",
+      ar: "سياسة الاسترداد"
+    }
+  },
+  {
+    href: "/payment-policy",
+    label: {
+      zh: "支付政策",
+      en: "Payment Policy",
+      es: "Política de pagos",
+      fr: "Politique de paiement",
+      ru: "Политика оплаты",
+      ar: "سياسة الدفع"
+    }
+  }
+];
 
 export async function StorefrontShell({
   children,
@@ -85,33 +191,18 @@ export async function StorefrontShell({
     auth(),
     getActiveTopCategories(locale, 12)
   ]);
-  const [messages, navT, headerT, cartT, commonT, orderLookupT] = await Promise.all([
+  const [messages, navT, headerT, cartT, commonT] = await Promise.all([
     import(`../../messages/${locale}.json`).then((module) => module.default),
     getTranslations({ locale, namespace: "nav" }),
     getTranslations({ locale, namespace: "header" }),
     getTranslations({ locale, namespace: "cart" }),
-    getTranslations({ locale, namespace: "common" }),
-    getTranslations({ locale, namespace: "orderLookup" })
+    getTranslations({ locale, namespace: "common" })
   ]);
   const footer = settings.footerSettings;
   const productsPath = localePathFor("/products", locale);
-  const footerProductLinks: FooterLink[] = footerCategories.length
-    ? [
-        ...footerCategories.map((category) => ({
-          label: category.name,
-          href: `${productsPath}?category=${encodeURIComponent(category.slug)}`
-        })),
-        {
-          label: navT("products"),
-          href: productsPath
-        }
-      ]
-    : [
-        {
-          label: navT("products"),
-          href: productsPath
-        }
-      ];
+  const footerColumns = footer.footerConfig.columns
+    .filter((column) => column.enabled)
+    .sort((left, right) => left.sortOrder - right.sortOrder);
   const navigationItems = settings.headerNavigationItems
     .filter((item) => item.enabled && storefrontNavigationHrefs.has(item.href))
     .sort((left, right) => left.sortOrder - right.sortOrder);
@@ -184,6 +275,74 @@ export async function StorefrontShell({
   const cartItemCount = cartSettings.enabled
     ? await getCartItemCount(session?.user?.id)
     : 0;
+  const renderFooterColumn = (column: FooterColumn) => {
+    const title = localizedFooterText(column.title, locale);
+
+    if (column.type === "companyInfo") {
+      return (
+        <div key={column.id} className="min-w-0 space-y-3">
+          {title ? <h3 className="text-sm font-semibold">{title}</h3> : null}
+          <div className="space-y-2">
+            <h2 className="text-lg font-semibold">{footer.companyName}</h2>
+            {column.options.showDescription !== false && footer.description ? (
+              <p className="max-w-xl text-sm text-muted-foreground">
+                {footer.description}
+              </p>
+            ) : null}
+          </div>
+          {column.options.showContact !== false ? (
+            <div className="space-y-1 break-words text-sm text-muted-foreground">
+              {footer.contactEmail ? <p>{footer.contactEmail}</p> : null}
+              {footer.phone ? <p>{footer.phone}</p> : null}
+              {footer.address ? <p>{footer.address}</p> : null}
+            </div>
+          ) : null}
+          {column.options.showSocial !== false && footer.socialLinks.length ? (
+            <div className="flex flex-wrap gap-3 text-sm">
+              {footer.socialLinks.map((link) => (
+                <a
+                  key={`${link.label}-${link.href}`}
+                  href={link.href}
+                  target={isExternalHref(link.href) ? "_blank" : undefined}
+                  rel={isExternalHref(link.href) ? "noopener noreferrer" : undefined}
+                  className="text-muted-foreground hover:text-foreground"
+                >
+                  {link.label}
+                </a>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      );
+    }
+
+    if (column.type === "productCategories") {
+      const maxItems = column.options.maxItems ?? 12;
+      const links = footerCategories.slice(0, maxItems).map((category) => ({
+        label: category.name,
+        href: `${productsPath}?category=${encodeURIComponent(category.slug)}`
+      }));
+
+      return <FooterLinks key={column.id} title={title} links={links} />;
+    }
+
+    if (column.type === "legalPages") {
+      const links = legalFooterLinks.map((link) => ({
+        label: localizedFooterText(link.label, locale),
+        href: localePathFor(link.href, locale)
+      }));
+
+      return <FooterLinks key={column.id} title={title} links={links} />;
+    }
+
+    return (
+      <FooterLinks
+        key={column.id}
+        title={title}
+        links={mapFooterConfigLinks(column.links, locale)}
+      />
+    );
+  };
 
   return (
     <NextIntlClientProvider locale={locale} messages={messages}>
@@ -272,47 +431,9 @@ export async function StorefrontShell({
 
         <footer className="mt-12 border-t bg-muted/30">
           <SiteContainer
-            className="grid gap-8 py-10 md:grid-cols-[minmax(0,1.4fr)_1fr_1fr_1fr]"
+            className="grid gap-8 py-10 sm:grid-cols-2 lg:grid-cols-4"
           >
-            <div className="min-w-0 space-y-3">
-              <h2 className="text-lg font-semibold">{footer.companyName}</h2>
-              {footer.description ? (
-                <p className="max-w-xl text-sm text-muted-foreground">
-                  {footer.description}
-                </p>
-              ) : null}
-              <div className="space-y-1 break-words text-sm text-muted-foreground">
-                {footer.contactEmail ? <p>{footer.contactEmail}</p> : null}
-                {footer.phone ? <p>{footer.phone}</p> : null}
-                {footer.address ? <p>{footer.address}</p> : null}
-              </div>
-              {footer.socialLinks.length ? (
-                <div className="flex flex-wrap gap-3 text-sm">
-                  {footer.socialLinks.map((link) => (
-                    <a
-                      key={`${link.label}-${link.href}`}
-                      href={link.href}
-                      target={isExternalHref(link.href) ? "_blank" : undefined}
-                      rel={isExternalHref(link.href) ? "noopener noreferrer" : undefined}
-                      className="text-muted-foreground hover:text-foreground"
-                    >
-                      {link.label}
-                    </a>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-            <FooterLinks title={navT("products")} links={footerProductLinks} />
-            <FooterLinks title={footer.column1Title} links={footer.column1Links} />
-            <div className="min-w-0 space-y-4">
-              <FooterLinks title={footer.column2Title} links={footer.column2Links} />
-              <Link
-                href={localePathFor("/order-lookup", locale)}
-                className="block text-sm text-muted-foreground hover:text-foreground"
-              >
-                {orderLookupT("title")}
-              </Link>
-            </div>
+            {footerColumns.map((column) => renderFooterColumn(column))}
           </SiteContainer>
           <div className="border-t py-4">
             <SiteContainer as="p" className="text-xs text-muted-foreground">

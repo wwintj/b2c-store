@@ -6,6 +6,10 @@ import {
   defaultHeaderNavigationItems,
   defaultSiteSettings,
   defaultFooterSettings,
+  type FooterColumn,
+  type FooterColumnType,
+  type FooterConfigLink,
+  type FooterLocalizedText,
   type HeaderNavigationItem
 } from "@/lib/settings/site-settings";
 import { writeAuditLog } from "@/lib/admin/audit-log";
@@ -77,7 +81,13 @@ function normalizeHomeSeoSettings(formData: FormData) {
 }
 
 function isSafePublicHref(value: string) {
-  return value.startsWith("/") || value.startsWith("http://") || value.startsWith("https://");
+  return (
+    value.startsWith("/") ||
+    value.startsWith("http://") ||
+    value.startsWith("https://") ||
+    value.startsWith("mailto:") ||
+    value.startsWith("tel:")
+  );
 }
 
 function parseFooterLinks(value: FormDataEntryValue | null) {
@@ -97,10 +107,132 @@ function parseFooterLinks(value: FormDataEntryValue | null) {
     .filter((item): item is { label: string; href: string } => Boolean(item));
 }
 
+function normalizeFooterLocalizedText(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return {};
+  }
+
+  const record = value as Record<string, unknown>;
+  const locales = ["zh", "en", "es", "fr", "ru", "ar"] as const;
+
+  return locales.reduce<FooterLocalizedText>((result, locale) => {
+    const text = String(record[locale] ?? "").trim();
+    if (text) {
+      result[locale] = text;
+    }
+    return result;
+  }, {});
+}
+
+function normalizeFooterColumnType(value: unknown): FooterColumnType {
+  const type = String(value ?? "").trim();
+  if (
+    type === "companyInfo" ||
+    type === "customLinks" ||
+    type === "productCategories" ||
+    type === "legalPages"
+  ) {
+    return type;
+  }
+
+  return "customLinks";
+}
+
+function normalizeFooterConfigLinks(value: unknown) {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .map((item, index) => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) {
+        return null;
+      }
+
+      const record = item as Record<string, unknown>;
+      const href = String(record.href ?? "").trim();
+      const label = normalizeFooterLocalizedText(record.label);
+
+      if (!href || !isSafePublicHref(href)) {
+        return null;
+      }
+
+      return {
+        id: String(record.id ?? "").trim() || `footer-link-${index + 1}`,
+        enabled: record.enabled !== false,
+        sortOrder: Number.isFinite(Number(record.sortOrder)) ? Number(record.sortOrder) : (index + 1) * 10,
+        label,
+        href,
+        openInNewTab: Boolean(record.openInNewTab)
+      };
+    })
+    .filter((item): item is FooterConfigLink => Boolean(item))
+    .sort((left, right) => left.sortOrder - right.sortOrder);
+}
+
+function normalizeFooterConfig(raw: string | null) {
+  if (!raw) {
+    return defaultFooterSettings.footerConfig;
+  }
+
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return defaultFooterSettings.footerConfig;
+    }
+
+    const columnsValue = (parsed as Record<string, unknown>).columns;
+    if (!Array.isArray(columnsValue)) {
+      return defaultFooterSettings.footerConfig;
+    }
+
+    const columns = columnsValue
+      .map((item, index): FooterColumn | null => {
+        if (!item || typeof item !== "object" || Array.isArray(item)) {
+          return null;
+        }
+
+        const record = item as Record<string, unknown>;
+        const options =
+          record.options && typeof record.options === "object" && !Array.isArray(record.options)
+            ? (record.options as Record<string, unknown>)
+            : {};
+
+        return {
+          id: String(record.id ?? "").trim() || `footer-column-${index + 1}`,
+          type: normalizeFooterColumnType(record.type),
+          enabled: record.enabled !== false,
+          sortOrder: Number.isFinite(Number(record.sortOrder)) ? Number(record.sortOrder) : (index + 1) * 10,
+          title: normalizeFooterLocalizedText(record.title),
+          links: normalizeFooterConfigLinks(record.links),
+          options: {
+            ...(Number.isFinite(Number(options.maxItems)) ? { maxItems: Number(options.maxItems) } : {}),
+            showDescription: options.showDescription !== false,
+            showContact: options.showContact !== false,
+            showSocial: options.showSocial !== false
+          }
+        };
+      })
+      .filter((item): item is FooterColumn => Boolean(item))
+      .sort((left, right) => left.sortOrder - right.sortOrder);
+
+    return {
+      columns: columns.length ? columns : defaultFooterSettings.footerConfig.columns
+    };
+  } catch {
+    return defaultFooterSettings.footerConfig;
+  }
+}
+
 function normalizeFooterSettings(formData: FormData) {
   const column1Links = parseFooterLinks(formData.get("footerColumn1Links"));
   const column2Links = parseFooterLinks(formData.get("footerColumn2Links"));
   const socialLinks = parseFooterLinks(formData.get("footerSocialLinks"));
+  const footerConfig = normalizeFooterConfig(
+    typeof formData.get("footerConfig") === "string"
+      ? String(formData.get("footerConfig"))
+      : null
+  );
 
   return {
     companyName:
@@ -121,7 +253,8 @@ function normalizeFooterSettings(formData: FormData) {
       String(formData.get("footerColumn2Title") ?? "").trim() ||
       defaultFooterSettings.column2Title,
     column2Links: column2Links.length ? column2Links : defaultFooterSettings.column2Links,
-    socialLinks: socialLinks.length ? socialLinks : defaultFooterSettings.socialLinks
+    socialLinks: socialLinks.length ? socialLinks : defaultFooterSettings.socialLinks,
+    footerConfig
   };
 }
 
@@ -242,10 +375,15 @@ export async function updateSiteSettings(formData: FormData) {
       productsPerPage,
       homeSeoSettings,
       footerCompanyName: footerSettings.companyName,
+      footerColumnCount: footerSettings.footerConfig.columns.length,
       footerLinkCount:
         footerSettings.column1Links.length +
         footerSettings.column2Links.length +
-        footerSettings.socialLinks.length
+        footerSettings.socialLinks.length +
+        footerSettings.footerConfig.columns.reduce(
+          (total, column) => total + column.links.length,
+          0
+        )
     }
   });
 

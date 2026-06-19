@@ -20,6 +20,45 @@ export type HomeSeoSettings = {
 export type FooterLink = {
   label: string;
   href: string;
+  openInNewTab?: boolean;
+};
+
+export type FooterLocale = "zh" | "en" | "es" | "fr" | "ru" | "ar";
+
+export type FooterLocalizedText = Partial<Record<FooterLocale, string>>;
+
+export type FooterColumnType =
+  | "companyInfo"
+  | "customLinks"
+  | "productCategories"
+  | "legalPages";
+
+export type FooterConfigLink = {
+  id: string;
+  enabled: boolean;
+  sortOrder: number;
+  label: FooterLocalizedText;
+  href: string;
+  openInNewTab: boolean;
+};
+
+export type FooterColumn = {
+  id: string;
+  type: FooterColumnType;
+  enabled: boolean;
+  sortOrder: number;
+  title: FooterLocalizedText;
+  links: FooterConfigLink[];
+  options: {
+    maxItems?: number;
+    showDescription?: boolean;
+    showContact?: boolean;
+    showSocial?: boolean;
+  };
+};
+
+export type FooterConfig = {
+  columns: FooterColumn[];
 };
 
 export type FooterSettings = {
@@ -34,6 +73,7 @@ export type FooterSettings = {
   column2Title: string;
   column2Links: FooterLink[];
   socialLinks: FooterLink[];
+  footerConfig: FooterConfig;
 };
 
 export const defaultHeaderNavigationItems: HeaderNavigationItem[] = [
@@ -88,7 +128,127 @@ export const defaultFooterSettings: FooterSettings = {
     { label: "Refund Policy", href: "/refund-policy" },
     { label: "Payment Policy", href: "/payment-policy" }
   ],
-  socialLinks: []
+  socialLinks: [],
+  footerConfig: {
+    columns: [
+      {
+        id: "company-info",
+        type: "companyInfo",
+        enabled: true,
+        sortOrder: 10,
+        title: {
+          zh: "公司信息",
+          en: "Company",
+          es: "Empresa",
+          fr: "Entreprise",
+          ru: "Компания",
+          ar: "الشركة"
+        },
+        links: [],
+        options: {
+          showDescription: true,
+          showContact: true,
+          showSocial: true
+        }
+      },
+      {
+        id: "product-categories",
+        type: "productCategories",
+        enabled: true,
+        sortOrder: 20,
+        title: {
+          zh: "产品分类",
+          en: "Products",
+          es: "Productos",
+          fr: "Produits",
+          ru: "Товары",
+          ar: "المنتجات"
+        },
+        links: [],
+        options: {
+          maxItems: 12
+        }
+      },
+      {
+        id: "customer-service",
+        type: "customLinks",
+        enabled: true,
+        sortOrder: 30,
+        title: {
+          zh: "客户服务",
+          en: "Customer Service",
+          es: "Atención al cliente",
+          fr: "Service client",
+          ru: "Поддержка",
+          ar: "خدمة العملاء"
+        },
+        links: [
+          {
+            id: "contact-us",
+            enabled: true,
+            sortOrder: 10,
+            label: {
+              zh: "联系我们",
+              en: "Contact Us",
+              es: "Contacto",
+              fr: "Contact",
+              ru: "Связаться",
+              ar: "اتصل بنا"
+            },
+            href: "/contact-us",
+            openInNewTab: false
+          },
+          {
+            id: "my-account",
+            enabled: true,
+            sortOrder: 20,
+            label: {
+              zh: "我的账户",
+              en: "My Account",
+              es: "Mi cuenta",
+              fr: "Mon compte",
+              ru: "Мой аккаунт",
+              ar: "حسابي"
+            },
+            href: "/account",
+            openInNewTab: false
+          },
+          {
+            id: "orders",
+            enabled: true,
+            sortOrder: 30,
+            label: {
+              zh: "我的订单",
+              en: "Orders",
+              es: "Pedidos",
+              fr: "Commandes",
+              ru: "Заказы",
+              ar: "الطلبات"
+            },
+            href: "/account/orders",
+            openInNewTab: false
+          }
+        ],
+        options: {}
+      },
+      {
+        id: "legal-pages",
+        type: "legalPages",
+        enabled: true,
+        sortOrder: 40,
+        title: {
+          zh: "法律政策",
+          en: "Legal",
+          es: "Legal",
+          fr: "Mentions légales",
+          ru: "Правовая информация",
+          ar: "القوانين والسياسات"
+        },
+        links: [],
+        options: {}
+      }
+    ]
+  }
 };
 
 export const defaultSiteSettings = {
@@ -123,7 +283,13 @@ function readJsonNumber(value: unknown) {
 }
 
 function isSafePublicHref(value: string) {
-  return value.startsWith("/") || value.startsWith("http://") || value.startsWith("https://");
+  return (
+    value.startsWith("/") ||
+    value.startsWith("http://") ||
+    value.startsWith("https://") ||
+    value.startsWith("mailto:") ||
+    value.startsWith("tel:")
+  );
 }
 
 function normalizeProductsPerPage(value: unknown) {
@@ -212,6 +378,123 @@ function normalizeFooterLinks(value: unknown, fallback: FooterLink[]) {
   return links.length ? links : fallback;
 }
 
+function normalizeFooterLocalizedText(value: unknown, fallback: FooterLocalizedText) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return fallback;
+  }
+
+  const record = value as Record<string, unknown>;
+  const locales: FooterLocale[] = ["zh", "en", "es", "fr", "ru", "ar"];
+
+  return locales.reduce<FooterLocalizedText>((result, locale) => {
+    const text = String(record[locale] ?? "").trim();
+    if (text) {
+      result[locale] = text;
+    }
+    return result;
+  }, {});
+}
+
+function normalizeFooterConfigLinks(value: unknown, fallback: FooterConfigLink[]) {
+  if (!Array.isArray(value)) {
+    return fallback;
+  }
+
+  const links = value
+    .map((item, index) => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) {
+        return null;
+      }
+
+      const record = item as Record<string, unknown>;
+      const href = String(record.href ?? "").trim();
+      if (!href || !isSafePublicHref(href)) {
+        return null;
+      }
+
+      return {
+        id: String(record.id ?? "").trim() || `footer-link-${index + 1}`,
+        enabled: record.enabled !== false,
+        sortOrder: Number.isFinite(Number(record.sortOrder)) ? Number(record.sortOrder) : (index + 1) * 10,
+        label: normalizeFooterLocalizedText(record.label, {}),
+        href,
+        openInNewTab: Boolean(record.openInNewTab)
+      };
+    })
+    .filter((item): item is FooterConfigLink => Boolean(item))
+    .sort((left, right) => left.sortOrder - right.sortOrder);
+
+  return links.length ? links : fallback;
+}
+
+function normalizeFooterColumnType(value: unknown): FooterColumnType {
+  const type = String(value ?? "").trim();
+  if (
+    type === "companyInfo" ||
+    type === "customLinks" ||
+    type === "productCategories" ||
+    type === "legalPages"
+  ) {
+    return type;
+  }
+
+  return "customLinks";
+}
+
+function normalizeFooterColumns(value: unknown, fallback: FooterColumn[]) {
+  if (!Array.isArray(value)) {
+    return fallback;
+  }
+
+  const fallbackById = new Map(fallback.map((column) => [column.id, column]));
+  const columns = value
+    .map((item, index): FooterColumn | null => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) {
+        return null;
+      }
+
+      const record = item as Record<string, unknown>;
+      const id = String(record.id ?? "").trim() || `footer-column-${index + 1}`;
+      const fallbackColumn = fallbackById.get(id);
+      const options =
+        record.options && typeof record.options === "object" && !Array.isArray(record.options)
+          ? (record.options as FooterColumn["options"])
+          : fallbackColumn?.options ?? {};
+
+      return {
+        id,
+        type: normalizeFooterColumnType(record.type),
+        enabled: record.enabled !== false,
+        sortOrder: Number.isFinite(Number(record.sortOrder)) ? Number(record.sortOrder) : (index + 1) * 10,
+        title: normalizeFooterLocalizedText(record.title, fallbackColumn?.title ?? {}),
+        links: normalizeFooterConfigLinks(record.links, fallbackColumn?.links ?? []),
+        options: {
+          ...(Number.isFinite(Number(options.maxItems)) ? { maxItems: Number(options.maxItems) } : {}),
+          showDescription: options.showDescription !== false,
+          showContact: options.showContact !== false,
+          showSocial: options.showSocial !== false
+        }
+      };
+    })
+    .filter((item): item is FooterColumn => Boolean(item))
+    .sort((left, right) => left.sortOrder - right.sortOrder);
+
+  return columns.length ? columns : fallback;
+}
+
+function normalizeFooterConfig(value: unknown): FooterConfig {
+  const fallback = defaultFooterSettings.footerConfig.columns;
+
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return defaultFooterSettings.footerConfig;
+  }
+
+  const record = value as Record<string, unknown>;
+  return {
+    columns: normalizeFooterColumns(record.columns, fallback)
+  };
+}
+
 function normalizeFooterSettings(value: Prisma.JsonValue | undefined): FooterSettings {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return defaultFooterSettings;
@@ -230,7 +513,8 @@ function normalizeFooterSettings(value: Prisma.JsonValue | undefined): FooterSet
     column1Links: normalizeFooterLinks(record.column1Links, defaultFooterSettings.column1Links),
     column2Title: String(record.column2Title ?? "").trim() || defaultFooterSettings.column2Title,
     column2Links: normalizeFooterLinks(record.column2Links, defaultFooterSettings.column2Links),
-    socialLinks: normalizeFooterLinks(record.socialLinks, defaultFooterSettings.socialLinks)
+    socialLinks: normalizeFooterLinks(record.socialLinks, defaultFooterSettings.socialLinks),
+    footerConfig: normalizeFooterConfig(record.footerConfig ?? record.columns)
   };
 }
 
