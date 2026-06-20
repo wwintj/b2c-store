@@ -21,19 +21,13 @@ import type { Locale } from "@/i18n/routing";
 import { getCartSettings } from "@/lib/settings/cart-settings";
 import { getContactSettings } from "@/lib/settings/contact-settings";
 import {
+  defaultHeaderNavigationItems,
   getSiteSettings,
   type FooterColumn,
   type FooterConfigLink,
   type FooterLink,
   type FooterLocalizedText
 } from "@/lib/settings/site-settings";
-
-const storefrontNavigationHrefs = new Set([
-  "/products",
-  "/about-us",
-  "/blog",
-  "/contact-us"
-]);
 
 const navigationMessageKeys: Record<string, string> = {
   "/products": "products",
@@ -145,12 +139,19 @@ export async function StorefrontShell({
   const footerColumns = footer.footerConfig.columns
     .filter((column) => column.enabled)
     .sort((left, right) => left.sortOrder - right.sortOrder);
-  const navigationItems = settings.headerNavigationItems
-    .filter((item) => item.enabled && storefrontNavigationHrefs.has(item.href))
+  const configuredNavigationItems = settings.headerNavigationItems
+    .filter((item) => item.enabled)
     .sort((left, right) => left.sortOrder - right.sortOrder);
+  const navigationItems = configuredNavigationItems.length
+    ? configuredNavigationItems
+    : defaultHeaderNavigationItems;
   const localizedNavigationItems = navigationItems.map((item) => ({
     href: localePathFor(item.href, locale),
-    label: navT(navigationMessageKeys[item.href] ?? "products")
+    label: navigationMessageKeys[item.href]
+      ? navT(navigationMessageKeys[item.href])
+      : locale === "zh"
+        ? item.labelZh
+        : item.labelEn
   }));
   const phoneSource = `${contactSettings.phoneCountryCode}${contactSettings.phoneNumber || contactSettings.phone}`;
   const phoneDigits = sanitizePhoneDigits(
@@ -218,6 +219,11 @@ export async function StorefrontShell({
       label: headerT("myOrders")
     });
   }
+  const mobileAccountMenuItems = accountMenuItems.length
+    ? accountMenuItems
+    : session?.user
+      ? [{ href: localePathFor("/account", locale), label: headerT("myAccount") }]
+      : [];
   const cartItemCount = cartSettings.enabled
     ? await getCartItemCount(session?.user?.id)
     : 0;
@@ -339,11 +345,11 @@ export async function StorefrontShell({
             cartEnabled={cartSettings.enabled}
             cartLabel={headerT("cart")}
             cartHref={localePathFor("/cart", locale)}
-            accountItems={accountMenuItems}
+            accountItems={mobileAccountMenuItems}
             accountLabel={headerT("myAccount")}
             logoutLabel={headerT("logout")}
             displayName={displayName}
-            loginHref={!accountMenuItems.length && cartSettings.enabled ? localePathFor("/login", locale) : undefined}
+            loginHref={!session?.user ? localePathFor("/login", locale) : undefined}
             loginLabel={headerT("login")}
           />
           <SiteContainer
@@ -356,7 +362,11 @@ export async function StorefrontShell({
               <nav className="flex max-w-full items-center gap-x-5 overflow-x-auto whitespace-nowrap text-sm text-muted-foreground [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {navigationItems.map((item) => (
                   <Link key={`${item.href}-${item.sortOrder}`} href={localePathFor(item.href, locale)}>
-                    {navT(navigationMessageKeys[item.href] ?? "products")}
+                    {navigationMessageKeys[item.href]
+                      ? navT(navigationMessageKeys[item.href])
+                      : locale === "zh"
+                        ? item.labelZh
+                        : item.labelEn}
                   </Link>
                 ))}
               </nav>
