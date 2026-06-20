@@ -117,7 +117,7 @@ export function MobileStorefrontHeader({
         <Button type="button" size="icon" variant="ghost" aria-label={searchLabel} aria-expanded={searchOpen} onClick={() => { setSearchOpen((current) => !current); setMenuOpen(false); }}><Search className="h-5 w-5" /></Button>
         {cartEnabled ? <CartHeaderButton label={cartLabel} /> : null}
         {accountItems.length ? <AccountMenu ariaLabel={accountLabel} items={accountItems} logoutLabel={logoutLabel} displayName={displayName} /> : loginHref ? <Button asChild size="icon" variant="ghost"><Link href={loginHref} aria-label={loginLabel}><User className="h-5 w-5" /></Link></Button> : null}
-        <Button type="button" size="icon" variant="ghost" className="hidden sm:inline-flex" aria-label={languageLabel} onClick={() => { setMenuOpen(true); setSearchOpen(false); }}><Globe2 className="h-5 w-5" /></Button>
+        <Button type="button" size="icon" variant="ghost" aria-label={languageLabel} onClick={() => { setMenuOpen(true); setSearchOpen(false); }}><Globe2 className="h-5 w-5" /></Button>
         <Button type="button" size="icon" variant="ghost" aria-label={menuLabel} aria-expanded={menuOpen} onClick={() => { setMenuOpen(true); setSearchOpen(false); }}><Menu className="h-5 w-5" /></Button>
       </div>
     </SiteContainer>
@@ -127,8 +127,7 @@ export function MobileStorefrontHeader({
     {menuOpen ? <div className="fixed inset-0 z-[90] bg-black/45" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setMenuOpen(false); }}>
       <aside role="dialog" aria-modal="true" aria-label={menuLabel} className="absolute inset-y-0 end-0 flex w-[min(88vw,360px)] flex-col overflow-y-auto bg-background shadow-2xl">
         <header className="flex items-center justify-between gap-3 border-b p-4"><span className="min-w-0 truncate font-semibold">{siteName}</span><Button type="button" size="icon" variant="ghost" aria-label={closeLabel} onClick={() => setMenuOpen(false)}><X className="h-5 w-5" /></Button></header>
-        <nav className="space-y-1 p-3">{links.map((item) => <Link key={item.href} href={item.href} onClick={() => setMenuOpen(false)} className={`block break-words rounded-md px-3 py-3 text-sm ${isActive(item.href) ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"}`}>{item.label}</Link>)}</nav>
-        <div className="space-y-4 border-t p-4">
+        <div className="space-y-4 border-b p-4">
           <div className="space-y-2">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{languageLabel}</p>
             <div className="grid grid-cols-2 gap-2">
@@ -139,6 +138,7 @@ export function MobileStorefrontHeader({
             </div>
           </div>
         </div>
+        <nav className="space-y-1 p-3">{links.map((item) => <Link key={item.href} href={item.href} onClick={() => setMenuOpen(false)} className={`block break-words rounded-md px-3 py-3 text-sm ${isActive(item.href) ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"}`}>{item.label}</Link>)}</nav>
         <div className="mt-auto space-y-4 border-t p-4">
           {accountItems.length ? <div className="space-y-1">{accountItems.map((item) => <Link key={item.href} href={item.href} onClick={() => setMenuOpen(false)} className={`flex items-center justify-between rounded-md px-3 py-2 text-sm hover:bg-muted ${item.highlight ? "font-semibold text-primary" : ""}`}><span>{item.label}</span>{item.badge ? <span className="rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">{item.badge}</span> : null}</Link>)}</div> : loginHref ? <Button asChild className="w-full"><Link href={loginHref} onClick={() => setMenuOpen(false)}>{loginLabel}</Link></Button> : null}
           {cartEnabled ? <Button asChild variant="outline" className="w-full"><Link href={cartHref} onClick={() => setMenuOpen(false)}>{cartLabel}</Link></Button> : null}
