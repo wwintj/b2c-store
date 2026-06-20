@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { routing } from "@/i18n/routing";
 import { writeAuditLog } from "@/lib/admin/audit-log";
 import { requireSuperAdmin } from "@/lib/auth/guards";
-import { defaultBlogSettings, type BlogSettings } from "@/lib/blog-settings-types";
+import { defaultBlogSettings, normalizeBlogEditorLocale, type BlogSettings } from "@/lib/blog-settings-types";
 import { prisma } from "@/lib/prisma";
 
 function text(formData: FormData, key: string) {
@@ -48,6 +48,9 @@ export async function updateBlogSettings(formData: FormData) {
       showTableOfContents: checked(formData, "showTableOfContents"),
       showReadingTime: checked(formData, "displayShowReadingTime"),
       showTags: checked(formData, "displayShowTags")
+    },
+    editing: {
+      defaultEditorLocale: normalizeBlogEditorLocale(text(formData, "defaultEditorLocale"))
     }
   };
 
@@ -66,7 +69,8 @@ export async function updateBlogSettings(formData: FormData) {
         postsPerPage: settings.listing.postsPerPage,
         completedSeoLocales: routing.locales.filter((locale) => settings.seo[locale].title && settings.seo[locale].metaDescription),
         listing: settings.listing,
-        display: settings.display
+        display: settings.display,
+        editing: settings.editing
       }
     });
     revalidatePath("/admin/blog/settings");

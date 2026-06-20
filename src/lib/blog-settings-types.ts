@@ -1,4 +1,5 @@
 import type { Locale } from "@/i18n/routing";
+import { routing } from "@/i18n/routing";
 
 export type BlogSeoSettings = {
   title: string;
@@ -29,7 +30,24 @@ export type BlogSettings = {
     showReadingTime: boolean;
     showTags: boolean;
   };
+  editing: {
+    defaultEditorLocale: Locale;
+  };
 };
+
+export function normalizeBlogEditorLocale(value: unknown): Locale {
+  return typeof value === "string" && routing.locales.includes(value as Locale) ? value as Locale : "zh";
+}
+
+export function getBlogEditorLocaleOrder(value: unknown): Locale[] {
+  const primary = normalizeBlogEditorLocale(value);
+  return [primary, ...routing.locales.filter((locale) => locale !== primary)];
+}
+
+export function getBlogEditorFallbackOrder(value: unknown): Locale[] {
+  const primary = normalizeBlogEditorLocale(value);
+  return Array.from(new Set<Locale>([primary, "en", "zh", ...routing.locales]));
+}
 
 const emptySeo = (): BlogSeoSettings => ({
   title: "",
@@ -66,5 +84,8 @@ export const defaultBlogSettings: BlogSettings = {
     showTableOfContents: false,
     showReadingTime: true,
     showTags: true
+  },
+  editing: {
+    defaultEditorLocale: "zh"
   }
 };

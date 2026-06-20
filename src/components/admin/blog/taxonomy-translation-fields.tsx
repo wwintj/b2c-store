@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { routing, type Locale } from "@/i18n/routing";
+import { getBlogEditorLocaleOrder, normalizeBlogEditorLocale } from "@/lib/blog-settings-types";
 
 type TaxonomyTranslation = {
   locale: string;
@@ -13,7 +14,6 @@ type TaxonomyTranslation = {
   metaDescription: string | null;
 };
 
-const secondaryLocales = routing.locales.filter((locale) => locale !== "zh");
 const localeLabels: Record<Locale, string> = {
   zh: "中文",
   en: "English",
@@ -48,20 +48,25 @@ function TaxonomyFields({
 
 export function TaxonomyTranslationFields({
   translations,
-  entityLabel
+  entityLabel,
+  defaultEditorLocale = "zh"
 }: {
   translations: TaxonomyTranslation[];
   entityLabel: "分類" | "標籤";
+  defaultEditorLocale?: Locale;
 }) {
+  const primaryLocale = normalizeBlogEditorLocale(defaultEditorLocale);
+  const localeOrder = getBlogEditorLocaleOrder(primaryLocale);
+  const secondaryLocales = localeOrder.slice(1);
   const values = useMemo(() => new Map(translations.map((item) => [item.locale, item])), [translations]);
-  const [activeLocale, setActiveLocale] = useState<Locale>("en");
+  const [activeLocale, setActiveLocale] = useState<Locale>(secondaryLocales[0]);
   const [completion, setCompletion] = useState<Record<string, { name: string; slug: string }>>(() =>
     Object.fromEntries(routing.locales.map((locale) => [locale, {
       name: values.get(locale)?.name || "",
       slug: values.get(locale)?.slug || ""
     }]))
   );
-  const completedCount = routing.locales.filter((locale) => completion[locale]?.name && completion[locale]?.slug).length;
+  const completedLocales = localeOrder.filter((locale) => completion[locale]?.name && completion[locale]?.slug);
 
   function updateCompletion(locale: Locale, field: "name" | "slug", value: string) {
     setCompletion((current) => ({ ...current, [locale]: { ...current[locale], [field]: value } }));
@@ -70,11 +75,11 @@ export function TaxonomyTranslationFields({
   return (
     <div className="space-y-4">
       <section className="space-y-4 rounded-md border bg-muted/20 p-4">
-        <div className="flex items-center justify-between gap-3"><h3 className="font-semibold">主語言 · 中文</h3><span className="text-xs text-muted-foreground">zh {completion.zh?.name && completion.zh?.slug ? "✓" : "-"}</span></div>
-        <TaxonomyFields locale="zh" value={values.get("zh")} entityLabel={entityLabel} onCompletionChange={updateCompletion} />
+        <div className="flex items-center justify-between gap-3"><h3 className="font-semibold">主语言 · {localeLabels[primaryLocale]}</h3><span className="text-xs text-muted-foreground">{primaryLocale} {completedLocales.includes(primaryLocale) ? "✓" : "-"}</span></div>
+        <TaxonomyFields locale={primaryLocale} value={values.get(primaryLocale)} entityLabel={entityLabel} onCompletionChange={updateCompletion} />
       </section>
       <details className="rounded-md border bg-muted/10">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 font-medium"><span>多語言內容</span><span className="text-sm text-muted-foreground">{completedCount}/6 已完成</span></summary>
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 font-medium"><span>多語言內容</span><span className="text-sm text-muted-foreground">{completedLocales.length}/6 已完成</span></summary>
         <div className="border-t p-4">
           <div className="mb-4 flex gap-1 overflow-x-auto pb-1">
             {secondaryLocales.map((locale) => <button key={locale} type="button" onClick={() => setActiveLocale(locale)} className={activeLocale === locale ? "whitespace-nowrap rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground" : "whitespace-nowrap rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted"}>{localeLabels[locale]} {completion[locale]?.name && completion[locale]?.slug ? "✓" : "-"}</button>)}

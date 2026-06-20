@@ -2,13 +2,17 @@ import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { TaxonomyTranslationFields } from "@/components/admin/blog/taxonomy-translation-fields";
 import { Button } from "@/components/ui/button";
-import { routing } from "@/i18n/routing";
 import { moveBlogCategory, saveBlogCategory, toggleBlogCategoryStatus } from "@/lib/admin/blog-actions";
 import { blogCategoryStatusLabels, getBlogCategories } from "@/lib/blog";
+import { getBlogSettings } from "@/lib/blog-settings";
+import { getBlogEditorLocaleOrder } from "@/lib/blog-settings-types";
 
 export default async function AdminBlogCategoriesPage({ searchParams }: { searchParams: Promise<{ edit?: string; saved?: string; error?: string; q?: string; status?: string }> }) {
   const query = await searchParams;
-  const allCategories = await getBlogCategories("zh");
+  const settings = await getBlogSettings();
+  const editorLocale = settings.editing.defaultEditorLocale;
+  const localeOrder = getBlogEditorLocaleOrder(editorLocale);
+  const allCategories = await getBlogCategories(editorLocale);
   const keyword = query.q?.trim().toLowerCase() || "";
   const status = query.status === "active" || query.status === "hidden" ? query.status : "all";
   const categories = allCategories.filter((category) => (status === "all" || category.status === status) && (!keyword || category.translations.some((item) => item.name.toLowerCase().includes(keyword) || item.slug.toLowerCase().includes(keyword))));
@@ -20,12 +24,12 @@ export default async function AdminBlogCategoriesPage({ searchParams }: { search
           {query.saved ? <div className="rounded-md border border-emerald-300 bg-emerald-50 p-3 text-sm font-medium text-emerald-800">分類已成功儲存。</div> : null}
           <form action="/admin/blog/categories" className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_130px_auto]"><input name="q" defaultValue={query.q || ""} placeholder="搜尋分類名稱或 slug" className="h-10 w-full rounded-md border bg-background px-3" /><select name="status" defaultValue={status} className="h-10 rounded-md border bg-background px-3"><option value="all">全部狀態</option><option value="active">啟用</option><option value="hidden">隱藏</option></select><Button type="submit" variant="outline">篩選</Button></form>
           {categories.length === 0 ? <p className="rounded-md border p-5 text-sm text-muted-foreground">暫無博客分類。</p> : categories.map((category) => {
-            const completed = routing.locales.filter((locale) => category.translations.some((item) => item.locale === locale && item.name && item.slug));
+            const completed = localeOrder.filter((locale) => category.translations.some((item) => item.locale === locale && item.name && item.slug));
             const seoComplete = Boolean(category.translation?.seoTitle && category.translation.metaDescription);
             const allIndex = allCategories.findIndex((item) => item.id === category.id);
             return (
             <article key={category.id} className="flex flex-col justify-between gap-4 rounded-md border bg-card p-4 md:flex-row md:items-center">
-              <div><h2 className="font-semibold">{category.translation?.name || "未命名分類"}</h2><p className="mt-1 font-mono text-xs text-muted-foreground">{category.translation?.slug || "—"}</p><p className="mt-1 text-xs text-muted-foreground">{blogCategoryStatusLabels[category.status as keyof typeof blogCategoryStatusLabels] || category.status} · {category._count.posts} 篇文章 · 排序 {category.sortOrder}</p><p className="mt-2 text-xs text-muted-foreground">語言：{routing.locales.map((locale) => `${locale}${completed.includes(locale) ? " ✓" : " -"}`).join("  ")} · {seoComplete ? "SEO 完整" : "SEO 待完善"}</p></div>
+              <div><h2 className="font-semibold">{category.translation?.name || "未命名分類"}</h2><p className="mt-1 font-mono text-xs text-muted-foreground">{category.translation?.slug || "—"}</p><p className="mt-1 text-xs text-muted-foreground">{blogCategoryStatusLabels[category.status as keyof typeof blogCategoryStatusLabels] || category.status} · {category._count.posts} 篇文章 · 排序 {category.sortOrder}</p><p className="mt-2 text-xs text-muted-foreground">語言：{localeOrder.map((locale) => `${locale}${completed.includes(locale) ? " ✓" : " -"}`).join("  ")} · {seoComplete ? "SEO 完整" : "SEO 待完善"}</p></div>
               <div className="flex flex-wrap items-center gap-2">
                 <form action={toggleBlogCategoryStatus}><input type="hidden" name="id" value={category.id} /><Button type="submit" size="sm" variant="outline">{category.status === "active" ? "隱藏" : "啟用"}</Button></form>
                 <form action={moveBlogCategory}><input type="hidden" name="id" value={category.id} /><input type="hidden" name="direction" value="up" /><Button type="submit" size="sm" variant="outline" disabled={allIndex === 0}>上移</Button></form>
@@ -44,7 +48,7 @@ export default async function AdminBlogCategoriesPage({ searchParams }: { search
             <label className="space-y-1 text-sm"><span className="font-medium">狀態</span><select name="status" defaultValue={editing?.status || "active"} className="h-10 w-full rounded-md border bg-background px-3"><option value="active">啟用</option><option value="hidden">隱藏</option></select></label>
             <label className="space-y-1 text-sm"><span className="font-medium">排序</span><input type="number" name="sortOrder" defaultValue={editing?.sortOrder ?? allCategories.length} className="h-10 w-full rounded-md border bg-background px-3" /></label>
           </div>
-          <TaxonomyTranslationFields translations={editing?.translations || []} entityLabel="分類" />
+          <TaxonomyTranslationFields translations={editing?.translations || []} entityLabel="分類" defaultEditorLocale={editorLocale} />
           <div className="flex gap-2"><Button type="submit" className="flex-1">儲存分類</Button>{editing ? <Button asChild type="button" variant="outline"><Link href="/admin/blog/categories">取消</Link></Button> : null}</div>
         </form>
       </div>

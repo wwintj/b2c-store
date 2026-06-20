@@ -5,19 +5,17 @@ import { AdminToast } from "@/components/admin/admin-toast";
 import { Button } from "@/components/ui/button";
 import { routing, type Locale } from "@/i18n/routing";
 import { updateBlogSettings } from "@/lib/admin/blog-settings-actions";
-import type { BlogSettings } from "@/lib/blog-settings-types";
+import { getBlogEditorLocaleOrder, type BlogSettings, type BlogSeoSettings } from "@/lib/blog-settings-types";
 
 const localeLabels: Record<Locale, string> = { zh: "中文", en: "English", es: "Español", fr: "Français", ru: "Русский", ar: "العربية" };
-const secondaryLocales = routing.locales.filter((locale) => locale !== "zh");
-
-function SeoFields({ locale, settings }: { locale: Locale; settings: BlogSettings["seo"][Locale] }) {
+function SeoFields({ locale, settings, onChange }: { locale: Locale; settings: BlogSeoSettings; onChange: (field: keyof BlogSeoSettings, value: string) => void }) {
   return <div className="grid gap-4 md:grid-cols-2" dir={locale === "ar" ? "rtl" : undefined}>
-    <label className="space-y-2 text-sm"><span className="font-medium">Blog 首页标题 / SEO Title</span><input name={`seoTitle_${locale}`} defaultValue={settings.title} className="h-10 w-full rounded-md border bg-background px-3" /></label>
-    <label className="space-y-2 text-sm"><span className="font-medium">Focus Keyword</span><input name={`focusKeyword_${locale}`} defaultValue={settings.focusKeyword} className="h-10 w-full rounded-md border bg-background px-3" /></label>
-    <label className="space-y-2 text-sm md:col-span-2"><span className="font-medium">Meta Description</span><textarea name={`metaDescription_${locale}`} defaultValue={settings.metaDescription} rows={3} className="w-full rounded-md border bg-background px-3 py-2" /></label>
-    <label className="space-y-2 text-sm"><span className="font-medium">OG Title</span><input name={`ogTitle_${locale}`} defaultValue={settings.ogTitle} className="h-10 w-full rounded-md border bg-background px-3" /></label>
-    <label className="space-y-2 text-sm"><span className="font-medium">OG Image URL</span><input name={`ogImage_${locale}`} defaultValue={settings.ogImage} className="h-10 w-full rounded-md border bg-background px-3" /></label>
-    <label className="space-y-2 text-sm md:col-span-2"><span className="font-medium">OG Description</span><textarea name={`ogDescription_${locale}`} defaultValue={settings.ogDescription} rows={3} className="w-full rounded-md border bg-background px-3 py-2" /></label>
+    <label className="space-y-2 text-sm"><span className="font-medium">Blog 首页标题 / SEO Title</span><input name={`seoTitle_${locale}`} value={settings.title} onChange={(event) => onChange("title", event.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+    <label className="space-y-2 text-sm"><span className="font-medium">Focus Keyword</span><input name={`focusKeyword_${locale}`} value={settings.focusKeyword} onChange={(event) => onChange("focusKeyword", event.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+    <label className="space-y-2 text-sm md:col-span-2"><span className="font-medium">Meta Description</span><textarea name={`metaDescription_${locale}`} value={settings.metaDescription} onChange={(event) => onChange("metaDescription", event.target.value)} rows={3} className="w-full rounded-md border bg-background px-3 py-2" /></label>
+    <label className="space-y-2 text-sm"><span className="font-medium">OG Title</span><input name={`ogTitle_${locale}`} value={settings.ogTitle} onChange={(event) => onChange("ogTitle", event.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+    <label className="space-y-2 text-sm"><span className="font-medium">OG Image URL</span><input name={`ogImage_${locale}`} value={settings.ogImage} onChange={(event) => onChange("ogImage", event.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+    <label className="space-y-2 text-sm md:col-span-2"><span className="font-medium">OG Description</span><textarea name={`ogDescription_${locale}`} value={settings.ogDescription} onChange={(event) => onChange("ogDescription", event.target.value)} rows={3} className="w-full rounded-md border bg-background px-3 py-2" /></label>
   </div>;
 }
 
@@ -26,10 +24,23 @@ function Toggle({ name, label, defaultChecked }: { name: string; label: string; 
 }
 
 export function BlogSettingsForm({ settings }: { settings: BlogSettings }) {
-  const [activeLocale, setActiveLocale] = useState<Locale>("en");
+  const [editorLocale, setEditorLocale] = useState<Locale>(settings.editing.defaultEditorLocale);
+  const localeOrder = getBlogEditorLocaleOrder(editorLocale);
+  const secondaryLocales = localeOrder.slice(1);
+  const [activeLocale, setActiveLocale] = useState<Locale>(secondaryLocales[0]);
+  const [seoValues, setSeoValues] = useState(settings.seo);
   const [pending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
-  const completedLocales = routing.locales.filter((locale) => settings.seo[locale].title && settings.seo[locale].metaDescription);
+  const completedLocales = localeOrder.filter((locale) => seoValues[locale].title && seoValues[locale].metaDescription);
+
+  function updateSeo(locale: Locale, field: keyof BlogSeoSettings, value: string) {
+    setSeoValues((current) => ({ ...current, [locale]: { ...current[locale], [field]: value } }));
+  }
+
+  function changeEditorLocale(locale: Locale) {
+    setEditorLocale(locale);
+    setActiveLocale(getBlogEditorLocaleOrder(locale)[1]);
+  }
 
   function submit(formData: FormData) {
     setFeedback(null);
@@ -41,10 +52,11 @@ export function BlogSettingsForm({ settings }: { settings: BlogSettings }) {
 
   return <form action={submit} className="mx-auto max-w-5xl space-y-6">
     <AdminToast type={feedback?.type} message={feedback?.message} />
+    <section className="space-y-4 rounded-md border bg-card p-5 md:p-6"><div><h2 className="text-xl font-semibold">编辑偏好 / Editing Preferences</h2><p className="mt-1 text-sm text-muted-foreground">用于博客文章、分类、标签和 Blog SEO 的后台默认编辑语言，不影响前台语言路由。</p></div><label className="block max-w-sm space-y-2 text-sm"><span className="font-medium">默认编辑语言 / Default Editor Language</span><select name="defaultEditorLocale" value={editorLocale} onChange={(event) => changeEditorLocale(event.target.value as Locale)} className="h-10 w-full rounded-md border bg-background px-3">{routing.locales.map((locale) => <option key={locale} value={locale}>{localeLabels[locale]} ({locale})</option>)}</select></label></section>
     <section className="space-y-5 rounded-md border bg-card p-5 md:p-6">
       <div><h2 className="text-xl font-semibold">博客首页 SEO</h2><p className="mt-1 text-sm text-muted-foreground">用于 /blog 及各语言博客首页 metadata，不影响单篇文章 SEO。</p></div>
-      <div><h3 className="mb-3 font-medium">中文（主语言）</h3><SeoFields locale="zh" settings={settings.seo.zh} /></div>
-      <details className="rounded-md border"><summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 font-medium"><span>多语言 SEO</span><span className="text-xs font-normal text-muted-foreground">{completedLocales.length}/6 已完成</span></summary><div className="border-t p-4"><div className="mb-5 flex gap-1 overflow-x-auto pb-1">{secondaryLocales.map((locale) => <button key={locale} type="button" onClick={() => setActiveLocale(locale)} className={activeLocale === locale ? "whitespace-nowrap rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground" : "whitespace-nowrap rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted"}>{localeLabels[locale]} {completedLocales.includes(locale) ? "✓" : "–"}</button>)}</div>{secondaryLocales.map((locale) => <div key={locale} className={activeLocale === locale ? "block" : "hidden"}><SeoFields locale={locale} settings={settings.seo[locale]} /></div>)}</div></details>
+      <div><h3 className="mb-3 font-medium">{localeLabels[editorLocale]}（主语言）</h3><SeoFields locale={editorLocale} settings={seoValues[editorLocale]} onChange={(field, value) => updateSeo(editorLocale, field, value)} /></div>
+      <details className="rounded-md border"><summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 font-medium"><span>多语言 SEO</span><span className="text-xs font-normal text-muted-foreground">{completedLocales.length}/6 已完成</span></summary><div className="border-t p-4"><div className="mb-5 flex gap-1 overflow-x-auto pb-1">{secondaryLocales.map((locale) => <button key={locale} type="button" onClick={() => setActiveLocale(locale)} className={activeLocale === locale ? "whitespace-nowrap rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground" : "whitespace-nowrap rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted"}>{localeLabels[locale]} {completedLocales.includes(locale) ? "✓" : "–"}</button>)}</div>{secondaryLocales.map((locale) => <div key={locale} className={activeLocale === locale ? "block" : "hidden"}><SeoFields locale={locale} settings={seoValues[locale]} onChange={(field, value) => updateSeo(locale, field, value)} /></div>)}</div></details>
     </section>
 
     <div className="grid gap-6 lg:grid-cols-2">

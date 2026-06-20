@@ -3,12 +3,13 @@ import { Prisma } from "@prisma/client";
 import { AdminShell } from "@/components/admin-shell";
 import { BlogPostsManager, type AdminBlogPostRow } from "@/components/admin/blog/blog-posts-manager";
 import { Button } from "@/components/ui/button";
-import { routing } from "@/i18n/routing";
 import { blogPostStatusLabels, formatBlogDate, isBlogPostStatus } from "@/lib/blog";
+import { getBlogSettings } from "@/lib/blog-settings";
+import { getBlogEditorFallbackOrder, getBlogEditorLocaleOrder, type BlogSettings } from "@/lib/blog-settings-types";
 import { prisma } from "@/lib/prisma";
 
-function fallbackTranslation<T extends { locale: string }>(translations: T[]) {
-  return translations.find((item) => item.locale === "zh") || translations.find((item) => item.locale === "en") || translations[0];
+function fallbackTranslation<T extends { locale: string }>(translations: T[], editorLocale: BlogSettings["editing"]["defaultEditorLocale"]) {
+  return getBlogEditorFallbackOrder(editorLocale).map((locale) => translations.find((item) => item.locale === locale)).find(Boolean) || translations[0];
 }
 
 function statusHref(status: string, filters: { categoryId: string; tagId: string; q: string }) {
@@ -31,6 +32,9 @@ export default async function AdminBlogPostsPage({
   const categoryId = params.category || "";
   const tagId = params.tag || "";
   const q = params.q?.trim() || "";
+  const settings = await getBlogSettings();
+  const editorLocale = settings.editing.defaultEditorLocale;
+  const localeOrder = getBlogEditorLocaleOrder(editorLocale);
   const where: Prisma.BlogPostWhereInput = {
     status: status || { in: ["draft", "published"] },
     ...(categoryId ? { categoryId } : {}),
@@ -52,9 +56,9 @@ export default async function AdminBlogPostsPage({
   ]);
 
   const rows: AdminBlogPostRow[] = posts.map((post) => {
-    const translation = fallbackTranslation(post.translations);
-    const category = post.category ? fallbackTranslation(post.category.translations) : null;
-    const completedLocales = routing.locales.filter((locale) => post.translations.some((item) => item.locale === locale && item.title && item.content));
+    const translation = fallbackTranslation(post.translations, editorLocale);
+    const category = post.category ? fallbackTranslation(post.category.translations, editorLocale) : null;
+    const completedLocales = localeOrder.filter((locale) => post.translations.some((item) => item.locale === locale && item.title && item.content));
     const seoComplete = Boolean(translation?.seoTitle && translation.metaDescription);
     return {
       id: post.id,
@@ -63,7 +67,7 @@ export default async function AdminBlogPostsPage({
       status: post.status,
       statusLabel: blogPostStatusLabels[post.status as keyof typeof blogPostStatusLabels] || post.status,
       categoryName: category?.name || "未分類",
-      tagNames: post.tags.map(({ tag }) => fallbackTranslation(tag.translations)?.name).filter((name): name is string => Boolean(name)),
+      tagNames: post.tags.map(({ tag }) => fallbackTranslation(tag.translations, editorLocale)?.name).filter((name): name is string => Boolean(name)),
       completedLocales,
       seoStatus: seoComplete ? "SEO 完整" : !translation?.seoTitle ? "缺 SEO Title" : "缺 Meta Description",
       seoComplete,
@@ -88,8 +92,8 @@ export default async function AdminBlogPostsPage({
         <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
           <form action="/admin/blog/posts" className="grid flex-1 gap-3 md:grid-cols-2 xl:grid-cols-[130px_170px_170px_minmax(200px,1fr)_auto] xl:items-end">
             <label className="space-y-1 text-sm"><span className="font-medium">狀態</span><select name="status" defaultValue={status} className="h-10 w-full rounded-md border bg-background px-3"><option value="">全部</option><option value="published">已發布</option><option value="draft">草稿</option><option value="archived">回收站</option></select></label>
-            <label className="space-y-1 text-sm"><span className="font-medium">分類</span><select name="category" defaultValue={categoryId} className="h-10 w-full rounded-md border bg-background px-3"><option value="">全部分類</option>{categories.map((category) => { const value = fallbackTranslation(category.translations); return <option key={category.id} value={category.id}>{value?.name || "未命名"}</option>; })}</select></label>
-            <label className="space-y-1 text-sm"><span className="font-medium">標籤</span><select name="tag" defaultValue={tagId} className="h-10 w-full rounded-md border bg-background px-3"><option value="">全部標籤</option>{tags.map((tag) => { const value = fallbackTranslation(tag.translations); return <option key={tag.id} value={tag.id}>{value?.name || "未命名"}</option>; })}</select></label>
+            <label className="space-y-1 text-sm"><span className="font-medium">分類</span><select name="category" defaultValue={categoryId} className="h-10 w-full rounded-md border bg-background px-3"><option value="">全部分類</option>{categories.map((category) => { const value = fallbackTranslation(category.translations, editorLocale); return <option key={category.id} value={category.id}>{value?.name || "未命名"}</option>; })}</select></label>
+            <label className="space-y-1 text-sm"><span className="font-medium">標籤</span><select name="tag" defaultValue={tagId} className="h-10 w-full rounded-md border bg-background px-3"><option value="">全部標籤</option>{tags.map((tag) => { const value = fallbackTranslation(tag.translations, editorLocale); return <option key={tag.id} value={tag.id}>{value?.name || "未命名"}</option>; })}</select></label>
             <label className="space-y-1 text-sm"><span className="font-medium">搜尋</span><input name="q" defaultValue={q} placeholder="標題、摘要或 slug" className="h-10 w-full rounded-md border bg-background px-3" /></label>
             <Button type="submit" variant="outline">篩選</Button>
           </form>

@@ -6,6 +6,7 @@ import { routing } from "@/i18n/routing";
 import { prisma } from "@/lib/prisma";
 import {
   defaultBlogSettings,
+  normalizeBlogEditorLocale,
   type BlogSeoSettings,
   type BlogSettings
 } from "@/lib/blog-settings-types";
@@ -40,6 +41,7 @@ export function normalizeBlogSettings(value: unknown): BlogSettings {
   const listing = record(source.listing);
   const defaults = record(source.defaults);
   const display = record(source.display);
+  const editing = record(source.editing);
   const postsPerPage = Number(listing.postsPerPage);
 
   return {
@@ -64,6 +66,9 @@ export function normalizeBlogSettings(value: unknown): BlogSettings {
       showTableOfContents: boolean(display.showTableOfContents, defaultBlogSettings.display.showTableOfContents),
       showReadingTime: boolean(display.showReadingTime, defaultBlogSettings.display.showReadingTime),
       showTags: boolean(display.showTags, defaultBlogSettings.display.showTags)
+    },
+    editing: {
+      defaultEditorLocale: normalizeBlogEditorLocale(editing.defaultEditorLocale)
     }
   };
 }

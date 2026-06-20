@@ -14,6 +14,7 @@ import {
   normalizeBlogSlug
 } from "@/lib/blog";
 import { prisma } from "@/lib/prisma";
+import { normalizeBlogEditorLocale } from "@/lib/blog-settings-types";
 import { saveUploadedFile } from "@/lib/uploads/file-storage";
 
 function text(value: FormDataEntryValue | null) {
@@ -325,12 +326,13 @@ export async function toggleBlogTagStatus(formData: FormData) {
   revalidatePath("/blog");
 }
 
-export async function createBlogTagInline(nameInput: string) {
+export async function createBlogTagInline(nameInput: string, localeInput: string = "zh") {
   await requireSuperAdmin("/admin/blog/posts/new");
+  const locale = normalizeBlogEditorLocale(localeInput);
   const name = nameInput.trim().slice(0, 100);
   if (!name) return { ok: false as const, message: "請輸入標籤名稱。" };
   const existing = await prisma.blogTagTranslation.findFirst({
-    where: { locale: "zh", name },
+    where: { locale, name },
     include: { tag: true }
   });
   if (existing) {
@@ -342,7 +344,7 @@ export async function createBlogTagInline(nameInput: string) {
   const baseSlug = normalizeBlogSlug(name) || "tag";
   let slug = baseSlug;
   let suffix = 2;
-  while (await prisma.blogTagTranslation.findUnique({ where: { locale_slug: { locale: "zh", slug } }, select: { id: true } })) {
+  while (await prisma.blogTagTranslation.findUnique({ where: { locale_slug: { locale, slug } }, select: { id: true } })) {
     slug = `${baseSlug}-${suffix}`;
     suffix += 1;
   }
@@ -352,10 +354,10 @@ export async function createBlogTagInline(nameInput: string) {
       data: {
         status: "active",
         sortOrder: await prisma.blogTag.count(),
-        translations: { create: { locale: "zh", name, slug } }
+        translations: { create: { locale, name, slug } }
       }
     });
-    await writeAuditLog({ action: "create_blog_tag_inline", entityType: "blog_tag", entityId: tag.id, entityLabel: name, after: { locale: "zh", slug, status: "active" } });
+    await writeAuditLog({ action: "create_blog_tag_inline", entityType: "blog_tag", entityId: tag.id, entityLabel: name, after: { locale, slug, status: "active" } });
     revalidatePath("/admin/blog/tags");
     revalidatePath("/admin/blog/posts");
     return { ok: true as const, tag: { id: tag.id, name }, message: `標籤「${name}」已建立並選取。` };

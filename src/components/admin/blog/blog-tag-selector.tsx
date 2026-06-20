@@ -2,16 +2,19 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import type { Locale } from "@/i18n/routing";
 import { createBlogTagInline } from "@/lib/admin/blog-actions";
 
 type TagOption = { id: string; name: string };
 
 export function BlogTagSelector({
   tags,
-  selectedTagIds = []
+  selectedTagIds = [],
+  defaultEditorLocale = "zh"
 }: {
   tags: TagOption[];
   selectedTagIds?: string[];
+  defaultEditorLocale?: Locale;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [options, setOptions] = useState(tags);
@@ -47,7 +50,7 @@ export function BlogTagSelector({
     if (!name) return;
     setFeedback(null);
     startCreating(async () => {
-      const result = await createBlogTagInline(name);
+      const result = await createBlogTagInline(name, defaultEditorLocale);
       if (!result.ok) {
         setFeedback({ type: "error", message: result.message });
         return;
