@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { Check, Globe2, Menu, Search, User, X } from "lucide-react";
+import { Check, Menu, Search, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { AccountMenu, type AccountMenuItem } from "@/components/account-menu";
+import type { AccountMenuItem } from "@/components/account-menu";
+import { CountryCurrencySelector } from "@/components/country-currency-selector";
 import { HeaderSearchForm } from "@/components/header-search-form";
 import { CartHeaderButton } from "@/components/site-cart";
 import { SiteContainer } from "@/components/site-container";
@@ -36,14 +37,14 @@ export function MobileStorefrontHeader({
   searchLabel,
   menuLabel,
   closeLabel,
+  navigationLabel,
+  accountSectionLabel,
   languageLabel,
+  regionCurrencyLabel,
   cartEnabled,
   cartLabel,
   cartHref,
   accountItems,
-  accountLabel,
-  logoutLabel,
-  displayName,
   loginHref,
   loginLabel
 }: {
@@ -55,14 +56,14 @@ export function MobileStorefrontHeader({
   searchLabel: string;
   menuLabel: string;
   closeLabel: string;
+  navigationLabel: string;
+  accountSectionLabel: string;
   languageLabel: string;
+  regionCurrencyLabel: string;
   cartEnabled: boolean;
   cartLabel: string;
   cartHref: string;
   accountItems: AccountMenuItem[];
-  accountLabel: string;
-  logoutLabel: string;
-  displayName: string;
   loginHref?: string;
   loginLabel: string;
 }) {
@@ -116,8 +117,6 @@ export function MobileStorefrontHeader({
       <div className="flex shrink-0 items-center gap-1">
         <Button type="button" size="icon" variant="ghost" aria-label={searchLabel} aria-expanded={searchOpen} onClick={() => { setSearchOpen((current) => !current); setMenuOpen(false); }}><Search className="h-5 w-5" /></Button>
         {cartEnabled ? <CartHeaderButton label={cartLabel} /> : null}
-        {accountItems.length ? <AccountMenu ariaLabel={accountLabel} items={accountItems} logoutLabel={logoutLabel} displayName={displayName} /> : loginHref ? <Button asChild size="icon" variant="ghost"><Link href={loginHref} aria-label={loginLabel}><User className="h-5 w-5" /></Link></Button> : null}
-        <Button type="button" size="icon" variant="ghost" aria-label={languageLabel} onClick={() => { setMenuOpen(true); setSearchOpen(false); }}><Globe2 className="h-5 w-5" /></Button>
         <Button type="button" size="icon" variant="ghost" aria-label={menuLabel} aria-expanded={menuOpen} onClick={() => { setMenuOpen(true); setSearchOpen(false); }}><Menu className="h-5 w-5" /></Button>
       </div>
     </SiteContainer>
@@ -125,23 +124,35 @@ export function MobileStorefrontHeader({
     {searchOpen ? <div className="absolute inset-x-0 top-full border-b bg-background p-3 shadow-lg"><SiteContainer><HeaderSearchForm placeholder={searchPlaceholder} locale={locale} onNavigate={() => setSearchOpen(false)} /></SiteContainer></div> : null}
 
     {menuOpen ? <div className="fixed inset-0 z-[90] bg-black/45" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setMenuOpen(false); }}>
-      <aside role="dialog" aria-modal="true" aria-label={menuLabel} className="absolute inset-y-0 end-0 flex w-[min(88vw,360px)] flex-col overflow-y-auto bg-background shadow-2xl">
-        <header className="flex items-center justify-between gap-3 border-b p-4"><span className="min-w-0 truncate font-semibold">{siteName}</span><Button type="button" size="icon" variant="ghost" aria-label={closeLabel} onClick={() => setMenuOpen(false)}><X className="h-5 w-5" /></Button></header>
-        <div className="space-y-4 border-b p-4">
-          <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{languageLabel}</p>
+      <aside role="dialog" aria-modal="true" aria-label={menuLabel} className="absolute inset-y-0 end-0 flex w-[min(88vw,360px)] max-w-full flex-col overflow-x-hidden bg-background shadow-2xl">
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b p-4"><span className="min-w-0 truncate font-semibold">{siteName}</span><Button type="button" size="icon" variant="ghost" aria-label={closeLabel} onClick={() => setMenuOpen(false)}><X className="h-5 w-5" /></Button></header>
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overflow-x-hidden p-4">
+          <section className="space-y-2">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{navigationLabel}</h2>
+            <nav className="space-y-1">{links.map((item) => <Link key={item.href} href={item.href} onClick={() => setMenuOpen(false)} className={`block break-words rounded-md px-3 py-3 text-sm ${isActive(item.href) ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"}`}>{item.label}</Link>)}</nav>
+          </section>
+
+          <section className="space-y-2 border-t pt-5">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{accountSectionLabel}</h2>
+            {accountItems.length ? <div className="space-y-1">{accountItems.map((item) => <Link key={item.href} href={item.href} onClick={() => setMenuOpen(false)} className={`flex items-center justify-between rounded-md px-3 py-3 text-sm hover:bg-muted ${item.highlight ? "font-semibold text-primary" : ""}`}><span>{item.label}</span>{item.badge ? <span className="rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">{item.badge}</span> : null}</Link>)}</div> : loginHref ? <Button asChild className="w-full"><Link href={loginHref} onClick={() => setMenuOpen(false)}>{loginLabel}</Link></Button> : null}
+          </section>
+
+          <section className="space-y-2 border-t pt-5">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{languageLabel}</h2>
             <div className="grid grid-cols-2 gap-2">
               {mobileLocaleOptions.map((option) => {
                 const active = option.locale === locale;
                 return <button key={option.locale} type="button" aria-current={active ? "true" : undefined} onClick={() => changeLocale(option.locale)} className={`flex min-w-0 items-center gap-2 rounded-md border px-3 py-2 text-start text-sm ${active ? "border-primary bg-primary/10 text-primary" : "hover:bg-muted"}`}><span className="min-w-0 flex-1 truncate">{option.label}</span><span className="shrink-0 text-[10px] text-muted-foreground">{option.currency}</span>{active ? <Check className="h-4 w-4 shrink-0" /> : null}</button>;
               })}
             </div>
-          </div>
-        </div>
-        <nav className="space-y-1 p-3">{links.map((item) => <Link key={item.href} href={item.href} onClick={() => setMenuOpen(false)} className={`block break-words rounded-md px-3 py-3 text-sm ${isActive(item.href) ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"}`}>{item.label}</Link>)}</nav>
-        <div className="mt-auto space-y-4 border-t p-4">
-          {accountItems.length ? <div className="space-y-1">{accountItems.map((item) => <Link key={item.href} href={item.href} onClick={() => setMenuOpen(false)} className={`flex items-center justify-between rounded-md px-3 py-2 text-sm hover:bg-muted ${item.highlight ? "font-semibold text-primary" : ""}`}><span>{item.label}</span>{item.badge ? <span className="rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">{item.badge}</span> : null}</Link>)}</div> : loginHref ? <Button asChild className="w-full"><Link href={loginHref} onClick={() => setMenuOpen(false)}>{loginLabel}</Link></Button> : null}
-          {cartEnabled ? <Button asChild variant="outline" className="w-full"><Link href={cartHref} onClick={() => setMenuOpen(false)}>{cartLabel}</Link></Button> : null}
+          </section>
+
+          <section className="space-y-2 border-t pt-5">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{regionCurrencyLabel}</h2>
+            <CountryCurrencySelector locale={locale} />
+          </section>
+
+          {cartEnabled ? <section className="border-t pt-5"><Button asChild variant="outline" className="w-full"><Link href={cartHref} onClick={() => setMenuOpen(false)}>{cartLabel}</Link></Button></section> : null}
         </div>
       </aside>
     </div> : null}

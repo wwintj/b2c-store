@@ -341,14 +341,14 @@ export async function StorefrontShell({
             searchLabel={commonT("search")}
             menuLabel={headerT("menu")}
             closeLabel={commonT("close")}
+            navigationLabel={headerT("navigation")}
+            accountSectionLabel={headerT("account")}
             languageLabel={headerT("language")}
+            regionCurrencyLabel={headerT("regionCurrency")}
             cartEnabled={cartSettings.enabled}
             cartLabel={headerT("cart")}
             cartHref={localePathFor("/cart", locale)}
             accountItems={mobileAccountMenuItems}
-            accountLabel={headerT("myAccount")}
-            logoutLabel={headerT("logout")}
-            displayName={displayName}
             loginHref={!session?.user ? localePathFor("/login", locale) : undefined}
             loginLabel={headerT("login")}
           />

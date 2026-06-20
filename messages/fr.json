@@ -560,7 +560,10 @@
     "logout": "Déconnexion",
     "register": "Inscription",
     "menu": "Menu de navigation",
-    "language": "Langue et devise"
+    "language": "Langue",
+    "navigation": "Navigation",
+    "account": "Compte",
+    "regionCurrency": "Région et devise"
   },
   "accountMessages": {
     "title": "Messages",

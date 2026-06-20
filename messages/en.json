@@ -560,7 +560,10 @@
     "logout": "Sign out",
     "register": "Register",
     "menu": "Navigation menu",
-    "language": "Language and currency"
+    "language": "Language",
+    "navigation": "Navigation",
+    "account": "Account",
+    "regionCurrency": "Region & Currency"
   },
   "accountMessages": {
     "title": "Messages",

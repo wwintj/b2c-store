@@ -560,7 +560,10 @@
     "logout": "تسجيل الخروج",
     "register": "إنشاء حساب",
     "menu": "قائمة التنقل",
-    "language": "اللغة والعملة"
+    "language": "اللغة",
+    "navigation": "التنقل",
+    "account": "الحساب",
+    "regionCurrency": "المنطقة والعملة"
   },
   "accountMessages": {
     "title": "الرسائل",

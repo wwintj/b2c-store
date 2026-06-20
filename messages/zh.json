@@ -560,7 +560,10 @@
     "logout": "退出登录",
     "register": "注册",
     "menu": "导航菜单",
-    "language": "语言与货币"
+    "language": "语言",
+    "navigation": "导航",
+    "account": "账户",
+    "regionCurrency": "地区与货币"
   },
   "accountMessages": {
     "title": "我的消息",

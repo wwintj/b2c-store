@@ -560,7 +560,10 @@
     "logout": "Выйти",
     "register": "Регистрация",
     "menu": "Меню навигации",
-    "language": "Язык и валюта"
+    "language": "Язык",
+    "navigation": "Навигация",
+    "account": "Аккаунт",
+    "regionCurrency": "Регион и валюта"
   },
   "accountMessages": {
     "title": "Сообщения",

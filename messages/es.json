@@ -560,7 +560,10 @@
     "logout": "Cerrar sesión",
     "register": "Registrarse",
     "menu": "Menú de navegación",
-    "language": "Idioma y moneda"
+    "language": "Idioma",
+    "navigation": "Navegación",
+    "account": "Cuenta",
+    "regionCurrency": "Región y moneda"
   },
   "accountMessages": {
     "title": "Mensajes",
