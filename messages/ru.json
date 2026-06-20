@@ -630,6 +630,9 @@
     "empty": "Пока нет опубликованных статей.",
     "readMore": "Read more",
     "readingTime": "Время чтения: {minutes} мин.",
+    "categoryLabel": "Категория",
+    "tagLabel": "Тег",
+    "archiveEmpty": "В этом архиве пока нет опубликованных статей.",
     "back": "Назад к блогу",
     "notFound": "Article not found",
     "imageAlt": "Article image"

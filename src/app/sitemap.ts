@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import {
   buildLocalizedPath,
   buildSitemapAlternates,
+  getDefaultLocale,
   getSupportedLocales
 } from "@/lib/seo/alternate-languages";
 import { getPublishedPolicySitemapPages } from "@/lib/content/policies";
@@ -44,6 +45,30 @@ function localizedEntries(
   );
 }
 
+function blogCategoryEntries(category: {
+  updatedAt: Date;
+  translations: Array<{ locale: string; slug: string; updatedAt: Date }>;
+}, siteUrl: string): MetadataRoute.Sitemap {
+  const supportedLocales = getSupportedLocales();
+  const translations = category.translations.filter((translation) => supportedLocales.includes(translation.locale as Locale));
+  const defaultTranslation = translations.find((translation) => translation.locale === getDefaultLocale()) || translations.find((translation) => translation.locale === "en") || translations.find((translation) => translation.locale === "zh") || translations[0];
+  const languages = Object.fromEntries(translations.map((translation) => [
+    translation.locale,
+    absoluteUrl(buildLocalizedPath(`/blog/category/${translation.slug}`, translation.locale as Locale), siteUrl)
+  ]).filter((item): item is [string, string] => Boolean(item[1])));
+  if (defaultTranslation) {
+    languages["x-default"] = absoluteUrl(buildLocalizedPath(`/blog/category/${defaultTranslation.slug}`, getDefaultLocale()), siteUrl) || siteUrl;
+  }
+
+  return translations.map((translation) => ({
+    url: absoluteUrl(buildLocalizedPath(`/blog/category/${translation.slug}`, translation.locale as Locale), siteUrl) || siteUrl,
+    lastModified: translation.updatedAt || category.updatedAt,
+    changeFrequency: "weekly" as const,
+    priority: 0.6,
+    alternates: { languages }
+  }));
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const settings = await getSeoSettings();
   const siteUrl = settings.siteUrl;
@@ -69,7 +94,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (settings.sitemap.includeContact) baseEntries.push(...localizedEntries("/contact-us", siteUrl, { changeFrequency: "monthly", priority: 0.6 }));
 
   try {
-    const [products, posts] = await Promise.all([
+    const [products, posts, blogCategories] = await Promise.all([
       prisma.product.findMany({
         where: {
           status: "ACTIVE",
@@ -99,6 +124,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           }
         },
         orderBy: [{ publishedAt: "desc" }, { updatedAt: "desc" }]
+      }),
+      prisma.blogCategory.findMany({
+        where: { status: "active" },
+        select: {
+          updatedAt: true,
+          translations: { select: { locale: true, slug: true, updatedAt: true } }
+        },
+        orderBy: [{ sortOrder: "asc" }, { updatedAt: "desc" }]
       })
     ]);
 
@@ -124,7 +157,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
             priority: 0.7
           });
         })
-      ) : [])
+      ) : []),
+      ...(settings.sitemap.includeBlog ? blogCategories.flatMap((category) => blogCategoryEntries(category, siteUrl)) : [])
     ];
   } catch {
     return baseEntries;

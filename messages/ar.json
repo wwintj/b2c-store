@@ -630,6 +630,9 @@
     "empty": "لا توجد مقالات منشورة بعد.",
     "readMore": "Read more",
     "readingTime": "وقت القراءة {minutes} دقيقة",
+    "categoryLabel": "التصنيف",
+    "tagLabel": "الوسم",
+    "archiveEmpty": "لا توجد مقالات منشورة في هذا الأرشيف بعد.",
     "back": "العودة إلى المدونة",
     "notFound": "Article not found",
     "imageAlt": "Article image"

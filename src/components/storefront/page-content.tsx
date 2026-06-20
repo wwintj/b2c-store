@@ -11,12 +11,15 @@ import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
 import {
   formatBlogDate,
+  getBlogCategoryArchive,
+  getBlogTagArchive,
   getPublishedBlogPostBySlug,
   getPublishedBlogPosts,
   renderBlogContentBlocks
 } from "@/lib/blog";
 import { getContentStats } from "@/lib/blog-editor";
 import { getBlogSettings } from "@/lib/blog-settings";
+import type { BlogSettings } from "@/lib/blog-settings-types";
 import {
   buildArticleJsonLd,
   buildBreadcrumbJsonLd,
@@ -260,6 +263,45 @@ export async function ContactUsContent({ locale = "zh" }: { locale?: Locale }) {
   );
 }
 
+type StorefrontBlogPost = Awaited<ReturnType<typeof getPublishedBlogPosts>>[number];
+
+function BlogPostGrid({
+  posts,
+  locale,
+  settings,
+  emptyLabel,
+  readMoreLabel,
+  readingTimeLabel
+}: {
+  posts: StorefrontBlogPost[];
+  locale: Locale;
+  settings: BlogSettings;
+  emptyLabel: string;
+  readMoreLabel: string;
+  readingTimeLabel: (minutes: number) => string;
+}) {
+  if (!posts.length) return <p className="rounded-md border bg-muted/30 p-5 text-sm text-muted-foreground">{emptyLabel}</p>;
+
+  return <section className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+    {posts.map((post) => {
+      const postHref = localePathFor(`/blog/${post.slug}`, locale);
+      const coverImage = post.coverImageUrl || settings.defaults.defaultCoverImage;
+      return <article key={post.id} className="flex h-full flex-col overflow-hidden rounded-md border bg-card">
+        {settings.listing.showCoverImage && coverImage ? <Link href={postHref}><img src={coverImage} alt={post.title} className="h-48 w-full bg-muted object-cover" /></Link> : null}
+        <div className="flex flex-1 flex-col p-5">
+          {settings.listing.showPublishedAt ? <p className="text-xs text-muted-foreground">{formatBlogDate(post.publishedAt, locale)}</p> : null}
+          {settings.listing.showReadingTime ? <p className="mt-1 text-xs text-muted-foreground">{readingTimeLabel(getContentStats(post.content, locale).minutes)}</p> : null}
+          {post.categoryName && post.categorySlug ? <Link href={localePathFor(`/blog/category/${post.categorySlug}`, locale)} className="mt-2 text-xs font-medium uppercase tracking-wide text-primary hover:underline">{post.categoryName}</Link> : null}
+          {settings.listing.showTags && post.tags.length ? <div className="mt-2 flex flex-wrap gap-1">{post.tags.slice(0, 3).map((tag) => <Link key={tag.id} href={localePathFor(`/blog/tag/${tag.slug}`, locale)} className="rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground hover:bg-primary/10 hover:text-primary">{tag.name}</Link>)}</div> : null}
+          <h2 className="mt-2 text-xl font-semibold"><Link href={postHref} className="transition-colors hover:text-primary">{post.title}</Link></h2>
+          {settings.listing.showExcerpt && post.excerpt ? <p className="mt-3 line-clamp-3 text-sm leading-6 text-muted-foreground">{post.excerpt}</p> : null}
+          <div className="mt-auto pt-5"><Button asChild size="sm" variant="outline"><Link href={postHref}>{readMoreLabel}</Link></Button></div>
+        </div>
+      </article>;
+    })}
+  </section>;
+}
+
 export async function BlogContent({ locale = "zh" }: { locale?: Locale }) {
   noStore();
   const [posts, blogSettings, seoDefaults, t, commonT] = await Promise.all([
@@ -299,41 +341,38 @@ export async function BlogContent({ locale = "zh" }: { locale?: Locale }) {
           <p className="text-muted-foreground">{t("description")}</p>
         </section>
 
-        {posts.length === 0 ? (
-          <p className="rounded-md border bg-muted/30 p-5 text-sm text-muted-foreground">
-            {t("empty")}
-          </p>
-        ) : (
-          <section className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-            {posts.map((post) => (
-              <article key={post.id} className="flex h-full overflow-hidden rounded-md border bg-card">
-                <Link href={localePathFor(`/blog/${post.slug}`, locale)} className="flex w-full flex-col">
-                  {blogSettings.listing.showCoverImage && (post.coverImageUrl || blogSettings.defaults.defaultCoverImage) ? (
-                    <img src={post.coverImageUrl || blogSettings.defaults.defaultCoverImage} alt={post.title} className="h-48 w-full bg-muted object-cover" />
-                  ) : null}
-                  <div className="flex flex-1 flex-col p-5">
-                    {blogSettings.listing.showPublishedAt ? <p className="text-xs text-muted-foreground">{formatBlogDate(post.publishedAt, locale)}</p> : null}
-                    {blogSettings.listing.showReadingTime ? <p className="mt-1 text-xs text-muted-foreground">{t("readingTime", { minutes: getContentStats(post.content, locale).minutes })}</p> : null}
-                    {post.categoryName ? <p className="mt-2 text-xs font-medium uppercase tracking-wide text-primary">{post.categoryName}</p> : null}
-                    {blogSettings.listing.showTags && post.tags.length ? <div className="mt-2 flex flex-wrap gap-1">{post.tags.slice(0, 3).map((tag) => <span key={tag.id} className="rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground">{tag.name}</span>)}</div> : null}
-                    <h2 className="mt-2 text-xl font-semibold transition-colors hover:text-primary">{post.title}</h2>
-                    {blogSettings.listing.showExcerpt && post.excerpt ? (
-                      <p className="mt-3 line-clamp-3 text-sm leading-6 text-muted-foreground">{post.excerpt}</p>
-                    ) : null}
-                    <div className="mt-auto pt-5">
-                      <Button asChild size="sm" variant="outline">
-                        <span>{t("readMore")}</span>
-                      </Button>
-                    </div>
-                  </div>
-                </Link>
-              </article>
-            ))}
-          </section>
-        )}
+        <BlogPostGrid posts={posts} locale={locale} settings={blogSettings} emptyLabel={t("empty")} readMoreLabel={t("readMore")} readingTimeLabel={(minutes) => t("readingTime", { minutes })} />
       </section>
     </StorefrontShell>
   );
+}
+
+async function BlogArchiveContent({ slug, locale, kind }: { slug: string; locale: Locale; kind: "category" | "tag" }) {
+  noStore();
+  const [archive, blogSettings, seoDefaults, t, commonT] = await Promise.all([
+    kind === "category" ? getBlogCategoryArchive(slug, locale) : getBlogTagArchive(slug, locale),
+    getBlogSettings(),
+    getSeoSiteDefaults(),
+    getTranslations({ locale, namespace: "blog" }),
+    getTranslations({ locale, namespace: "common" })
+  ]);
+  if (!archive) notFound();
+  const label = kind === "category" ? t("categoryLabel") : t("tagLabel");
+  const path = `/blog/${kind}/${archive.slug}`;
+  const jsonLd = [
+    buildBreadcrumbJsonLd({ locale, siteUrl: seoDefaults.siteUrl, items: [{ name: commonT("home"), path: "/" }, { name: t("title"), path: "/blog" }, { name: archive.name, path }] }),
+    buildCollectionPageJsonLd({ locale, siteUrl: seoDefaults.siteUrl, path, name: `${label}: ${archive.name}`, description: archive.description || archive.metaDescription || "" })
+  ];
+
+  return <StorefrontShell locale={locale}><JsonLd data={jsonLd} /><section className="min-h-[calc(100vh-13rem)] space-y-8 py-12"><header className="max-w-3xl space-y-3"><p className="text-sm uppercase tracking-wide text-muted-foreground">{label}</p><h1 className="text-4xl font-semibold">{archive.name}</h1>{archive.description ? <p className="leading-7 text-muted-foreground">{archive.description}</p> : null}</header><BlogPostGrid posts={archive.posts} locale={locale} settings={blogSettings} emptyLabel={t("archiveEmpty")} readMoreLabel={t("readMore")} readingTimeLabel={(minutes) => t("readingTime", { minutes })} /></section></StorefrontShell>;
+}
+
+export function BlogCategoryArchiveContent({ slug, locale = "zh" }: { slug: string; locale?: Locale }) {
+  return <BlogArchiveContent slug={slug} locale={locale} kind="category" />;
+}
+
+export function BlogTagArchiveContent({ slug, locale = "zh" }: { slug: string; locale?: Locale }) {
+  return <BlogArchiveContent slug={slug} locale={locale} kind="tag" />;
 }
 
 export async function BlogPostContent({
@@ -392,10 +431,10 @@ export async function BlogPostContent({
           <header className="mt-8 space-y-4">
             <p className="text-sm text-muted-foreground">{formatBlogDate(post.publishedAt, locale)}</p>
             {blogSettings.display.showReadingTime ? <p className="text-sm text-muted-foreground">{t("readingTime", { minutes: getContentStats(post.content, locale).minutes })}</p> : null}
-            {post.categoryName ? <p className="text-sm font-medium text-primary">{post.categoryName}</p> : null}
+            {post.categoryName && post.categorySlug ? <Link href={localePathFor(`/blog/category/${post.categorySlug}`, locale)} className="text-sm font-medium text-primary hover:underline">{post.categoryName}</Link> : null}
             <h1 className="text-4xl font-semibold leading-tight">{post.title}</h1>
             {post.excerpt ? <p className="text-lg leading-8 text-muted-foreground">{post.excerpt}</p> : null}
-            {blogSettings.display.showTags && post.tags.length ? <div className="flex flex-wrap gap-2">{post.tags.map((tag) => <span key={tag.id} className="rounded-full border bg-muted/40 px-3 py-1 text-sm text-muted-foreground">{tag.name}</span>)}</div> : null}
+            {blogSettings.display.showTags && post.tags.length ? <div className="flex flex-wrap gap-2">{post.tags.map((tag) => <Link key={tag.id} href={localePathFor(`/blog/tag/${tag.slug}`, locale)} className="rounded-full border bg-muted/40 px-3 py-1 text-sm text-muted-foreground hover:border-primary/40 hover:text-primary">{tag.name}</Link>)}</div> : null}
           </header>
           <div className="mt-8 space-y-6 text-base leading-8 text-foreground">
             {contentBlocks.map((block, index) =>

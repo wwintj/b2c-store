@@ -630,6 +630,9 @@
     "empty": "目前暂无已发布文章，请稍后再回来看看。",
     "readMore": "阅读更多",
     "readingTime": "预计阅读 {minutes} 分钟",
+    "categoryLabel": "分类",
+    "tagLabel": "标签",
+    "archiveEmpty": "此归档暂无已发布文章。",
     "back": "返回部落格",
     "notFound": "文章未找到",
     "imageAlt": "文章图片"

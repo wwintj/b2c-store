@@ -630,6 +630,9 @@
     "empty": "Aún no hay artículos publicados.",
     "readMore": "Read more",
     "readingTime": "{minutes} min de lectura",
+    "categoryLabel": "Categoría",
+    "tagLabel": "Etiqueta",
+    "archiveEmpty": "Aún no hay artículos publicados en este archivo.",
     "back": "Volver al blog",
     "notFound": "Article not found",
     "imageAlt": "Article image"

@@ -97,6 +97,23 @@ function pickTranslation<T extends { locale: string }>(translations: T[], locale
   return translations[0] ?? null;
 }
 
+function pickTaxonomyBySlug<T extends { translations: Array<{ locale: string; slug: string }> }>(items: T[], slug: string, locale: Locale) {
+  for (const candidateLocale of localeOrder(locale)) {
+    const match = items.find((item) => item.translations.some((translation) => translation.locale === candidateLocale && translation.slug === slug));
+    if (match) return match;
+  }
+  return items.find((item) => item.translations.some((translation) => translation.slug === slug)) ?? null;
+}
+
+function pickTaxonomySeo<T extends { locale: string; seoTitle: string | null; focusKeyword: string | null; metaDescription: string | null }>(translations: T[], locale: Locale) {
+  const ordered = localeOrder(locale).map((candidate) => translations.find((item) => item.locale === candidate)).filter((item): item is T => Boolean(item));
+  return {
+    seoTitle: ordered.find((item) => item.seoTitle)?.seoTitle || null,
+    focusKeyword: ordered.find((item) => item.focusKeyword)?.focusKeyword || null,
+    metaDescription: ordered.find((item) => item.metaDescription)?.metaDescription || null
+  };
+}
+
 function resolvePost(post: {
   id: string; slug: string; title: string; excerpt: string | null; content: string;
   coverImageUrl: string | null; status: string; seoTitle: string | null; seoDescription: string | null;
@@ -162,6 +179,58 @@ export async function getPublishedBlogPostBySlug(slug: string, locale: Locale = 
     include: storefrontInclude
   });
   return post ? resolvePost(post, locale) : null;
+}
+
+export async function getBlogCategoryArchive(slug: string, locale: Locale = "zh") {
+  const categories = await prisma.blogCategory.findMany({
+    where: { status: "active", translations: { some: { slug } } },
+    include: { translations: true }
+  });
+  const category = pickTaxonomyBySlug(categories, slug, locale);
+  if (!category) return null;
+  const translation = pickTranslation(category.translations, locale);
+  if (!translation) return null;
+  const seo = pickTaxonomySeo(category.translations, locale);
+  const posts = await prisma.blogPost.findMany({
+    where: { categoryId: category.id, status: "published", publishedAt: { not: null } },
+    include: storefrontInclude,
+    orderBy: [{ sortOrder: "asc" }, { publishedAt: "desc" }, { createdAt: "desc" }]
+  });
+  return {
+    id: category.id,
+    name: translation.name,
+    slug: translation.slug,
+    description: translation.description,
+    ...seo,
+    localizedSlugs: Object.fromEntries(category.translations.filter((item) => routing.locales.includes(item.locale as Locale)).map((item) => [item.locale, item.slug])) as Partial<Record<Locale, string>>,
+    posts: posts.map((post) => resolvePost(post, locale))
+  };
+}
+
+export async function getBlogTagArchive(slug: string, locale: Locale = "zh") {
+  const tags = await prisma.blogTag.findMany({
+    where: { status: "active", translations: { some: { slug } } },
+    include: { translations: true }
+  });
+  const tag = pickTaxonomyBySlug(tags, slug, locale);
+  if (!tag) return null;
+  const translation = pickTranslation(tag.translations, locale);
+  if (!translation) return null;
+  const seo = pickTaxonomySeo(tag.translations, locale);
+  const posts = await prisma.blogPost.findMany({
+    where: { tags: { some: { tagId: tag.id } }, status: "published", publishedAt: { not: null } },
+    include: storefrontInclude,
+    orderBy: [{ sortOrder: "asc" }, { publishedAt: "desc" }, { createdAt: "desc" }]
+  });
+  return {
+    id: tag.id,
+    name: translation.name,
+    slug: translation.slug,
+    description: translation.description,
+    ...seo,
+    localizedSlugs: Object.fromEntries(tag.translations.filter((item) => routing.locales.includes(item.locale as Locale)).map((item) => [item.locale, item.slug])) as Partial<Record<Locale, string>>,
+    posts: posts.map((post) => resolvePost(post, locale))
+  };
 }
 
 export async function getBlogCategories(locale: Locale = "zh", activeOnly = false) {

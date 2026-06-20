@@ -630,6 +630,9 @@
     "empty": "No published articles yet. Please check back later.",
     "readMore": "Read more",
     "readingTime": "{minutes} min read",
+    "categoryLabel": "Category",
+    "tagLabel": "Tag",
+    "archiveEmpty": "No published articles in this archive yet.",
     "back": "Back to Blog",
     "notFound": "Article not found",
     "imageAlt": "Article image"
