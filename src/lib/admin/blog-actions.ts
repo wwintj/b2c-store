@@ -145,7 +145,7 @@ function readCategoryTranslations(formData: FormData) {
     return [{
       locale,
       name,
-      slug: normalizeBlogSlug(rawSlug) || `category-${Date.now()}-${locale}`,
+      slug: normalizeBlogSlug(rawSlug || name) || "category",
       description: text(formData.get(`description_${locale}`)) || null,
       seoTitle: text(formData.get(`seoTitle_${locale}`)) || null,
       focusKeyword: text(formData.get(`focusKeyword_${locale}`)) || null,
@@ -164,6 +164,14 @@ export async function saveBlogCategory(formData: FormData) {
   const statusInput = text(formData.get("status"));
   const status = isBlogCategoryStatus(statusInput) ? statusInput : "active";
   const sortOrder = int(formData.get("sortOrder"));
+  for (const translation of translations) {
+    const baseSlug = translation.slug;
+    let suffix = 2;
+    while (await prisma.blogCategoryTranslation.findFirst({ where: { locale: translation.locale, slug: translation.slug, ...(id ? { categoryId: { not: id } } : {}) }, select: { id: true } })) {
+      translation.slug = `${baseSlug}-${suffix}`;
+      suffix += 1;
+    }
+  }
   try {
     const category = await prisma.$transaction(async (tx) => {
       const saved = id
@@ -213,6 +221,18 @@ export async function moveBlogCategory(formData: FormData) {
   revalidatePath("/admin/blog/categories");
 }
 
+export async function toggleBlogCategoryStatus(formData: FormData) {
+  await requireSuperAdmin("/admin/blog/categories");
+  const id = text(formData.get("id"));
+  const category = await prisma.blogCategory.findUnique({ where: { id }, select: { status: true } });
+  if (!category) return;
+  const status = category.status === "active" ? "hidden" : "active";
+  await prisma.blogCategory.update({ where: { id }, data: { status } });
+  await writeAuditLog({ action: "toggle_blog_category_status", entityType: "blog_category", entityId: id, before: { status: category.status }, after: { status } });
+  revalidatePath("/admin/blog/categories");
+  revalidatePath("/blog");
+}
+
 function readTagTranslations(formData: FormData) {
   return routing.locales.flatMap((locale) => {
     const name = text(formData.get(`name_${locale}`));
@@ -221,7 +241,7 @@ function readTagTranslations(formData: FormData) {
     return [{
       locale,
       name,
-      slug: normalizeBlogSlug(rawSlug) || `tag-${Date.now()}-${locale}`,
+      slug: normalizeBlogSlug(rawSlug || name) || "tag",
       description: text(formData.get(`description_${locale}`)) || null,
       seoTitle: text(formData.get(`seoTitle_${locale}`)) || null,
       focusKeyword: text(formData.get(`focusKeyword_${locale}`)) || null,
@@ -240,6 +260,14 @@ export async function saveBlogTag(formData: FormData) {
   const statusInput = text(formData.get("status"));
   const status = isBlogTagStatus(statusInput) ? statusInput : "active";
   const sortOrder = int(formData.get("sortOrder"));
+  for (const translation of translations) {
+    const baseSlug = translation.slug;
+    let suffix = 2;
+    while (await prisma.blogTagTranslation.findFirst({ where: { locale: translation.locale, slug: translation.slug, ...(id ? { tagId: { not: id } } : {}) }, select: { id: true } })) {
+      translation.slug = `${baseSlug}-${suffix}`;
+      suffix += 1;
+    }
+  }
   try {
     const tag = await prisma.$transaction(async (tx) => {
       const saved = id
@@ -282,6 +310,58 @@ export async function moveBlogTag(formData: FormData) {
     await writeAuditLog({ action: "reorder_blog_tag", entityType: "blog_tag", entityId: id, after: { direction } });
   }
   revalidatePath("/admin/blog/tags");
+}
+
+export async function toggleBlogTagStatus(formData: FormData) {
+  await requireSuperAdmin("/admin/blog/tags");
+  const id = text(formData.get("id"));
+  const tag = await prisma.blogTag.findUnique({ where: { id }, select: { status: true } });
+  if (!tag) return;
+  const status = tag.status === "active" ? "hidden" : "active";
+  await prisma.blogTag.update({ where: { id }, data: { status } });
+  await writeAuditLog({ action: "toggle_blog_tag_status", entityType: "blog_tag", entityId: id, before: { status: tag.status }, after: { status } });
+  revalidatePath("/admin/blog/tags");
+  revalidatePath("/admin/blog/posts");
+  revalidatePath("/blog");
+}
+
+export async function createBlogTagInline(nameInput: string) {
+  await requireSuperAdmin("/admin/blog/posts/new");
+  const name = nameInput.trim().slice(0, 100);
+  if (!name) return { ok: false as const, message: "請輸入標籤名稱。" };
+  const existing = await prisma.blogTagTranslation.findFirst({
+    where: { locale: "zh", name },
+    include: { tag: true }
+  });
+  if (existing) {
+    return existing.tag.status === "active"
+      ? { ok: true as const, tag: { id: existing.tag.id, name: existing.name }, message: "已選擇現有標籤。" }
+      : { ok: false as const, message: "同名標籤目前已隱藏，請先到標籤管理中啟用。" };
+  }
+
+  const baseSlug = normalizeBlogSlug(name) || "tag";
+  let slug = baseSlug;
+  let suffix = 2;
+  while (await prisma.blogTagTranslation.findUnique({ where: { locale_slug: { locale: "zh", slug } }, select: { id: true } })) {
+    slug = `${baseSlug}-${suffix}`;
+    suffix += 1;
+  }
+
+  try {
+    const tag = await prisma.blogTag.create({
+      data: {
+        status: "active",
+        sortOrder: await prisma.blogTag.count(),
+        translations: { create: { locale: "zh", name, slug } }
+      }
+    });
+    await writeAuditLog({ action: "create_blog_tag_inline", entityType: "blog_tag", entityId: tag.id, entityLabel: name, after: { locale: "zh", slug, status: "active" } });
+    revalidatePath("/admin/blog/tags");
+    revalidatePath("/admin/blog/posts");
+    return { ok: true as const, tag: { id: tag.id, name }, message: `標籤「${name}」已建立並選取。` };
+  } catch {
+    return { ok: false as const, message: "建立標籤失敗，請稍後再試。" };
+  }
 }
 
 export async function toggleBlogPostStatus(formData: FormData) {
