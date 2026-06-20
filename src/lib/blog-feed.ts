@@ -22,7 +22,7 @@ function feedDescription(excerpt: string | null, content: string) {
   return value.length > 300 ? `${value.slice(0, 299).trim()}…` : value;
 }
 
-export async function buildBlogRssFeed(locale: Locale) {
+export async function buildBlogRssFeed(locale: Locale, routeName: "feed.xml" | "rss.xml" = "feed.xml") {
   const [posts, settings, site] = await Promise.all([
     getPublishedBlogFeedPosts(locale, 20),
     getBlogSettings(),
@@ -30,7 +30,7 @@ export async function buildBlogRssFeed(locale: Locale) {
   ]);
   const seo = getBlogSeoForLocale(settings, locale);
   const blogUrl = absoluteUrl(localePathFor("/blog", locale), site.siteUrl) || site.siteUrl;
-  const feedUrl = absoluteUrl(localePathFor("/feed.xml", locale), site.siteUrl) || site.siteUrl;
+  const feedUrl = absoluteUrl(localePathFor(`/${routeName}`, locale), site.siteUrl) || site.siteUrl;
   const lastBuildDate = posts[0]?.publishedAt || new Date();
   const items = posts.map((post) => {
     const link = absoluteUrl(localePathFor(`/blog/${post.slug}`, locale), site.siteUrl) || blogUrl;
@@ -61,8 +61,8 @@ export async function buildBlogRssFeed(locale: Locale) {
   ].filter(Boolean).join("\n");
 }
 
-export async function createBlogFeedResponse(locale: Locale) {
-  return new Response(await buildBlogRssFeed(locale), {
+export async function createBlogFeedResponse(locale: Locale, routeName: "feed.xml" | "rss.xml" = "feed.xml") {
+  return new Response(await buildBlogRssFeed(locale, routeName), {
     headers: {
       "Content-Type": "application/rss+xml; charset=utf-8",
       "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600"

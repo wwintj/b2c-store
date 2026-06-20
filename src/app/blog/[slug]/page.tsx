@@ -1,6 +1,7 @@
 import { unstable_noStore as noStore } from "next/cache";
 import { BlogPostContent } from "@/components/storefront/page-content";
 import { getPublishedBlogPostBySlug } from "@/lib/blog";
+import { getBlogSettings } from "@/lib/blog-settings";
 import { buildPageMetadata, getSeoSiteDefaults, truncateSeoDescription } from "@/lib/seo/metadata";
 
 export const dynamic = "force-dynamic";
@@ -14,9 +15,10 @@ export async function generateMetadata({
   noStore();
 
   const { slug } = await params;
-  const [post, defaults] = await Promise.all([
+  const [post, defaults, blogSettings] = await Promise.all([
     getPublishedBlogPostBySlug(slug, "zh"),
-    getSeoSiteDefaults()
+    getSeoSiteDefaults(),
+    getBlogSettings()
   ]);
 
   if (!post) {
@@ -33,7 +35,7 @@ export async function generateMetadata({
     path: `/blog/${post.slug}`,
     title: post.seoTitle || post.title,
     description: truncateSeoDescription(post.seoDescription || post.excerpt || post.content || defaults.description),
-    image: post.ogImageUrl || post.coverImageUrl,
+    image: post.ogImageUrl || post.coverImageUrl || blogSettings.defaults.defaultCoverImage,
     keywords: post.focusKeyword ? [post.focusKeyword] : undefined,
     openGraphTitle: post.ogTitle || undefined,
     openGraphDescription: post.ogDescription || undefined,

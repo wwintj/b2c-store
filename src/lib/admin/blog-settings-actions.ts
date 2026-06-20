@@ -25,6 +25,8 @@ export async function updateBlogSettings(formData: FormData) {
   if (!Number.isInteger(requestedRelatedPostsCount) || requestedRelatedPostsCount < 1 || requestedRelatedPostsCount > 12) {
     return { ok: false as const, message: "相关文章数量必须介于 1–12。" };
   }
+  const showReadingTime = checked(formData, "showReadingTime");
+  const showTags = checked(formData, "showTags");
 
   const settings: BlogSettings = {
     seo: Object.fromEntries(routing.locales.map((locale) => [locale, {
@@ -40,8 +42,8 @@ export async function updateBlogSettings(formData: FormData) {
       showExcerpt: checked(formData, "showExcerpt"),
       showCoverImage: checked(formData, "showCoverImage"),
       showPublishedAt: checked(formData, "showPublishedAt"),
-      showReadingTime: checked(formData, "listingShowReadingTime"),
-      showTags: checked(formData, "listingShowTags")
+      showReadingTime,
+      showTags
     },
     defaults: {
       defaultCoverImage: text(formData, "defaultCoverImage"),
@@ -50,8 +52,8 @@ export async function updateBlogSettings(formData: FormData) {
     },
     display: {
       showTableOfContents: checked(formData, "showTableOfContents"),
-      showReadingTime: checked(formData, "displayShowReadingTime"),
-      showTags: checked(formData, "displayShowTags")
+      showReadingTime,
+      showTags
     },
     relatedPosts: {
       enabled: checked(formData, "relatedPostsEnabled"),

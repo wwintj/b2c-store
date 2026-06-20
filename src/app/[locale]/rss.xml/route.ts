@@ -7,5 +7,5 @@ export const dynamic = "force-dynamic";
 export async function GET(_request: Request, { params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  return createBlogFeedResponse(locale);
+  return createBlogFeedResponse(locale, "rss.xml");
 }

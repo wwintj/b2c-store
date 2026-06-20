@@ -220,18 +220,20 @@ export async function moveBlogCategory(formData: FormData) {
     await writeAuditLog({ action: "reorder_blog_category", entityType: "blog_category", entityId: id, after: { direction } });
   }
   revalidatePath("/admin/blog/categories");
+  redirect("/admin/blog/categories?notice=reordered");
 }
 
 export async function toggleBlogCategoryStatus(formData: FormData) {
   await requireSuperAdmin("/admin/blog/categories");
   const id = text(formData.get("id"));
   const category = await prisma.blogCategory.findUnique({ where: { id }, select: { status: true } });
-  if (!category) return;
+  if (!category) redirect("/admin/blog/categories?error=not_found");
   const status = category.status === "active" ? "hidden" : "active";
   await prisma.blogCategory.update({ where: { id }, data: { status } });
   await writeAuditLog({ action: "toggle_blog_category_status", entityType: "blog_category", entityId: id, before: { status: category.status }, after: { status } });
   revalidatePath("/admin/blog/categories");
   revalidatePath("/blog");
+  redirect(`/admin/blog/categories?notice=${status}`);
 }
 
 function readTagTranslations(formData: FormData) {
@@ -311,19 +313,21 @@ export async function moveBlogTag(formData: FormData) {
     await writeAuditLog({ action: "reorder_blog_tag", entityType: "blog_tag", entityId: id, after: { direction } });
   }
   revalidatePath("/admin/blog/tags");
+  redirect("/admin/blog/tags?notice=reordered");
 }
 
 export async function toggleBlogTagStatus(formData: FormData) {
   await requireSuperAdmin("/admin/blog/tags");
   const id = text(formData.get("id"));
   const tag = await prisma.blogTag.findUnique({ where: { id }, select: { status: true } });
-  if (!tag) return;
+  if (!tag) redirect("/admin/blog/tags?error=not_found");
   const status = tag.status === "active" ? "hidden" : "active";
   await prisma.blogTag.update({ where: { id }, data: { status } });
   await writeAuditLog({ action: "toggle_blog_tag_status", entityType: "blog_tag", entityId: id, before: { status: tag.status }, after: { status } });
   revalidatePath("/admin/blog/tags");
   revalidatePath("/admin/blog/posts");
   revalidatePath("/blog");
+  redirect(`/admin/blog/tags?notice=${status}`);
 }
 
 export async function createBlogTagInline(nameInput: string, localeInput: string = "zh") {
@@ -370,12 +374,13 @@ export async function toggleBlogPostStatus(formData: FormData) {
   await requireSuperAdmin("/admin/blog/posts");
   const id = text(formData.get("id"));
   const post = await prisma.blogPost.findUnique({ where: { id }, select: { status: true, publishedAt: true, title: true } });
-  if (!post || post.status === "archived") return;
+  if (!post || post.status === "archived") return { ok: false as const, message: "文章不存在或已在回收站。" };
   const status = post.status === "published" ? "draft" : "published";
   await prisma.blogPost.update({ where: { id }, data: { status, publishedAt: status === "published" ? post.publishedAt || new Date() : null } });
   await writeAuditLog({ action: status === "published" ? "publish_blog_post" : "unpublish_blog_post", entityType: "blog_post", entityId: id, entityLabel: post.title, before: { status: post.status }, after: { status } });
   revalidatePath("/admin/blog/posts");
   revalidatePath("/blog");
+  return { ok: true as const, message: status === "published" ? "文章已发布。" : "文章已转为草稿。" };
 }
 
 export async function archiveBlogPost(formData: FormData) {

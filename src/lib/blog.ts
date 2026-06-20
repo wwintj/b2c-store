@@ -125,6 +125,15 @@ function pickTranslation<T extends { locale: string }>(translations: T[], locale
   return translations[0] ?? null;
 }
 
+function pickTranslationField<T extends { locale: string }, K extends keyof T>(translations: T[], locale: Locale, field: K) {
+  for (const candidate of localeOrder(locale)) {
+    const value = translations.find((item) => item.locale === candidate)?.[field];
+    if (typeof value === "string" && value.trim()) return value;
+  }
+  const fallback = translations.find((item) => typeof item[field] === "string" && String(item[field]).trim())?.[field];
+  return typeof fallback === "string" ? fallback : null;
+}
+
 function pickTaxonomyBySlug<T extends { translations: Array<{ locale: string; slug: string }> }>(items: T[], slug: string, locale: Locale) {
   for (const candidateLocale of localeOrder(locale)) {
     const match = items.find((item) => item.translations.some((translation) => translation.locale === candidateLocale && translation.slug === slug));
@@ -162,18 +171,18 @@ function resolvePost(post: {
     categoryId: post.category?.status === "active" ? post.categoryId : null,
     slug: translation?.slug || post.slug,
     title: translation?.title || post.title,
-    excerpt: translation?.excerpt ?? post.excerpt,
+    excerpt: pickTranslationField(post.translations, locale, "excerpt") || post.excerpt,
     content: translation?.content || post.content,
     coverImageUrl: post.coverImageUrl,
     status: post.status,
     sortOrder: post.sortOrder,
-    seoTitle: translation?.seoTitle || post.seoTitle,
-    focusKeyword: translation?.focusKeyword || null,
-    metaDescription: translation?.metaDescription || post.seoDescription,
-    seoDescription: translation?.metaDescription || post.seoDescription,
-    ogTitle: translation?.ogTitle || null,
-    ogDescription: translation?.ogDescription || null,
-    ogImageUrl: translation?.ogImageUrl || null,
+    seoTitle: pickTranslationField(post.translations, locale, "seoTitle") || post.seoTitle,
+    focusKeyword: pickTranslationField(post.translations, locale, "focusKeyword"),
+    metaDescription: pickTranslationField(post.translations, locale, "metaDescription") || post.seoDescription,
+    seoDescription: pickTranslationField(post.translations, locale, "metaDescription") || post.seoDescription,
+    ogTitle: pickTranslationField(post.translations, locale, "ogTitle"),
+    ogDescription: pickTranslationField(post.translations, locale, "ogDescription"),
+    ogImageUrl: pickTranslationField(post.translations, locale, "ogImageUrl"),
     categoryName: category?.name || null,
     categorySlug: category?.slug || null,
     tags,
@@ -298,7 +307,7 @@ export async function getBlogCategoryArchive(slug: string, locale: Locale = "zh"
     id: category.id,
     name: translation.name,
     slug: translation.slug,
-    description: translation.description,
+    description: pickTranslationField(category.translations, locale, "description"),
     ...seo,
     localizedSlugs: Object.fromEntries(category.translations.filter((item) => routing.locales.includes(item.locale as Locale)).map((item) => [item.locale, item.slug])) as Partial<Record<Locale, string>>,
     posts: posts.map((post) => resolvePost(post, locale))
@@ -324,7 +333,7 @@ export async function getBlogTagArchive(slug: string, locale: Locale = "zh") {
     id: tag.id,
     name: translation.name,
     slug: translation.slug,
-    description: translation.description,
+    description: pickTranslationField(tag.translations, locale, "description"),
     ...seo,
     localizedSlugs: Object.fromEntries(tag.translations.filter((item) => routing.locales.includes(item.locale as Locale)).map((item) => [item.locale, item.slug])) as Partial<Record<Locale, string>>,
     posts: posts.map((post) => resolvePost(post, locale))

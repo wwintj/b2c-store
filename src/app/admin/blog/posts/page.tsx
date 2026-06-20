@@ -95,11 +95,11 @@ export default async function AdminBlogPostsPage({
             <label className="space-y-1 text-sm"><span className="font-medium">分類</span><select name="category" defaultValue={categoryId} className="h-10 w-full rounded-md border bg-background px-3"><option value="">全部分類</option>{categories.map((category) => { const value = fallbackTranslation(category.translations, editorLocale); return <option key={category.id} value={category.id}>{value?.name || "未命名"}</option>; })}</select></label>
             <label className="space-y-1 text-sm"><span className="font-medium">標籤</span><select name="tag" defaultValue={tagId} className="h-10 w-full rounded-md border bg-background px-3"><option value="">全部標籤</option>{tags.map((tag) => { const value = fallbackTranslation(tag.translations, editorLocale); return <option key={tag.id} value={tag.id}>{value?.name || "未命名"}</option>; })}</select></label>
             <label className="space-y-1 text-sm"><span className="font-medium">搜尋</span><input name="q" defaultValue={q} placeholder="標題、摘要或 slug" className="h-10 w-full rounded-md border bg-background px-3" /></label>
-            <Button type="submit" variant="outline">篩選</Button>
+            <Button type="submit" variant="outline" className="md:col-span-2 xl:col-span-1">篩選</Button>
           </form>
-          <Button asChild><Link href="/admin/blog/posts/new">新增文章</Link></Button>
+          <Button asChild className="w-full sm:w-auto"><Link href="/admin/blog/posts/new">新增文章</Link></Button>
         </div>
-        <BlogPostsManager posts={rows} archivedView={status === "archived"} />
+        <BlogPostsManager posts={rows} archivedView={status === "archived"} emptyMessage={status === "archived" ? "回收站目前没有文章。" : status || categoryId || tagId || q ? "没有符合当前筛选条件的文章，请调整筛选后重试。" : "目前还没有博客文章，可以先新增一篇草稿。"} />
       </div>
     </AdminShell>
   );

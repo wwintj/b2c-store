@@ -44,6 +44,10 @@ export function normalizeBlogSettings(value: unknown): BlogSettings {
   const relatedPosts = record(source.relatedPosts);
   const editing = record(source.editing);
   const postsPerPage = Number(listing.postsPerPage);
+  const showReadingTime = boolean(listing.showReadingTime, defaultBlogSettings.listing.showReadingTime)
+    && boolean(display.showReadingTime, defaultBlogSettings.display.showReadingTime);
+  const showTags = boolean(listing.showTags, defaultBlogSettings.listing.showTags)
+    && boolean(display.showTags, defaultBlogSettings.display.showTags);
 
   return {
     seo: Object.fromEntries(routing.locales.map((locale) => [
@@ -55,8 +59,8 @@ export function normalizeBlogSettings(value: unknown): BlogSettings {
       showExcerpt: boolean(listing.showExcerpt, defaultBlogSettings.listing.showExcerpt),
       showCoverImage: boolean(listing.showCoverImage, defaultBlogSettings.listing.showCoverImage),
       showPublishedAt: boolean(listing.showPublishedAt, defaultBlogSettings.listing.showPublishedAt),
-      showReadingTime: boolean(listing.showReadingTime, defaultBlogSettings.listing.showReadingTime),
-      showTags: boolean(listing.showTags, defaultBlogSettings.listing.showTags)
+      showReadingTime,
+      showTags
     },
     defaults: {
       defaultCoverImage: text(defaults.defaultCoverImage),
@@ -65,8 +69,8 @@ export function normalizeBlogSettings(value: unknown): BlogSettings {
     },
     display: {
       showTableOfContents: boolean(display.showTableOfContents, defaultBlogSettings.display.showTableOfContents),
-      showReadingTime: boolean(display.showReadingTime, defaultBlogSettings.display.showReadingTime),
-      showTags: boolean(display.showTags, defaultBlogSettings.display.showTags)
+      showReadingTime,
+      showTags
     },
     relatedPosts: {
       enabled: boolean(relatedPosts.enabled, defaultBlogSettings.relatedPosts.enabled),
@@ -93,8 +97,15 @@ export async function getBlogSettings() {
 }
 
 export function getBlogSeoForLocale(settings: BlogSettings, locale: Locale) {
-  const candidates = [settings.seo[locale], settings.seo.en, settings.seo.zh];
+  const candidates = Array.from(new Set([locale, "en", "zh", ...routing.locales])).map((candidate) => settings.seo[candidate as Locale]);
   const fallback = defaultBlogSettings.seo[locale] || defaultBlogSettings.seo.en;
-  const firstWithContent = candidates.find((item) => item.title || item.metaDescription || item.ogTitle);
-  return firstWithContent || fallback;
+  const pick = (field: keyof BlogSeoSettings) => candidates.find((item) => item?.[field])?.[field] || fallback[field];
+  return {
+    title: pick("title"),
+    focusKeyword: pick("focusKeyword"),
+    metaDescription: pick("metaDescription"),
+    ogTitle: pick("ogTitle"),
+    ogDescription: pick("ogDescription"),
+    ogImage: pick("ogImage")
+  };
 }

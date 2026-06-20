@@ -294,8 +294,8 @@ function BlogPostGrid({
           {settings.listing.showPublishedAt ? <p className="text-xs text-muted-foreground">{formatBlogDate(post.publishedAt, locale)}</p> : null}
           {settings.listing.showReadingTime ? <p className="mt-1 text-xs text-muted-foreground">{readingTimeLabel(getContentStats(post.content, locale).minutes)}</p> : null}
           {post.categoryName && post.categorySlug ? <Link href={localePathFor(`/blog/category/${post.categorySlug}`, locale)} className="mt-2 text-xs font-medium uppercase tracking-wide text-primary hover:underline">{post.categoryName}</Link> : null}
-          {settings.listing.showTags && post.tags.length ? <div className="mt-2 flex flex-wrap gap-1">{post.tags.slice(0, 3).map((tag) => <Link key={tag.id} href={localePathFor(`/blog/tag/${tag.slug}`, locale)} className="rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground hover:bg-primary/10 hover:text-primary">{tag.name}</Link>)}</div> : null}
-          <h2 className="mt-2 text-xl font-semibold"><Link href={postHref} className="transition-colors hover:text-primary">{post.title}</Link></h2>
+          {settings.listing.showTags && post.tags.length ? <div className="mt-2 flex flex-wrap gap-1">{post.tags.slice(0, 3).map((tag) => <Link key={tag.id} href={localePathFor(`/blog/tag/${tag.slug}`, locale)} className="max-w-full break-words rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground hover:bg-primary/10 hover:text-primary">{tag.name}</Link>)}</div> : null}
+          <h2 className="mt-2 break-words text-xl font-semibold"><Link href={postHref} className="transition-colors hover:text-primary">{post.title}</Link></h2>
           {settings.listing.showExcerpt && post.excerpt ? <p className="mt-3 line-clamp-3 text-sm leading-6 text-muted-foreground">{post.excerpt}</p> : null}
           <div className="mt-auto pt-5"><Button asChild size="sm" variant="outline"><Link href={postHref}>{readMoreLabel}</Link></Button></div>
         </div>
@@ -339,7 +339,7 @@ export async function BlogContent({ locale = "zh" }: { locale?: Locale }) {
           <p className="text-sm uppercase tracking-wide text-muted-foreground">
             {t("title")}
           </p>
-          <h1 className="text-4xl font-semibold">{t("heading")}</h1>
+          <h1 className="break-words text-3xl font-semibold sm:text-4xl">{t("heading")}</h1>
           <p className="text-muted-foreground">{t("description")}</p>
         </section>
 
@@ -366,7 +366,7 @@ async function BlogArchiveContent({ slug, locale, kind }: { slug: string; locale
     buildCollectionPageJsonLd({ locale, siteUrl: seoDefaults.siteUrl, path, name: `${label}: ${archive.name}`, description: archive.description || archive.metaDescription || "" })
   ];
 
-  return <StorefrontShell locale={locale}><JsonLd data={jsonLd} /><section className="min-h-[calc(100vh-13rem)] space-y-8 py-12"><header className="max-w-3xl space-y-3"><p className="text-sm uppercase tracking-wide text-muted-foreground">{label}</p><h1 className="text-4xl font-semibold">{archive.name}</h1>{archive.description ? <p className="leading-7 text-muted-foreground">{archive.description}</p> : null}</header><BlogPostGrid posts={archive.posts} locale={locale} settings={blogSettings} emptyLabel={t("archiveEmpty")} readMoreLabel={t("readMore")} readingTimeLabel={(minutes) => t("readingTime", { minutes })} /></section></StorefrontShell>;
+  return <StorefrontShell locale={locale}><JsonLd data={jsonLd} /><section className="min-h-[calc(100vh-13rem)] space-y-8 py-12"><header className="max-w-3xl space-y-3"><p className="break-words text-sm uppercase tracking-wide text-muted-foreground">{label}</p><h1 className="break-words text-3xl font-semibold sm:text-4xl">{archive.name}</h1>{archive.description ? <p className="break-words leading-7 text-muted-foreground">{archive.description}</p> : null}</header><BlogPostGrid posts={archive.posts} locale={locale} settings={blogSettings} emptyLabel={t("archiveEmpty")} readMoreLabel={t("readMore")} readingTimeLabel={(minutes) => t("readingTime", { minutes })} /></section></StorefrontShell>;
 }
 
 export function BlogCategoryArchiveContent({ slug, locale = "zh" }: { slug: string; locale?: Locale }) {
@@ -435,7 +435,7 @@ export async function BlogPostContent({
     <StorefrontShell locale={locale}>
       <JsonLd data={jsonLd} />
       <article className="min-h-[calc(100vh-13rem)] py-12">
-        <div className="max-w-3xl">
+        <div className="min-w-0 max-w-3xl">
           <Button asChild variant="outline" size="sm">
             <Link href={localePathFor("/blog", locale)}>
               {t("back")}
@@ -448,12 +448,12 @@ export async function BlogPostContent({
             <p className="text-sm text-muted-foreground">{formatBlogDate(post.publishedAt, locale)}</p>
             {blogSettings.display.showReadingTime ? <p className="text-sm text-muted-foreground">{t("readingTime", { minutes: getContentStats(post.content, locale).minutes })}</p> : null}
             {post.categoryName && post.categorySlug ? <Link href={localePathFor(`/blog/category/${post.categorySlug}`, locale)} className="text-sm font-medium text-primary hover:underline">{post.categoryName}</Link> : null}
-            <h1 className="text-4xl font-semibold leading-tight">{post.title}</h1>
+            <h1 className="break-words text-3xl font-semibold leading-tight sm:text-4xl">{post.title}</h1>
             {post.excerpt ? <p className="text-lg leading-8 text-muted-foreground">{post.excerpt}</p> : null}
-            {blogSettings.display.showTags && post.tags.length ? <div className="flex flex-wrap gap-2">{post.tags.map((tag) => <Link key={tag.id} href={localePathFor(`/blog/tag/${tag.slug}`, locale)} className="rounded-full border bg-muted/40 px-3 py-1 text-sm text-muted-foreground hover:border-primary/40 hover:text-primary">{tag.name}</Link>)}</div> : null}
+            {blogSettings.display.showTags && post.tags.length ? <div className="flex flex-wrap gap-2">{post.tags.map((tag) => <Link key={tag.id} href={localePathFor(`/blog/tag/${tag.slug}`, locale)} className="max-w-full break-words rounded-full border bg-muted/40 px-3 py-1 text-sm text-muted-foreground hover:border-primary/40 hover:text-primary">{tag.name}</Link>)}</div> : null}
           </header>
-          {tableOfContents.length ? <nav aria-label={t("tableOfContents")} className="mt-8 rounded-md border bg-muted/25 p-5"><h2 className="font-semibold">{t("tableOfContents")}</h2><ol className="mt-3 space-y-2 text-sm">{tableOfContents.map((heading) => <li key={heading.id} className={heading.level === 3 ? "ps-5 text-muted-foreground" : "font-medium"}><a href={`#${heading.id}`} className="hover:text-primary hover:underline">{heading.text}</a></li>)}</ol></nav> : null}
-          <div className="mt-8 space-y-6 text-base leading-8 text-foreground">
+          {tableOfContents.length ? <nav aria-label={t("tableOfContents")} className="mt-8 rounded-md border bg-muted/25 p-4 sm:p-5"><h2 className="font-semibold">{t("tableOfContents")}</h2><ol className="mt-3 space-y-2 text-sm">{tableOfContents.map((heading) => <li key={heading.id} className={heading.level === 3 ? "break-words ps-5 text-muted-foreground" : "break-words font-medium"}><a href={`#${heading.id}`} className="hover:text-primary hover:underline">{heading.text}</a></li>)}</ol></nav> : null}
+          <div className="mt-8 space-y-6 break-words text-base leading-8 text-foreground [overflow-wrap:anywhere]">
             {contentBlocks.map((block, index) =>
               block.type === "image" ? (
                 <img key={`${block.src}-${index}`} src={block.src} alt={block.alt} className="w-full rounded-md border bg-muted object-contain" />
@@ -462,7 +462,7 @@ export async function BlogPostContent({
                   ? <h2 id={block.id} key={`${block.id}-${index}`} className="scroll-mt-24 pt-3 text-2xl font-semibold">{block.text}</h2>
                   : <h3 id={block.id} key={`${block.id}-${index}`} className="scroll-mt-24 pt-2 text-xl font-semibold">{block.text}</h3>
               ) : block.type === "list" ? (
-                <ul key={`list-${index}`} className="list-disc space-y-2 ps-6">{block.items.map((item) => <li key={item}>{item}</li>)}</ul>
+                <ul key={`list-${index}`} className="list-disc space-y-2 ps-6">{block.items.map((item, itemIndex) => <li key={`${item}-${itemIndex}`}>{item}</li>)}</ul>
               ) : (
                 <p key={`${block.text}-${index}`} className="whitespace-pre-line">{block.text}</p>
               )
