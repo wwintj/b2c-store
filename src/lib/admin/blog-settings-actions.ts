@@ -1,0 +1,79 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { routing } from "@/i18n/routing";
+import { writeAuditLog } from "@/lib/admin/audit-log";
+import { requireSuperAdmin } from "@/lib/auth/guards";
+import { defaultBlogSettings, type BlogSettings } from "@/lib/blog-settings-types";
+import { prisma } from "@/lib/prisma";
+
+function text(formData: FormData, key: string) {
+  return String(formData.get(key) ?? "").trim();
+}
+
+function checked(formData: FormData, key: string) {
+  return formData.get(key) === "on";
+}
+
+export async function updateBlogSettings(formData: FormData) {
+  await requireSuperAdmin("/admin/blog/settings");
+  const requestedPostsPerPage = Number.parseInt(text(formData, "postsPerPage"), 10);
+  if (!Number.isInteger(requestedPostsPerPage) || requestedPostsPerPage < 1 || requestedPostsPerPage > 60) {
+    return { ok: false as const, message: "每頁文章數量必須介於 1–60。" };
+  }
+
+  const settings: BlogSettings = {
+    seo: Object.fromEntries(routing.locales.map((locale) => [locale, {
+      title: text(formData, `seoTitle_${locale}`),
+      focusKeyword: text(formData, `focusKeyword_${locale}`),
+      metaDescription: text(formData, `metaDescription_${locale}`),
+      ogTitle: text(formData, `ogTitle_${locale}`),
+      ogDescription: text(formData, `ogDescription_${locale}`),
+      ogImage: text(formData, `ogImage_${locale}`)
+    }])) as BlogSettings["seo"],
+    listing: {
+      postsPerPage: requestedPostsPerPage,
+      showExcerpt: checked(formData, "showExcerpt"),
+      showCoverImage: checked(formData, "showCoverImage"),
+      showPublishedAt: checked(formData, "showPublishedAt"),
+      showReadingTime: checked(formData, "listingShowReadingTime"),
+      showTags: checked(formData, "listingShowTags")
+    },
+    defaults: {
+      defaultCoverImage: text(formData, "defaultCoverImage"),
+      defaultAuthorName: text(formData, "defaultAuthorName"),
+      defaultPostStatus: defaultBlogSettings.defaults.defaultPostStatus
+    },
+    display: {
+      showTableOfContents: checked(formData, "showTableOfContents"),
+      showReadingTime: checked(formData, "displayShowReadingTime"),
+      showTags: checked(formData, "displayShowTags")
+    }
+  };
+
+  try {
+    await prisma.systemSetting.upsert({
+      where: { key: "blog_settings" },
+      update: { value: settings, description: "Blog SEO, listing and display settings." },
+      create: { key: "blog_settings", value: settings, description: "Blog SEO, listing and display settings." }
+    });
+    await writeAuditLog({
+      action: "update_blog_settings",
+      entityType: "settings",
+      entityId: "blog_settings",
+      entityLabel: "博客设置",
+      after: {
+        postsPerPage: settings.listing.postsPerPage,
+        completedSeoLocales: routing.locales.filter((locale) => settings.seo[locale].title && settings.seo[locale].metaDescription),
+        listing: settings.listing,
+        display: settings.display
+      }
+    });
+    revalidatePath("/admin/blog/settings");
+    revalidatePath("/blog");
+    routing.locales.forEach((locale) => revalidatePath(`/${locale}/blog`));
+    return { ok: true as const, message: "博客设置已保存。" };
+  } catch {
+    return { ok: false as const, message: "博客设置保存失败，请稍后再试。" };
+  }
+}

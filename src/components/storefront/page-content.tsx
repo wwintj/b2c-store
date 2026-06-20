@@ -15,6 +15,8 @@ import {
   getPublishedBlogPosts,
   renderBlogContentBlocks
 } from "@/lib/blog";
+import { getContentStats } from "@/lib/blog-editor";
+import { getBlogSettings } from "@/lib/blog-settings";
 import {
   buildArticleJsonLd,
   buildBreadcrumbJsonLd,
@@ -260,8 +262,9 @@ export async function ContactUsContent({ locale = "zh" }: { locale?: Locale }) {
 
 export async function BlogContent({ locale = "zh" }: { locale?: Locale }) {
   noStore();
-  const [posts, seoDefaults, t, commonT] = await Promise.all([
+  const [posts, blogSettings, seoDefaults, t, commonT] = await Promise.all([
     getPublishedBlogPosts(locale),
+    getBlogSettings(),
     getSeoSiteDefaults(),
     getTranslations({ locale, namespace: "blog" }),
     getTranslations({ locale, namespace: "common" })
@@ -305,15 +308,16 @@ export async function BlogContent({ locale = "zh" }: { locale?: Locale }) {
             {posts.map((post) => (
               <article key={post.id} className="flex h-full overflow-hidden rounded-md border bg-card">
                 <Link href={localePathFor(`/blog/${post.slug}`, locale)} className="flex w-full flex-col">
-                  {post.coverImageUrl ? (
-                    <img src={post.coverImageUrl} alt={post.title} className="h-48 w-full bg-muted object-cover" />
+                  {blogSettings.listing.showCoverImage && (post.coverImageUrl || blogSettings.defaults.defaultCoverImage) ? (
+                    <img src={post.coverImageUrl || blogSettings.defaults.defaultCoverImage} alt={post.title} className="h-48 w-full bg-muted object-cover" />
                   ) : null}
                   <div className="flex flex-1 flex-col p-5">
-                    <p className="text-xs text-muted-foreground">{formatBlogDate(post.publishedAt, locale)}</p>
+                    {blogSettings.listing.showPublishedAt ? <p className="text-xs text-muted-foreground">{formatBlogDate(post.publishedAt, locale)}</p> : null}
+                    {blogSettings.listing.showReadingTime ? <p className="mt-1 text-xs text-muted-foreground">{t("readingTime", { minutes: getContentStats(post.content, locale).minutes })}</p> : null}
                     {post.categoryName ? <p className="mt-2 text-xs font-medium uppercase tracking-wide text-primary">{post.categoryName}</p> : null}
-                    {post.tags.length ? <div className="mt-2 flex flex-wrap gap-1">{post.tags.slice(0, 3).map((tag) => <span key={tag.id} className="rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground">{tag.name}</span>)}</div> : null}
+                    {blogSettings.listing.showTags && post.tags.length ? <div className="mt-2 flex flex-wrap gap-1">{post.tags.slice(0, 3).map((tag) => <span key={tag.id} className="rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground">{tag.name}</span>)}</div> : null}
                     <h2 className="mt-2 text-xl font-semibold transition-colors hover:text-primary">{post.title}</h2>
-                    {post.excerpt ? (
+                    {blogSettings.listing.showExcerpt && post.excerpt ? (
                       <p className="mt-3 line-clamp-3 text-sm leading-6 text-muted-foreground">{post.excerpt}</p>
                     ) : null}
                     <div className="mt-auto pt-5">
@@ -340,8 +344,9 @@ export async function BlogPostContent({
   locale?: Locale;
 }) {
   noStore();
-  const [post, seoDefaults, t, commonT] = await Promise.all([
+  const [post, blogSettings, seoDefaults, t, commonT] = await Promise.all([
     getPublishedBlogPostBySlug(slug, locale),
+    getBlogSettings(),
     getSeoSiteDefaults(),
     getTranslations({ locale, namespace: "blog" }),
     getTranslations({ locale, namespace: "common" })
@@ -381,15 +386,16 @@ export async function BlogPostContent({
               {t("back")}
             </Link>
           </Button>
-          {post.coverImageUrl ? (
-            <img src={post.coverImageUrl} alt={post.title} className="mt-6 max-h-[420px] w-full rounded-md border bg-muted object-cover" />
+          {post.coverImageUrl || blogSettings.defaults.defaultCoverImage ? (
+            <img src={post.coverImageUrl || blogSettings.defaults.defaultCoverImage} alt={post.title} className="mt-6 max-h-[420px] w-full rounded-md border bg-muted object-cover" />
           ) : null}
           <header className="mt-8 space-y-4">
             <p className="text-sm text-muted-foreground">{formatBlogDate(post.publishedAt, locale)}</p>
+            {blogSettings.display.showReadingTime ? <p className="text-sm text-muted-foreground">{t("readingTime", { minutes: getContentStats(post.content, locale).minutes })}</p> : null}
             {post.categoryName ? <p className="text-sm font-medium text-primary">{post.categoryName}</p> : null}
             <h1 className="text-4xl font-semibold leading-tight">{post.title}</h1>
             {post.excerpt ? <p className="text-lg leading-8 text-muted-foreground">{post.excerpt}</p> : null}
-            {post.tags.length ? <div className="flex flex-wrap gap-2">{post.tags.map((tag) => <span key={tag.id} className="rounded-full border bg-muted/40 px-3 py-1 text-sm text-muted-foreground">{tag.name}</span>)}</div> : null}
+            {blogSettings.display.showTags && post.tags.length ? <div className="flex flex-wrap gap-2">{post.tags.map((tag) => <span key={tag.id} className="rounded-full border bg-muted/40 px-3 py-1 text-sm text-muted-foreground">{tag.name}</span>)}</div> : null}
           </header>
           <div className="mt-8 space-y-6 text-base leading-8 text-foreground">
             {contentBlocks.map((block, index) =>

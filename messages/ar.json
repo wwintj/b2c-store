@@ -629,6 +629,7 @@
     "description": "Read product guides, brand updates, and usage notes.",
     "empty": "لا توجد مقالات منشورة بعد.",
     "readMore": "Read more",
+    "readingTime": "وقت القراءة {minutes} دقيقة",
     "back": "العودة إلى المدونة",
     "notFound": "Article not found",
     "imageAlt": "Article image"

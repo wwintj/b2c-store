@@ -1,0 +1,70 @@
+import type { Locale } from "@/i18n/routing";
+
+export type BlogSeoSettings = {
+  title: string;
+  focusKeyword: string;
+  metaDescription: string;
+  ogTitle: string;
+  ogDescription: string;
+  ogImage: string;
+};
+
+export type BlogSettings = {
+  seo: Record<Locale, BlogSeoSettings>;
+  listing: {
+    postsPerPage: number;
+    showExcerpt: boolean;
+    showCoverImage: boolean;
+    showPublishedAt: boolean;
+    showReadingTime: boolean;
+    showTags: boolean;
+  };
+  defaults: {
+    defaultCoverImage: string;
+    defaultAuthorName: string;
+    defaultPostStatus: "draft";
+  };
+  display: {
+    showTableOfContents: boolean;
+    showReadingTime: boolean;
+    showTags: boolean;
+  };
+};
+
+const emptySeo = (): BlogSeoSettings => ({
+  title: "",
+  focusKeyword: "",
+  metaDescription: "",
+  ogTitle: "",
+  ogDescription: "",
+  ogImage: ""
+});
+
+export const defaultBlogSettings: BlogSettings = {
+  seo: {
+    zh: { ...emptySeo(), title: "博客" },
+    en: { ...emptySeo(), title: "Blog" },
+    es: emptySeo(),
+    fr: emptySeo(),
+    ru: emptySeo(),
+    ar: emptySeo()
+  },
+  listing: {
+    postsPerPage: 12,
+    showExcerpt: true,
+    showCoverImage: true,
+    showPublishedAt: true,
+    showReadingTime: true,
+    showTags: true
+  },
+  defaults: {
+    defaultCoverImage: "",
+    defaultAuthorName: "",
+    defaultPostStatus: "draft"
+  },
+  display: {
+    showTableOfContents: false,
+    showReadingTime: true,
+    showTags: true
+  }
+};

@@ -59,7 +59,8 @@ const adminNav: AdminNavSection[] = [
       { href: "/admin/blog/posts", label: "所有文章" },
       { href: "/admin/blog/posts/new", label: "新增文章" },
       { href: "/admin/blog/categories", label: "分類目錄" },
-      { href: "/admin/blog/tags", label: "標籤" }
+      { href: "/admin/blog/tags", label: "標籤" },
+      { href: "/admin/blog/settings", label: "博客设置" }
     ]
   },
   {

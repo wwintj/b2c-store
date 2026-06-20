@@ -1,0 +1,86 @@
+import "server-only";
+
+import { unstable_noStore as noStore } from "next/cache";
+import type { Locale } from "@/i18n/routing";
+import { routing } from "@/i18n/routing";
+import { prisma } from "@/lib/prisma";
+import {
+  defaultBlogSettings,
+  type BlogSeoSettings,
+  type BlogSettings
+} from "@/lib/blog-settings-types";
+
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
+function text(value: unknown) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function boolean(value: unknown, fallback: boolean) {
+  return typeof value === "boolean" ? value : fallback;
+}
+
+function normalizeSeo(value: unknown, fallback: BlogSeoSettings): BlogSeoSettings {
+  const source = record(value);
+  return {
+    title: text(source.title) || fallback.title,
+    focusKeyword: text(source.focusKeyword),
+    metaDescription: text(source.metaDescription),
+    ogTitle: text(source.ogTitle),
+    ogDescription: text(source.ogDescription),
+    ogImage: text(source.ogImage)
+  };
+}
+
+export function normalizeBlogSettings(value: unknown): BlogSettings {
+  const source = record(value);
+  const seo = record(source.seo);
+  const listing = record(source.listing);
+  const defaults = record(source.defaults);
+  const display = record(source.display);
+  const postsPerPage = Number(listing.postsPerPage);
+
+  return {
+    seo: Object.fromEntries(routing.locales.map((locale) => [
+      locale,
+      normalizeSeo(seo[locale], defaultBlogSettings.seo[locale])
+    ])) as BlogSettings["seo"],
+    listing: {
+      postsPerPage: Number.isInteger(postsPerPage) ? Math.min(60, Math.max(1, postsPerPage)) : defaultBlogSettings.listing.postsPerPage,
+      showExcerpt: boolean(listing.showExcerpt, defaultBlogSettings.listing.showExcerpt),
+      showCoverImage: boolean(listing.showCoverImage, defaultBlogSettings.listing.showCoverImage),
+      showPublishedAt: boolean(listing.showPublishedAt, defaultBlogSettings.listing.showPublishedAt),
+      showReadingTime: boolean(listing.showReadingTime, defaultBlogSettings.listing.showReadingTime),
+      showTags: boolean(listing.showTags, defaultBlogSettings.listing.showTags)
+    },
+    defaults: {
+      defaultCoverImage: text(defaults.defaultCoverImage),
+      defaultAuthorName: text(defaults.defaultAuthorName),
+      defaultPostStatus: "draft"
+    },
+    display: {
+      showTableOfContents: boolean(display.showTableOfContents, defaultBlogSettings.display.showTableOfContents),
+      showReadingTime: boolean(display.showReadingTime, defaultBlogSettings.display.showReadingTime),
+      showTags: boolean(display.showTags, defaultBlogSettings.display.showTags)
+    }
+  };
+}
+
+export async function getBlogSettings() {
+  noStore();
+  try {
+    const setting = await prisma.systemSetting.findUnique({ where: { key: "blog_settings" }, select: { value: true } });
+    return normalizeBlogSettings(setting?.value);
+  } catch {
+    return defaultBlogSettings;
+  }
+}
+
+export function getBlogSeoForLocale(settings: BlogSettings, locale: Locale) {
+  const candidates = [settings.seo[locale], settings.seo.en, settings.seo.zh];
+  const fallback = defaultBlogSettings.seo[locale] || defaultBlogSettings.seo.en;
+  const firstWithContent = candidates.find((item) => item.title || item.metaDescription || item.ogTitle);
+  return firstWithContent || fallback;
+}

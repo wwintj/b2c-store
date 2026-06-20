@@ -629,6 +629,7 @@
     "description": "查看产品指南、品牌更新与使用说明。",
     "empty": "目前暂无已发布文章，请稍后再回来看看。",
     "readMore": "阅读更多",
+    "readingTime": "预计阅读 {minutes} 分钟",
     "back": "返回部落格",
     "notFound": "文章未找到",
     "imageAlt": "文章图片"

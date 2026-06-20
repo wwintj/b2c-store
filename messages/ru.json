@@ -629,6 +629,7 @@
     "description": "Read product guides, brand updates, and usage notes.",
     "empty": "Пока нет опубликованных статей.",
     "readMore": "Read more",
+    "readingTime": "Время чтения: {minutes} мин.",
     "back": "Назад к блогу",
     "notFound": "Article not found",
     "imageAlt": "Article image"

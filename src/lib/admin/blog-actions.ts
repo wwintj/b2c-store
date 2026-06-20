@@ -399,6 +399,61 @@ export async function restoreBlogPost(formData: FormData) {
   return { ok: true as const, message: "文章已恢復為草稿。" };
 }
 
+export async function permanentlyDeleteBlogPost(formData: FormData) {
+  await requireSuperAdmin("/admin/blog/posts?status=archived");
+  const id = text(formData.get("id"));
+  const confirmation = text(formData.get("confirmation"));
+  if (confirmation !== "DELETE") return { ok: false as const, message: "请输入 DELETE 确认永久删除。" };
+  const post = await prisma.$transaction(async (tx) => {
+    const target = await tx.blogPost.findUnique({ where: { id }, select: { id: true, status: true, title: true, slug: true } });
+    if (!target || target.status !== "archived") return null;
+    await tx.blogPostTag.deleteMany({ where: { postId: id } });
+    await tx.blogPostTranslation.deleteMany({ where: { postId: id } });
+    await tx.blogPost.delete({ where: { id } });
+    return target;
+  });
+  if (!post) return { ok: false as const, message: "只有回收站文章可以永久删除。" };
+  await writeAuditLog({ action: "permanently_delete_blog_post", entityType: "blog_post", entityId: id, entityLabel: post.title, before: { status: post.status, slug: post.slug }, after: { deleted: true } });
+  revalidatePath("/admin/blog/posts");
+  return { ok: true as const, message: "文章已永久删除。" };
+}
+
+export async function bulkRestoreBlogPosts(formData: FormData) {
+  await requireSuperAdmin("/admin/blog/posts?status=archived");
+  const ids = Array.from(new Set(formData.getAll("ids").map((value) => text(value)).filter(Boolean))).slice(0, 100);
+  if (!ids.length) return { ok: false as const, message: "请先选择文章。" };
+  const restored = await prisma.$transaction(async (tx) => {
+    const posts = await tx.blogPost.findMany({ where: { id: { in: ids } }, select: { id: true, status: true } });
+    if (posts.length !== ids.length || posts.some((post) => post.status !== "archived")) return false;
+    await tx.blogPost.updateMany({ where: { id: { in: ids }, status: "archived" }, data: { status: "draft", publishedAt: null } });
+    return true;
+  });
+  if (!restored) return { ok: false as const, message: "批量恢复只能处理回收站文章。" };
+  await writeAuditLog({ action: "bulk_restore_blog_posts", entityType: "blog_post", after: { ids, status: "draft" } });
+  revalidatePath("/admin/blog/posts");
+  return { ok: true as const, message: `已恢复 ${ids.length} 篇文章为草稿。` };
+}
+
+export async function bulkPermanentlyDeleteBlogPosts(formData: FormData) {
+  await requireSuperAdmin("/admin/blog/posts?status=archived");
+  const ids = Array.from(new Set(formData.getAll("ids").map((value) => text(value)).filter(Boolean))).slice(0, 100);
+  const confirmation = text(formData.get("confirmation"));
+  if (!ids.length) return { ok: false as const, message: "请先选择文章。" };
+  if (confirmation !== "DELETE") return { ok: false as const, message: "请输入 DELETE 确认永久删除。" };
+  const posts = await prisma.$transaction(async (tx) => {
+    const targets = await tx.blogPost.findMany({ where: { id: { in: ids } }, select: { id: true, status: true, title: true, slug: true } });
+    if (targets.length !== ids.length || targets.some((post) => post.status !== "archived")) return null;
+    await tx.blogPostTag.deleteMany({ where: { postId: { in: ids } } });
+    await tx.blogPostTranslation.deleteMany({ where: { postId: { in: ids } } });
+    await tx.blogPost.deleteMany({ where: { id: { in: ids }, status: "archived" } });
+    return targets;
+  });
+  if (!posts) return { ok: false as const, message: "批量永久删除只能处理回收站文章。" };
+  await writeAuditLog({ action: "bulk_permanently_delete_blog_posts", entityType: "blog_post", before: { posts: posts.map((post) => ({ id: post.id, title: post.title, slug: post.slug })) }, after: { ids, deleted: true } });
+  revalidatePath("/admin/blog/posts");
+  return { ok: true as const, message: `已永久删除 ${ids.length} 篇文章。` };
+}
+
 export async function bulkUpdateBlogPosts(formData: FormData) {
   await requireSuperAdmin("/admin/blog/posts");
   const ids = Array.from(new Set(formData.getAll("ids").map((value) => text(value)).filter(Boolean))).slice(0, 100);

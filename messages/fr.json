@@ -629,6 +629,7 @@
     "description": "Read product guides, brand updates, and usage notes.",
     "empty": "Aucun article publié pour le moment.",
     "readMore": "Read more",
+    "readingTime": "{minutes} min de lecture",
     "back": "Retour au blog",
     "notFound": "Article not found",
     "imageAlt": "Article image"

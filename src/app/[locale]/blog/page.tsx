@@ -1,5 +1,6 @@
 import { BlogContent } from "@/components/storefront/page-content";
 import type { Locale } from "@/i18n/routing";
+import { getBlogSeoForLocale, getBlogSettings } from "@/lib/blog-settings";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 
 const copy: Record<Locale, { title: string; description: string }> = {
@@ -19,12 +20,18 @@ export async function generateMetadata({
   const { locale } = await params;
   const currentLocale = locale as Locale;
   const text = copy[currentLocale] ?? copy.en;
+  const settings = await getBlogSettings();
+  const seo = getBlogSeoForLocale(settings, currentLocale);
 
   return buildPageMetadata({
     locale: currentLocale,
     path: "/blog",
-    title: text.title,
-    description: text.description
+    title: seo.title || text.title,
+    description: seo.metaDescription || text.description,
+    image: seo.ogImage,
+    keywords: seo.focusKeyword ? [seo.focusKeyword] : undefined,
+    openGraphTitle: seo.ogTitle || undefined,
+    openGraphDescription: seo.ogDescription || undefined
   });
 }
 
