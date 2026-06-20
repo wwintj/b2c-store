@@ -4,7 +4,7 @@ import type { Locale } from "@/i18n/routing";
 import { routing } from "@/i18n/routing";
 import { prisma } from "@/lib/prisma";
 
-export const blogPostStatuses = ["draft", "published"] as const;
+export const blogPostStatuses = ["draft", "published", "archived"] as const;
 export const blogCategoryStatuses = ["active", "hidden"] as const;
 export const blogTagStatuses = ["active", "hidden"] as const;
 export type BlogPostStatus = (typeof blogPostStatuses)[number];
@@ -13,7 +13,8 @@ export type BlogTagStatus = (typeof blogTagStatuses)[number];
 
 export const blogPostStatusLabels: Record<BlogPostStatus, string> = {
   draft: "草稿",
-  published: "已發布"
+  published: "已發布",
+  archived: "回收站"
 };
 
 export const blogCategoryStatusLabels: Record<BlogCategoryStatus, string> = {

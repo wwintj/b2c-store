@@ -368,12 +368,57 @@ export async function toggleBlogPostStatus(formData: FormData) {
   await requireSuperAdmin("/admin/blog/posts");
   const id = text(formData.get("id"));
   const post = await prisma.blogPost.findUnique({ where: { id }, select: { status: true, publishedAt: true, title: true } });
-  if (!post) return;
+  if (!post || post.status === "archived") return;
   const status = post.status === "published" ? "draft" : "published";
   await prisma.blogPost.update({ where: { id }, data: { status, publishedAt: status === "published" ? post.publishedAt || new Date() : null } });
   await writeAuditLog({ action: status === "published" ? "publish_blog_post" : "unpublish_blog_post", entityType: "blog_post", entityId: id, entityLabel: post.title, before: { status: post.status }, after: { status } });
   revalidatePath("/admin/blog/posts");
   revalidatePath("/blog");
+}
+
+export async function archiveBlogPost(formData: FormData) {
+  await requireSuperAdmin("/admin/blog/posts");
+  const id = text(formData.get("id"));
+  const post = await prisma.blogPost.findUnique({ where: { id }, select: { status: true, title: true } });
+  if (!post || post.status === "archived") return { ok: false as const, message: "文章不存在或已在回收站。" };
+  await prisma.blogPost.update({ where: { id }, data: { status: "archived", publishedAt: null } });
+  await writeAuditLog({ action: "archive_blog_post", entityType: "blog_post", entityId: id, entityLabel: post.title, before: { status: post.status }, after: { status: "archived" } });
+  revalidatePath("/admin/blog/posts");
+  revalidatePath("/blog");
+  return { ok: true as const, message: "文章已移入回收站。" };
+}
+
+export async function restoreBlogPost(formData: FormData) {
+  await requireSuperAdmin("/admin/blog/posts?status=archived");
+  const id = text(formData.get("id"));
+  const post = await prisma.blogPost.findUnique({ where: { id }, select: { status: true, title: true } });
+  if (!post || post.status !== "archived") return { ok: false as const, message: "文章不存在或不在回收站。" };
+  await prisma.blogPost.update({ where: { id }, data: { status: "draft", publishedAt: null } });
+  await writeAuditLog({ action: "restore_blog_post", entityType: "blog_post", entityId: id, entityLabel: post.title, before: { status: "archived" }, after: { status: "draft" } });
+  revalidatePath("/admin/blog/posts");
+  return { ok: true as const, message: "文章已恢復為草稿。" };
+}
+
+export async function bulkUpdateBlogPosts(formData: FormData) {
+  await requireSuperAdmin("/admin/blog/posts");
+  const ids = Array.from(new Set(formData.getAll("ids").map((value) => text(value)).filter(Boolean))).slice(0, 100);
+  const action = text(formData.get("action"));
+  if (!ids.length) return { ok: false as const, message: "請先選擇文章。" };
+  if (action !== "publish" && action !== "draft" && action !== "archive") return { ok: false as const, message: "請選擇批量操作。" };
+  const posts = await prisma.blogPost.findMany({ where: { id: { in: ids }, status: { not: "archived" } }, select: { id: true, status: true, publishedAt: true } });
+  if (!posts.length) return { ok: false as const, message: "沒有可處理的文章。" };
+  await prisma.$transaction(posts.map((post) => prisma.blogPost.update({
+    where: { id: post.id },
+    data: action === "publish"
+      ? { status: "published", publishedAt: post.publishedAt || new Date() }
+      : action === "draft"
+        ? { status: "draft", publishedAt: null }
+        : { status: "archived", publishedAt: null }
+  })));
+  await writeAuditLog({ action: `bulk_${action}_blog_posts`, entityType: "blog_post", after: { ids: posts.map((post) => post.id), status: action === "archive" ? "archived" : action === "publish" ? "published" : "draft" } });
+  revalidatePath("/admin/blog/posts");
+  revalidatePath("/blog");
+  return { ok: true as const, message: `批量操作完成，共處理 ${posts.length} 篇文章。` };
 }
 
 export async function duplicateBlogPost(formData: FormData) {
