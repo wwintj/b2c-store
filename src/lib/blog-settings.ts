@@ -23,6 +23,12 @@ function boolean(value: unknown, fallback: boolean) {
   return typeof value === "boolean" ? value : fallback;
 }
 
+function stringArray(value: unknown) {
+  return Array.isArray(value)
+    ? Array.from(new Set(value.filter((item): item is string => typeof item === "string").map((item) => item.trim()).filter(Boolean))).slice(0, 12)
+    : [];
+}
+
 function normalizeSeo(value: unknown, fallback: BlogSeoSettings): BlogSeoSettings {
   const source = record(value);
   return {
@@ -42,6 +48,7 @@ export function normalizeBlogSettings(value: unknown): BlogSettings {
   const defaults = record(source.defaults);
   const display = record(source.display);
   const relatedPosts = record(source.relatedPosts);
+  const featuredPosts = record(source.featuredPosts);
   const editing = record(source.editing);
   const postsPerPage = Number(listing.postsPerPage);
   const showReadingTime = boolean(listing.showReadingTime, defaultBlogSettings.listing.showReadingTime)
@@ -79,6 +86,10 @@ export function normalizeBlogSettings(value: unknown): BlogSettings {
         : defaultBlogSettings.relatedPosts.count,
       showBySameTags: boolean(relatedPosts.showBySameTags, defaultBlogSettings.relatedPosts.showBySameTags),
       showBySameCategory: boolean(relatedPosts.showBySameCategory, defaultBlogSettings.relatedPosts.showBySameCategory)
+    },
+    featuredPosts: {
+      enabled: boolean(featuredPosts.enabled, defaultBlogSettings.featuredPosts.enabled),
+      postIds: stringArray(featuredPosts.postIds)
     },
     editing: {
       defaultEditorLocale: normalizeBlogEditorLocale(editing.defaultEditorLocale)

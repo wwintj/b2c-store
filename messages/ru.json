@@ -18,7 +18,21 @@
     "launchStatus": "Текущий этап",
     "statusCatalog": "Базовое управление товарами, категориями и медиа уже готово.",
     "statusPayments": "Платежи, заказы и полноценная корзина пока не включены.",
-    "statusAdmin": "Админ-панель управляет товарами, категориями, медиа, SEO и футером."
+    "statusAdmin": "Админ-панель управляет товарами, категориями, медиа, SEO и футером.",
+    "contactButton": "Связаться с нами",
+    "featuredProductsEyebrow": "Избранные товары",
+    "featuredProducts": "Товары, заслуживающие внимания",
+    "viewAllProducts": "Все товары",
+    "blogEyebrow": "Статьи и руководства",
+    "featuredBlog": "Избранные статьи",
+    "latestBlog": "Последние статьи",
+    "viewAllArticles": "Все статьи",
+    "servicesEyebrow": "Профессиональные услуги",
+    "services": "Услуги и консультации",
+    "servicesDescription": "Ознакомьтесь с нашими услугами и выберите подходящую поддержку.",
+    "viewService": "Подробнее об услуге",
+    "contactTitle": "Нужна дополнительная информация?",
+    "contactDescription": "Расскажите о своей задаче, и мы поможем подобрать товары и услуги."
   },
   "products": {
     "allProducts": "Все товары",
@@ -544,7 +558,9 @@
     "myMessages": "Сообщения",
     "addresses": "Адреса",
     "logout": "Выйти",
-    "register": "Регистрация"
+    "register": "Регистрация",
+    "menu": "Меню навигации",
+    "language": "Язык и валюта"
   },
   "accountMessages": {
     "title": "Сообщения",
@@ -632,6 +648,8 @@
     "readingTime": "Время чтения: {minutes} мин.",
     "tableOfContents": "Содержание",
     "relatedPosts": "Похожие статьи",
+    "featuredPosts": "Избранные статьи",
+    "latestPosts": "Последние статьи",
     "categoryLabel": "Категория",
     "tagLabel": "Тег",
     "archiveEmpty": "В этом архиве пока нет опубликованных статей.",

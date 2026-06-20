@@ -18,7 +18,21 @@
     "launchStatus": "目前階段",
     "statusCatalog": "產品、分類與媒體管理基礎已建立。",
     "statusPayments": "支付、訂單與真實購物車尚未實現。",
-    "statusAdmin": "後台提供產品、分類、媒體、SEO 與頁腳設定。"
+    "statusAdmin": "後台提供產品、分類、媒體、SEO 與頁腳設定。",
+    "contactButton": "联系我们",
+    "featuredProductsEyebrow": "精选商品",
+    "featuredProducts": "值得关注的产品",
+    "viewAllProducts": "查看全部产品",
+    "blogEyebrow": "文章与指南",
+    "featuredBlog": "精选文章",
+    "latestBlog": "最新文章",
+    "viewAllArticles": "查看全部文章",
+    "servicesEyebrow": "专业服务",
+    "services": "服务与咨询",
+    "servicesDescription": "浏览我们现有的服务型产品，找到适合您的支持方案。",
+    "viewService": "查看服务",
+    "contactTitle": "需要进一步咨询？",
+    "contactDescription": "告诉我们您的需求，我们会协助您了解产品与服务。"
   },
   "products": {
     "allProducts": "所有产品",
@@ -544,7 +558,9 @@
     "myMessages": "我的消息",
     "addresses": "地址簿",
     "logout": "退出登录",
-    "register": "注册"
+    "register": "注册",
+    "menu": "导航菜单",
+    "language": "语言与货币"
   },
   "accountMessages": {
     "title": "我的消息",
@@ -632,6 +648,8 @@
     "readingTime": "预计阅读 {minutes} 分钟",
     "tableOfContents": "文章目录",
     "relatedPosts": "相关文章",
+    "featuredPosts": "精选文章",
+    "latestPosts": "最新文章",
     "categoryLabel": "分类",
     "tagLabel": "标签",
     "archiveEmpty": "此归档暂无已发布文章。",

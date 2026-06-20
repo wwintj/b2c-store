@@ -265,9 +265,9 @@ export async function ContactUsContent({ locale = "zh" }: { locale?: Locale }) {
   );
 }
 
-type StorefrontBlogPost = Awaited<ReturnType<typeof getPublishedBlogPosts>>[number];
+export type StorefrontBlogPost = Awaited<ReturnType<typeof getPublishedBlogPosts>>[number];
 
-function BlogPostGrid({
+export function BlogPostGrid({
   posts,
   locale,
   settings,
@@ -330,6 +330,11 @@ export async function BlogContent({ locale = "zh" }: { locale?: Locale }) {
       description: t("description")
     })
   ];
+  const featuredPosts = blogSettings.featuredPosts.enabled
+    ? blogSettings.featuredPosts.postIds.map((id) => posts.find((post) => post.id === id)).filter((post): post is StorefrontBlogPost => Boolean(post))
+    : [];
+  const featuredIds = new Set(featuredPosts.map((post) => post.id));
+  const regularPosts = posts.filter((post) => !featuredIds.has(post.id));
 
   return (
     <StorefrontShell locale={locale}>
@@ -343,7 +348,8 @@ export async function BlogContent({ locale = "zh" }: { locale?: Locale }) {
           <p className="text-muted-foreground">{t("description")}</p>
         </section>
 
-        <BlogPostGrid posts={posts} locale={locale} settings={blogSettings} emptyLabel={t("empty")} readMoreLabel={t("readMore")} readingTimeLabel={(minutes) => t("readingTime", { minutes })} />
+        {featuredPosts.length ? <section className="space-y-5"><h2 className="text-2xl font-semibold">{t("featuredPosts")}</h2><BlogPostGrid posts={featuredPosts} locale={locale} settings={blogSettings} emptyLabel="" readMoreLabel={t("readMore")} readingTimeLabel={(minutes) => t("readingTime", { minutes })} /></section> : null}
+        {regularPosts.length || !featuredPosts.length ? <section className="space-y-5">{featuredPosts.length ? <h2 className="text-2xl font-semibold">{t("latestPosts")}</h2> : null}<BlogPostGrid posts={regularPosts.length || featuredPosts.length ? regularPosts : posts} locale={locale} settings={blogSettings} emptyLabel={t("empty")} readMoreLabel={t("readMore")} readingTimeLabel={(minutes) => t("readingTime", { minutes })} /></section> : null}
       </section>
     </StorefrontShell>
   );
@@ -360,13 +366,17 @@ async function BlogArchiveContent({ slug, locale, kind }: { slug: string; locale
   ]);
   if (!archive) notFound();
   const label = kind === "category" ? t("categoryLabel") : t("tagLabel");
+  const featuredOrder = new Map(blogSettings.featuredPosts.postIds.map((id, index) => [id, index]));
+  const archivePosts = blogSettings.featuredPosts.enabled
+    ? [...archive.posts].sort((left, right) => (featuredOrder.get(left.id) ?? Number.MAX_SAFE_INTEGER) - (featuredOrder.get(right.id) ?? Number.MAX_SAFE_INTEGER))
+    : archive.posts;
   const path = `/blog/${kind}/${archive.slug}`;
   const jsonLd = [
     buildBreadcrumbJsonLd({ locale, siteUrl: seoDefaults.siteUrl, items: [{ name: commonT("home"), path: "/" }, { name: t("title"), path: "/blog" }, { name: archive.name, path }] }),
     buildCollectionPageJsonLd({ locale, siteUrl: seoDefaults.siteUrl, path, name: `${label}: ${archive.name}`, description: archive.description || archive.metaDescription || "" })
   ];
 
-  return <StorefrontShell locale={locale}><JsonLd data={jsonLd} /><section className="min-h-[calc(100vh-13rem)] space-y-8 py-12"><header className="max-w-3xl space-y-3"><p className="break-words text-sm uppercase tracking-wide text-muted-foreground">{label}</p><h1 className="break-words text-3xl font-semibold sm:text-4xl">{archive.name}</h1>{archive.description ? <p className="break-words leading-7 text-muted-foreground">{archive.description}</p> : null}</header><BlogPostGrid posts={archive.posts} locale={locale} settings={blogSettings} emptyLabel={t("archiveEmpty")} readMoreLabel={t("readMore")} readingTimeLabel={(minutes) => t("readingTime", { minutes })} /></section></StorefrontShell>;
+  return <StorefrontShell locale={locale}><JsonLd data={jsonLd} /><section className="min-h-[calc(100vh-13rem)] space-y-8 py-12"><header className="max-w-3xl space-y-3"><p className="break-words text-sm uppercase tracking-wide text-muted-foreground">{label}</p><h1 className="break-words text-3xl font-semibold sm:text-4xl">{archive.name}</h1>{archive.description ? <p className="break-words leading-7 text-muted-foreground">{archive.description}</p> : null}</header><BlogPostGrid posts={archivePosts} locale={locale} settings={blogSettings} emptyLabel={t("archiveEmpty")} readMoreLabel={t("readMore")} readingTimeLabel={(minutes) => t("readingTime", { minutes })} /></section></StorefrontShell>;
 }
 
 export function BlogCategoryArchiveContent({ slug, locale = "zh" }: { slug: string; locale?: Locale }) {

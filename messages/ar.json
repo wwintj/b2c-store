@@ -18,7 +18,21 @@
     "launchStatus": "المرحلة الحالية",
     "statusCatalog": "تم إعداد أساسيات المنتجات والتصنيفات والوسائط.",
     "statusPayments": "الدفع والطلبات والسلة الفعلية غير مفعلة بعد.",
-    "statusAdmin": "لوحة الإدارة تدعم المنتجات والتصنيفات والوسائط وSEO والتذييل."
+    "statusAdmin": "لوحة الإدارة تدعم المنتجات والتصنيفات والوسائط وSEO والتذييل.",
+    "contactButton": "اتصل بنا",
+    "featuredProductsEyebrow": "منتجات مميزة",
+    "featuredProducts": "منتجات تستحق الاستكشاف",
+    "viewAllProducts": "عرض كل المنتجات",
+    "blogEyebrow": "مقالات وأدلة",
+    "featuredBlog": "مقالات مميزة",
+    "latestBlog": "أحدث المقالات",
+    "viewAllArticles": "عرض كل المقالات",
+    "servicesEyebrow": "خدمات احترافية",
+    "services": "الخدمات والاستشارات",
+    "servicesDescription": "استكشف خدماتنا المتاحة واختر الدعم المناسب لاحتياجاتك.",
+    "viewService": "عرض الخدمة",
+    "contactTitle": "هل تحتاج إلى مزيد من المعلومات؟",
+    "contactDescription": "أخبرنا بما تحتاج إليه وسنساعدك في اختيار المنتجات والخدمات المناسبة."
   },
   "products": {
     "allProducts": "كل المنتجات",
@@ -544,7 +558,9 @@
     "myMessages": "الرسائل",
     "addresses": "العناوين",
     "logout": "تسجيل الخروج",
-    "register": "إنشاء حساب"
+    "register": "إنشاء حساب",
+    "menu": "قائمة التنقل",
+    "language": "اللغة والعملة"
   },
   "accountMessages": {
     "title": "الرسائل",
@@ -632,6 +648,8 @@
     "readingTime": "وقت القراءة {minutes} دقيقة",
     "tableOfContents": "جدول المحتويات",
     "relatedPosts": "مقالات ذات صلة",
+    "featuredPosts": "مقالات مميزة",
+    "latestPosts": "أحدث المقالات",
     "categoryLabel": "التصنيف",
     "tagLabel": "الوسم",
     "archiveEmpty": "لا توجد مقالات منشورة في هذا الأرشيف بعد.",

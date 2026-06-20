@@ -96,9 +96,7 @@ export async function getActiveProducts(limit = 50, locale: Locale = "zh") {
         }
       }
     },
-    orderBy: {
-      createdAt: "desc"
-    },
+    orderBy: [{ isPinned: "desc" }, { pinnedSort: "asc" }, { pinnedAt: "desc" }, { createdAt: "desc" }],
     take: limit
   });
 
@@ -122,6 +120,7 @@ export async function getActiveProducts(limit = 50, locale: Locale = "zh") {
         stockQuantity: product.stockQuantity,
         allowBackorder: product.allowBackorder,
         categoryName: categoryTranslation?.name ?? "",
+        categoryId: product.categoryId,
         imageUrl: product.images[0]?.url ?? "",
         sortOrder: readSortOrder(product.metadata),
         isPinned: product.isPinned,
@@ -420,6 +419,7 @@ export async function getActiveProductBySlug(slug: string, locale: Locale = "zh"
     type: product.type,
     price: formatPrice(product.basePriceCents, product.currency, locale),
     categoryName: categoryTranslation?.name ?? "",
+    categoryId: product.categoryId,
     categorySlug: product.category?.slug ?? "",
     imageUrl: product.images[0]?.url ?? "",
     inventoryStatus: getInventoryStatus({ product }),
@@ -443,4 +443,12 @@ export async function getActiveProductBySlug(slug: string, locale: Locale = "zh"
     currency: product.currency,
     basePriceCents: product.basePriceCents
   };
+}
+
+export async function getRelatedActiveProducts(productId: string, categoryId: string | null, locale: Locale = "zh", limit = 4) {
+  const products = await getActiveProducts(100, locale);
+  const candidates = products.filter((product) => product.id !== productId);
+  const sameCategory = categoryId ? candidates.filter((product) => product.categoryId === categoryId) : [];
+  const selectedIds = new Set(sameCategory.map((product) => product.id));
+  return [...sameCategory, ...candidates.filter((product) => !selectedIds.has(product.id))].slice(0, Math.min(4, Math.max(1, limit)));
 }

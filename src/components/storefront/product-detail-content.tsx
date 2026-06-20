@@ -5,10 +5,11 @@ import { AddToCartButton } from "@/components/add-to-cart-button";
 import { ProductImageGallery } from "@/components/product-image-gallery";
 import { JsonLd } from "@/components/seo/json-ld";
 import { ProductReviewsSection } from "@/components/storefront/product-reviews-section";
+import { StorefrontProductCard } from "@/components/storefront/product-card";
 import { Button } from "@/components/ui/button";
 import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
-import { getActiveProductBySlug } from "@/lib/catalog";
+import { getActiveProductBySlug, getRelatedActiveProducts } from "@/lib/catalog";
 import { sanitizeHtml } from "@/lib/html-sanitize";
 import { prisma } from "@/lib/prisma";
 import { buildBreadcrumbJsonLd, buildProductJsonLd } from "@/lib/seo/json-ld";
@@ -37,7 +38,7 @@ export async function ProductDetailContent({
   if (!product) {
     notFound();
   }
-  const approvedReviews = await prisma.productReview.findMany({
+  const [approvedReviews, relatedProducts] = await Promise.all([prisma.productReview.findMany({
     where: {
       productId: product.id,
       status: "approved"
@@ -53,10 +54,11 @@ export async function ProductDetailContent({
     orderBy: {
       createdAt: "desc"
     }
-  });
+  }), getRelatedActiveProducts(product.id, product.categoryId, locale, 4)]);
   const cartPath = localePathFor("/cart", locale);
   const isOutOfStock = product.inventoryStatus === "out_of_stock";
   const isBackorder = product.inventoryStatus === "backorder";
+  const productCardLabels = { price: productsT("price"), addToCart: productsT("addToCart"), addedToCart: productsT("addedToCart"), addToCartFailed: productsT("addToCartFailed"), notEnoughStock: productsT("notEnoughStock"), viewCart: productsT("viewCart"), outOfStock: productsT("outOfStock"), lowStock: productsT("lowStock"), backorderAvailable: productsT("backorderAvailable") };
   const stockLabel =
     product.inventoryStatus === "out_of_stock"
       ? productsT("outOfStock")
@@ -125,7 +127,7 @@ export async function ProductDetailContent({
             <p className="text-sm uppercase tracking-wide text-muted-foreground">
               {product.categoryName || product.type.toLowerCase()}
             </p>
-            <h1 className="mt-2 text-3xl font-semibold">{product.title}</h1>
+            <h1 className="mt-2 break-words text-3xl font-semibold">{product.title}</h1>
           </div>
 
           {product.shortDescription ? (
@@ -235,6 +237,8 @@ export async function ProductDetailContent({
       ) : null}
 
       <ProductReviewsSection productId={product.id} locale={locale} />
+
+      {relatedProducts.length ? <section className="space-y-5 border-t pt-8"><h2 className="text-2xl font-semibold">{detailT("relatedProducts")}</h2><div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">{relatedProducts.map((relatedProduct) => <StorefrontProductCard key={relatedProduct.id} product={relatedProduct} locale={locale} cartEnabled={cartSettings.enabled} labels={productCardLabels} />)}</div></section> : null}
     </article>
   );
 }

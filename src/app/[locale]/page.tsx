@@ -1,8 +1,10 @@
 import { getTranslations } from "next-intl/server";
 import { JsonLd } from "@/components/seo/json-ld";
+import { BlogPostGrid } from "@/components/storefront/page-content";
+import { StorefrontProductCard } from "@/components/storefront/product-card";
 import { StorefrontShell } from "@/components/storefront-shell";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
 import {
@@ -12,6 +14,10 @@ import {
 } from "@/lib/seo/json-ld";
 import { buildPageMetadata, getSeoSiteDefaults } from "@/lib/seo/metadata";
 import { getContactSettings } from "@/lib/settings/contact-settings";
+import { getActiveProducts } from "@/lib/catalog";
+import { getPublishedBlogPosts } from "@/lib/blog";
+import { getBlogSettings } from "@/lib/blog-settings";
+import { getCartSettings } from "@/lib/settings/cart-settings";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 
 export async function generateMetadata({
@@ -39,12 +45,25 @@ export default async function HomePage({
 }) {
   const resolvedParams = params ? await params : null;
   const locale = (resolvedParams?.locale ?? "zh") as Locale;
-  const [t, seoDefaults, contactSettings, siteSettings] = await Promise.all([
+  const [t, productsT, blogT, seoDefaults, contactSettings, siteSettings, cartSettings, products, blogSettings, blogPosts] = await Promise.all([
     getTranslations({ locale, namespace: "home" }),
+    getTranslations({ locale, namespace: "products" }),
+    getTranslations({ locale, namespace: "blog" }),
     getSeoSiteDefaults(),
     getContactSettings(),
-    getSiteSettings()
+    getSiteSettings(),
+    getCartSettings(),
+    getActiveProducts(24, locale),
+    getBlogSettings(),
+    getPublishedBlogPosts(locale)
   ]);
+  const featuredProducts = products.filter((product) => product.isPinned).slice(0, 4);
+  const serviceProducts = products.filter((product) => product.type === "SERVICE" && !featuredProducts.some((featured) => featured.id === product.id)).slice(0, 3);
+  const featuredBlogPosts = blogSettings.featuredPosts.enabled
+    ? blogSettings.featuredPosts.postIds.map((id) => blogPosts.find((post) => post.id === id)).filter((post): post is (typeof blogPosts)[number] => Boolean(post)).slice(0, 3)
+    : [];
+  const homeBlogPosts = featuredBlogPosts.length ? featuredBlogPosts : blogPosts.slice(0, 3);
+  const productCardLabels = { price: productsT("price"), addToCart: productsT("addToCart"), addedToCart: productsT("addedToCart"), addToCartFailed: productsT("addToCartFailed"), notEnoughStock: productsT("notEnoughStock"), viewCart: productsT("viewCart"), outOfStock: productsT("outOfStock"), lowStock: productsT("lowStock"), backorderAvailable: productsT("backorderAvailable") };
   const jsonLd = [
     buildOrganizationJsonLd({
       siteName: seoDefaults.siteName,
@@ -76,32 +95,30 @@ export default async function HomePage({
   return (
     <StorefrontShell locale={locale}>
       <JsonLd data={jsonLd} />
-      <section className="grid min-h-[calc(100vh-13rem)] gap-8 py-12 md:grid-cols-[1.2fr_0.8fr] md:items-center">
-        <div className="space-y-5">
+      <div className="space-y-16 py-8 sm:py-12">
+      <section className="relative overflow-hidden rounded-2xl border bg-gradient-to-br from-slate-50 via-background to-amber-50 px-5 py-12 sm:px-10 sm:py-16 lg:px-14">
+        <div className="relative z-10 max-w-3xl space-y-5">
           <p className="text-sm font-medium uppercase tracking-wide text-primary">
             {t("eyebrow")}
           </p>
-          <h1 className="text-4xl font-semibold leading-tight md:text-5xl">
+          <h1 className="break-words text-4xl font-semibold leading-tight md:text-5xl">
             {t("title")}
           </h1>
           <p className="max-w-2xl text-lg text-muted-foreground">
             {t("description")}
           </p>
-          <Button asChild>
-            <a href={localePathFor("/products", locale)}>{t("browseProducts")}</a>
-          </Button>
+          <div className="flex flex-col gap-3 sm:flex-row"><Button asChild><a href={localePathFor("/products", locale)}>{t("browseProducts")}</a></Button><Button asChild variant="outline"><a href={localePathFor("/contact-us", locale)}>{t("contactButton")}</a></Button></div>
         </div>
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("launchStatus")}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3 text-sm text-muted-foreground">
-            <p>{t("statusCatalog")}</p>
-            <p>{t("statusPayments")}</p>
-            <p>{t("statusAdmin")}</p>
-          </CardContent>
-        </Card>
       </section>
+
+      {featuredProducts.length ? <section className="space-y-6"><div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm font-medium uppercase tracking-wide text-primary">{t("featuredProductsEyebrow")}</p><h2 className="mt-1 text-3xl font-semibold">{t("featuredProducts")}</h2></div><Button asChild variant="outline"><a href={localePathFor("/products", locale)}>{t("viewAllProducts")}</a></Button></div><div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">{featuredProducts.map((product) => <StorefrontProductCard key={product.id} product={product} locale={locale} cartEnabled={cartSettings.enabled} labels={productCardLabels} />)}</div></section> : null}
+
+      {homeBlogPosts.length ? <section className="space-y-6"><div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm font-medium uppercase tracking-wide text-primary">{t("blogEyebrow")}</p><h2 className="mt-1 text-3xl font-semibold">{featuredBlogPosts.length ? t("featuredBlog") : t("latestBlog")}</h2></div><Button asChild variant="outline"><a href={localePathFor("/blog", locale)}>{t("viewAllArticles")}</a></Button></div><BlogPostGrid posts={homeBlogPosts} locale={locale} settings={blogSettings} emptyLabel="" readMoreLabel={blogT("readMore")} readingTimeLabel={(minutes) => blogT("readingTime", { minutes })} /></section> : null}
+
+      {serviceProducts.length ? <section className="space-y-6"><div><p className="text-sm font-medium uppercase tracking-wide text-primary">{t("servicesEyebrow")}</p><h2 className="mt-1 text-3xl font-semibold">{t("services")}</h2><p className="mt-2 max-w-2xl text-muted-foreground">{t("servicesDescription")}</p></div><div className="grid gap-4 md:grid-cols-3">{serviceProducts.map((product) => <Card key={product.id}><CardContent className="flex h-full flex-col p-5"><h3 className="break-words text-lg font-semibold">{product.title}</h3>{product.shortDescription ? <p className="mt-2 line-clamp-3 text-sm leading-6 text-muted-foreground">{product.shortDescription}</p> : null}<Button asChild variant="outline" className="mt-5 w-full"><a href={localePathFor(`/products/${product.slug}`, locale)}>{t("viewService")}</a></Button></CardContent></Card>)}</div></section> : null}
+
+      <section className="rounded-2xl border bg-slate-950 px-5 py-10 text-white sm:px-10"><div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between"><div className="max-w-2xl"><h2 className="text-3xl font-semibold">{t("contactTitle")}</h2><p className="mt-3 text-slate-300">{t("contactDescription")}</p></div><Button asChild variant="secondary" size="lg" className="w-full md:w-auto"><a href={localePathFor("/contact-us", locale)}>{t("contactButton")}</a></Button></div></section>
+      </div>
     </StorefrontShell>
   );
 }

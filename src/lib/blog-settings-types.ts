@@ -36,6 +36,10 @@ export type BlogSettings = {
     showBySameTags: boolean;
     showBySameCategory: boolean;
   };
+  featuredPosts: {
+    enabled: boolean;
+    postIds: string[];
+  };
   editing: {
     defaultEditorLocale: Locale;
   };
@@ -96,6 +100,10 @@ export const defaultBlogSettings: BlogSettings = {
     count: 3,
     showBySameTags: true,
     showBySameCategory: true
+  },
+  featuredPosts: {
+    enabled: true,
+    postIds: []
   },
   editing: {
     defaultEditorLocale: "zh"

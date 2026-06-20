@@ -18,7 +18,21 @@
     "launchStatus": "Current phase",
     "statusCatalog": "Product, category, and media management basics are in place.",
     "statusPayments": "Payments, orders, and a real cart flow are not enabled yet.",
-    "statusAdmin": "The admin area supports products, categories, media, SEO, and footer settings."
+    "statusAdmin": "The admin area supports products, categories, media, SEO, and footer settings.",
+    "contactButton": "Contact us",
+    "featuredProductsEyebrow": "Featured products",
+    "featuredProducts": "Products worth exploring",
+    "viewAllProducts": "View all products",
+    "blogEyebrow": "Articles and guides",
+    "featuredBlog": "Featured articles",
+    "latestBlog": "Latest articles",
+    "viewAllArticles": "View all articles",
+    "servicesEyebrow": "Professional services",
+    "services": "Services and consultation",
+    "servicesDescription": "Explore our available service products and find the right support for your needs.",
+    "viewService": "View service",
+    "contactTitle": "Need more information?",
+    "contactDescription": "Tell us what you need and we will help you explore the right products and services."
   },
   "products": {
     "allProducts": "All products",
@@ -544,7 +558,9 @@
     "myMessages": "Messages",
     "addresses": "Addresses",
     "logout": "Sign out",
-    "register": "Register"
+    "register": "Register",
+    "menu": "Navigation menu",
+    "language": "Language and currency"
   },
   "accountMessages": {
     "title": "Messages",
@@ -632,6 +648,8 @@
     "readingTime": "{minutes} min read",
     "tableOfContents": "Table of contents",
     "relatedPosts": "Related posts",
+    "featuredPosts": "Featured posts",
+    "latestPosts": "Latest posts",
     "categoryLabel": "Category",
     "tagLabel": "Tag",
     "archiveEmpty": "No published articles in this archive yet.",

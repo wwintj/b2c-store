@@ -61,6 +61,10 @@ export async function updateBlogSettings(formData: FormData) {
       showBySameTags: checked(formData, "relatedPostsSameTags"),
       showBySameCategory: checked(formData, "relatedPostsSameCategory")
     },
+    featuredPosts: {
+      enabled: checked(formData, "featuredPostsEnabled"),
+      postIds: Array.from(new Set(formData.getAll("featuredPostIds").map((value) => String(value).trim()).filter(Boolean))).slice(0, 12)
+    },
     editing: {
       defaultEditorLocale: normalizeBlogEditorLocale(text(formData, "defaultEditorLocale"))
     }
@@ -83,6 +87,7 @@ export async function updateBlogSettings(formData: FormData) {
         listing: settings.listing,
         display: settings.display,
         relatedPosts: settings.relatedPosts,
+        featuredPosts: settings.featuredPosts,
         editing: settings.editing
       }
     });

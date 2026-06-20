@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { AdminToast } from "@/components/admin/admin-toast";
 import { Button } from "@/components/ui/button";
 import { routing, type Locale } from "@/i18n/routing";
@@ -23,15 +23,19 @@ function Toggle({ name, label, defaultChecked }: { name: string; label: string; 
   return <label className="flex items-center justify-between gap-4 rounded-md border bg-background px-3 py-2.5 text-sm"><span>{label}</span><input type="checkbox" name={name} defaultChecked={defaultChecked} className="h-4 w-4" /></label>;
 }
 
-export function BlogSettingsForm({ settings }: { settings: BlogSettings }) {
+export function BlogSettingsForm({ settings, featuredPostOptions }: { settings: BlogSettings; featuredPostOptions: Array<{ id: string; title: string; status: string }> }) {
   const [editorLocale, setEditorLocale] = useState<Locale>(settings.editing.defaultEditorLocale);
   const localeOrder = getBlogEditorLocaleOrder(editorLocale);
   const secondaryLocales = localeOrder.slice(1);
   const [activeLocale, setActiveLocale] = useState<Locale>(secondaryLocales[0]);
   const [seoValues, setSeoValues] = useState(settings.seo);
+  const [featuredQuery, setFeaturedQuery] = useState("");
+  const [featuredPostIds, setFeaturedPostIds] = useState(settings.featuredPosts.postIds);
   const [pending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const completedLocales = localeOrder.filter((locale) => seoValues[locale].title && seoValues[locale].metaDescription);
+  const featuredOptionsById = useMemo(() => new Map(featuredPostOptions.map((post) => [post.id, post])), [featuredPostOptions]);
+  const availableFeaturedPosts = featuredPostOptions.filter((post) => post.status === "published" && !featuredPostIds.includes(post.id) && post.title.toLocaleLowerCase().includes(featuredQuery.trim().toLocaleLowerCase())).slice(0, 12);
 
   function updateSeo(locale: Locale, field: keyof BlogSeoSettings, value: string) {
     setSeoValues((current) => ({ ...current, [locale]: { ...current[locale], [field]: value } }));
@@ -40,6 +44,16 @@ export function BlogSettingsForm({ settings }: { settings: BlogSettings }) {
   function changeEditorLocale(locale: Locale) {
     setEditorLocale(locale);
     setActiveLocale(getBlogEditorLocaleOrder(locale)[1]);
+  }
+
+  function moveFeaturedPost(index: number, direction: -1 | 1) {
+    const target = index + direction;
+    if (target < 0 || target >= featuredPostIds.length) return;
+    setFeaturedPostIds((current) => {
+      const next = [...current];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
   }
 
   function submit(formData: FormData) {
@@ -63,6 +77,7 @@ export function BlogSettingsForm({ settings }: { settings: BlogSettings }) {
       <section className="space-y-4 rounded-md border bg-card p-5"><div><h2 className="text-lg font-semibold">列表显示设置</h2><p className="mt-1 text-sm text-muted-foreground">控制前台博客卡片显示；每页数量为分页预留配置。</p></div><label className="space-y-2 text-sm"><span className="font-medium">每页文章数量</span><input type="number" name="postsPerPage" min={1} max={60} defaultValue={settings.listing.postsPerPage} required className="h-10 w-full rounded-md border bg-background px-3" /></label><div className="space-y-2"><Toggle name="showExcerpt" label="显示摘要" defaultChecked={settings.listing.showExcerpt} /><Toggle name="showCoverImage" label="显示封面图" defaultChecked={settings.listing.showCoverImage} /><Toggle name="showPublishedAt" label="显示发布时间" defaultChecked={settings.listing.showPublishedAt} /></div></section>
       <section className="space-y-4 rounded-md border bg-card p-5"><div><h2 className="text-lg font-semibold">默认内容设置</h2><p className="mt-1 text-sm text-muted-foreground">默认作者仅保存备用，不新增作者字段。</p></div><label className="space-y-2 text-sm"><span className="font-medium">默认封面图 URL</span><input name="defaultCoverImage" defaultValue={settings.defaults.defaultCoverImage} className="h-10 w-full rounded-md border bg-background px-3" /></label><label className="space-y-2 text-sm"><span className="font-medium">默认作者显示名</span><input name="defaultAuthorName" defaultValue={settings.defaults.defaultAuthorName} className="h-10 w-full rounded-md border bg-background px-3" /></label><label className="space-y-2 text-sm"><span className="font-medium">默认文章状态</span><select name="defaultPostStatus" value="draft" disabled className="h-10 w-full rounded-md border bg-muted px-3"><option value="draft">草稿</option></select><span className="block text-xs text-muted-foreground">为避免误发布，新文章固定默认为草稿。</span></label></section>
       <section className="space-y-4 rounded-md border bg-card p-5 lg:col-span-2"><div><h2 className="text-lg font-semibold">前台显示设置</h2><p className="mt-1 text-sm text-muted-foreground">阅读时间与标签开关会统一作用于列表、归档、详情和相关文章。</p></div><div className="grid gap-2 md:grid-cols-3"><Toggle name="showTableOfContents" label="显示文章目录" defaultChecked={settings.display.showTableOfContents} /><Toggle name="showReadingTime" label="显示阅读时间" defaultChecked={settings.display.showReadingTime} /><Toggle name="showTags" label="显示文章标签" defaultChecked={settings.display.showTags} /></div></section>
+      <section className="space-y-4 rounded-md border bg-card p-5 lg:col-span-2"><div><h2 className="text-lg font-semibold">精选文章 / Featured Posts</h2><p className="mt-1 text-sm text-muted-foreground">精选文章会在 Blog 首页优先显示；草稿、回收站或已删除文章不会在前台出现。</p></div><Toggle name="featuredPostsEnabled" label="启用精选文章" defaultChecked={settings.featuredPosts.enabled} /><div className="grid gap-4 lg:grid-cols-2"><div className="space-y-3"><label className="block space-y-2 text-sm"><span className="font-medium">搜索已发布文章</span><input value={featuredQuery} onChange={(event) => setFeaturedQuery(event.target.value)} placeholder="输入文章标题" className="h-10 w-full rounded-md border bg-background px-3" /></label><div className="max-h-64 space-y-2 overflow-y-auto rounded-md border p-2">{availableFeaturedPosts.length ? availableFeaturedPosts.map((post) => <button key={post.id} type="button" onClick={() => setFeaturedPostIds((current) => [...current, post.id].slice(0, 12))} className="flex w-full items-center justify-between gap-3 rounded-md px-3 py-2 text-start text-sm hover:bg-muted"><span className="min-w-0 break-words">{post.title}</span><span className="shrink-0 text-primary">添加</span></button>) : <p className="p-3 text-sm text-muted-foreground">没有可添加的已发布文章。</p>}</div></div><div className="space-y-2"><p className="text-sm font-medium">已选文章（按显示顺序）</p>{featuredPostIds.length ? featuredPostIds.map((id, index) => { const post = featuredOptionsById.get(id); return <div key={id} className="flex flex-wrap items-center gap-2 rounded-md border bg-background p-2"><input type="hidden" name="featuredPostIds" value={id} /><span className="min-w-0 flex-1 break-words text-sm">{post?.title || `文章 ${id}`}{post && post.status !== "published" ? "（当前非发布状态）" : ""}</span><Button type="button" size="sm" variant="outline" disabled={index === 0} onClick={() => moveFeaturedPost(index, -1)}>上移</Button><Button type="button" size="sm" variant="outline" disabled={index === featuredPostIds.length - 1} onClick={() => moveFeaturedPost(index, 1)}>下移</Button><Button type="button" size="sm" variant="ghost" onClick={() => setFeaturedPostIds((current) => current.filter((item) => item !== id))}>移除</Button></div>; }) : <p className="rounded-md border bg-muted/20 p-4 text-sm text-muted-foreground">尚未选择精选文章。</p>}</div></div></section>
       <section className="space-y-4 rounded-md border bg-card p-5 lg:col-span-2"><div><h2 className="text-lg font-semibold">相关文章设置 / Related Posts</h2><p className="mt-1 text-sm text-muted-foreground">文章详情页优先推荐同标签文章，其次同分类文章，再用最新文章补足。</p></div><div className="grid gap-3 md:grid-cols-2"><Toggle name="relatedPostsEnabled" label="显示相关文章" defaultChecked={settings.relatedPosts.enabled} /><label className="space-y-2 text-sm"><span className="font-medium">显示数量</span><input type="number" name="relatedPostsCount" min={1} max={12} defaultValue={settings.relatedPosts.count} required className="h-10 w-full rounded-md border bg-background px-3" /></label><Toggle name="relatedPostsSameTags" label="优先同标签文章" defaultChecked={settings.relatedPosts.showBySameTags} /><Toggle name="relatedPostsSameCategory" label="其次同分类文章" defaultChecked={settings.relatedPosts.showBySameCategory} /></div></section>
     </div>
     <div className="sticky bottom-2 flex justify-end rounded-md border bg-card/95 p-3 shadow-sm backdrop-blur sm:bottom-4 sm:p-4"><Button type="submit" disabled={pending} className="w-full min-w-36 sm:w-auto">{pending ? "保存中..." : "保存博客设置"}</Button></div>

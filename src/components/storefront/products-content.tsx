@@ -1,10 +1,8 @@
-/* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { AddToCartButton } from "@/components/add-to-cart-button";
 import { JsonLd } from "@/components/seo/json-ld";
+import { StorefrontProductCard } from "@/components/storefront/product-card";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
 import { getActiveCategories, getProductList } from "@/lib/catalog";
@@ -34,13 +32,6 @@ function buildProductsHref({
   return `${pathname}${queryString ? `?${queryString}` : ""}`;
 }
 
-function inventoryLabel(status: string, t: Awaited<ReturnType<typeof getTranslations>>) {
-  if (status === "out_of_stock") return t("outOfStock");
-  if (status === "low_stock") return t("lowStock");
-  if (status === "backorder") return t("backorderAvailable");
-  return "";
-}
-
 export async function ProductsContent({
   locale = "zh",
   searchParams
@@ -67,7 +58,7 @@ export async function ProductsContent({
     perPage: settings.productsPerPage
   });
   const productsPath = localePathFor("/products", locale);
-  const cartPath = localePathFor("/cart", locale);
+  const productCardLabels = { price: t("price"), addToCart: t("addToCart"), addedToCart: t("addedToCart"), addToCartFailed: t("addToCartFailed"), notEnoughStock: t("notEnoughStock"), viewCart: t("viewCart"), outOfStock: t("outOfStock"), lowStock: t("lowStock"), backorderAvailable: t("backorderAvailable") };
   const jsonLd = [
     buildBreadcrumbJsonLd({
       locale,
@@ -145,68 +136,7 @@ export async function ProductsContent({
             </div>
           ) : (
             <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-              {products.map((product) => {
-                const detailHref = localePathFor(`/products/${product.slug}`, locale);
-
-                return (
-                  <Card key={product.id} className="flex h-full overflow-hidden">
-                    <div className="flex w-full flex-col">
-                      {product.imageUrl ? (
-                        <Link href={detailHref} className="block aspect-[4/3] overflow-hidden bg-muted">
-                          <img
-                            src={product.imageUrl}
-                            alt={product.title}
-                            className="h-full w-full object-cover object-center transition-transform duration-300 hover:scale-105"
-                          />
-                        </Link>
-                      ) : (
-                        <Link href={detailHref} className="block aspect-[4/3] w-full bg-muted" />
-                      )}
-                      <CardContent className="flex flex-1 flex-col space-y-3 p-5">
-                        <div className="flex-1 space-y-1">
-                          <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                            {product.categoryName || product.type.toLowerCase()}
-                          </p>
-                          <h2 className="min-h-14 text-lg font-semibold">
-                            <Link
-                              href={detailHref}
-                              className="line-clamp-2 transition-colors hover:text-primary"
-                            >
-                              {product.title}
-                            </Link>
-                          </h2>
-                        </div>
-                        {cartSettings.enabled ? (
-                          <div className="mt-auto flex items-center justify-between gap-3">
-                            <div>
-                              <span className="font-semibold" aria-label={t("price")}>
-                                {product.price}
-                              </span>
-                              {inventoryLabel(product.inventoryStatus, t) ? (
-                                <p className={`mt-1 text-xs ${product.inventoryStatus === "out_of_stock" ? "text-red-600" : "text-amber-600"}`}>
-                                  {inventoryLabel(product.inventoryStatus, t)}
-                                </p>
-                              ) : null}
-                            </div>
-                            <AddToCartButton
-                              productId={product.id}
-                              label={t("addToCart")}
-                              successLabel={t("addedToCart")}
-                              errorLabel={t("addToCartFailed")}
-                              stockErrorLabel={t("notEnoughStock")}
-                              viewCartLabel={t("viewCart")}
-                              cartHref={cartPath}
-                              disabled={product.inventoryStatus === "out_of_stock"}
-                              disabledLabel={t("outOfStock")}
-                              maxQuantity={product.availableStock}
-                            />
-                          </div>
-                        ) : null}
-                      </CardContent>
-                    </div>
-                  </Card>
-                );
-              })}
+              {products.map((product) => <StorefrontProductCard key={product.id} product={product} locale={locale} cartEnabled={cartSettings.enabled} labels={productCardLabels} />)}
             </div>
           )}
 

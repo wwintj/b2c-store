@@ -18,7 +18,21 @@
     "launchStatus": "Phase actuelle",
     "statusCatalog": "La gestion des produits, catégories et médias est en place.",
     "statusPayments": "Paiements, commandes et panier réel ne sont pas encore activés.",
-    "statusAdmin": "L’administration gère produits, catégories, médias, SEO et pied de page."
+    "statusAdmin": "L’administration gère produits, catégories, médias, SEO et pied de page.",
+    "contactButton": "Nous contacter",
+    "featuredProductsEyebrow": "Produits en vedette",
+    "featuredProducts": "Produits à découvrir",
+    "viewAllProducts": "Voir tous les produits",
+    "blogEyebrow": "Articles et guides",
+    "featuredBlog": "Articles à la une",
+    "latestBlog": "Derniers articles",
+    "viewAllArticles": "Voir tous les articles",
+    "servicesEyebrow": "Services professionnels",
+    "services": "Services et conseil",
+    "servicesDescription": "Découvrez nos services et trouvez l’accompagnement adapté à vos besoins.",
+    "viewService": "Voir le service",
+    "contactTitle": "Besoin de plus d’informations ?",
+    "contactDescription": "Expliquez-nous votre besoin et nous vous aiderons à trouver les produits et services adaptés."
   },
   "products": {
     "allProducts": "Tous les produits",
@@ -544,7 +558,9 @@
     "myMessages": "Messages",
     "addresses": "Adresses",
     "logout": "Déconnexion",
-    "register": "Inscription"
+    "register": "Inscription",
+    "menu": "Menu de navigation",
+    "language": "Langue et devise"
   },
   "accountMessages": {
     "title": "Messages",
@@ -632,6 +648,8 @@
     "readingTime": "{minutes} min de lecture",
     "tableOfContents": "Table des matières",
     "relatedPosts": "Articles associés",
+    "featuredPosts": "Articles à la une",
+    "latestPosts": "Derniers articles",
     "categoryLabel": "Catégorie",
     "tagLabel": "Étiquette",
     "archiveEmpty": "Aucun article publié dans cette archive.",

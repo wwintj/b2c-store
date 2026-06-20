@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
 import { useTranslations } from "next-intl";
 
@@ -45,6 +45,13 @@ export function ProductImageGallery({
   function updateSelectedImage(imageId: string) {
     setSelectedImageId(imageId);
   }
+
+  const selectAdjacentImage = useCallback((direction: -1 | 1) => {
+    if (images.length < 2) return;
+    const currentIndex = Math.max(0, images.findIndex((image) => image.id === selectedImageId));
+    const nextIndex = (currentIndex + direction + images.length) % images.length;
+    setSelectedImageId(images[nextIndex].id);
+  }, [images, selectedImageId]);
 
   function scrollThumbnails(direction: "backward" | "forward") {
     setThumbnailStartIndex((current) => {
@@ -120,12 +127,16 @@ export function ProductImageGallery({
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         setIsPreviewOpen(false);
+      } else if (event.key === "ArrowLeft") {
+        selectAdjacentImage(-1);
+      } else if (event.key === "ArrowRight") {
+        selectAdjacentImage(1);
       }
     }
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isPreviewOpen]);
+  }, [isPreviewOpen, selectAdjacentImage]);
 
   return (
     <>
@@ -294,6 +305,7 @@ export function ProductImageGallery({
             className="max-h-[90vh] max-w-[90vw] object-contain"
             onClick={(event) => event.stopPropagation()}
           />
+          {images.length > 1 ? <><button type="button" aria-label={t("previousImage")} className="absolute start-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-background/90 text-foreground shadow hover:bg-background" onClick={(event) => { event.stopPropagation(); selectAdjacentImage(-1); }}><ChevronLeft className="h-5 w-5" /></button><button type="button" aria-label={t("nextImage")} className="absolute end-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-background/90 text-foreground shadow hover:bg-background" onClick={(event) => { event.stopPropagation(); selectAdjacentImage(1); }}><ChevronRight className="h-5 w-5" /></button></> : null}
         </div>
       ) : null}
     </>

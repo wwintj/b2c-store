@@ -18,7 +18,21 @@
     "launchStatus": "Fase actual",
     "statusCatalog": "La gestión básica de productos, categorías y medios ya está lista.",
     "statusPayments": "Pagos, pedidos y carrito real aún no están habilitados.",
-    "statusAdmin": "El panel administra productos, categorías, medios, SEO y pie de página."
+    "statusAdmin": "El panel administra productos, categorías, medios, SEO y pie de página.",
+    "contactButton": "Contáctanos",
+    "featuredProductsEyebrow": "Productos destacados",
+    "featuredProducts": "Productos para descubrir",
+    "viewAllProducts": "Ver todos los productos",
+    "blogEyebrow": "Artículos y guías",
+    "featuredBlog": "Artículos destacados",
+    "latestBlog": "Últimos artículos",
+    "viewAllArticles": "Ver todos los artículos",
+    "servicesEyebrow": "Servicios profesionales",
+    "services": "Servicios y consultoría",
+    "servicesDescription": "Descubre nuestros servicios y encuentra el apoyo adecuado para tus necesidades.",
+    "viewService": "Ver servicio",
+    "contactTitle": "¿Necesitas más información?",
+    "contactDescription": "Cuéntanos lo que necesitas y te ayudaremos a encontrar los productos y servicios adecuados."
   },
   "products": {
     "allProducts": "Todos los productos",
@@ -544,7 +558,9 @@
     "myMessages": "Mensajes",
     "addresses": "Direcciones",
     "logout": "Cerrar sesión",
-    "register": "Registrarse"
+    "register": "Registrarse",
+    "menu": "Menú de navegación",
+    "language": "Idioma y moneda"
   },
   "accountMessages": {
     "title": "Mensajes",
@@ -632,6 +648,8 @@
     "readingTime": "{minutes} min de lectura",
     "tableOfContents": "Tabla de contenidos",
     "relatedPosts": "Artículos relacionados",
+    "featuredPosts": "Artículos destacados",
+    "latestPosts": "Últimos artículos",
     "categoryLabel": "Categoría",
     "tagLabel": "Etiqueta",
     "archiveEmpty": "Aún no hay artículos publicados en este archivo.",

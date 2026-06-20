@@ -7,6 +7,7 @@ import { CartHeaderButton, SiteCartProvider } from "@/components/site-cart";
 import { CountryCurrencySelector } from "@/components/country-currency-selector";
 import { FloatingContactButtons } from "@/components/floating-contact-buttons";
 import { HeaderSearchForm } from "@/components/header-search-form";
+import { MobileStorefrontHeader } from "@/components/mobile-storefront-header";
 import { SiteToastProvider } from "@/components/site-toast";
 import { SiteContainer } from "@/components/site-container";
 import { Button } from "@/components/ui/button";
@@ -147,6 +148,10 @@ export async function StorefrontShell({
   const navigationItems = settings.headerNavigationItems
     .filter((item) => item.enabled && storefrontNavigationHrefs.has(item.href))
     .sort((left, right) => left.sortOrder - right.sortOrder);
+  const localizedNavigationItems = navigationItems.map((item) => ({
+    href: localePathFor(item.href, locale),
+    label: navT(navigationMessageKeys[item.href] ?? "products")
+  }));
   const phoneSource = `${contactSettings.phoneCountryCode}${contactSettings.phoneNumber || contactSettings.phone}`;
   const phoneDigits = sanitizePhoneDigits(
     phoneSource
@@ -321,8 +326,28 @@ export async function StorefrontShell({
       >
       <div className="min-h-screen overflow-x-hidden">
         <header className="fixed inset-x-0 top-0 z-50 border-b bg-background/95 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/85">
+          <MobileStorefrontHeader
+            locale={locale}
+            siteName={settings.frontendSiteName}
+            homeHref={localePathFor("/", locale)}
+            navigationItems={[{ href: localePathFor("/", locale), label: commonT("home") }, ...localizedNavigationItems]}
+            searchPlaceholder={headerT("searchPlaceholder")}
+            searchLabel={commonT("search")}
+            menuLabel={headerT("menu")}
+            closeLabel={commonT("close")}
+            languageLabel={headerT("language")}
+            cartEnabled={cartSettings.enabled}
+            cartLabel={headerT("cart")}
+            cartHref={localePathFor("/cart", locale)}
+            accountItems={accountMenuItems}
+            accountLabel={headerT("myAccount")}
+            logoutLabel={headerT("logout")}
+            displayName={displayName}
+            loginHref={!accountMenuItems.length && cartSettings.enabled ? localePathFor("/login", locale) : undefined}
+            loginLabel={headerT("login")}
+          />
           <SiteContainer
-            className="grid min-h-20 grid-cols-[minmax(0,1fr)_auto] gap-4 py-3 lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)_auto] lg:items-center lg:gap-5"
+            className="hidden min-h-20 grid-cols-[minmax(0,1fr)_minmax(320px,420px)_auto] items-center gap-5 py-3 lg:grid"
           >
             <div className="col-start-1 row-start-1 flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 lg:col-auto lg:row-auto">
               <Link href={localePathFor("/", locale)} className="min-w-0 truncate text-lg font-semibold sm:max-w-none">
@@ -368,7 +393,7 @@ export async function StorefrontShell({
           </SiteContainer>
         </header>
 
-        <SiteContainer as="main" className="pt-32 lg:pt-20">{children}</SiteContainer>
+        <SiteContainer as="main" className="pt-16 lg:pt-20">{children}</SiteContainer>
 
         <footer className="mt-12 border-t bg-muted/30">
           <SiteContainer

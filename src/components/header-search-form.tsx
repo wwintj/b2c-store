@@ -11,11 +11,13 @@ import type { Locale } from "@/i18n/routing";
 export function HeaderSearchForm({
   placeholder,
   locale = "zh",
-  className = "w-full"
+  className = "w-full",
+  onNavigate
 }: {
   placeholder: string;
   locale?: Locale;
   className?: string;
+  onNavigate?: () => void;
 }) {
   const router = useRouter();
   const t = useTranslations("common");
@@ -27,6 +29,7 @@ export function HeaderSearchForm({
     const trimmed = query.trim().slice(0, 100);
     const searchPath = localePathFor("/search", locale);
     router.push(trimmed ? `${searchPath}?q=${encodeURIComponent(trimmed)}` : searchPath);
+    onNavigate?.();
   }
 
   return (
