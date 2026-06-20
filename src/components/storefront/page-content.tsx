@@ -11,7 +11,9 @@ import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
 import {
   formatBlogDate,
+  extractBlogTableOfContents,
   getBlogCategoryArchive,
+  getRelatedPublishedBlogPosts,
   getBlogTagArchive,
   getPublishedBlogPostBySlug,
   getPublishedBlogPosts,
@@ -396,6 +398,20 @@ export async function BlogPostContent({
   }
 
   const contentBlocks = renderBlogContentBlocks(post.content, t("imageAlt"));
+  const tableOfContents = blogSettings.display.showTableOfContents
+    ? extractBlogTableOfContents(post.content)
+    : [];
+  const relatedPosts = blogSettings.relatedPosts.enabled
+    ? await getRelatedPublishedBlogPosts({
+        postId: post.id,
+        categoryId: post.categoryId,
+        tagIds: post.tags.map((tag) => tag.id),
+        locale,
+        count: blogSettings.relatedPosts.count,
+        showBySameTags: blogSettings.relatedPosts.showBySameTags,
+        showBySameCategory: blogSettings.relatedPosts.showBySameCategory
+      })
+    : [];
   const jsonLd = [
     buildArticleJsonLd({
       post,
@@ -436,14 +452,15 @@ export async function BlogPostContent({
             {post.excerpt ? <p className="text-lg leading-8 text-muted-foreground">{post.excerpt}</p> : null}
             {blogSettings.display.showTags && post.tags.length ? <div className="flex flex-wrap gap-2">{post.tags.map((tag) => <Link key={tag.id} href={localePathFor(`/blog/tag/${tag.slug}`, locale)} className="rounded-full border bg-muted/40 px-3 py-1 text-sm text-muted-foreground hover:border-primary/40 hover:text-primary">{tag.name}</Link>)}</div> : null}
           </header>
+          {tableOfContents.length ? <nav aria-label={t("tableOfContents")} className="mt-8 rounded-md border bg-muted/25 p-5"><h2 className="font-semibold">{t("tableOfContents")}</h2><ol className="mt-3 space-y-2 text-sm">{tableOfContents.map((heading) => <li key={heading.id} className={heading.level === 3 ? "ps-5 text-muted-foreground" : "font-medium"}><a href={`#${heading.id}`} className="hover:text-primary hover:underline">{heading.text}</a></li>)}</ol></nav> : null}
           <div className="mt-8 space-y-6 text-base leading-8 text-foreground">
             {contentBlocks.map((block, index) =>
               block.type === "image" ? (
                 <img key={`${block.src}-${index}`} src={block.src} alt={block.alt} className="w-full rounded-md border bg-muted object-contain" />
               ) : block.type === "heading" ? (
                 block.level === 2
-                  ? <h2 key={`${block.text}-${index}`} className="pt-3 text-2xl font-semibold">{block.text}</h2>
-                  : <h3 key={`${block.text}-${index}`} className="pt-2 text-xl font-semibold">{block.text}</h3>
+                  ? <h2 id={block.id} key={`${block.id}-${index}`} className="scroll-mt-24 pt-3 text-2xl font-semibold">{block.text}</h2>
+                  : <h3 id={block.id} key={`${block.id}-${index}`} className="scroll-mt-24 pt-2 text-xl font-semibold">{block.text}</h3>
               ) : block.type === "list" ? (
                 <ul key={`list-${index}`} className="list-disc space-y-2 ps-6">{block.items.map((item) => <li key={item}>{item}</li>)}</ul>
               ) : (
@@ -452,6 +469,7 @@ export async function BlogPostContent({
             )}
           </div>
         </div>
+        {relatedPosts.length ? <section className="mt-14 space-y-5"><h2 className="text-2xl font-semibold">{t("relatedPosts")}</h2><BlogPostGrid posts={relatedPosts} locale={locale} settings={blogSettings} emptyLabel="" readMoreLabel={t("readMore")} readingTimeLabel={(minutes) => t("readingTime", { minutes })} /></section> : null}
       </article>
     </StorefrontShell>
   );

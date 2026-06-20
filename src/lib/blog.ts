@@ -50,24 +50,52 @@ export function formatBlogDate(date: Date | null, locale = "zh") {
 
 export type BlogContentBlock =
   | { type: "paragraph"; text: string }
-  | { type: "heading"; level: 2 | 3; text: string }
+  | { type: "heading"; level: 2 | 3; text: string; id: string }
   | { type: "list"; items: string[] }
   | { type: "image"; alt: string; src: string };
 
 const markdownImagePattern = /^!\[([^\]]*)\]\(([^)\s]+)\)$/;
 
+function cleanBlogHeading(value: string) {
+  return value.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[*_~`#]/g, "").trim();
+}
+
+function createBlogHeadingId(value: string, fallback: string) {
+  return value
+    .normalize("NFKC")
+    .toLocaleLowerCase()
+    .replace(/[^\p{L}\p{N}\s-]/gu, "")
+    .trim()
+    .replace(/[\s_-]+/g, "-") || fallback;
+}
+
 export function renderBlogContentBlocks(content: string, fallbackImageAlt = "文章圖片"): BlogContentBlock[] {
-  return content.split(/\n{2,}/).map((part) => part.trim()).filter(Boolean).map((part) => {
+  const headingCounts = new Map<string, number>();
+  const normalizedContent = content.replace(/\r\n/g, "\n").replace(/^(#{2,3}\s+.+?)\s*#*\s*$/gm, "\n\n$1\n\n");
+  return normalizedContent.split(/\n{2,}/).map((part) => part.trim()).filter(Boolean).map((part) => {
     const image = part.match(markdownImagePattern);
     if (image) return { type: "image", alt: image[1] || fallbackImageAlt, src: image[2] };
-    if (part.startsWith("### ")) return { type: "heading", level: 3, text: part.slice(4).trim() };
-    if (part.startsWith("## ")) return { type: "heading", level: 2, text: part.slice(3).trim() };
+    if (part.startsWith("### ") || part.startsWith("## ")) {
+      const level = part.startsWith("### ") ? 3 : 2;
+      const text = cleanBlogHeading(part.slice(level + 1));
+      const baseId = createBlogHeadingId(text, `heading-${headingCounts.size + 1}`);
+      const count = (headingCounts.get(baseId) ?? 0) + 1;
+      headingCounts.set(baseId, count);
+      return { type: "heading", level, text, id: count === 1 ? baseId : `${baseId}-${count}` };
+    }
     const lines = part.split("\n");
     if (lines.every((line) => line.trim().startsWith("- "))) {
       return { type: "list", items: lines.map((line) => line.trim().slice(2)) };
     }
     return { type: "paragraph", text: part };
   });
+}
+
+export function extractBlogTableOfContents(content: string, limit = 15) {
+  return renderBlogContentBlocks(content)
+    .filter((block): block is Extract<BlogContentBlock, { type: "heading" }> => block.type === "heading")
+    .slice(0, limit)
+    .map(({ level, text, id }) => ({ level, text, id }));
 }
 
 type Translation = {
@@ -115,7 +143,7 @@ function pickTaxonomySeo<T extends { locale: string; seoTitle: string | null; fo
 }
 
 function resolvePost(post: {
-  id: string; slug: string; title: string; excerpt: string | null; content: string;
+  id: string; slug: string; title: string; excerpt: string | null; content: string; categoryId: string | null;
   coverImageUrl: string | null; status: string; seoTitle: string | null; seoDescription: string | null;
   sortOrder: number; publishedAt: Date | null; createdAt: Date; updatedAt: Date;
   translations: Translation[];
@@ -131,6 +159,7 @@ function resolvePost(post: {
   });
   return {
     id: post.id,
+    categoryId: post.category?.status === "active" ? post.categoryId : null,
     slug: translation?.slug || post.slug,
     title: translation?.title || post.title,
     excerpt: translation?.excerpt ?? post.excerpt,
@@ -169,6 +198,16 @@ export async function getPublishedBlogPosts(locale: Locale = "zh") {
   return posts.map((post) => resolvePost(post, locale));
 }
 
+export async function getPublishedBlogFeedPosts(locale: Locale = "zh", limit = 20) {
+  const posts = await prisma.blogPost.findMany({
+    where: { status: "published", publishedAt: { not: null } },
+    include: storefrontInclude,
+    orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+    take: Math.min(100, Math.max(1, limit))
+  });
+  return posts.map((post) => resolvePost(post, locale));
+}
+
 export async function getPublishedBlogPostBySlug(slug: string, locale: Locale = "zh") {
   const post = await prisma.blogPost.findFirst({
     where: {
@@ -179,6 +218,65 @@ export async function getPublishedBlogPostBySlug(slug: string, locale: Locale = 
     include: storefrontInclude
   });
   return post ? resolvePost(post, locale) : null;
+}
+
+export async function getRelatedPublishedBlogPosts({
+  postId,
+  categoryId,
+  tagIds,
+  locale = "zh",
+  count = 3,
+  showBySameTags = true,
+  showBySameCategory = true
+}: {
+  postId: string;
+  categoryId: string | null;
+  tagIds: string[];
+  locale?: Locale;
+  count?: number;
+  showBySameTags?: boolean;
+  showBySameCategory?: boolean;
+}) {
+  const limit = Math.min(12, Math.max(1, count));
+  const publishedWhere = { status: "published", publishedAt: { not: null }, id: { not: postId } } as const;
+  const [tagMatches, categoryMatches, latestPosts] = await Promise.all([
+    showBySameTags && tagIds.length
+      ? prisma.blogPost.findMany({
+          where: { ...publishedWhere, tags: { some: { tagId: { in: tagIds } } } },
+          include: storefrontInclude,
+          orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+          take: Math.max(limit * 6, 24)
+        })
+      : Promise.resolve([]),
+    showBySameCategory && categoryId
+      ? prisma.blogPost.findMany({
+          where: { ...publishedWhere, categoryId },
+          include: storefrontInclude,
+          orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+          take: Math.max(limit * 3, 12)
+        })
+      : Promise.resolve([]),
+    prisma.blogPost.findMany({
+      where: publishedWhere,
+      include: storefrontInclude,
+      orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+      take: Math.max(limit * 3, 12)
+    })
+  ]);
+
+  const currentTagIds = new Set(tagIds);
+  tagMatches.sort((left, right) => {
+    const leftMatches = left.tags.filter(({ tag }) => tag.status === "active" && currentTagIds.has(tag.id)).length;
+    const rightMatches = right.tags.filter(({ tag }) => tag.status === "active" && currentTagIds.has(tag.id)).length;
+    return rightMatches - leftMatches || (right.publishedAt?.getTime() ?? 0) - (left.publishedAt?.getTime() ?? 0);
+  });
+
+  const selected = new Map<string, (typeof latestPosts)[number]>();
+  for (const candidate of [...tagMatches, ...categoryMatches, ...latestPosts]) {
+    if (!selected.has(candidate.id)) selected.set(candidate.id, candidate);
+    if (selected.size >= limit) break;
+  }
+  return Array.from(selected.values()).map((post) => resolvePost(post, locale));
 }
 
 export async function getBlogCategoryArchive(slug: string, locale: Locale = "zh") {

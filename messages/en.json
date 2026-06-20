@@ -630,6 +630,8 @@
     "empty": "No published articles yet. Please check back later.",
     "readMore": "Read more",
     "readingTime": "{minutes} min read",
+    "tableOfContents": "Table of contents",
+    "relatedPosts": "Related posts",
     "categoryLabel": "Category",
     "tagLabel": "Tag",
     "archiveEmpty": "No published articles in this archive yet.",

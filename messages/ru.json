@@ -630,6 +630,8 @@
     "empty": "Пока нет опубликованных статей.",
     "readMore": "Read more",
     "readingTime": "Время чтения: {minutes} мин.",
+    "tableOfContents": "Содержание",
+    "relatedPosts": "Похожие статьи",
     "categoryLabel": "Категория",
     "tagLabel": "Тег",
     "archiveEmpty": "В этом архиве пока нет опубликованных статей.",

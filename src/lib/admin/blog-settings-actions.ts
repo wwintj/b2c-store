@@ -21,6 +21,10 @@ export async function updateBlogSettings(formData: FormData) {
   if (!Number.isInteger(requestedPostsPerPage) || requestedPostsPerPage < 1 || requestedPostsPerPage > 60) {
     return { ok: false as const, message: "每頁文章數量必須介於 1–60。" };
   }
+  const requestedRelatedPostsCount = Number.parseInt(text(formData, "relatedPostsCount"), 10);
+  if (!Number.isInteger(requestedRelatedPostsCount) || requestedRelatedPostsCount < 1 || requestedRelatedPostsCount > 12) {
+    return { ok: false as const, message: "相关文章数量必须介于 1–12。" };
+  }
 
   const settings: BlogSettings = {
     seo: Object.fromEntries(routing.locales.map((locale) => [locale, {
@@ -49,6 +53,12 @@ export async function updateBlogSettings(formData: FormData) {
       showReadingTime: checked(formData, "displayShowReadingTime"),
       showTags: checked(formData, "displayShowTags")
     },
+    relatedPosts: {
+      enabled: checked(formData, "relatedPostsEnabled"),
+      count: requestedRelatedPostsCount,
+      showBySameTags: checked(formData, "relatedPostsSameTags"),
+      showBySameCategory: checked(formData, "relatedPostsSameCategory")
+    },
     editing: {
       defaultEditorLocale: normalizeBlogEditorLocale(text(formData, "defaultEditorLocale"))
     }
@@ -70,6 +80,7 @@ export async function updateBlogSettings(formData: FormData) {
         completedSeoLocales: routing.locales.filter((locale) => settings.seo[locale].title && settings.seo[locale].metaDescription),
         listing: settings.listing,
         display: settings.display,
+        relatedPosts: settings.relatedPosts,
         editing: settings.editing
       }
     });

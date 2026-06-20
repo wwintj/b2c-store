@@ -30,6 +30,12 @@ export type BlogSettings = {
     showReadingTime: boolean;
     showTags: boolean;
   };
+  relatedPosts: {
+    enabled: boolean;
+    count: number;
+    showBySameTags: boolean;
+    showBySameCategory: boolean;
+  };
   editing: {
     defaultEditorLocale: Locale;
   };
@@ -84,6 +90,12 @@ export const defaultBlogSettings: BlogSettings = {
     showTableOfContents: false,
     showReadingTime: true,
     showTags: true
+  },
+  relatedPosts: {
+    enabled: true,
+    count: 3,
+    showBySameTags: true,
+    showBySameCategory: true
   },
   editing: {
     defaultEditorLocale: "zh"

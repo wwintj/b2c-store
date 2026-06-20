@@ -41,6 +41,7 @@ export function normalizeBlogSettings(value: unknown): BlogSettings {
   const listing = record(source.listing);
   const defaults = record(source.defaults);
   const display = record(source.display);
+  const relatedPosts = record(source.relatedPosts);
   const editing = record(source.editing);
   const postsPerPage = Number(listing.postsPerPage);
 
@@ -66,6 +67,14 @@ export function normalizeBlogSettings(value: unknown): BlogSettings {
       showTableOfContents: boolean(display.showTableOfContents, defaultBlogSettings.display.showTableOfContents),
       showReadingTime: boolean(display.showReadingTime, defaultBlogSettings.display.showReadingTime),
       showTags: boolean(display.showTags, defaultBlogSettings.display.showTags)
+    },
+    relatedPosts: {
+      enabled: boolean(relatedPosts.enabled, defaultBlogSettings.relatedPosts.enabled),
+      count: Number.isInteger(Number(relatedPosts.count))
+        ? Math.min(12, Math.max(1, Number(relatedPosts.count)))
+        : defaultBlogSettings.relatedPosts.count,
+      showBySameTags: boolean(relatedPosts.showBySameTags, defaultBlogSettings.relatedPosts.showBySameTags),
+      showBySameCategory: boolean(relatedPosts.showBySameCategory, defaultBlogSettings.relatedPosts.showBySameCategory)
     },
     editing: {
       defaultEditorLocale: normalizeBlogEditorLocale(editing.defaultEditorLocale)

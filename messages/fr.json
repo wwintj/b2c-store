@@ -630,6 +630,8 @@
     "empty": "Aucun article publié pour le moment.",
     "readMore": "Read more",
     "readingTime": "{minutes} min de lecture",
+    "tableOfContents": "Table des matières",
+    "relatedPosts": "Articles associés",
     "categoryLabel": "Catégorie",
     "tagLabel": "Étiquette",
     "archiveEmpty": "Aucun article publié dans cette archive.",
