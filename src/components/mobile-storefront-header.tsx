@@ -12,8 +12,7 @@ import { SiteContainer } from "@/components/site-container";
 import { Button } from "@/components/ui/button";
 import { localePathFor } from "@/i18n/locale-detection";
 import { localeCookieName, type Locale } from "@/i18n/routing";
-
-type MobileNavigationItem = { href: string; label: string };
+import type { StorefrontNavigationItem } from "@/lib/storefront-navigation";
 
 const mobileLocaleOptions: Array<{
   locale: Locale;
@@ -51,7 +50,7 @@ export function MobileStorefrontHeader({
   locale: Locale;
   siteName: string;
   homeHref: string;
-  navigationItems: MobileNavigationItem[];
+  navigationItems: StorefrontNavigationItem[];
   searchPlaceholder: string;
   searchLabel: string;
   menuLabel: string;
@@ -99,7 +98,7 @@ export function MobileStorefrontHeader({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [menuOpen, searchOpen]);
 
-  const links = [{ href: homeHref, label: navigationItems.find((item) => item.href === homeHref)?.label || "Home" }, ...navigationItems.filter((item) => item.href !== homeHref)];
+  const links = navigationItems;
   const isActive = (href: string) => href === homeHref ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
 
   function changeLocale(nextLocale: Locale) {

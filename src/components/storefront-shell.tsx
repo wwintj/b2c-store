@@ -20,21 +20,14 @@ import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
 import { getCartSettings } from "@/lib/settings/cart-settings";
 import { getContactSettings } from "@/lib/settings/contact-settings";
+import { buildStorefrontNavigation } from "@/lib/storefront-navigation";
 import {
-  defaultHeaderNavigationItems,
   getSiteSettings,
   type FooterColumn,
   type FooterConfigLink,
   type FooterLink,
   type FooterLocalizedText
 } from "@/lib/settings/site-settings";
-
-const navigationMessageKeys: Record<string, string> = {
-  "/products": "products",
-  "/about-us": "about",
-  "/blog": "blog",
-  "/contact-us": "contact"
-};
 
 function isExternalHref(href: string) {
   return (
@@ -139,20 +132,17 @@ export async function StorefrontShell({
   const footerColumns = footer.footerConfig.columns
     .filter((column) => column.enabled)
     .sort((left, right) => left.sortOrder - right.sortOrder);
-  const configuredNavigationItems = settings.headerNavigationItems
-    .filter((item) => item.enabled)
-    .sort((left, right) => left.sortOrder - right.sortOrder);
-  const navigationItems = configuredNavigationItems.length
-    ? configuredNavigationItems
-    : defaultHeaderNavigationItems;
-  const localizedNavigationItems = navigationItems.map((item) => ({
-    href: localePathFor(item.href, locale),
-    label: navigationMessageKeys[item.href]
-      ? navT(navigationMessageKeys[item.href])
-      : locale === "zh"
-        ? item.labelZh
-        : item.labelEn
-  }));
+  const navigationItems = buildStorefrontNavigation({
+    configuredItems: settings.headerNavigationItems,
+    locale,
+    labels: {
+      home: commonT("home"),
+      products: navT("products"),
+      blog: navT("blog"),
+      about: navT("about"),
+      contact: navT("contact")
+    }
+  });
   const phoneSource = `${contactSettings.phoneCountryCode}${contactSettings.phoneNumber || contactSettings.phone}`;
   const phoneDigits = sanitizePhoneDigits(
     phoneSource
@@ -336,7 +326,7 @@ export async function StorefrontShell({
             locale={locale}
             siteName={settings.frontendSiteName}
             homeHref={localePathFor("/", locale)}
-            navigationItems={[{ href: localePathFor("/", locale), label: commonT("home") }, ...localizedNavigationItems]}
+            navigationItems={navigationItems}
             searchPlaceholder={headerT("searchPlaceholder")}
             searchLabel={commonT("search")}
             menuLabel={headerT("menu")}
@@ -361,12 +351,8 @@ export async function StorefrontShell({
               </Link>
               <nav className="flex max-w-full items-center gap-x-5 overflow-x-auto whitespace-nowrap text-sm text-muted-foreground [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {navigationItems.map((item) => (
-                  <Link key={`${item.href}-${item.sortOrder}`} href={localePathFor(item.href, locale)}>
-                    {navigationMessageKeys[item.href]
-                      ? navT(navigationMessageKeys[item.href])
-                      : locale === "zh"
-                        ? item.labelZh
-                        : item.labelEn}
+                  <Link key={item.key} href={item.href}>
+                    {item.label}
                   </Link>
                 ))}
               </nav>
