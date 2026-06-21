@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, useTransition } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Minus, Plus, ShoppingCart, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useSiteToast } from "@/components/site-toast";
@@ -61,7 +61,7 @@ type CartPaths = {
 type SiteCartContextValue = {
   itemCount: number;
   refreshCart: () => Promise<CartSnapshot>;
-  openCartDrawer: () => void;
+  openCartDrawer: (trigger?: HTMLElement) => void;
   closeCartDrawer: () => void;
 };
 
@@ -97,6 +97,7 @@ export function SiteCartProvider({
   });
   const [pendingItemId, setPendingItemId] = useState("");
   const [pending, startTransition] = useTransition();
+  const drawerTriggerRef = useRef<HTMLElement | null>(null);
 
   const refreshCart = useCallback(async () => {
     if (!enabled) {
@@ -109,16 +110,20 @@ export function SiteCartProvider({
     return nextSnapshot;
   }, [enabled, locale]);
 
-  const openCartDrawer = useCallback(() => {
+  const openCartDrawer = useCallback((trigger?: HTMLElement) => {
     if (!enabled) {
       return;
     }
 
+    drawerTriggerRef.current = trigger ?? (document.activeElement as HTMLElement | null);
     setOpen(true);
     void refreshCart();
   }, [enabled, refreshCart]);
 
-  const closeCartDrawer = useCallback(() => setOpen(false), []);
+  const closeCartDrawer = useCallback(() => {
+    setOpen(false);
+    window.requestAnimationFrame(() => drawerTriggerRef.current?.focus());
+  }, []);
 
   async function updateQuantity(itemId: string, quantity: number) {
     setPendingItemId(itemId);
@@ -185,9 +190,8 @@ export function SiteCartProvider({
   return (
     <SiteCartContext.Provider value={value}>
       {children}
-      {enabled ? (
+      {enabled && open ? (
         <CartDrawer
-          open={open}
           snapshot={snapshot}
           labels={labels}
           paths={paths}
@@ -223,7 +227,7 @@ export function CartHeaderButton({ label }: { label: string }) {
       size="sm"
       className="relative gap-2 px-3"
       aria-label={label}
-      onClick={openCartDrawer}
+      onClick={(event) => openCartDrawer(event.currentTarget)}
     >
       <ShoppingCart className="h-4 w-4" />
       <span className="hidden sm:inline">{label}</span>
@@ -322,7 +326,6 @@ export function CartQuantityControls({
 }
 
 function CartDrawer({
-  open,
   snapshot,
   labels,
   paths,
@@ -333,7 +336,6 @@ function CartDrawer({
   onRemoveItem,
   onClearCart
 }: {
-  open: boolean;
   snapshot: CartSnapshot;
   labels: CartLabels;
   paths: CartPaths;
@@ -344,21 +346,65 @@ function CartDrawer({
   onRemoveItem: (itemId: string) => void;
   onClearCart: () => void;
 }) {
+  const drawerRef = useRef<HTMLElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    closeButtonRef.current?.focus();
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+      if (event.key !== "Tab") return;
+
+      const focusable = Array.from(drawerRef.current?.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      ) ?? []).filter((element) => element.getClientRects().length > 0);
+      if (!focusable.length) {
+        event.preventDefault();
+        drawerRef.current?.focus();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
   return (
-    <div className={`fixed inset-0 z-[90] ${open ? "" : "pointer-events-none"}`}>
+    <div className="fixed inset-0 z-[90]">
       <div
-        className={`absolute inset-0 bg-black/40 transition-opacity ${open ? "opacity-100" : "opacity-0"}`}
+        className="absolute inset-0 bg-black/40"
+        role="presentation"
         onClick={onClose}
       />
       <aside
-        className={`absolute right-0 top-0 flex h-full w-full max-w-md flex-col bg-background shadow-2xl transition-transform duration-300 ${open ? "translate-x-0" : "translate-x-full"}`}
-        aria-hidden={!open}
+        ref={drawerRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cart-drawer-title"
+        tabIndex={-1}
+        className="absolute right-0 top-0 flex h-full w-full max-w-md flex-col bg-background shadow-2xl"
       >
         <div className="flex items-center justify-between border-b p-5">
           <div>
-            <h2 className="text-lg font-semibold">{labels.title}</h2>
+            <h2 id="cart-drawer-title" className="text-lg font-semibold">{labels.title}</h2>
           </div>
           <button
+            ref={closeButtonRef}
             type="button"
             className="rounded-md p-2 hover:bg-muted"
             aria-label={labels.close}
@@ -402,6 +448,7 @@ function CartDrawer({
                         <button
                           type="button"
                           className="p-2 disabled:opacity-40"
+                          aria-label={`${labels.quantity} -`}
                           disabled={pendingItemId === item.id || item.quantity <= 1}
                           onClick={() => onUpdateQuantity(item.id, item.quantity - 1)}
                         >
@@ -411,6 +458,7 @@ function CartDrawer({
                         <button
                           type="button"
                           className="p-2 disabled:opacity-40"
+                          aria-label={`${labels.quantity} +`}
                           disabled={pendingItemId === item.id || item.quantity >= 99}
                           onClick={() => onUpdateQuantity(item.id, item.quantity + 1)}
                         >
@@ -422,6 +470,7 @@ function CartDrawer({
                         variant="outline"
                         size="sm"
                         disabled={pendingItemId === item.id}
+                        aria-label={`${labels.remove}: ${item.title}`}
                         onClick={() => onRemoveItem(item.id)}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
