@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Check, Menu, Search, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { AccountMenuItem } from "@/components/account-menu";
 import { CountryCurrencySelector } from "@/components/country-currency-selector";
@@ -81,6 +81,8 @@ export function MobileStorefrontHeader({
   const searchParams = useSearchParams();
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [languageOpen, setLanguageOpen] = useState(false);
+  const languagePickerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -92,21 +94,34 @@ export function MobileStorefrontHeader({
   useEffect(() => {
     setMenuOpen(false);
     setSearchOpen(false);
+    setLanguageOpen(false);
   }, [pathname]);
 
   useEffect(() => {
-    if (!menuOpen && !searchOpen) return;
+    if (!menuOpen && !searchOpen && !languageOpen) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setMenuOpen(false);
         setSearchOpen(false);
+        setLanguageOpen(false);
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [menuOpen, searchOpen]);
+  }, [languageOpen, menuOpen, searchOpen]);
+
+  useEffect(() => {
+    if (!languageOpen) return;
+    const closeOnOutsideClick = (event: MouseEvent) => {
+      if (!languagePickerRef.current?.contains(event.target as Node)) {
+        setLanguageOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", closeOnOutsideClick);
+    return () => document.removeEventListener("mousedown", closeOnOutsideClick);
+  }, [languageOpen]);
 
   const links = navigationItems;
   const isActive = (href: string) => href === homeHref ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
@@ -116,6 +131,7 @@ export function MobileStorefrontHeader({
     const nextPathname = localePathFor(pathname, nextLocale);
     const query = searchParams.toString();
     setMenuOpen(false);
+    setLanguageOpen(false);
     router.push(query ? `${nextPathname}?${query}` : nextPathname);
     router.refresh();
   }
@@ -135,10 +151,19 @@ export function MobileStorefrontHeader({
         <StorefrontBrand logoUrl={brandLogoUrl} alt={brandAlt} fallbackText={brandText} mobile />
       </Link>
       <div className="flex shrink-0 items-center gap-1">
-        <Button type="button" size="icon" variant="ghost" aria-label={searchLabel} aria-expanded={searchOpen} onClick={() => { setSearchOpen((current) => !current); setMenuOpen(false); }}><Search className="h-5 w-5" /></Button>
+        <Button type="button" size="icon" variant="ghost" aria-label={searchLabel} aria-expanded={searchOpen} onClick={() => { setSearchOpen((current) => !current); setMenuOpen(false); setLanguageOpen(false); }}><Search className="h-5 w-5" /></Button>
         {cartEnabled ? <CartHeaderButton label={cartLabel} /> : null}
-        {showLanguageShortcut ? <Button type="button" size="sm" variant="ghost" className="min-w-9 px-2 text-xs font-semibold" aria-label={languageLabel} onClick={() => { setMenuOpen(true); setSearchOpen(false); }}>{localeShortLabel[locale]}</Button> : null}
-        <Button type="button" size="icon" variant="ghost" aria-label={menuLabel} aria-expanded={menuOpen} onClick={() => { setMenuOpen(true); setSearchOpen(false); }}><Menu className="h-5 w-5" /></Button>
+        {showLanguageShortcut ? <div ref={languagePickerRef} className="relative">
+          <Button type="button" size="sm" variant="ghost" className="min-w-9 px-2 text-xs font-semibold" aria-label={`${languageLabel}: ${mobileLocaleOptions.find((option) => option.locale === locale)?.label || locale}`} aria-expanded={languageOpen} onClick={() => { setLanguageOpen((current) => !current); setMenuOpen(false); setSearchOpen(false); }}>{localeShortLabel[locale]}</Button>
+          {languageOpen ? <div className="absolute end-0 top-full z-[80] mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-md border bg-background p-2 shadow-xl">
+            <p className="px-2 pb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{languageLabel}</p>
+            <div className="space-y-1">{mobileLocaleOptions.map((option) => {
+              const active = option.locale === locale;
+              return <button key={`shortcut-${option.locale}`} type="button" aria-current={active ? "true" : undefined} onClick={() => changeLocale(option.locale)} className={`flex w-full items-center gap-2 rounded-md px-3 py-2 text-start text-sm ${active ? "bg-primary/10 font-semibold text-primary" : "hover:bg-muted"}`}><span className="min-w-0 flex-1">{option.label}</span>{active ? <Check className="h-4 w-4 shrink-0" /> : null}</button>;
+            })}</div>
+          </div> : null}
+        </div> : null}
+        <Button type="button" size="icon" variant="ghost" aria-label={menuLabel} aria-expanded={menuOpen} onClick={() => { setMenuOpen(true); setSearchOpen(false); setLanguageOpen(false); }}><Menu className="h-5 w-5" /></Button>
       </div>
     </SiteContainer>
 
