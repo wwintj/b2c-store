@@ -8,6 +8,9 @@ import { useTranslations } from "next-intl";
 type GalleryImage = {
   id: string;
   url: string;
+  thumbnailUrl?: string;
+  originalUrl?: string;
+  srcSet?: string;
   alt: string | null;
   isPrimary?: boolean;
 };
@@ -189,7 +192,7 @@ export function ProductImageGallery({
                           onMouseEnter={() => updateSelectedImage(image.id)}
                         >
                           <img
-                            src={image.url}
+                            src={image.thumbnailUrl || image.url}
                             alt={image.alt ?? title}
                             className="h-full w-full object-contain"
                           />
@@ -247,7 +250,7 @@ export function ProductImageGallery({
                           onMouseEnter={() => updateSelectedImage(image.id)}
                         >
                           <img
-                            src={image.url}
+                            src={image.thumbnailUrl || image.url}
                             alt={image.alt ?? title}
                             className="h-full w-full object-contain"
                           />
@@ -271,6 +274,8 @@ export function ProductImageGallery({
           >
             <img
               src={selectedImage.url}
+              srcSet={selectedImage.srcSet}
+              sizes="(min-width: 1280px) 560px, (min-width: 640px) 50vw, 100vw"
               alt={selectedImage.alt ?? title}
               className="max-h-full max-w-full object-contain"
             />
@@ -300,7 +305,7 @@ export function ProductImageGallery({
             {t("closePreview")}
           </button>
           <img
-            src={selectedImage.url}
+            src={selectedImage.originalUrl || selectedImage.url}
             alt={selectedImage.alt ?? title}
             className="max-h-[90vh] max-w-[90vw] object-contain"
             onClick={(event) => event.stopPropagation()}

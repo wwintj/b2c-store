@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
 import { CopyMediaSnippetButton } from "@/components/admin/copy-media-snippet-button";
+import { MediaImageOptimizationButton } from "@/components/admin/media-image-optimization-button";
 import { Button } from "@/components/ui/button";
 import { deleteMedia, updateMedia } from "@/lib/admin/media-actions";
 import { getMediaItem, type MediaKind } from "@/lib/admin/media-library";
@@ -186,6 +187,41 @@ export default async function AdminMediaDetailPage({
               </tbody>
             </table>
           </div>
+
+          {item.kind === "image" ? (
+            <section className="space-y-3 rounded-md border bg-card p-4">
+              <div>
+                <h2 className="font-semibold">响应式图片优化</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  原图永久保留；前台会按使用场景选择 WebP 优化图，缺失时自动回退原图。
+                </p>
+              </div>
+              {item.imageOptimization ? (
+                <div className="space-y-3 text-sm">
+                  <p>
+                    原图：{item.imageOptimization.original.width} × {item.imageOptimization.original.height}，
+                    {formatFileSize(item.imageOptimization.original.sizeBytes)}
+                  </p>
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[560px] text-left text-sm">
+                      <thead><tr className="border-b"><th className="py-2">用途</th><th>尺寸</th><th>大小</th><th>URL</th></tr></thead>
+                      <tbody>
+                        {Object.entries(item.imageOptimization.variants).map(([name, variant]) => variant ? (
+                          <tr key={name} className="border-b last:border-0">
+                            <td className="py-2 font-medium">{name}</td>
+                            <td>{variant.width} × {variant.height}</td>
+                            <td>{formatFileSize(variant.sizeBytes)}</td>
+                            <td><code className="break-all text-xs">{variant.url}</code></td>
+                          </tr>
+                        ) : null)}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ) : <p className="text-sm text-muted-foreground">此图片尚未生成优化版本。</p>}
+              <MediaImageOptimizationButton id={item.id} productId={item.productId} />
+            </section>
+          ) : null}
         </section>
 
         <aside className="space-y-4">

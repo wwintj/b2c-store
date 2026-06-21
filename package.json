@@ -25,6 +25,7 @@
     "nodemailer": "^7.0.3",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
+    "sharp": "0.34.5",
     "tailwind-merge": "^2.6.0"
   },
   "devDependencies": {

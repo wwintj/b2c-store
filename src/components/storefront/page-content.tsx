@@ -289,9 +289,9 @@ export function BlogPostGrid({
   return <section className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
     {posts.map((post) => {
       const postHref = localePathFor(`/blog/${post.slug}`, locale);
-      const coverImage = post.coverImageUrl || settings.defaults.defaultCoverImage;
+      const coverImage = post.coverImageCardUrl || post.coverImageUrl || settings.defaults.defaultCoverImage;
       return <article key={post.id} className="flex h-full flex-col overflow-hidden rounded-md border bg-card">
-        {settings.listing.showCoverImage && coverImage ? <Link href={postHref}><img src={coverImage} alt={post.title} className="h-48 w-full bg-muted object-cover" /></Link> : null}
+        {settings.listing.showCoverImage && coverImage ? <Link href={postHref}><img src={coverImage} srcSet={post.coverImageSrcSet} sizes="(min-width: 1280px) 33vw, (min-width: 768px) 50vw, 100vw" loading="lazy" decoding="async" alt={post.title} className="h-48 w-full bg-muted object-cover" /></Link> : null}
         <div className="flex flex-1 flex-col p-5">
           {settings.listing.showPublishedAt ? <p className="text-xs text-muted-foreground">{formatBlogDate(post.publishedAt, locale)}</p> : null}
           {settings.listing.showReadingTime ? <p className="mt-1 text-xs text-muted-foreground">{readingTimeLabel(getContentStats(post.content, locale).minutes)}</p> : null}
@@ -455,7 +455,7 @@ export async function BlogPostContent({
             </Link>
           </Button>
           {post.coverImageUrl || blogSettings.defaults.defaultCoverImage ? (
-            <img src={post.coverImageUrl || blogSettings.defaults.defaultCoverImage} alt={post.title} className="mt-6 max-h-[420px] w-full rounded-md border bg-muted object-cover" />
+            <img src={post.coverImageCoverUrl || post.coverImageUrl || blogSettings.defaults.defaultCoverImage} srcSet={post.coverImageSrcSet} sizes="(min-width: 768px) 768px, 100vw" alt={post.title} className="mt-6 max-h-[420px] w-full rounded-md border bg-muted object-cover" />
           ) : null}
           <header className="mt-8 space-y-4">
             <p className="text-sm text-muted-foreground">{formatBlogDate(post.publishedAt, locale)}</p>

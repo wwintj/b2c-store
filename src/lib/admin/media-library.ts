@@ -2,6 +2,7 @@ import { stat } from "fs/promises";
 import path from "path";
 import { unstable_noStore as noStore } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { readImageOptimization, type ImageOptimization } from "@/lib/media-image-variants";
 
 export type MediaKind = "image" | "video" | "attachment";
 
@@ -21,6 +22,7 @@ export type MediaItem = {
   productId: string;
   productTitle: string;
   createdAt: Date;
+  imageOptimization: ImageOptimization | null;
 };
 
 export type MediaSort =
@@ -242,7 +244,8 @@ export async function getMediaLibraryData({
         size: await readFileSize(image.url, Number(metadata.size)),
         productId: image.productId,
         productTitle: readProductTitle(image.product),
-        createdAt: image.createdAt
+        createdAt: image.createdAt,
+        imageOptimization: readImageOptimization(metadata)
       } satisfies MediaItem;
     })
   );
@@ -272,7 +275,8 @@ export async function getMediaLibraryData({
             size: await readFileSize(item.url || "", item.size),
             productId: product.id,
             productTitle: readProductTitle(product),
-            createdAt: product.createdAt
+            createdAt: product.createdAt,
+            imageOptimization: null
           } satisfies MediaItem;
         });
     })

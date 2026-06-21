@@ -3,6 +3,7 @@ import type { Locale } from "@/i18n/routing";
 import { getAvailableStock, getInventoryStatus } from "@/lib/inventory";
 import { stripHtml } from "@/lib/html-sanitize";
 import { prisma } from "@/lib/prisma";
+import { getOptimizedImageSrcSet, getOptimizedImageUrl, readImageOptimization } from "@/lib/media-image-variants";
 
 type JsonObject = Record<string, unknown>;
 
@@ -121,7 +122,7 @@ export async function getActiveProducts(limit = 50, locale: Locale = "zh") {
         allowBackorder: product.allowBackorder,
         categoryName: categoryTranslation?.name ?? "",
         categoryId: product.categoryId,
-        imageUrl: product.images[0]?.url ?? "",
+        imageUrl: product.images[0] ? getOptimizedImageUrl(product.images[0].url, readImageOptimization(product.images[0].metadata), "card") : "",
         sortOrder: readSortOrder(product.metadata),
         isPinned: product.isPinned,
         pinnedSort: product.pinnedSort,
@@ -341,7 +342,7 @@ export async function getProductList({
         stockQuantity: product.stockQuantity,
         allowBackorder: product.allowBackorder,
         categoryName: categoryTranslation?.name ?? "",
-        imageUrl: product.images[0]?.url ?? "",
+        imageUrl: product.images[0] ? getOptimizedImageUrl(product.images[0].url, readImageOptimization(product.images[0].metadata), "card") : "",
         sortOrder: readSortOrder(product.metadata),
         isPinned: product.isPinned,
         pinnedSort: product.pinnedSort,
@@ -421,17 +422,23 @@ export async function getActiveProductBySlug(slug: string, locale: Locale = "zh"
     categoryName: categoryTranslation?.name ?? "",
     categoryId: product.categoryId,
     categorySlug: product.category?.slug ?? "",
-    imageUrl: product.images[0]?.url ?? "",
+    imageUrl: product.images[0] ? getOptimizedImageUrl(product.images[0].url, readImageOptimization(product.images[0].metadata), "detail") : "",
     inventoryStatus: getInventoryStatus({ product }),
     availableStock: getAvailableStock({ product }),
     stockQuantity: product.stockQuantity,
     allowBackorder: product.allowBackorder,
-    images: product.images.map((image) => ({
-      id: image.id,
-      url: image.url,
-      alt: image.alt,
-      isPrimary: image.isPrimary
-    })),
+    images: product.images.map((image) => {
+      const optimization = readImageOptimization(image.metadata);
+      return {
+        id: image.id,
+        url: getOptimizedImageUrl(image.url, optimization, "detail"),
+        thumbnailUrl: getOptimizedImageUrl(image.url, optimization, "thumbnail"),
+        originalUrl: image.url,
+        srcSet: getOptimizedImageSrcSet(optimization),
+        alt: image.alt,
+        isPrimary: image.isPrimary
+      };
+    }),
     media: Array.isArray((product.metadata as { media?: unknown[] } | null)?.media)
       ? ((product.metadata as { media: unknown[] }).media as Array<{
           id: string;

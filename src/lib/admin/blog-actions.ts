@@ -16,6 +16,8 @@ import {
 import { prisma } from "@/lib/prisma";
 import { normalizeBlogEditorLocale } from "@/lib/blog-settings-types";
 import { saveUploadedFile } from "@/lib/uploads/file-storage";
+import { generateImageVariants } from "@/lib/media-image-variants";
+import { saveMediaImageManifestEntry } from "@/lib/media-image-manifest";
 
 function text(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -531,6 +533,12 @@ export async function uploadBlogImage(formData: FormData) {
   if (!(file instanceof File) || !file.name || file.size === 0) return { ok: false, message: "請選擇要上傳的圖片。" };
   try {
     const metadata = await saveUploadedFile(file, "blogImage", "uploads/blog/images");
+    try {
+      const optimization = await generateImageVariants(metadata.url);
+      if (optimization) await saveMediaImageManifestEntry(metadata.url, optimization);
+    } catch (error) {
+      console.warn("Blog image optimization failed; using original upload", error);
+    }
     return { ok: true, message: "圖片已上傳。", url: metadata.url };
   } catch {
     return { ok: false, message: "圖片上傳失敗，請確認格式與大小。" };

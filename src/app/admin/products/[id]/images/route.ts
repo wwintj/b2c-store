@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { writeAuditLog } from "@/lib/admin/audit-log";
 import { prisma } from "@/lib/prisma";
+import { generateImageVariants } from "@/lib/media-image-variants";
+import { saveMediaImageManifestEntry } from "@/lib/media-image-manifest";
 import { saveUploadedFile } from "@/lib/uploads/file-storage";
 
 async function requireActiveSuperAdmin() {
@@ -60,6 +62,15 @@ export async function POST(
 
   try {
     const uploadedImage = await saveProductImageFile(imageFile);
+    let imageOptimization = null;
+    try {
+      imageOptimization = await generateImageVariants(uploadedImage.url);
+      if (imageOptimization) {
+        await saveMediaImageManifestEntry(uploadedImage.url, imageOptimization);
+      }
+    } catch (error) {
+      console.warn("Product image optimization failed; using original upload", error);
+    }
     const product = await prisma.product.findUnique({
       where: { id: productId },
       select: {
@@ -91,7 +102,8 @@ export async function POST(
           storedFileName: uploadedImage.storedFileName,
           mimeType: uploadedImage.mimeType,
           size: uploadedImage.size,
-          displayName: uploadedImage.originalFileName
+          displayName: uploadedImage.originalFileName,
+          imageOptimization
         }
       }
     });

@@ -7,6 +7,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireSuperAdmin } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
+import { writeAuditLog } from "@/lib/admin/audit-log";
+import { generateImageVariants } from "@/lib/media-image-variants";
+import { saveMediaImageManifestEntry } from "@/lib/media-image-manifest";
 
 function text(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -215,4 +218,35 @@ export async function deleteMedia(formData: FormData) {
 
   revalidatePath("/admin/media");
   redirect("/admin/media");
+}
+
+export async function regenerateMediaImageVariants(formData: FormData) {
+  const id = text(formData.get("id"));
+  const productId = text(formData.get("productId"));
+  await requireSuperAdmin(`/admin/media/images/${id}`);
+  const image = await prisma.productImage.findFirst({ where: { id, productId }, select: { id: true, url: true, metadata: true } });
+  if (!image) return { ok: false, error: "not_found" } as const;
+
+  try {
+    const optimization = await generateImageVariants(image.url);
+    if (!optimization) return { ok: false, error: "unsupported_format" } as const;
+    const metadata = readMetadata(image.metadata);
+    await prisma.productImage.update({
+      where: { id },
+      data: { metadata: { ...metadata, imageOptimization: optimization } as Prisma.InputJsonValue }
+    });
+    try {
+      await saveMediaImageManifestEntry(image.url, optimization);
+    } catch (error) {
+      console.warn("Image variant manifest update failed", error);
+    }
+    await writeAuditLog({ action: "regenerate_media_image_variants", entityType: "product_image", entityId: id, after: { originalUrl: image.url, variants: Object.keys(optimization.variants) } });
+    revalidatePath("/admin/media");
+    revalidatePath(`/admin/media/images/${id}`);
+    revalidatePath("/", "layout");
+    return { ok: true } as const;
+  } catch (error) {
+    console.warn("Image variant regeneration failed", error);
+    return { ok: false, error: "optimization_failed" } as const;
+  }
 }

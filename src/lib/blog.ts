@@ -3,6 +3,8 @@ import "server-only";
 import type { Locale } from "@/i18n/routing";
 import { routing } from "@/i18n/routing";
 import { prisma } from "@/lib/prisma";
+import { getMediaImageManifest } from "@/lib/media-image-manifest";
+import { getOptimizedImageSrcSet, getOptimizedImageUrl, type ImageOptimization } from "@/lib/media-image-variants";
 
 export const blogPostStatuses = ["draft", "published", "archived"] as const;
 export const blogCategoryStatuses = ["active", "hidden"] as const;
@@ -158,7 +160,7 @@ function resolvePost(post: {
   translations: Translation[];
   category: null | { status: string; translations: Array<{ locale: string; name: string; slug: string }> };
   tags: Array<{ tag: { id: string; status: string; translations: Array<{ locale: string; name: string; slug: string }> } }>;
-}, locale: Locale) {
+}, locale: Locale, imageManifest: Record<string, ImageOptimization> = {}) {
   const translation = pickTranslation(post.translations, locale);
   const category = post.category?.status === "active" ? pickTranslation(post.category.translations, locale) : null;
   const tags = post.tags.flatMap(({ tag }) => {
@@ -166,6 +168,7 @@ function resolvePost(post: {
     const resolved = pickTranslation(tag.translations, locale);
     return resolved ? [{ id: tag.id, name: resolved.name, slug: resolved.slug }] : [];
   });
+  const coverOptimization = post.coverImageUrl ? imageManifest[post.coverImageUrl] : null;
   return {
     id: post.id,
     categoryId: post.category?.status === "active" ? post.categoryId : null,
@@ -174,6 +177,9 @@ function resolvePost(post: {
     excerpt: pickTranslationField(post.translations, locale, "excerpt") || post.excerpt,
     content: translation?.content || post.content,
     coverImageUrl: post.coverImageUrl,
+    coverImageCardUrl: post.coverImageUrl ? getOptimizedImageUrl(post.coverImageUrl, coverOptimization, "card") : null,
+    coverImageCoverUrl: post.coverImageUrl ? getOptimizedImageUrl(post.coverImageUrl, coverOptimization, "cover") : null,
+    coverImageSrcSet: getOptimizedImageSrcSet(coverOptimization),
     status: post.status,
     sortOrder: post.sortOrder,
     seoTitle: pickTranslationField(post.translations, locale, "seoTitle") || post.seoTitle,
@@ -199,12 +205,15 @@ const storefrontInclude = {
 } as const;
 
 export async function getPublishedBlogPosts(locale: Locale = "zh") {
-  const posts = await prisma.blogPost.findMany({
-    where: { status: "published", publishedAt: { not: null } },
-    include: storefrontInclude,
-    orderBy: [{ sortOrder: "asc" }, { publishedAt: "desc" }, { createdAt: "desc" }]
-  });
-  return posts.map((post) => resolvePost(post, locale));
+  const [posts, imageManifest] = await Promise.all([
+    prisma.blogPost.findMany({
+      where: { status: "published", publishedAt: { not: null } },
+      include: storefrontInclude,
+      orderBy: [{ sortOrder: "asc" }, { publishedAt: "desc" }, { createdAt: "desc" }]
+    }),
+    getMediaImageManifest()
+  ]);
+  return posts.map((post) => resolvePost(post, locale, imageManifest));
 }
 
 export async function getPublishedBlogFeedPosts(locale: Locale = "zh", limit = 20) {
@@ -218,15 +227,18 @@ export async function getPublishedBlogFeedPosts(locale: Locale = "zh", limit = 2
 }
 
 export async function getPublishedBlogPostBySlug(slug: string, locale: Locale = "zh") {
-  const post = await prisma.blogPost.findFirst({
-    where: {
-      status: "published",
-      publishedAt: { not: null },
-      OR: [{ slug }, { translations: { some: { slug } } }]
-    },
-    include: storefrontInclude
-  });
-  return post ? resolvePost(post, locale) : null;
+  const [post, imageManifest] = await Promise.all([
+    prisma.blogPost.findFirst({
+      where: {
+        status: "published",
+        publishedAt: { not: null },
+        OR: [{ slug }, { translations: { some: { slug } } }]
+      },
+      include: storefrontInclude
+    }),
+    getMediaImageManifest()
+  ]);
+  return post ? resolvePost(post, locale, imageManifest) : null;
 }
 
 export async function getRelatedPublishedBlogPosts({
@@ -285,7 +297,8 @@ export async function getRelatedPublishedBlogPosts({
     if (!selected.has(candidate.id)) selected.set(candidate.id, candidate);
     if (selected.size >= limit) break;
   }
-  return Array.from(selected.values()).map((post) => resolvePost(post, locale));
+  const imageManifest = await getMediaImageManifest();
+  return Array.from(selected.values()).map((post) => resolvePost(post, locale, imageManifest));
 }
 
 export async function getBlogCategoryArchive(slug: string, locale: Locale = "zh") {
@@ -298,11 +311,14 @@ export async function getBlogCategoryArchive(slug: string, locale: Locale = "zh"
   const translation = pickTranslation(category.translations, locale);
   if (!translation) return null;
   const seo = pickTaxonomySeo(category.translations, locale);
-  const posts = await prisma.blogPost.findMany({
-    where: { categoryId: category.id, status: "published", publishedAt: { not: null } },
-    include: storefrontInclude,
-    orderBy: [{ sortOrder: "asc" }, { publishedAt: "desc" }, { createdAt: "desc" }]
-  });
+  const [posts, imageManifest] = await Promise.all([
+    prisma.blogPost.findMany({
+      where: { categoryId: category.id, status: "published", publishedAt: { not: null } },
+      include: storefrontInclude,
+      orderBy: [{ sortOrder: "asc" }, { publishedAt: "desc" }, { createdAt: "desc" }]
+    }),
+    getMediaImageManifest()
+  ]);
   return {
     id: category.id,
     name: translation.name,
@@ -310,7 +326,7 @@ export async function getBlogCategoryArchive(slug: string, locale: Locale = "zh"
     description: pickTranslationField(category.translations, locale, "description"),
     ...seo,
     localizedSlugs: Object.fromEntries(category.translations.filter((item) => routing.locales.includes(item.locale as Locale)).map((item) => [item.locale, item.slug])) as Partial<Record<Locale, string>>,
-    posts: posts.map((post) => resolvePost(post, locale))
+    posts: posts.map((post) => resolvePost(post, locale, imageManifest))
   };
 }
 
@@ -324,11 +340,14 @@ export async function getBlogTagArchive(slug: string, locale: Locale = "zh") {
   const translation = pickTranslation(tag.translations, locale);
   if (!translation) return null;
   const seo = pickTaxonomySeo(tag.translations, locale);
-  const posts = await prisma.blogPost.findMany({
-    where: { tags: { some: { tagId: tag.id } }, status: "published", publishedAt: { not: null } },
-    include: storefrontInclude,
-    orderBy: [{ sortOrder: "asc" }, { publishedAt: "desc" }, { createdAt: "desc" }]
-  });
+  const [posts, imageManifest] = await Promise.all([
+    prisma.blogPost.findMany({
+      where: { tags: { some: { tagId: tag.id } }, status: "published", publishedAt: { not: null } },
+      include: storefrontInclude,
+      orderBy: [{ sortOrder: "asc" }, { publishedAt: "desc" }, { createdAt: "desc" }]
+    }),
+    getMediaImageManifest()
+  ]);
   return {
     id: tag.id,
     name: translation.name,
@@ -336,7 +355,7 @@ export async function getBlogTagArchive(slug: string, locale: Locale = "zh") {
     description: pickTranslationField(tag.translations, locale, "description"),
     ...seo,
     localizedSlugs: Object.fromEntries(tag.translations.filter((item) => routing.locales.includes(item.locale as Locale)).map((item) => [item.locale, item.slug])) as Partial<Record<Locale, string>>,
-    posts: posts.map((post) => resolvePost(post, locale))
+    posts: posts.map((post) => resolvePost(post, locale, imageManifest))
   };
 }
 
