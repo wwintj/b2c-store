@@ -144,6 +144,8 @@ export async function StorefrontShell({
   const footerColumns = footer.footerConfig.columns
     .filter((column) => column.enabled)
     .sort((left, right) => left.sortOrder - right.sortOrder);
+  const showFooterSubscription = emailSubscriptionSettings.enabled && emailSubscriptionSettings.showOnFooter;
+  const footerSubscriptionCopy = getLocalizedSubscriptionCopy(emailSubscriptionSettings, locale, "footer");
   const navigationItems = buildStorefrontNavigation({
     configuredItems: settings.headerNavigationItems,
     locale,
@@ -408,15 +410,26 @@ export async function StorefrontShell({
         <SiteContainer as="main" className="pt-16 lg:pt-20">{children}</SiteContainer>
 
         <footer className="mt-12 border-t bg-muted/30">
-          {emailSubscriptionSettings.enabled && emailSubscriptionSettings.showOnFooter ? (
-            <SiteContainer className="pt-10">
-              <EmailSubscriptionForm locale={locale} source="footer" sourcePath={localePathFor("/", locale)} copy={getLocalizedSubscriptionCopy(emailSubscriptionSettings, locale)} compact />
-            </SiteContainer>
+          {showFooterSubscription && emailSubscriptionSettings.footerDisplayMode === "banner" ? (
+            <div className="border-b">
+              <SiteContainer>
+                <EmailSubscriptionForm locale={locale} source="footer" sourcePath={localePathFor("/", locale)} copy={footerSubscriptionCopy} variant="footerBanner" />
+              </SiteContainer>
+            </div>
           ) : null}
           <SiteContainer
             className="grid gap-8 py-10 sm:grid-cols-2 lg:grid-cols-4"
           >
-            {footerColumns.map((column) => renderFooterColumn(column))}
+            {footerColumns.length ? footerColumns.map((column, index) => (
+              <div key={column.id} className="min-w-0">
+                {renderFooterColumn(column)}
+                {index === 0 && showFooterSubscription && emailSubscriptionSettings.footerDisplayMode === "compact" ? (
+                  <EmailSubscriptionForm locale={locale} source="footer" sourcePath={localePathFor("/", locale)} copy={footerSubscriptionCopy} variant="footerCompact" />
+                ) : null}
+              </div>
+            )) : showFooterSubscription && emailSubscriptionSettings.footerDisplayMode === "compact" ? (
+              <EmailSubscriptionForm locale={locale} source="footer" sourcePath={localePathFor("/", locale)} copy={footerSubscriptionCopy} variant="footerCompact" />
+            ) : null}
           </SiteContainer>
           <div className="border-t py-4">
             <SiteContainer as="p" className="text-xs text-muted-foreground">
