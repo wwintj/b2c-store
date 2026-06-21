@@ -128,6 +128,10 @@ export default async function AdminMediaDetailPage({
   }
   const backHref = `/admin/media${backParams.toString() ? `?${backParams.toString()}` : ""}`;
   const optimizableImage = item.kind === "image" && /\.(?:jpe?g|png|webp)(?:\?|$)/i.test(item.url);
+  const productReferences = item.references.filter(
+    (reference): reference is typeof reference & { productId: string } =>
+      reference.type === "product" && Boolean(reference.productId)
+  );
 
   return (
     <AdminShell
@@ -182,8 +186,24 @@ export default async function AdminMediaDetailPage({
                   <td className="px-3 py-2">{formatFileSize(item.size)}</td>
                 </tr>
                 <tr className="border-b">
-                  <th className="bg-muted/50 px-3 py-2 font-medium">所屬產品</th>
-                  <td className="px-3 py-2">{item.productTitle}</td>
+                  <th className="bg-muted/50 px-3 py-2 font-medium">媒體引用</th>
+                  <td className="px-3 py-2">
+                    <div className="space-y-1">
+                      {item.sourceFlags.independentMedia ? <p>独立媒体</p> : null}
+                      {productReferences.map((reference) => (
+                        <Link
+                          key={reference.productId}
+                          href={`/admin/products/${reference.productId}/edit`}
+                          className="block text-primary hover:underline"
+                        >
+                          产品：{reference.label}
+                        </Link>
+                      ))}
+                      {!item.sourceFlags.independentMedia && productReferences.length === 0 ? (
+                        <p className="text-muted-foreground">未关联</p>
+                      ) : null}
+                    </div>
+                  </td>
                 </tr>
                 <tr>
                   <th className="bg-muted/50 px-3 py-2 font-medium">建立時間</th>

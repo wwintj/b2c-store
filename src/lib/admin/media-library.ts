@@ -7,6 +7,12 @@ import { readImageOptimization, type ImageOptimization } from "@/lib/media-image
 
 export type MediaKind = "image" | "video" | "attachment";
 
+export type MediaReference = {
+  type: "independent" | "product";
+  label: string;
+  productId?: string;
+};
+
 export type MediaItem = {
   id: string;
   kind: MediaKind;
@@ -26,6 +32,9 @@ export type MediaItem = {
   source: "productImage" | "productMetadata" | "library";
   createdAt: Date;
   imageOptimization: ImageOptimization | null;
+  canonicalKey: string;
+  references: MediaReference[];
+  sourceFlags: { independentMedia: boolean; productImage: boolean; productMetadata: boolean };
 };
 
 export type MediaSort =
@@ -83,6 +92,79 @@ function readString(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
 }
 
+export function getMediaCanonicalKey(urlOrPath: string) {
+  const value = urlOrPath.trim();
+  if (!value) return "";
+  try {
+    const url = new URL(value, "https://media.local");
+    let pathname = url.pathname.replace(/\/{2,}/g, "/");
+    try {
+      pathname = decodeURI(pathname);
+    } catch {
+      // Keep the stable encoded pathname when malformed escapes are present.
+    }
+    return pathname || "/";
+  } catch {
+    return value.split(/[?#]/, 1)[0].replace(/\/{2,}/g, "/");
+  }
+}
+
+function uniqueReferences<T extends MediaReference>(references: T[]): T[] {
+  const seen = new Set<string>();
+  return references.filter((reference) => {
+    const key = `${reference.type}:${reference.productId ?? reference.label}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function referenceSummary(references: MediaReference[]) {
+  const independent = references.some((reference) => reference.type === "independent");
+  const products = uniqueReferences(references.filter((reference) => reference.type === "product"));
+  if (independent && products.length === 1) return `独立媒体 + ${products[0].label}`;
+  if (independent && products.length > 1) return `独立媒体 + ${products.length} 个产品`;
+  if (independent) return "独立媒体";
+  if (products.length === 1) return products[0].label;
+  if (products.length > 1) return `被 ${products.length} 个产品使用`;
+  return "未关联";
+}
+
+function mergeMediaItems(items: MediaItem[]) {
+  const grouped = new Map<string, MediaItem>();
+  for (const item of items) {
+    if (!item.canonicalKey) continue;
+    const current = grouped.get(item.canonicalKey);
+    if (!current) {
+      grouped.set(item.canonicalKey, item);
+      continue;
+    }
+    const references = uniqueReferences([...current.references, ...item.references]);
+    const productReference = references.find((reference) => reference.type === "product");
+    grouped.set(item.canonicalKey, {
+      ...current,
+      displayName: current.displayName || item.displayName,
+      recommendedFileName: current.recommendedFileName || item.recommendedFileName,
+      alt: current.alt || item.alt,
+      title: current.title || item.title,
+      caption: current.caption || item.caption,
+      description: current.description || item.description,
+      contentType: current.contentType || item.contentType,
+      size: current.size ?? item.size,
+      imageOptimization: current.imageOptimization || item.imageOptimization,
+      productId: productReference?.productId ?? "",
+      productTitle: referenceSummary(references),
+      references,
+      sourceFlags: {
+        independentMedia: current.sourceFlags.independentMedia || item.sourceFlags.independentMedia,
+        productImage: current.sourceFlags.productImage || item.sourceFlags.productImage,
+        productMetadata: current.sourceFlags.productMetadata || item.sourceFlags.productMetadata
+      }
+    });
+  }
+  return Array.from(grouped.values());
+}
+
 function getUploadBaseDir() {
   return process.env.UPLOAD_BASE_DIR || "/var/lib/b2c-store";
 }
@@ -132,7 +214,8 @@ function matchesQuery(item: MediaItem, query: string) {
     item.alt,
     item.title,
     item.caption,
-    item.productTitle
+    item.productTitle,
+    ...item.references.map((reference) => reference.label)
   ]
     .join("\n")
     .toLowerCase();
@@ -172,18 +255,26 @@ function buildProductOptions(items: MediaItem[]) {
   const productMap = new Map<string, MediaProductOption>();
 
   for (const item of items) {
-    if (!item.productId) continue;
-    const existing = productMap.get(item.productId);
-    if (existing) {
-      existing.count += 1;
-      continue;
-    }
+    const productReferences = uniqueReferences(
+      item.references.filter(
+        (reference): reference is MediaReference & { productId: string } =>
+          reference.type === "product" && Boolean(reference.productId)
+      )
+    );
 
-    productMap.set(item.productId, {
-      productId: item.productId,
-      productTitle: item.productTitle,
-      count: 1
-    });
+    for (const reference of productReferences) {
+      const existing = productMap.get(reference.productId);
+      if (existing) {
+        existing.count += 1;
+        continue;
+      }
+
+      productMap.set(reference.productId, {
+        productId: reference.productId,
+        productTitle: reference.label,
+        count: 1
+      });
+    }
   }
 
   return Array.from(productMap.values()).sort((left, right) =>
@@ -254,7 +345,10 @@ export async function getMediaLibraryData({
         productTitle: readProductTitle(image.product),
         source: "productImage" as const,
         createdAt: image.createdAt,
-        imageOptimization: readImageOptimization(metadata)
+        imageOptimization: readImageOptimization(metadata),
+        canonicalKey: getMediaCanonicalKey(image.url),
+        references: [{ type: "product" as const, label: readProductTitle(image.product), productId: image.productId }],
+        sourceFlags: { independentMedia: false, productImage: true, productMetadata: false }
       } satisfies MediaItem;
     })
   );
@@ -287,7 +381,10 @@ export async function getMediaLibraryData({
             productTitle: readProductTitle(product),
             source: "productMetadata" as const,
             createdAt: product.createdAt,
-            imageOptimization: null
+            imageOptimization: null,
+            canonicalKey: getMediaCanonicalKey(item.url || ""),
+            references: [{ type: "product" as const, label: readProductTitle(product), productId: product.id }],
+            sourceFlags: { independentMedia: false, productImage: false, productMetadata: true }
           } satisfies MediaItem;
         });
     })
@@ -310,16 +407,20 @@ export async function getMediaLibraryData({
     productTitle: "独立媒体",
     source: "library" as const,
     createdAt: new Date(asset.createdAt),
-    imageOptimization: asset.imageOptimization
+    imageOptimization: asset.imageOptimization,
+    canonicalKey: getMediaCanonicalKey(asset.url),
+    references: [{ type: "independent" as const, label: "独立媒体" }],
+    sourceFlags: { independentMedia: true, productImage: false, productMetadata: false }
   } satisfies MediaItem));
   const normalizedQuery = query?.trim().toLowerCase() ?? "";
   const normalizedSort = normalizeSort(sort);
-  const baseItems = [...libraryItems, ...imageItems, ...metadataItems]
+  const aggregatedItems = mergeMediaItems([...libraryItems, ...imageItems, ...metadataItems]);
+  const baseItems = aggregatedItems
     .filter((item) => (kind && kind !== "all" ? item.kind === kind : true))
     .filter((item) => matchesQuery(item, normalizedQuery));
   const productOptions = buildProductOptions(baseItems);
   const filteredItems = productId
-    ? baseItems.filter((item) => item.productId === productId)
+    ? baseItems.filter((item) => item.references.some((reference) => reference.productId === productId))
     : baseItems;
   const items = sortMedia(filteredItems, normalizedSort);
 
