@@ -11,6 +11,7 @@ import {
   setPrimaryProductImage
 } from "@/lib/admin/catalog-actions";
 import type { Locale } from "@/i18n/routing";
+import { currencyDefinitions, minorToMajor, type CurrencyCode } from "@/lib/currency";
 
 type CategoryOption = {
   id: string;
@@ -27,21 +28,6 @@ type ProductMediaItem = {
   contentType?: string;
 };
 
-const currencyOptions = [
-  "USD",
-  "CNY",
-  "EUR",
-  "GBP",
-  "JPY",
-  "KRW",
-  "RUB",
-  "SAR",
-  "SGD",
-  "HKD",
-  "AUD",
-  "CAD"
-];
-
 export type ProductFormValue = {
   id?: string;
   title?: string;
@@ -50,6 +36,7 @@ export type ProductFormValue = {
   categoryId?: string;
   basePrice?: string;
   currency?: string;
+  priceOverrides?: Partial<Record<CurrencyCode, bigint>>;
   shortDescription?: string;
   description?: string;
   status?: string;
@@ -83,10 +70,12 @@ const translationLocales: Array<{ locale: Exclude<Locale, "en">; label: string }
 
 export function ProductForm({
   product,
-  categories
+  categories,
+  enabledCurrencies = ["USD"]
 }: {
   product?: ProductFormValue;
   categories: CategoryOption[];
+  enabledCurrencies?: CurrencyCode[];
 }) {
   return (
     <div className="space-y-8">
@@ -131,13 +120,8 @@ export function ProductForm({
             </label>
             <label className="space-y-2 text-sm">
               <span className="font-medium">貨幣</span>
-              <select name="currency" defaultValue={product?.currency ?? "USD"} className="h-10 w-full rounded-md border bg-background px-3">
-                {currencyOptions.map((currency) => (
-                  <option key={currency} value={currency}>
-                    {currency}
-                  </option>
-                ))}
-              </select>
+              <input value="USD（基础币种）" disabled className="h-10 w-full rounded-md border bg-muted px-3" />
+              <input type="hidden" name="currency" value="USD" />
             </label>
             <label className="space-y-2 text-sm">
               <span className="font-medium">狀態</span>
@@ -165,6 +149,17 @@ export function ProductForm({
                 可輸入 HTML 內容；禁止 script、iframe、事件屬性和 javascript: 連結。
               </span>
             </label>
+          </div>
+        </section>
+
+        <section className="rounded-md border bg-card p-5">
+          <h2 className="text-lg font-semibold">多币种价格</h2>
+          <p className="mt-1 text-sm text-muted-foreground">留空时使用 USD 基础价格乘以后台手动汇率；填写后优先使用手动价格。</p>
+          <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {enabledCurrencies.filter((code) => code !== "USD").map((code) => {
+              const override = product?.priceOverrides?.[code];
+              return <label key={code} className="space-y-2 text-sm"><span className="font-medium">{code} 手动价格覆盖</span><input name={`priceOverride_${code}`} type="number" min="0" step={currencyDefinitions[code].precision === 0 ? "1" : "0.01"} defaultValue={typeof override === "bigint" ? minorToMajor(override, code) : ""} placeholder="使用汇率自动换算" className="h-10 w-full rounded-md border bg-background px-3" /></label>;
+            })}
           </div>
         </section>
 

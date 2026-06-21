@@ -31,6 +31,7 @@ import {
   type FooterLink,
   type FooterLocalizedText
 } from "@/lib/settings/site-settings";
+import { getCurrencySettings, getCurrentCurrency } from "@/lib/settings/currency-settings";
 
 function isExternalHref(href: string) {
   return (
@@ -119,15 +120,17 @@ export async function StorefrontShell({
   children: React.ReactNode;
   locale?: Locale;
 }) {
-  const [settings, cartSettings, contactSettings, emailSubscriptionSettings, session, footerCategories, footerPolicyLinks] = await Promise.all([
+  const [settings, cartSettings, contactSettings, emailSubscriptionSettings, session, footerCategories, footerPolicyLinks, currencySettings] = await Promise.all([
     getSiteSettings(),
     getCartSettings(),
     getContactSettings(),
     getEmailSubscriptionSettings(),
     auth(),
     getActiveTopCategories(locale, 12),
-    getFooterPolicyLinks(locale)
+    getFooterPolicyLinks(locale),
+    getCurrencySettings()
   ]);
+  const currentCurrency = await getCurrentCurrency(currencySettings);
   const [messages, navT, headerT, cartT, commonT] = await Promise.all([
     import(`../../messages/${locale}.json`).then((module) => module.default),
     getTranslations({ locale, namespace: "nav" }),
@@ -304,6 +307,7 @@ export async function StorefrontShell({
     <NextIntlClientProvider locale={locale} messages={messages}>
       <SiteToastProvider>
       <SiteCartProvider
+        key={currentCurrency}
         enabled={cartSettings.enabled}
         initialCount={cartItemCount}
         locale={locale}
@@ -359,6 +363,8 @@ export async function StorefrontShell({
             accountItems={mobileAccountMenuItems}
             loginHref={!session?.user ? localePathFor("/login", locale) : undefined}
             loginLabel={headerT("login")}
+            enabledCurrencies={currencySettings.enabledCurrencies}
+            currentCurrency={currentCurrency}
           />
           <SiteContainer
             className="hidden min-h-20 grid-cols-[minmax(0,1fr)_minmax(320px,420px)_auto] items-center gap-5 py-3 lg:grid"
@@ -385,7 +391,7 @@ export async function StorefrontShell({
             </div>
 
             <div className="col-start-2 row-start-1 flex min-w-0 shrink-0 items-center justify-end gap-3 justify-self-end lg:col-auto lg:row-auto">
-              <CountryCurrencySelector locale={locale} />
+              <CountryCurrencySelector enabledCurrencies={currencySettings.enabledCurrencies} currentCurrency={currentCurrency} />
               {cartSettings.enabled ? (
                 <CartHeaderButton label={headerT("cart")} />
               ) : null}

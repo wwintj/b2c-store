@@ -1,4 +1,5 @@
 import type { Locale } from "@/i18n/routing";
+import { formatMoney, isCurrencyCode } from "@/lib/currency";
 
 const intlLocales: Record<Locale, string> = {
   zh: "zh-CN",
@@ -14,6 +15,7 @@ export function formatOrderAmount(
   currency: string,
   locale: Locale = "zh"
 ) {
+  if (isCurrencyCode(currency)) return formatMoney(Number(amount), currency, locale);
   return new Intl.NumberFormat(intlLocales[locale], {
     style: "currency",
     currency

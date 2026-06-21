@@ -58,6 +58,13 @@ export async function selectManualQrPayment(formData: FormData) {
     redirect(`${localePathFor("/checkout/payment", locale)}?order=${orderId}&error=manual`);
   }
 
+  if (provider === "wechat_pay") {
+    const order = await prisma.order.findUnique({ where: { id: orderId }, select: { currency: true } });
+    if (!order || order.currency !== "CNY") {
+      redirect(`${localePathFor("/checkout/payment", locale)}?order=${orderId}&error=wechat_cny_only`);
+    }
+  }
+
   await prisma.order.update({
     where: { id: orderId },
     data: {

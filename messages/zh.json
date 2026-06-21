@@ -311,6 +311,7 @@
     "paymentStartFailed": "无法发起支付，请稍后再试。",
     "alipay": "支付宝",
     "wechatPay": "微信支付",
+    "wechatCnyOnly": "微信二维码支付仅支持人民币，请切换为 CNY 后继续。",
     "scanToPay": "扫码支付",
     "scanPaymentNotice": "请扫码完成付款，付款后管理员会确认订单支付状态。",
     "manualConfirmationRequired": "需要管理员手动确认到账。",
@@ -833,5 +834,6 @@
     "exportCsv": "导出 CSV",
     "unsubscribe": "标记退订",
     "restore": "恢复订阅"
-  }
+  },
+  "currency": { "settings": "货币与汇率", "base": "基础币种", "default": "默认显示币种", "enabled": "启用币种", "rate": "汇率", "current": "当前货币", "order": "订单币种", "rateSnapshot": "汇率快照", "priceSource": "价格来源", "manual": "手动价格", "converted": "汇率换算", "basePrice": "基础价格" }
 }

@@ -17,6 +17,8 @@ import { prisma } from "@/lib/prisma";
 import { getCartSettings } from "@/lib/settings/cart-settings";
 import { getShippingSettings } from "@/lib/settings/shipping-settings";
 import { getTaxSettings } from "@/lib/settings/tax-settings";
+import { getCurrencySettings } from "@/lib/settings/currency-settings";
+import { getCurrencyConversionMultiplier, isCurrencyCode } from "@/lib/currency";
 
 export const metadata = noIndexMetadata;
 
@@ -48,12 +50,13 @@ export default async function CheckoutPage({
   const { locale } = await params;
   const query = (await searchParams) ?? {};
   const currentLocale = locale as Locale;
-  const [t, cartSettings, shippingSettings, taxSettings, session] = await Promise.all([
+  const [t, cartSettings, shippingSettings, taxSettings, session, currencySettings] = await Promise.all([
     getTranslations({ locale, namespace: "checkout" }),
     getCartSettings(),
     getShippingSettings(),
     getTaxSettings(),
-    auth()
+    auth(),
+    getCurrencySettings()
   ]);
   const productsPath = localePathFor("/products", currentLocale);
   const countryOptions = getCountryOptions(currentLocale);
@@ -63,6 +66,9 @@ export default async function CheckoutPage({
         locale: currentLocale
       })
     : null;
+  const shippingConversionMultiplier = cart && isCurrencyCode(cart.currency) && isCurrencyCode(shippingSettings.currency)
+    ? getCurrencyConversionMultiplier(shippingSettings.currency, cart.currency, currencySettings.rates) || 1
+    : 1;
   const savedAddresses = session?.user?.id
     ? await prisma.userAddress.findMany({
         where: { userId: session.user.id },
@@ -363,6 +369,7 @@ export default async function CheckoutPage({
                   subtotalCents: item.subtotalCents.toString()
                 }))}
                 initialCountry={checkoutDefaults.country}
+                shippingConversionMultiplier={shippingConversionMultiplier}
                 messages={{
                   subtotal: t("subtotal"),
                   shipping: t("shipping"),

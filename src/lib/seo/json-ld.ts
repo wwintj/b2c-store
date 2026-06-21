@@ -1,5 +1,6 @@
 import type { Locale } from "@/i18n/routing";
 import { absoluteUrl, getCanonicalUrl, truncateSeoDescription } from "@/lib/seo/metadata";
+import { isCurrencyCode, minorToMajor } from "@/lib/currency";
 
 export type JsonLdValue =
   | string
@@ -196,8 +197,8 @@ function schemaAvailability(inventoryStatus: string) {
   return "https://schema.org/InStock";
 }
 
-function priceFromCents(cents: bigint | number) {
-  return (Number(cents) / 100).toFixed(2);
+function priceFromCents(cents: bigint | number, currency: string) {
+  return isCurrencyCode(currency) ? minorToMajor(cents, currency) : Number(cents) / 100;
 }
 
 function productImages(product: ProductJsonLdInput, siteUrl: string) {
@@ -242,7 +243,7 @@ export function buildProductJsonLd({
     offers: {
       "@type": "Offer",
       priceCurrency: product.currency,
-      price: priceFromCents(product.basePriceCents),
+      price: priceFromCents(product.basePriceCents, product.currency),
       availability: schemaAvailability(product.inventoryStatus),
       itemCondition: "https://schema.org/NewCondition",
       url: getCanonicalUrl(`/products/${product.slug}`, locale, siteUrl),

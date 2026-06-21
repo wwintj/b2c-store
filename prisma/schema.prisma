@@ -672,6 +672,8 @@ model Order {
   paymentReviewNote    String?   @db.Text
   inventoryDeductedAt DateTime?
   currency        String      @default("USD")
+  baseCurrency    String      @default("USD")
+  exchangeRate    Decimal?    @db.Decimal(18, 8)
   subtotalAmount  Decimal     @db.Decimal(10, 2)
   shippingAmount  Decimal     @default(0) @db.Decimal(10, 2)
   taxAmount       Decimal     @default(0) @db.Decimal(10, 2)
@@ -765,6 +767,12 @@ model OrderItem {
   quantity    Int
   unitPrice   Decimal  @db.Decimal(10, 2)
   totalPrice  Decimal  @db.Decimal(10, 2)
+  currency       String   @default("USD")
+  baseCurrency   String   @default("USD")
+  baseUnitPrice  Decimal? @db.Decimal(10, 2)
+  baseTotalPrice Decimal? @db.Decimal(10, 2)
+  exchangeRate   Decimal? @db.Decimal(18, 8)
+  priceSource    String?  @default("base")
   digitalDeliveryStatus String? @default("pending")
   digitalDownloadUrl    String?
   digitalLicenseKey     String? @db.Text

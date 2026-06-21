@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { applyCheckoutCoupon } from "@/lib/coupons/coupon-actions";
 import type { Locale } from "@/i18n/routing";
+import { formatMoneyFromMinor, isCurrencyCode } from "@/lib/currency";
 import { calculateShipping } from "@/lib/shipping/calculate-shipping";
 import type { ShippingSettings } from "@/lib/settings/shipping-settings";
 import type { TaxSettings } from "@/lib/settings/tax-settings";
@@ -35,6 +36,7 @@ type SummaryMessages = {
 };
 
 function formatAmount(cents: bigint, currency: string, locale: Locale) {
+  if (isCurrencyCode(currency)) return formatMoneyFromMinor(cents, currency, locale);
   const localeMap: Record<Locale, string> = {
     zh: "zh-CN",
     en: "en-US",
@@ -58,7 +60,8 @@ export function CheckoutShippingSummary({
   locale,
   items,
   initialCountry,
-  messages
+  messages,
+  shippingConversionMultiplier = 1
 }: {
   settings: ShippingSettings;
   taxSettings: TaxSettings;
@@ -68,6 +71,7 @@ export function CheckoutShippingSummary({
   items: Array<{ productType: string; subtotalCents: string }>;
   initialCountry: string;
   messages: SummaryMessages;
+  shippingConversionMultiplier?: number;
 }) {
   const [country, setCountry] = useState(initialCountry);
   const [couponInput, setCouponInput] = useState("");
@@ -89,7 +93,9 @@ export function CheckoutShippingSummary({
     settings,
     subtotalCents: subtotal,
     shippingCountry: country,
-    itemTypes: items.map((item) => item.productType)
+    itemTypes: items.map((item) => item.productType),
+    currency: isCurrencyCode(currency) ? currency : "USD",
+    conversionMultiplier: shippingConversionMultiplier
   });
   const taxCalculation = calculateTax({
     settings: taxSettings,

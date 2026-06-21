@@ -15,18 +15,14 @@ import { Button } from "@/components/ui/button";
 import { localePathFor } from "@/i18n/locale-detection";
 import { localeCookieName, type Locale } from "@/i18n/routing";
 import type { StorefrontNavigationItem } from "@/lib/storefront-navigation";
+import type { CurrencyCode } from "@/lib/currency";
 
 const mobileLocaleOptions: Array<{
   locale: Locale;
   label: string;
-  currency: string;
 }> = [
-  { locale: "zh", label: "中文", currency: "CNY" },
-  { locale: "en", label: "English", currency: "USD" },
-  { locale: "es", label: "Español", currency: "EUR" },
-  { locale: "fr", label: "Français", currency: "EUR" },
-  { locale: "ru", label: "Русский", currency: "RUB" },
-  { locale: "ar", label: "العربية", currency: "SAR" }
+  { locale: "zh", label: "中文" }, { locale: "en", label: "English" }, { locale: "es", label: "Español" },
+  { locale: "fr", label: "Français" }, { locale: "ru", label: "Русский" }, { locale: "ar", label: "العربية" }
 ];
 
 export function MobileStorefrontHeader({
@@ -51,7 +47,9 @@ export function MobileStorefrontHeader({
   cartHref,
   accountItems,
   loginHref,
-  loginLabel
+  loginLabel,
+  enabledCurrencies,
+  currentCurrency
 }: {
   locale: Locale;
   siteName: string;
@@ -75,6 +73,8 @@ export function MobileStorefrontHeader({
   accountItems: AccountMenuItem[];
   loginHref?: string;
   loginLabel: string;
+  enabledCurrencies: CurrencyCode[];
+  currentCurrency: CurrencyCode;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -183,14 +183,14 @@ export function MobileStorefrontHeader({
             <div className="grid grid-cols-2 gap-2">
               {mobileLocaleOptions.map((option) => {
                 const active = option.locale === locale;
-                return <button key={option.locale} type="button" aria-current={active ? "true" : undefined} onClick={() => changeLocale(option.locale)} className={`flex min-w-0 items-center gap-2 rounded-md border px-3 py-2 text-start text-sm ${active ? "border-primary bg-primary/10 text-primary" : "hover:bg-muted"}`}><span className="min-w-0 flex-1 truncate">{option.label}</span><span className="shrink-0 text-[10px] text-muted-foreground">{option.currency}</span>{active ? <Check className="h-4 w-4 shrink-0" /> : null}</button>;
+                return <button key={option.locale} type="button" aria-current={active ? "true" : undefined} onClick={() => changeLocale(option.locale)} className={`flex min-w-0 items-center gap-2 rounded-md border px-3 py-2 text-start text-sm ${active ? "border-primary bg-primary/10 text-primary" : "hover:bg-muted"}`}><span className="min-w-0 flex-1 truncate">{option.label}</span>{active ? <Check className="h-4 w-4 shrink-0" /> : null}</button>;
               })}
             </div>
           </section>
 
           <section className="space-y-2 border-t pt-5">
             <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{regionCurrencyLabel}</h2>
-            <CountryCurrencySelector locale={locale} />
+            <CountryCurrencySelector enabledCurrencies={enabledCurrencies} currentCurrency={currentCurrency} />
           </section>
 
           <section className="space-y-2 border-t pt-5">

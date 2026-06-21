@@ -233,6 +233,8 @@ export default async function CheckoutPaymentPage({
                 }}
               />
             </div>
+          ) : selectedMethod === "wechat_pay" && order.currency !== "CNY" ? (
+            <div className="mt-6 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">{t("wechatCnyOnly")}</div>
           ) : selectedMethod === "wechat_pay" && settings.wechatPay.enabled && settings.wechatPay.mode === "manual_qr" ? (
             <div className="mt-6 rounded-xl border bg-muted/30 p-5 text-center">
               <h2 className="text-xl font-semibold">{t("wechatPay")}</h2>
@@ -300,12 +302,12 @@ export default async function CheckoutPaymentPage({
                 </p>
               ) : null}
               {settings.wechatPay.enabled && settings.wechatPay.mode === "manual_qr" ? (
-                <form action={selectManualQrPayment}>
+                order.currency === "CNY" ? <form action={selectManualQrPayment}>
                   <input type="hidden" name="orderId" value={order.id} />
                   <input type="hidden" name="locale" value={currentLocale} />
                   <input type="hidden" name="provider" value="wechat_pay" />
                   <Button type="submit" className="w-full" variant="outline">{t("wechatPay")}</Button>
-                </form>
+                </form> : <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800"><Button type="button" className="w-full" variant="outline" disabled>{t("wechatPay")}</Button><p className="mt-2">{t("wechatCnyOnly")}</p></div>
               ) : settings.wechatPay.enabled && settings.wechatPay.mode === "api" ? (
                 <p className="rounded-md border bg-muted/40 p-3 text-sm text-muted-foreground">
                   {t("wechatPay")}: {t("paymentMethodComingSoon")}

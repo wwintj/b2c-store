@@ -26,6 +26,8 @@ import {
   validateCouponForCheckout,
   normalizeCouponCode
 } from "@/lib/coupons/coupon-service";
+import { currencyDefinitions, getCurrencyConversionMultiplier, getProductPriceForCurrency, isCurrencyCode, minorToMajor } from "@/lib/currency";
+import { getCurrencySettings, getCurrentCurrency } from "@/lib/settings/currency-settings";
 
 type ProductTranslation = {
   locale: string;
@@ -58,6 +60,10 @@ function centsToDecimal(cents: bigint) {
   const fraction = absoluteCents % hundred;
 
   return `${sign}${whole.toString()}.${fraction.toString().padStart(2, "0")}`;
+}
+
+function minorToDecimal(minor: bigint, currency: keyof typeof currencyDefinitions) {
+  return minorToMajor(minor, currency).toFixed(currencyDefinitions[currency].precision);
 }
 
 function buildOrderNumber() {
@@ -176,10 +182,15 @@ export async function createCheckoutOrder(formData: FormData) {
     redirect(checkoutPath(locale, "empty_cart"));
   }
 
-  const currency = activeItems[0]?.product.currency ?? "USD";
+  const currencySettings = await getCurrencySettings();
+  let currency = await getCurrentCurrency(currencySettings);
   const orderItems = activeItems.map((item) => {
-    const unitPriceCents = item.variant?.priceCents ?? item.product.basePriceCents;
+    const baseUnitPriceCents = item.variant?.priceCents ?? item.product.basePriceCents;
+    const priceResult = getProductPriceForCurrency({ basePriceCents: baseUnitPriceCents, metadata: item.product.metadata, currency, rates: currencySettings.rates });
+    currency = priceResult.currency;
+    const unitPriceCents = priceResult.amountMinor;
     const totalPriceCents = unitPriceCents * BigInt(item.quantity);
+    const baseTotalPriceCents = baseUnitPriceCents * BigInt(item.quantity);
     const translation = readTranslation(item.product.translations, locale);
 
     return {
@@ -189,8 +200,12 @@ export async function createCheckoutOrder(formData: FormData) {
       productType: orderProductType(item.product.type),
       imageUrl: item.product.images[0]?.url ?? null,
       quantity: item.quantity,
-      unitPrice: centsToDecimal(unitPriceCents),
-      totalPrice: centsToDecimal(totalPriceCents),
+      unitPrice: minorToDecimal(unitPriceCents, priceResult.currency),
+      totalPrice: minorToDecimal(totalPriceCents, priceResult.currency),
+      baseUnitPrice: centsToDecimal(baseUnitPriceCents),
+      baseTotalPrice: centsToDecimal(baseTotalPriceCents),
+      exchangeRate: priceResult.exchangeRate,
+      priceSource: priceResult.source,
       totalPriceCents
     };
   });
@@ -199,11 +214,16 @@ export async function createCheckoutOrder(formData: FormData) {
     BigInt(0)
   );
   const shippingSettings = await getShippingSettings();
+  const shippingMultiplier = isCurrencyCode(shippingSettings.currency)
+    ? getCurrencyConversionMultiplier(shippingSettings.currency, currency, currencySettings.rates)
+    : 1;
   const shipping = calculateShipping({
     settings: shippingSettings,
     subtotalCents,
     shippingCountry,
-    itemTypes: orderItems.map((item) => item.productType)
+    itemTypes: orderItems.map((item) => item.productType),
+    currency,
+    conversionMultiplier: shippingMultiplier || 1
   });
   const taxSettings = await getTaxSettings();
   const tax = calculateTax({
@@ -251,12 +271,14 @@ export async function createCheckoutOrder(formData: FormData) {
           status: "pending",
           paymentStatus: "unpaid",
           currency,
-          subtotalAmount: centsToDecimal(subtotalCents),
-          shippingAmount: centsToDecimal(shipping.shippingCents),
-          taxAmount: centsToDecimal(tax.taxCents),
-          discountAmount: centsToDecimal(discountCents),
+          baseCurrency: "USD",
+          exchangeRate: currencySettings.rates[currency] ?? 1,
+          subtotalAmount: minorToDecimal(subtotalCents, currency),
+          shippingAmount: minorToDecimal(shipping.shippingCents, currency),
+          taxAmount: minorToDecimal(tax.taxCents, currency),
+          discountAmount: minorToDecimal(discountCents, currency),
           couponCode: coupon?.valid ? coupon.code : null,
-          totalAmount: centsToDecimal(totalCents),
+          totalAmount: minorToDecimal(totalCents, currency),
           shippingName: name,
           shippingPhone: phone || null,
           shippingCountry,
@@ -274,7 +296,13 @@ export async function createCheckoutOrder(formData: FormData) {
               imageUrl: item.imageUrl,
               quantity: item.quantity,
               unitPrice: item.unitPrice,
-              totalPrice: item.totalPrice
+              totalPrice: item.totalPrice,
+              currency,
+              baseCurrency: "USD",
+              baseUnitPrice: item.baseUnitPrice,
+              baseTotalPrice: item.baseTotalPrice,
+              exchangeRate: item.exchangeRate,
+              priceSource: item.priceSource
             }))
           }
         },

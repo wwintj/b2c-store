@@ -155,6 +155,9 @@ export default async function AdminOrderDetailPage({
                     {formatOrderAmount(order.totalAmount, order.currency, "zh")}
                   </span>
                 </p>
+                <p><span className="font-medium">订单币种：</span><span className="text-muted-foreground">{order.currency || "USD"}</span></p>
+                <p><span className="font-medium">基础币种：</span><span className="text-muted-foreground">{order.baseCurrency || "USD"}</span></p>
+                <p><span className="font-medium">汇率快照：</span><span className="text-muted-foreground">{order.exchangeRate?.toString() ?? (order.currency === "USD" ? "1" : "-")}</span></p>
                 <p>
                   <span className="font-medium">訂單狀態：</span>
                   <span className="text-muted-foreground">
@@ -329,10 +332,11 @@ export default async function AdminOrderDetailPage({
                           <td className="px-3 py-3">{item.productSlug || "-"}</td>
                           <td className="px-3 py-3">{item.quantity}</td>
                           <td className="px-3 py-3">
-                            {formatOrderAmount(item.unitPrice, order.currency, "zh")}
+                            <div>{formatOrderAmount(item.unitPrice, item.currency || order.currency, "zh")}</div>
+                            <div className="text-xs text-muted-foreground">{item.priceSource === "manual" ? "手动价格" : item.priceSource === "exchange_rate" ? "汇率换算" : "基础价格"}</div>
                           </td>
                           <td className="px-3 py-3 font-medium">
-                            {formatOrderAmount(item.totalPrice, order.currency, "zh")}
+                            {formatOrderAmount(item.totalPrice, item.currency || order.currency, "zh")}
                           </td>
                         </tr>
                       ))}

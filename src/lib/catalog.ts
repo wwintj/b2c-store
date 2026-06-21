@@ -4,6 +4,8 @@ import { getAvailableStock, getInventoryStatus } from "@/lib/inventory";
 import { stripHtml } from "@/lib/html-sanitize";
 import { prisma } from "@/lib/prisma";
 import { getOptimizedImageSrcSet, getOptimizedImageUrl, readImageOptimization } from "@/lib/media-image-variants";
+import { formatMoneyFromMinor, getProductPriceForCurrency } from "@/lib/currency";
+import { getCurrencySettings, getCurrentCurrency } from "@/lib/settings/currency-settings";
 
 type JsonObject = Record<string, unknown>;
 
@@ -80,6 +82,9 @@ export function formatPrice(cents: bigint | number, currency: string, locale: Lo
 export async function getActiveProducts(limit = 50, locale: Locale = "zh") {
   noStore();
 
+  const currencySettings = await getCurrencySettings();
+  const selectedCurrency = await getCurrentCurrency(currencySettings);
+
   const products = await prisma.product.findMany({
     where: {
       status: "ACTIVE",
@@ -103,6 +108,7 @@ export async function getActiveProducts(limit = 50, locale: Locale = "zh") {
 
   return products
     .map((product) => {
+      const priceResult = getProductPriceForCurrency({ basePriceCents: product.basePriceCents, metadata: product.metadata, currency: selectedCurrency, rates: currencySettings.rates });
       const translation = readTranslation(product.translations, locale);
       const categoryTranslation = product.category
         ? readTranslation(product.category.translations, locale)
@@ -115,7 +121,7 @@ export async function getActiveProducts(limit = 50, locale: Locale = "zh") {
         shortDescription: stripHtml(translation?.shortDescription ?? ""),
         description: translation?.description ?? "",
         type: product.type,
-        price: formatPrice(product.basePriceCents, product.currency, locale),
+        price: formatMoneyFromMinor(priceResult.amountMinor, priceResult.currency, locale),
         inventoryStatus: getInventoryStatus({ product }),
         availableStock: getAvailableStock({ product }),
         stockQuantity: product.stockQuantity,
@@ -209,6 +215,9 @@ export async function getProductList({
   perPage: number;
 }) {
   noStore();
+
+  const currencySettings = await getCurrencySettings();
+  const selectedCurrency = await getCurrentCurrency(currencySettings);
 
   const category = categorySlug
     ? await prisma.category.findFirst({
@@ -324,6 +333,7 @@ export async function getProductList({
 
   const sortedProducts = rows
     .map((product) => {
+      const priceResult = getProductPriceForCurrency({ basePriceCents: product.basePriceCents, metadata: product.metadata, currency: selectedCurrency, rates: currencySettings.rates });
       const translation = readTranslation(product.translations, locale);
       const categoryTranslation = product.category
         ? readTranslation(product.category.translations, locale)
@@ -335,8 +345,8 @@ export async function getProductList({
         title: translation?.name ?? product.slug,
         shortDescription: stripHtml(translation?.shortDescription ?? ""),
         type: product.type,
-        price: formatPrice(product.basePriceCents, product.currency, locale),
-        basePriceCents: product.basePriceCents,
+        price: formatMoneyFromMinor(priceResult.amountMinor, priceResult.currency, locale),
+        basePriceCents: priceResult.amountMinor,
         inventoryStatus: getInventoryStatus({ product }),
         availableStock: getAvailableStock({ product }),
         stockQuantity: product.stockQuantity,
@@ -383,6 +393,9 @@ export async function getProductList({
 export async function getActiveProductBySlug(slug: string, locale: Locale = "zh") {
   noStore();
 
+  const currencySettings = await getCurrencySettings();
+  const selectedCurrency = await getCurrentCurrency(currencySettings);
+
   const product = await prisma.product.findFirst({
     where: {
       slug,
@@ -410,6 +423,7 @@ export async function getActiveProductBySlug(slug: string, locale: Locale = "zh"
   const categoryTranslation = product.category
     ? readTranslation(product.category.translations, locale)
     : null;
+  const priceResult = getProductPriceForCurrency({ basePriceCents: product.basePriceCents, metadata: product.metadata, currency: selectedCurrency, rates: currencySettings.rates });
 
   return {
     id: product.id,
@@ -418,7 +432,7 @@ export async function getActiveProductBySlug(slug: string, locale: Locale = "zh"
     shortDescription: translation?.shortDescription ?? "",
     description: translation?.description ?? "",
     type: product.type,
-    price: formatPrice(product.basePriceCents, product.currency, locale),
+    price: formatMoneyFromMinor(priceResult.amountMinor, priceResult.currency, locale),
     categoryName: categoryTranslation?.name ?? "",
     categoryId: product.categoryId,
     categorySlug: product.category?.slug ?? "",
@@ -447,8 +461,9 @@ export async function getActiveProductBySlug(slug: string, locale: Locale = "zh"
           url: string;
         }>)
       : [],
-    currency: product.currency,
-    basePriceCents: product.basePriceCents
+    currency: priceResult.currency,
+    basePriceCents: priceResult.amountMinor,
+    priceSource: priceResult.source
   };
 }
 

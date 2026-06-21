@@ -315,6 +315,7 @@
     "paymentStartFailed": "Could not start payment. Please try again.",
     "alipay": "Alipay",
     "wechatPay": "WeChat Pay",
+    "wechatCnyOnly": "WeChat QR payment only supports CNY. Please switch to CNY to continue.",
     "scanToPay": "Scan to pay",
     "scanPaymentNotice": "Please scan the QR code to complete payment.",
     "manualConfirmationRequired": "After payment, the administrator will confirm your order manually.",
@@ -833,5 +834,6 @@
     "exportCsv": "Export CSV",
     "unsubscribe": "Unsubscribe",
     "restore": "Restore subscription"
-  }
+  },
+  "currency": { "settings": "Currency and exchange rates", "base": "Base currency", "default": "Default display currency", "enabled": "Enabled currencies", "rate": "Exchange rate", "current": "Current currency", "order": "Order currency", "rateSnapshot": "Exchange-rate snapshot", "priceSource": "Price source", "manual": "Manual price", "converted": "Exchange-rate conversion", "basePrice": "Base price" }
 }

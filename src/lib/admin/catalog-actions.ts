@@ -13,6 +13,7 @@ import { routing, type Locale } from "@/i18n/routing";
 import { prisma } from "@/lib/prisma";
 import { saveUploadedFile } from "@/lib/uploads/file-storage";
 import { getMediaItem } from "@/lib/admin/media-library";
+import { parseMoneyToMinor, supportedCurrencyCodes, type CurrencyCode } from "@/lib/currency";
 
 function text(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -36,6 +37,7 @@ function parseNonNegativeInt(value: FormDataEntryValue | null, fallback = 0) {
 type ProductMetadata = {
   [key: string]: unknown;
   sortOrder?: number;
+  priceOverridesMinor?: Partial<Record<CurrencyCode, string>>;
   seo?: {
     title?: string;
     description?: string;
@@ -399,6 +401,15 @@ export async function saveProduct(formData: FormData) {
   const basePriceCents = parsePriceCents(formData.get("basePrice"));
   const currencyInput = text(formData.get("currency")).toUpperCase();
   const currency = allowedCurrencies.has(currencyInput) ? currencyInput : "USD";
+  const priceOverridesMinor: Partial<Record<CurrencyCode, string>> = {};
+  for (const code of supportedCurrencyCodes) {
+    if (code === "USD") continue;
+    const raw = text(formData.get(`priceOverride_${code}`));
+    if (!raw) continue;
+    const parsed = parseMoneyToMinor(raw, code);
+    if (parsed === null) redirectWithError(id ? `/admin/products/${id}/edit` : "/admin/products/new", "invalid_price_override");
+    priceOverridesMinor[code] = parsed.toString();
+  }
   const shortDescription = sanitizeHtml(text(formData.get("shortDescription")));
   const description = sanitizeHtml(text(formData.get("description")));
   const status = text(formData.get("status"));
@@ -496,6 +507,7 @@ export async function saveProduct(formData: FormData) {
       const metadata: ProductMetadata = {
         ...existingMetadata,
         sortOrder,
+        priceOverridesMinor,
         seo: {
           title: seoTitle,
           description: seoDescription,

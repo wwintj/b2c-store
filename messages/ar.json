@@ -377,6 +377,7 @@
     "paymentStartFailed": "تعذر بدء الدفع. يرجى المحاولة مرة أخرى.",
     "alipay": "Alipay",
     "wechatPay": "WeChat Pay",
+    "wechatCnyOnly": "الدفع عبر رمز WeChat QR يدعم CNY فقط. يرجى التبديل إلى CNY للمتابعة.",
     "scanToPay": "امسح للدفع",
     "scanPaymentNotice": "يرجى مسح رمز QR لإكمال الدفع.",
     "manualConfirmationRequired": "بعد الدفع، سيؤكد المسؤول طلبك يدوياً.",
@@ -833,5 +834,6 @@
     "exportCsv": "تصدير CSV",
     "unsubscribe": "إلغاء الاشتراك",
     "restore": "استعادة الاشتراك"
-  }
+  },
+  "currency": { "settings": "العملات وأسعار الصرف", "base": "العملة الأساسية", "default": "عملة العرض الافتراضية", "enabled": "العملات المفعلة", "rate": "سعر الصرف", "current": "العملة الحالية", "order": "عملة الطلب", "rateSnapshot": "لقطة سعر الصرف", "priceSource": "مصدر السعر", "manual": "سعر يدوي", "converted": "تحويل بسعر الصرف", "basePrice": "السعر الأساسي" }
 }

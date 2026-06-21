@@ -1,5 +1,6 @@
 import type { ShippingCountryRate, ShippingSettings } from "@/lib/settings/shipping-settings";
 import { countryCallingCodes } from "@/lib/country-calling-codes";
+import { currencyMinorFactor, type CurrencyCode } from "@/lib/currency";
 
 export type ShippingProductType = "physical" | "digital" | "service";
 
@@ -8,6 +9,8 @@ export type ShippingCalculationInput = {
   subtotalCents: bigint;
   shippingCountry?: string;
   itemTypes: Array<string | null | undefined>;
+  currency?: CurrencyCode;
+  conversionMultiplier?: number;
 };
 
 export type ShippingCalculationResult = {
@@ -17,8 +20,8 @@ export type ShippingCalculationResult = {
   matchedCountryRate?: ShippingCountryRate;
 };
 
-function amountToCents(amount: number) {
-  return BigInt(Math.max(0, Math.round(amount * 100)));
+function amountToMinor(amount: number, currency: CurrencyCode, multiplier: number) {
+  return BigInt(Math.max(0, Math.round(amount * multiplier * currencyMinorFactor(currency))));
 }
 
 function normalizeText(value: string) {
@@ -78,7 +81,9 @@ export function calculateShipping({
   settings,
   subtotalCents,
   shippingCountry,
-  itemTypes
+  itemTypes,
+  currency = "USD",
+  conversionMultiplier = 1
 }: ShippingCalculationInput): ShippingCalculationResult {
   if (!settings.enabled) {
     return {
@@ -97,11 +102,11 @@ export function calculateShipping({
   }
 
   const matchedCountryRate = findCountryRate(settings, shippingCountry);
-  const shippingCents = amountToCents(matchedCountryRate?.shippingAmount ?? settings.defaultShippingAmount);
+  const shippingCents = amountToMinor(matchedCountryRate?.shippingAmount ?? settings.defaultShippingAmount, currency, conversionMultiplier);
   const thresholdAmount = matchedCountryRate?.freeShippingThreshold ?? (
     settings.freeShippingEnabled ? settings.freeShippingThreshold : 0
   );
-  const thresholdCents = amountToCents(thresholdAmount);
+  const thresholdCents = amountToMinor(thresholdAmount, currency, conversionMultiplier);
 
   if (thresholdCents > BigInt(0) && subtotalCents >= thresholdCents) {
     return {

@@ -5,6 +5,8 @@ import { AdminToast } from "@/components/admin/admin-toast";
 import { ProductForm, type ProductFormValue } from "@/components/admin/product-form";
 import type { Locale } from "@/i18n/routing";
 import { prisma } from "@/lib/prisma";
+import { readPriceOverrides } from "@/lib/currency";
+import { getCurrencySettings } from "@/lib/settings/currency-settings";
 
 type ProductMetadata = {
   sortOrder?: number;
@@ -78,7 +80,7 @@ export default async function EditProductPage({
   noStore();
 
   const [{ id }, statusParams] = await Promise.all([params, searchParams]);
-  const [product, categories] = await Promise.all([
+  const [product, categories, currencySettings] = await Promise.all([
     prisma.product.findUnique({
       where: {
         id
@@ -100,7 +102,8 @@ export default async function EditProductPage({
         translations: true
       },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }]
-    })
+    }),
+    getCurrencySettings()
   ]);
 
   if (!product) {
@@ -117,6 +120,7 @@ export default async function EditProductPage({
     categoryId: product.categoryId ?? "",
     basePrice: centsToAmount(product.basePriceCents),
     currency: product.currency,
+    priceOverrides: readPriceOverrides(product.metadata),
     shortDescription: translation?.shortDescription ?? "",
     description: translation?.description ?? "",
     status: product.status,
@@ -168,6 +172,7 @@ export default async function EditProductPage({
       />
       <ProductForm
         product={formValue}
+        enabledCurrencies={currencySettings.enabledCurrencies}
         categories={categories.map((category) => ({
           id: category.id,
           slug: category.slug,

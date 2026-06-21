@@ -1,8 +1,9 @@
 import { randomUUID } from "crypto";
 import { cookies } from "next/headers";
 import type { Locale } from "@/i18n/routing";
-import { formatPrice } from "@/lib/catalog";
+import { formatMoneyFromMinor, getProductPriceForCurrency } from "@/lib/currency";
 import { prisma } from "@/lib/prisma";
+import { getCurrencySettings, getCurrentCurrency } from "@/lib/settings/currency-settings";
 
 export const cartSessionCookieName = "b2c_cart_session";
 
@@ -106,6 +107,8 @@ export async function getCartSummary({
   userId?: string | null;
   locale?: Locale;
 }) {
+  const currencySettings = await getCurrencySettings();
+  const selectedCurrency = await getCurrentCurrency(currencySettings);
   const cartId = await getCurrentCartId({ userId, create: false });
   if (!cartId) {
     return {
@@ -113,8 +116,8 @@ export async function getCartSummary({
       items: [],
       itemCount: 0,
       totalCents: BigInt(0),
-      currency: "USD",
-      formattedTotal: formatPrice(0, "USD", locale)
+      currency: selectedCurrency,
+      formattedTotal: formatMoneyFromMinor(0, selectedCurrency, locale)
     };
   }
 
@@ -136,9 +139,11 @@ export async function getCartSummary({
   });
 
   const visibleItems = items.filter((item) => item.product.status === "ACTIVE");
-  const currency = visibleItems[0]?.product.currency ?? "USD";
+  let currency = selectedCurrency;
   const mappedItems = visibleItems.map((item) => {
-    const unitCents = item.variant?.priceCents ?? item.product.basePriceCents;
+    const priceResult = getProductPriceForCurrency({ basePriceCents: item.variant?.priceCents ?? item.product.basePriceCents, metadata: item.product.metadata, currency: selectedCurrency, rates: currencySettings.rates });
+    const unitCents = priceResult.amountMinor;
+    currency = priceResult.currency;
     const subtotalCents = unitCents * BigInt(item.quantity);
     const translation = readTranslation(item.product.translations, locale);
 
@@ -150,9 +155,9 @@ export async function getCartSummary({
       productType: item.product.type.toLowerCase(),
       imageUrl: item.product.images[0]?.url ?? "",
       quantity: item.quantity,
-      currency: item.product.currency,
-      unitPrice: formatPrice(unitCents, item.product.currency, locale),
-      subtotal: formatPrice(subtotalCents, item.product.currency, locale),
+      currency: priceResult.currency,
+      unitPrice: formatMoneyFromMinor(unitCents, priceResult.currency, locale),
+      subtotal: formatMoneyFromMinor(subtotalCents, priceResult.currency, locale),
       subtotalCents
     };
   });
@@ -168,6 +173,6 @@ export async function getCartSummary({
     itemCount,
     totalCents,
     currency,
-    formattedTotal: formatPrice(totalCents, currency, locale)
+    formattedTotal: formatMoneyFromMinor(totalCents, currency, locale)
   };
 }
