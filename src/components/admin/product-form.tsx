@@ -72,11 +72,15 @@ const translationLocales: Array<{ locale: Exclude<Locale, "en">; label: string }
 export function ProductForm({
   product,
   categories,
-  enabledCurrencies = ["USD"]
+  enabledCurrencies = ["USD"],
+  currencyRates = { USD: 1 },
+  defaultCurrency = "USD"
 }: {
   product?: ProductFormValue;
   categories: CategoryOption[];
   enabledCurrencies?: CurrencyCode[];
+  currencyRates?: Partial<Record<CurrencyCode, number>>;
+  defaultCurrency?: CurrencyCode;
 }) {
   return (
     <div className="space-y-8">
@@ -145,7 +149,7 @@ export function ProductForm({
         </section>
 
         <input type="hidden" name="currency" value="USD" />
-        <ProductPricingFields basePrice={product?.basePrice ?? "0.00"} enabledCurrencies={enabledCurrencies} priceOverrides={product?.priceOverrides} />
+        <ProductPricingFields basePrice={product?.basePrice ?? "0.00"} enabledCurrencies={enabledCurrencies} priceOverrides={product?.priceOverrides} rates={currencyRates} initialEntryCurrency={typeof product?.priceOverrides?.CNY === "bigint" ? "CNY" : product?.id ? "USD" : defaultCurrency} />
 
         <section className="rounded-md border bg-card p-5">
           <h2 className="text-lg font-semibold">庫存設定</h2>

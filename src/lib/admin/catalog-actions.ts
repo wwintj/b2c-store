@@ -13,7 +13,8 @@ import { routing, type Locale } from "@/i18n/routing";
 import { prisma } from "@/lib/prisma";
 import { saveUploadedFile } from "@/lib/uploads/file-storage";
 import { getMediaItem } from "@/lib/admin/media-library";
-import { parseMoneyToMinor, supportedCurrencyCodes, type CurrencyCode } from "@/lib/currency";
+import { isCurrencyCode, minorToMajor, parseMoneyToMinor, readPriceOverrides, supportedCurrencyCodes, type CurrencyCode } from "@/lib/currency";
+import { getCurrencySettings } from "@/lib/settings/currency-settings";
 
 function text(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -22,11 +23,6 @@ function text(value: FormDataEntryValue | null) {
 function parseSortOrder(value: FormDataEntryValue | null) {
   const parsed = Number(text(value));
   return Number.isFinite(parsed) ? parsed : 0;
-}
-
-function parsePriceCents(value: FormDataEntryValue | null) {
-  const amount = Number(text(value));
-  return BigInt(Math.max(0, Math.round((Number.isFinite(amount) ? amount : 0) * 100)));
 }
 
 function parseNonNegativeInt(value: FormDataEntryValue | null, fallback = 0) {
@@ -398,18 +394,10 @@ export async function saveProduct(formData: FormData) {
   const slug = text(formData.get("slug"));
   const type = text(formData.get("productType"));
   const categoryId = text(formData.get("categoryId")) || null;
-  const basePriceCents = parsePriceCents(formData.get("basePrice"));
+  const priceEntryCurrencyInput = text(formData.get("priceEntryCurrency")).toUpperCase();
+  const priceEntryAmount = text(formData.get("priceEntryAmount"));
   const currencyInput = text(formData.get("currency")).toUpperCase();
   const currency = allowedCurrencies.has(currencyInput) ? currencyInput : "USD";
-  const priceOverridesMinor: Partial<Record<CurrencyCode, string>> = {};
-  for (const code of supportedCurrencyCodes) {
-    if (code === "USD") continue;
-    const raw = text(formData.get(`priceOverride_${code}`));
-    if (!raw) continue;
-    const parsed = parseMoneyToMinor(raw, code);
-    if (parsed === null) redirectWithError(id ? `/admin/products/${id}/edit` : "/admin/products/new", "invalid_price_override");
-    priceOverridesMinor[code] = parsed.toString();
-  }
   const shortDescription = sanitizeHtml(text(formData.get("shortDescription")));
   const description = sanitizeHtml(text(formData.get("description")));
   const status = text(formData.get("status"));
@@ -453,10 +441,45 @@ export async function saveProduct(formData: FormData) {
           isPinned: true,
           pinnedAt: true,
           pinnedSort: true,
-          categoryId: true
+          categoryId: true,
+          metadata: true
         }
       })
     : null;
+  const currencySettings = await getCurrencySettings();
+  const errorPath = id ? `/admin/products/${id}/edit` : "/admin/products/new";
+  if (!isCurrencyCode(priceEntryCurrencyInput) || !currencySettings.enabledCurrencies.includes(priceEntryCurrencyInput)) {
+    redirectWithError(errorPath, "invalid_price_entry");
+  }
+  const entryMinor = parseMoneyToMinor(priceEntryAmount, priceEntryCurrencyInput);
+  if (entryMinor === null) redirectWithError(errorPath, "invalid_price_entry");
+  const entryRate = priceEntryCurrencyInput === "USD" ? 1 : currencySettings.rates[priceEntryCurrencyInput];
+  if (typeof entryRate !== "number" || !Number.isFinite(entryRate) || entryRate <= 0) {
+    redirectWithError(errorPath, `missing_exchange_rate_${priceEntryCurrencyInput}`);
+  }
+  const basePriceCents = priceEntryCurrencyInput === "USD"
+    ? entryMinor
+    : BigInt(Math.round((minorToMajor(entryMinor, priceEntryCurrencyInput) / entryRate) * 100));
+  const existingOverrides = readPriceOverrides(beforeProduct?.metadata);
+  const priceOverridesMinor: Partial<Record<CurrencyCode, string>> = Object.fromEntries(
+    Object.entries(existingOverrides).map(([code, amount]) => [code, amount?.toString()])
+  );
+  for (const code of supportedCurrencyCodes) {
+    if (code === "USD" || code === priceEntryCurrencyInput) continue;
+    const field = formData.get(`priceOverride_${code}`);
+    if (field === null) continue;
+    const raw = text(field);
+    if (!raw) {
+      delete priceOverridesMinor[code];
+      continue;
+    }
+    const parsed = parseMoneyToMinor(raw, code);
+    if (parsed === null) redirectWithError(errorPath, "invalid_price_override");
+    priceOverridesMinor[code] = parsed.toString();
+  }
+  if (priceEntryCurrencyInput !== "USD") {
+    priceOverridesMinor[priceEntryCurrencyInput] = entryMinor.toString();
+  }
   const [selectedImage, selectedVideo, selectedAttachment] = await Promise.all([
     selectedImageMediaId ? getMediaItem("image", selectedImageMediaId) : null,
     selectedVideoMediaId ? getMediaItem("video", selectedVideoMediaId) : null,

@@ -67,8 +67,19 @@ const errorMessages: Record<string, string> = {
   unsupported_file_type: "上傳檔案類型不支援。",
   file_too_large: "上傳檔案超過大小限制。",
   invalid_file_content: "圖片內容驗證失敗。",
-  media_not_found: "找不到指定圖片或媒體。"
+  media_not_found: "找不到指定圖片或媒體。",
+  invalid_price_entry: "主价格的币种或金额无效。",
+  invalid_price_override: "手动覆盖价必须是不小于 0 的有效金额。"
 };
+
+function productErrorMessage(error?: string) {
+  if (!error) return undefined;
+  if (error.startsWith("missing_exchange_rate_")) {
+    const currency = error.replace("missing_exchange_rate_", "");
+    return `缺少 ${currency} 汇率，无法反算 USD 基础价格。请先在货币与汇率设置中配置汇率。`;
+  }
+  return errorMessages[error] ?? "操作失敗，請稍後再試。";
+}
 
 export default async function EditProductPage({
   params,
@@ -164,7 +175,7 @@ export default async function EditProductPage({
         type={statusParams.error ? "error" : "success"}
         message={
           statusParams.error
-            ? errorMessages[statusParams.error] ?? "操作失敗，請稍後再試。"
+            ? productErrorMessage(statusParams.error)
             : statusParams.saved
               ? savedMessages[statusParams.saved]
               : undefined
@@ -173,6 +184,8 @@ export default async function EditProductPage({
       <ProductForm
         product={formValue}
         enabledCurrencies={currencySettings.enabledCurrencies}
+        currencyRates={currencySettings.rates}
+        defaultCurrency={currencySettings.defaultCurrency}
         categories={categories.map((category) => ({
           id: category.id,
           slug: category.slug,
