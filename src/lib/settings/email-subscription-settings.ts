@@ -75,19 +75,24 @@ function record(value: unknown) {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
 
-function localized(value: unknown, fallback: SubscriptionLocalizedText) {
+function localized(value: unknown, fallback: SubscriptionLocalizedText, legacyValue?: unknown) {
   const source = record(value);
-  return Object.fromEntries(subscriptionLocales.map((locale) => [locale, typeof source[locale] === "string" && source[locale].trim() ? source[locale].trim() : fallback[locale]])) as SubscriptionLocalizedText;
+  const legacy = record(legacyValue);
+  return Object.fromEntries(subscriptionLocales.map((locale) => {
+    const currentText = typeof source[locale] === "string" ? source[locale].trim() : "";
+    const legacyText = typeof legacy[locale] === "string" ? legacy[locale].trim() : "";
+    return [locale, currentText || legacyText || fallback[locale]];
+  })) as SubscriptionLocalizedText;
 }
 
 function normalizePlacement(value: unknown, fallback: SubscriptionPlacementCopy, legacy: Record<string, unknown>): SubscriptionPlacementCopy {
   const source = record(value);
   return {
-    title: localized(source.title ?? legacy.title, fallback.title),
-    description: localized(source.description ?? legacy.description, fallback.description),
-    placeholder: localized(source.placeholder ?? legacy.placeholder, fallback.placeholder),
-    buttonText: localized(source.buttonText ?? legacy.buttonText, fallback.buttonText),
-    privacyText: localized(source.privacyText ?? legacy.privacyText, fallback.privacyText)
+    title: localized(source.title, fallback.title, legacy.title),
+    description: localized(source.description, fallback.description, legacy.description),
+    placeholder: localized(source.placeholder, fallback.placeholder, legacy.placeholder),
+    buttonText: localized(source.buttonText, fallback.buttonText, legacy.buttonText),
+    privacyText: localized(source.privacyText, fallback.privacyText, legacy.privacyText)
   };
 }
 
@@ -106,10 +111,10 @@ export function normalizeEmailSubscriptionSettings(value: Prisma.JsonValue | und
     footer: normalizePlacement(source.footer, defaultEmailSubscriptionSettings.footer, source),
     blogPost: normalizePlacement(source.blogPost, defaultEmailSubscriptionSettings.blogPost, source),
     messages: {
-      successMessage: localized(feedback.successMessage ?? source.successMessage, defaultEmailSubscriptionSettings.messages.successMessage),
-      duplicateMessage: localized(feedback.duplicateMessage ?? source.duplicateMessage, defaultEmailSubscriptionSettings.messages.duplicateMessage),
-      errorMessage: localized(feedback.errorMessage ?? source.errorMessage, defaultEmailSubscriptionSettings.messages.errorMessage),
-      invalidEmailMessage: localized(feedback.invalidEmailMessage, defaultEmailSubscriptionSettings.messages.invalidEmailMessage)
+      successMessage: localized(feedback.successMessage, defaultEmailSubscriptionSettings.messages.successMessage, source.successMessage),
+      duplicateMessage: localized(feedback.duplicateMessage, defaultEmailSubscriptionSettings.messages.duplicateMessage, source.duplicateMessage),
+      errorMessage: localized(feedback.errorMessage, defaultEmailSubscriptionSettings.messages.errorMessage, source.errorMessage),
+      invalidEmailMessage: localized(feedback.invalidEmailMessage, defaultEmailSubscriptionSettings.messages.invalidEmailMessage, source.invalidEmailMessage)
     }
   };
 }

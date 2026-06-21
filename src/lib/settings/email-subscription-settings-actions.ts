@@ -37,6 +37,8 @@ export async function saveEmailSubscriptionSettings(formData: FormData) {
     create: { key: "email_subscription_settings", value, description: "Controls storefront email subscription collection and presentation." }
   });
   await writeAuditLog({ action: "update_email_subscription_settings", entityType: "settings", entityId: "email_subscription_settings", before, after: value });
-  ["/", "/blog", "/admin/marketing/email-subscription"].forEach((path) => revalidatePath(path));
+  // The subscription footer is rendered across the storefront, including prebuilt locale routes.
+  revalidatePath("/", "layout");
+  revalidatePath("/admin/marketing/email-subscription");
   return { ok: true } as const;
 }
