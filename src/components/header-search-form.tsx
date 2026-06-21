@@ -12,12 +12,14 @@ export function HeaderSearchForm({
   placeholder,
   locale = "zh",
   className = "w-full",
-  onNavigate
+  onNavigate,
+  autoFocus = false
 }: {
   placeholder: string;
   locale?: Locale;
   className?: string;
   onNavigate?: () => void;
+  autoFocus?: boolean;
 }) {
   const router = useRouter();
   const t = useTranslations("common");
@@ -38,6 +40,7 @@ export function HeaderSearchForm({
       className={`flex min-w-0 items-center gap-2 ${className}`}
     >
       <input
+        autoFocus={autoFocus}
         value={query}
         onChange={(event) => setQuery(event.target.value.slice(0, 100))}
         placeholder={placeholder}

@@ -4,10 +4,9 @@ import { getTranslations } from "next-intl/server";
 import { auth } from "@/auth";
 import { AccountMenu, type AccountMenuItem } from "@/components/account-menu";
 import { CartHeaderButton, SiteCartProvider } from "@/components/site-cart";
-import { CountryCurrencySelector } from "@/components/country-currency-selector";
 import { FloatingContactButtons } from "@/components/floating-contact-buttons";
 import { EmailSubscriptionForm } from "@/components/email-subscription-form";
-import { HeaderSearchForm } from "@/components/header-search-form";
+import { DesktopHeaderTools } from "@/components/desktop-header-tools";
 import { MobileStorefrontHeader } from "@/components/mobile-storefront-header";
 import { SiteToastProvider } from "@/components/site-toast";
 import { SiteContainer } from "@/components/site-container";
@@ -366,10 +365,8 @@ export async function StorefrontShell({
             enabledCurrencies={currencySettings.enabledCurrencies}
             currentCurrency={currentCurrency}
           />
-          <SiteContainer
-            className="hidden min-h-20 grid-cols-[minmax(0,1fr)_minmax(320px,420px)_auto] items-center gap-5 py-3 lg:grid"
-          >
-            <div className="col-start-1 row-start-1 flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 lg:col-auto lg:row-auto">
+          <SiteContainer className="hidden min-h-20 grid-cols-[minmax(0,1fr)_auto] items-center gap-5 py-3 lg:grid">
+            <div className="flex min-w-0 items-center gap-x-5">
               <Link href={localePathFor("/", locale)} className="flex min-w-0 max-w-[220px] shrink-0 items-center overflow-hidden text-lg font-semibold">
                 <StorefrontBrand logoUrl={headerBranding.desktopLogoUrl} alt={logoAlt} fallbackText={settings.frontendSiteName} />
               </Link>
@@ -382,16 +379,8 @@ export async function StorefrontShell({
               </nav>
             </div>
 
-            <div className="col-span-2 min-w-0 lg:col-span-1">
-              <HeaderSearchForm
-                placeholder={headerT("searchPlaceholder")}
-                locale={locale}
-                className="w-full"
-              />
-            </div>
-
-            <div className="col-start-2 row-start-1 flex min-w-0 shrink-0 items-center justify-end gap-3 justify-self-end lg:col-auto lg:row-auto">
-              <CountryCurrencySelector enabledCurrencies={currencySettings.enabledCurrencies} currentCurrency={currentCurrency} />
+            <div className="flex min-w-0 shrink-0 items-center justify-end gap-2 justify-self-end">
+              <DesktopHeaderTools locale={locale} searchLabel={commonT("search")} searchPlaceholder={headerT("searchPlaceholder")} languageLabel={headerT("language")} closeLabel={commonT("close")} enabledCurrencies={currencySettings.enabledCurrencies} currentCurrency={currentCurrency} />
               {cartSettings.enabled ? (
                 <CartHeaderButton label={headerT("cart")} />
               ) : null}

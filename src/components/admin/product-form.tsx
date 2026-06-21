@@ -115,8 +115,9 @@ export function ProductForm({
               </select>
             </label>
             <label className="space-y-2 text-sm">
-              <span className="font-medium">價格</span>
+              <span className="font-medium">基础价格（USD）</span>
               <input name="basePrice" type="number" step="0.01" min="0" defaultValue={product?.basePrice ?? "0.00"} className="h-10 w-full rounded-md border bg-background px-3" />
+              <span className="block text-xs leading-5 text-amber-700">此字段始终按美元计价。例如输入 6800 表示 USD 6,800.00；人民币售价请填写下方 CNY 覆盖价。</span>
             </label>
             <label className="space-y-2 text-sm">
               <span className="font-medium">貨幣</span>
@@ -153,12 +154,13 @@ export function ProductForm({
         </section>
 
         <section className="rounded-md border bg-card p-5">
-          <h2 className="text-lg font-semibold">多币种价格</h2>
-          <p className="mt-1 text-sm text-muted-foreground">留空时使用 USD 基础价格乘以后台手动汇率；填写后优先使用手动价格。</p>
+          <h2 className="text-lg font-semibold">多币种价格覆盖</h2>
+          <p className="mt-1 text-sm text-muted-foreground">填写覆盖价时前台优先使用该价格；留空则使用上方 USD 基础价格 × 后台手动汇率自动换算。</p>
           <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {enabledCurrencies.filter((code) => code !== "USD").map((code) => {
+            {[...enabledCurrencies.filter((code) => code !== "USD")].sort((left, right) => left === "CNY" ? -1 : right === "CNY" ? 1 : 0).map((code) => {
               const override = product?.priceOverrides?.[code];
-              return <label key={code} className="space-y-2 text-sm"><span className="font-medium">{code} 手动价格覆盖</span><input name={`priceOverride_${code}`} type="number" min="0" step={currencyDefinitions[code].precision === 0 ? "1" : "0.01"} defaultValue={typeof override === "bigint" ? minorToMajor(override, code) : ""} placeholder="使用汇率自动换算" className="h-10 w-full rounded-md border bg-background px-3" /></label>;
+              const isCny = code === "CNY";
+              return <label key={code} className={`space-y-2 rounded-md border p-4 text-sm ${isCny ? "border-amber-300 bg-amber-50/70" : "bg-background"}`}><span className="font-semibold">{isCny ? "CNY 人民币价格" : `${code} ${currencyDefinitions[code].name}价格`}</span><input name={`priceOverride_${code}`} type="number" min="0" step={currencyDefinitions[code].precision === 0 ? "1" : "0.01"} defaultValue={typeof override === "bigint" ? minorToMajor(override, code) : ""} placeholder="留空则按汇率换算" className="h-10 w-full rounded-md border bg-background px-3" /><span className="block text-xs text-muted-foreground">{isCny ? "填写后，前台选择 CNY 时优先显示该人民币售价。" : "可留空；留空时自动按 USD 基础价格和汇率换算。"}</span></label>;
             })}
           </div>
         </section>
