@@ -8,6 +8,7 @@ import { FloatingContactButtons } from "@/components/floating-contact-buttons";
 import { EmailSubscriptionForm } from "@/components/email-subscription-form";
 import { DesktopHeaderTools } from "@/components/desktop-header-tools";
 import { MobileStorefrontHeader } from "@/components/mobile-storefront-header";
+import type { RegionPreferenceLabels } from "@/components/region-preference-selector";
 import { SiteToastProvider } from "@/components/site-toast";
 import { SiteContainer } from "@/components/site-container";
 import { StorefrontBrand } from "@/components/storefront-brand";
@@ -130,13 +131,27 @@ export async function StorefrontShell({
     getCurrencySettings()
   ]);
   const currentCurrency = await getCurrentCurrency(currencySettings);
-  const [messages, navT, headerT, cartT, commonT] = await Promise.all([
+  const [messages, navT, headerT, cartT, commonT, regionT] = await Promise.all([
     import(`../../messages/${locale}.json`).then((module) => module.default),
     getTranslations({ locale, namespace: "nav" }),
     getTranslations({ locale, namespace: "header" }),
     getTranslations({ locale, namespace: "cart" }),
-    getTranslations({ locale, namespace: "common" })
+    getTranslations({ locale, namespace: "common" }),
+    getTranslations({ locale, namespace: "regionPreference" })
   ]);
+  const regionPreferenceLabels: RegionPreferenceLabels = {
+    title: regionT("title"),
+    description: regionT("description"),
+    commonRegions: regionT("commonRegions"),
+    customize: regionT("customize"),
+    language: regionT("language"),
+    currency: regionT("currency"),
+    apply: regionT("apply"),
+    ariaLabel: regionT("ariaLabel"),
+    regions: Object.fromEntries(
+      ["CN", "US", "EU", "GB", "HK", "SG", "JP", "AU", "CA", "AE", "SA", "RU"].map((code) => [code, regionT(`regions.${code}`)])
+    )
+  };
   const footer = settings.footerSettings;
   const headerBranding = settings.headerBranding;
   const logoAlt = localizedBrandingText(headerBranding.logoAlt, locale, settings.frontendSiteName);
@@ -354,8 +369,7 @@ export async function StorefrontShell({
             closeLabel={commonT("close")}
             navigationLabel={headerT("navigation")}
             accountSectionLabel={headerT("account")}
-            languageLabel={headerT("language")}
-            regionCurrencyLabel={headerT("regionCurrency")}
+            regionPreferenceLabels={regionPreferenceLabels}
             cartEnabled={cartSettings.enabled}
             cartLabel={headerT("cart")}
             cartHref={localePathFor("/cart", locale)}
@@ -380,7 +394,7 @@ export async function StorefrontShell({
             </div>
 
             <div className="flex min-w-0 shrink-0 items-center justify-end gap-2 justify-self-end">
-              <DesktopHeaderTools locale={locale} searchLabel={commonT("search")} searchPlaceholder={headerT("searchPlaceholder")} languageLabel={headerT("language")} closeLabel={commonT("close")} enabledCurrencies={currencySettings.enabledCurrencies} currentCurrency={currentCurrency} />
+              <DesktopHeaderTools locale={locale} searchLabel={commonT("search")} searchPlaceholder={headerT("searchPlaceholder")} regionLabels={regionPreferenceLabels} closeLabel={commonT("close")} enabledCurrencies={currencySettings.enabledCurrencies} currentCurrency={currentCurrency} />
               {cartSettings.enabled ? (
                 <CartHeaderButton label={headerT("cart")} />
               ) : null}

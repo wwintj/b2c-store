@@ -835,5 +835,9 @@
     "unsubscribe": "Désabonner",
     "restore": "Rétablir l’abonnement"
   },
+  "regionPreference": {
+    "title": "Préférences régionales", "description": "Choisissez votre région, votre langue et votre devise.", "commonRegions": "Régions courantes", "customize": "Personnaliser", "language": "Langue", "currency": "Devise", "apply": "Appliquer", "ariaLabel": "Paramètres de région, langue et devise",
+    "regions": { "CN": "Chine continentale", "US": "États-Unis", "EU": "Europe", "GB": "Royaume-Uni", "HK": "Hong Kong", "SG": "Singapour", "JP": "Japon", "AU": "Australie", "CA": "Canada", "AE": "Émirats arabes unis", "SA": "Arabie saoudite", "RU": "Russie" }
+  },
   "currency": { "settings": "Devises et taux de change", "base": "Devise de base", "default": "Devise d’affichage par défaut", "enabled": "Devises activées", "rate": "Taux de change", "current": "Devise actuelle", "order": "Devise de la commande", "rateSnapshot": "Taux de change enregistré", "priceSource": "Source du prix", "manual": "Prix manuel", "converted": "Conversion au taux de change", "basePrice": "Prix de base" }
 }

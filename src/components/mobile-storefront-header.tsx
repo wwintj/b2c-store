@@ -1,29 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { Check, Menu, Search, X } from "lucide-react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { Menu, Search, X } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { AccountMenuItem } from "@/components/account-menu";
-import { CountryCurrencySelector } from "@/components/country-currency-selector";
 import { HeaderSearchForm } from "@/components/header-search-form";
+import { RegionPreferenceSelector, type RegionPreferenceLabels } from "@/components/region-preference-selector";
 import { CartHeaderButton } from "@/components/site-cart";
 import { SiteContainer } from "@/components/site-container";
 import { StorefrontBrand } from "@/components/storefront-brand";
 import { Button } from "@/components/ui/button";
-import { localePathFor } from "@/i18n/locale-detection";
-import { localeCookieName, type Locale } from "@/i18n/routing";
+import type { Locale } from "@/i18n/routing";
 import type { StorefrontNavigationItem } from "@/lib/storefront-navigation";
 import type { CurrencyCode } from "@/lib/currency";
-
-const mobileLocaleOptions: Array<{
-  locale: Locale;
-  label: string;
-}> = [
-  { locale: "zh", label: "中文" }, { locale: "en", label: "English" }, { locale: "es", label: "Español" },
-  { locale: "fr", label: "Français" }, { locale: "ru", label: "Русский" }, { locale: "ar", label: "العربية" }
-];
 
 export function MobileStorefrontHeader({
   locale,
@@ -40,8 +31,7 @@ export function MobileStorefrontHeader({
   closeLabel,
   navigationLabel,
   accountSectionLabel,
-  languageLabel,
-  regionCurrencyLabel,
+  regionPreferenceLabels,
   cartEnabled,
   cartLabel,
   cartHref,
@@ -65,8 +55,7 @@ export function MobileStorefrontHeader({
   closeLabel: string;
   navigationLabel: string;
   accountSectionLabel: string;
-  languageLabel: string;
-  regionCurrencyLabel: string;
+  regionPreferenceLabels: RegionPreferenceLabels;
   cartEnabled: boolean;
   cartLabel: string;
   cartHref: string;
@@ -77,12 +66,8 @@ export function MobileStorefrontHeader({
   currentCurrency: CurrencyCode;
 }) {
   const pathname = usePathname();
-  const router = useRouter();
-  const searchParams = useSearchParams();
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [languageOpen, setLanguageOpen] = useState(false);
-  const languagePickerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -94,56 +79,24 @@ export function MobileStorefrontHeader({
   useEffect(() => {
     setMenuOpen(false);
     setSearchOpen(false);
-    setLanguageOpen(false);
   }, [pathname]);
 
   useEffect(() => {
-    if (!menuOpen && !searchOpen && !languageOpen) return;
+    if (!menuOpen && !searchOpen) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setMenuOpen(false);
         setSearchOpen(false);
-        setLanguageOpen(false);
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [languageOpen, menuOpen, searchOpen]);
-
-  useEffect(() => {
-    if (!languageOpen) return;
-    const closeOnOutsideClick = (event: MouseEvent) => {
-      if (!languagePickerRef.current?.contains(event.target as Node)) {
-        setLanguageOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", closeOnOutsideClick);
-    return () => document.removeEventListener("mousedown", closeOnOutsideClick);
-  }, [languageOpen]);
+  }, [menuOpen, searchOpen]);
 
   const links = navigationItems;
   const isActive = (href: string) => href === homeHref ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
-
-  function changeLocale(nextLocale: Locale) {
-    document.cookie = `${localeCookieName}=${nextLocale}; path=/; max-age=31536000; samesite=lax`;
-    const nextPathname = localePathFor(pathname, nextLocale);
-    const query = searchParams.toString();
-    setMenuOpen(false);
-    setLanguageOpen(false);
-    router.push(query ? `${nextPathname}?${query}` : nextPathname);
-    router.refresh();
-  }
-
-  const localeShortLabel: Record<Locale, string> = {
-    zh: "中",
-    en: "EN",
-    es: "ES",
-    fr: "FR",
-    ru: "RU",
-    ar: "AR"
-  };
 
   return <div className="relative lg:hidden">
     <SiteContainer className="flex h-16 items-center justify-between gap-2">
@@ -151,19 +104,10 @@ export function MobileStorefrontHeader({
         <StorefrontBrand logoUrl={brandLogoUrl} alt={brandAlt} fallbackText={brandText} mobile />
       </Link>
       <div className="flex shrink-0 items-center gap-1">
-        <Button type="button" size="icon" variant="ghost" aria-label={searchLabel} aria-expanded={searchOpen} onClick={() => { setSearchOpen((current) => !current); setMenuOpen(false); setLanguageOpen(false); }}><Search className="h-5 w-5" /></Button>
+        <Button type="button" size="icon" variant="ghost" aria-label={searchLabel} aria-expanded={searchOpen} onClick={() => { setSearchOpen((current) => !current); setMenuOpen(false); }}><Search className="h-5 w-5" /></Button>
         {cartEnabled ? <CartHeaderButton label={cartLabel} /> : null}
-        {showLanguageShortcut ? <div ref={languagePickerRef} className="relative">
-          <Button type="button" size="sm" variant="ghost" className="min-w-9 px-2 text-xs font-semibold" aria-label={`${languageLabel}: ${mobileLocaleOptions.find((option) => option.locale === locale)?.label || locale}`} aria-expanded={languageOpen} onClick={() => { setLanguageOpen((current) => !current); setMenuOpen(false); setSearchOpen(false); }}>{localeShortLabel[locale]}</Button>
-          {languageOpen ? <div className="absolute end-0 top-full z-[80] mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-md border bg-background p-2 shadow-xl">
-            <p className="px-2 pb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{languageLabel}</p>
-            <div className="space-y-1">{mobileLocaleOptions.map((option) => {
-              const active = option.locale === locale;
-              return <button key={`shortcut-${option.locale}`} type="button" aria-current={active ? "true" : undefined} onClick={() => changeLocale(option.locale)} className={`flex w-full items-center gap-2 rounded-md px-3 py-2 text-start text-sm ${active ? "bg-primary/10 font-semibold text-primary" : "hover:bg-muted"}`}><span className="min-w-0 flex-1">{option.label}</span>{active ? <Check className="h-4 w-4 shrink-0" /> : null}</button>;
-            })}</div>
-          </div> : null}
-        </div> : null}
-        <Button type="button" size="icon" variant="ghost" aria-label={menuLabel} aria-expanded={menuOpen} onClick={() => { setMenuOpen(true); setSearchOpen(false); setLanguageOpen(false); }}><Menu className="h-5 w-5" /></Button>
+        {showLanguageShortcut ? <RegionPreferenceSelector mode="compact" locale={locale} enabledCurrencies={enabledCurrencies} currentCurrency={currentCurrency} labels={regionPreferenceLabels} /> : null}
+        <Button type="button" size="icon" variant="ghost" aria-label={menuLabel} aria-expanded={menuOpen} onClick={() => { setMenuOpen(true); setSearchOpen(false); }}><Menu className="h-5 w-5" /></Button>
       </div>
     </SiteContainer>
 
@@ -179,18 +123,7 @@ export function MobileStorefrontHeader({
           </section>
 
           <section className="space-y-2 border-t pt-5">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{languageLabel}</h2>
-            <div className="grid grid-cols-2 gap-2">
-              {mobileLocaleOptions.map((option) => {
-                const active = option.locale === locale;
-                return <button key={option.locale} type="button" aria-current={active ? "true" : undefined} onClick={() => changeLocale(option.locale)} className={`flex min-w-0 items-center gap-2 rounded-md border px-3 py-2 text-start text-sm ${active ? "border-primary bg-primary/10 text-primary" : "hover:bg-muted"}`}><span className="min-w-0 flex-1 truncate">{option.label}</span>{active ? <Check className="h-4 w-4 shrink-0" /> : null}</button>;
-              })}
-            </div>
-          </section>
-
-          <section className="space-y-2 border-t pt-5">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{regionCurrencyLabel}</h2>
-            <CountryCurrencySelector enabledCurrencies={enabledCurrencies} currentCurrency={currentCurrency} />
+            <RegionPreferenceSelector mode="panel" locale={locale} enabledCurrencies={enabledCurrencies} currentCurrency={currentCurrency} labels={regionPreferenceLabels} />
           </section>
 
           <section className="space-y-2 border-t pt-5">
