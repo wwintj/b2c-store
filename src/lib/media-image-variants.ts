@@ -32,7 +32,7 @@ export type ImageOptimization = {
 };
 export type ImageUsage = ImageVariantName | "original";
 
-const supportedRoots = ["/uploads/products/images/", "/uploads/blog/images/"] as const;
+const supportedRoots = ["/uploads/products/images/", "/uploads/blog/images/", "/uploads/media/images/"] as const;
 
 function publicImagePath(url: string) {
   const cleanUrl = url.split("?")[0];

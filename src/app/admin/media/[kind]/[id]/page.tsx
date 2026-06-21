@@ -4,8 +4,10 @@ import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
 import { CopyMediaSnippetButton } from "@/components/admin/copy-media-snippet-button";
 import { MediaImageOptimizationButton } from "@/components/admin/media-image-optimization-button";
+import { AdminToast } from "@/components/admin/admin-toast";
+import { MediaDeleteButton } from "@/components/admin/media-delete-button";
 import { Button } from "@/components/ui/button";
-import { deleteMedia, updateMedia } from "@/lib/admin/media-actions";
+import { updateMedia } from "@/lib/admin/media-actions";
 import { getMediaItem, type MediaKind } from "@/lib/admin/media-library";
 
 const kindLabels: Record<MediaKind, string> = {
@@ -97,7 +99,7 @@ export default async function AdminMediaDetailPage({
   searchParams
 }: {
   params: Promise<{ kind: string; id: string }>;
-  searchParams: Promise<{ kind?: string; q?: string; sort?: string; productId?: string }>;
+  searchParams: Promise<{ kind?: string; q?: string; sort?: string; productId?: string; saved?: string; saveError?: string }>;
 }) {
   const { kind: kindParam, id } = await params;
   const detailSearchParams = await searchParams;
@@ -125,13 +127,16 @@ export default async function AdminMediaDetailPage({
     backParams.set("productId", detailSearchParams.productId.trim());
   }
   const backHref = `/admin/media${backParams.toString() ? `?${backParams.toString()}` : ""}`;
+  const optimizableImage = item.kind === "image" && /\.(?:jpe?g|png|webp)(?:\?|$)/i.test(item.url);
 
   return (
     <AdminShell
       title="媒體詳情"
-      description="查看、編輯和刪除產品媒體資訊。"
+      description="查看、编辑和管理公开媒体信息。"
       callbackUrl={detailPath}
     >
+      {detailSearchParams.saved === "1" ? <AdminToast message="媒体信息保存成功。" /> : null}
+      {detailSearchParams.saveError === "1" ? <AdminToast type="error" message="媒体信息保存失败，请稍后再试。" /> : null}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <section className="space-y-4">
           {preview(item.kind, item.url, item.alt)}
@@ -169,8 +174,8 @@ export default async function AdminMediaDetailPage({
                   <td className="px-3 py-2">{item.fileName}</td>
                 </tr>
                 <tr className="border-b">
-                  <th className="bg-muted/50 px-3 py-2 font-medium">檔案類型</th>
-                  <td className="px-3 py-2">{kindLabels[item.kind]}</td>
+                  <th className="bg-muted/50 px-3 py-2 font-medium">MIME 類型</th>
+                  <td className="px-3 py-2">{item.contentType || kindLabels[item.kind]}</td>
                 </tr>
                 <tr className="border-b">
                   <th className="bg-muted/50 px-3 py-2 font-medium">檔案大小</th>
@@ -219,7 +224,7 @@ export default async function AdminMediaDetailPage({
                   </div>
                 </div>
               ) : <p className="text-sm text-muted-foreground">此图片尚未生成优化版本。</p>}
-              <MediaImageOptimizationButton id={item.id} productId={item.productId} />
+              {optimizableImage ? <MediaImageOptimizationButton id={item.id} productId={item.productId} source={item.source} /> : <p className="text-sm text-muted-foreground">GIF / SVG 保留原图并跳过 WebP 优化。</p>}
             </section>
           ) : null}
         </section>
@@ -229,6 +234,7 @@ export default async function AdminMediaDetailPage({
             <input type="hidden" name="kind" value={item.kind} />
             <input type="hidden" name="id" value={item.id} />
             <input type="hidden" name="productId" value={item.productId} />
+            <input type="hidden" name="source" value={item.source} />
 
             <label className="block space-y-1 text-sm">
               <span className="font-medium">顯示檔名</span>
@@ -240,6 +246,11 @@ export default async function AdminMediaDetailPage({
               <span className="text-xs text-muted-foreground">
                 這裡保存為展示檔名，不重命名伺服器檔案。
               </span>
+            </label>
+
+            <label className="block space-y-1 text-sm">
+              <span className="font-medium">Recommended File Name</span>
+              <input name="recommendedFileName" defaultValue={item.recommendedFileName} placeholder="推荐的 SEO 文件名（仅展示，不修改 URL）" className="w-full rounded-md border bg-background px-3 py-2" />
             </label>
 
             <label className="block space-y-1 text-sm">
@@ -291,14 +302,7 @@ export default async function AdminMediaDetailPage({
             <Button asChild variant="outline" className="w-full">
               <Link href={backHref}>返回媒體庫</Link>
             </Button>
-            <form action={deleteMedia}>
-              <input type="hidden" name="kind" value={item.kind} />
-              <input type="hidden" name="id" value={item.id} />
-              <input type="hidden" name="productId" value={item.productId} />
-              <Button type="submit" variant="destructive" className="w-full">
-                確認刪除媒體
-              </Button>
-            </form>
+            <MediaDeleteButton kind={item.kind} id={item.id} productId={item.productId} source={item.source} />
           </div>
         </aside>
       </div>

@@ -9,7 +9,8 @@ import { requireSuperAdmin } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
 import { writeAuditLog } from "@/lib/admin/audit-log";
 import { generateImageVariants } from "@/lib/media-image-variants";
-import { saveMediaImageManifestEntry } from "@/lib/media-image-manifest";
+import { removeMediaImageManifestEntry, saveMediaImageManifestEntry } from "@/lib/media-image-manifest";
+import { getLibraryMediaAssets, removeLibraryMediaAsset, updateLibraryMediaAsset } from "@/lib/admin/media-assets";
 
 function text(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -20,14 +21,15 @@ function getUploadBaseDir() {
 }
 
 function getPublicUploadPath(url: string) {
-  if (!url.startsWith("/uploads/products/")) {
+  if (!url.startsWith("/uploads/products/") && !url.startsWith("/uploads/media/")) {
     return null;
   }
 
   const uploadBaseDir = path.resolve(getUploadBaseDir());
-  const productsDir = path.resolve(uploadBaseDir, "uploads", "products");
-  const targetPath = path.resolve(productsDir, url.replace(/^\/uploads\/products\//, ""));
-  const relativePath = path.relative(productsDir, targetPath);
+  const publicRoot = url.startsWith("/uploads/media/") ? "media" : "products";
+  const rootDir = path.resolve(uploadBaseDir, "uploads", publicRoot);
+  const targetPath = path.resolve(rootDir, url.replace(new RegExp(`^/uploads/${publicRoot}/`), ""));
+  const relativePath = path.relative(rootDir, targetPath);
 
   return relativePath && !relativePath.startsWith("..") && !path.isAbsolute(relativePath)
     ? targetPath
@@ -78,83 +80,50 @@ export async function updateMedia(formData: FormData) {
   await requireSuperAdmin(`/admin/media/${mediaRouteKind(kind)}/${id}`);
 
   const productId = text(formData.get("productId"));
+  const source = text(formData.get("source"));
   const displayName = text(formData.get("displayName"));
+  const recommendedFileName = text(formData.get("recommendedFileName"));
   const alt = text(formData.get("alt"));
   const title = text(formData.get("title"));
   const caption = text(formData.get("caption"));
   const description = text(formData.get("description"));
 
-  if (kind === "image") {
-    const image = await prisma.productImage.findFirst({
-      where: {
-        id,
-        productId
-      },
-      select: {
-        metadata: true
-      }
-    });
-    if (!image) {
-      redirect("/admin/media?error=not_found");
+  try {
+    if (source === "library") {
+      const updated = await updateLibraryMediaAsset(id, { displayName, recommendedFileName, alt, title, caption, description });
+      if (!updated) redirect("/admin/media?error=not_found");
+      await writeAuditLog({ action: "update_media_library_asset", entityType: "media", entityId: id, entityLabel: displayName, after: { displayName, recommendedFileName, alt, title, caption, description } });
+    } else if (kind === "image") {
+      const image = await prisma.productImage.findFirst({ where: { id, productId }, select: { metadata: true } });
+      if (!image) redirect("/admin/media?error=not_found");
+      const metadata = readMetadata(image.metadata);
+      await prisma.productImage.update({
+        where: { id },
+        data: { alt, metadata: { ...metadata, displayName, recommendedFileName, alt, title, caption, description } as Prisma.InputJsonValue }
+      });
+    } else {
+      const product = await prisma.product.findUnique({ where: { id: productId }, select: { metadata: true } });
+      if (!product) redirect("/admin/media?error=not_found");
+      const metadata = readMetadata(product.metadata);
+      const media = Array.isArray(metadata.media) ? (metadata.media as Array<Record<string, unknown>>) : [];
+      await prisma.product.update({
+        where: { id: productId },
+        data: {
+          metadata: {
+            ...metadata,
+            media: media.map((item) => item.id === id ? { ...item, displayName, recommendedFileName, alt, title, caption, description } : item)
+          } as Prisma.InputJsonValue
+        }
+      });
     }
-    const metadata = readMetadata(image?.metadata);
-    await prisma.productImage.update({
-      where: {
-        id
-      },
-      data: {
-        alt,
-        metadata: {
-          ...metadata,
-          displayName,
-          alt,
-          title,
-          caption,
-          description
-        } as Prisma.InputJsonValue
-      }
-    });
-  } else {
-    const product = await prisma.product.findUnique({
-      where: {
-        id: productId
-      },
-      select: {
-        metadata: true
-      }
-    });
-    if (!product) {
-      redirect("/admin/media?error=not_found");
-    }
-    const metadata = readMetadata(product?.metadata);
-    const media = Array.isArray(metadata.media) ? (metadata.media as Array<Record<string, unknown>>) : [];
-    await prisma.product.update({
-      where: {
-        id: productId
-      },
-      data: {
-        metadata: {
-          ...metadata,
-          media: media.map((item) =>
-            item.id === id
-              ? {
-                  ...item,
-                  displayName,
-                  alt,
-                  title,
-                  caption,
-                  description
-                }
-              : item
-          )
-        } as Prisma.InputJsonValue
-      }
-    });
+  } catch (error) {
+    console.warn("Media metadata update failed", error);
+    redirect(`/admin/media/${mediaRouteKind(kind)}/${id}?saveError=1`);
   }
 
   revalidatePath("/admin/media");
   revalidatePath(`/admin/media/${mediaRouteKind(kind)}/${id}`);
-  redirect(`/admin/media/${mediaRouteKind(kind)}/${id}`);
+  redirect(`/admin/media/${mediaRouteKind(kind)}/${id}?saved=1`);
 }
 
 export async function deleteMedia(formData: FormData) {
@@ -166,8 +135,20 @@ export async function deleteMedia(formData: FormData) {
   await requireSuperAdmin(`/admin/media/${mediaRouteKind(kind)}/${id}`);
 
   const productId = text(formData.get("productId"));
+  const source = text(formData.get("source"));
 
-  if (kind === "image") {
+  if (source === "library") {
+    const asset = await removeLibraryMediaAsset(id);
+    if (!asset) redirect("/admin/media?error=not_found");
+    await deletePublicUpload(asset.url);
+    await Promise.all(Object.values(asset.imageOptimization?.variants ?? {}).map((variant) => variant ? deletePublicUpload(variant.url) : Promise.resolve()));
+    try {
+      await removeMediaImageManifestEntry(asset.url);
+    } catch (error) {
+      console.warn("Media image manifest cleanup failed", error);
+    }
+    await writeAuditLog({ action: "delete_media_library_asset", entityType: "media", entityId: id, entityLabel: asset.displayName, before: { kind: asset.kind, url: asset.url } });
+  } else if (kind === "image") {
     const image = await prisma.productImage.findFirst({
       where: {
         id,
@@ -217,13 +198,32 @@ export async function deleteMedia(formData: FormData) {
   }
 
   revalidatePath("/admin/media");
-  redirect("/admin/media");
+  redirect("/admin/media?deleted=1");
 }
 
 export async function regenerateMediaImageVariants(formData: FormData) {
   const id = text(formData.get("id"));
   const productId = text(formData.get("productId"));
+  const source = text(formData.get("source"));
   await requireSuperAdmin(`/admin/media/images/${id}`);
+  if (source === "library") {
+    const assets = await getLibraryMediaAssets();
+    const asset = assets.find((item) => item.id === id && item.kind === "image");
+    if (!asset) return { ok: false, error: "not_found" } as const;
+    try {
+      const optimization = await generateImageVariants(asset.url);
+      if (!optimization) return { ok: false, error: "unsupported_format" } as const;
+      await updateLibraryMediaAsset(id, { imageOptimization: optimization });
+      await saveMediaImageManifestEntry(asset.url, optimization);
+      await writeAuditLog({ action: "regenerate_media_image_variants", entityType: "media", entityId: id, after: { originalUrl: asset.url, variants: Object.keys(optimization.variants) } });
+      revalidatePath("/admin/media");
+      revalidatePath(`/admin/media/images/${id}`);
+      return { ok: true } as const;
+    } catch (error) {
+      console.warn("Media library image variant regeneration failed", error);
+      return { ok: false, error: "optimization_failed" } as const;
+    }
+  }
   const image = await prisma.productImage.findFirst({ where: { id, productId }, select: { id: true, url: true, metadata: true } });
   if (!image) return { ok: false, error: "not_found" } as const;
 

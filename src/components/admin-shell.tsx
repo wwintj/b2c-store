@@ -48,8 +48,15 @@ const adminNav: AdminNavSection[] = [
       { href: "/admin/faqs", label: "FAQ 管理" },
       { href: "/admin/content/policies", label: "政策頁面" },
       { href: "/admin/content/contact-us", label: "Contact Us 頁面" },
-      { href: "/admin/media", label: "媒體" },
       { href: "/admin/about", label: "關於我們" }
+    ]
+  },
+  {
+    id: "media",
+    label: "媒體庫",
+    items: [
+      { href: "/admin/media", label: "全部媒體" },
+      { href: "/admin/media/upload", label: "上傳媒體" }
     ]
   },
   {

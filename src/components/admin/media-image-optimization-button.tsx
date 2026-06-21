@@ -6,7 +6,7 @@ import { AdminToast } from "@/components/admin/admin-toast";
 import { Button } from "@/components/ui/button";
 import { regenerateMediaImageVariants } from "@/lib/admin/media-actions";
 
-export function MediaImageOptimizationButton({ id, productId }: { id: string; productId: string }) {
+export function MediaImageOptimizationButton({ id, productId, source }: { id: string; productId: string; source: string }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [toast, setToast] = useState<{ id: number; type: "success" | "error"; message: string } | null>(null);
@@ -16,6 +16,7 @@ export function MediaImageOptimizationButton({ id, productId }: { id: string; pr
       const data = new FormData();
       data.set("id", id);
       data.set("productId", productId);
+      data.set("source", source);
       try {
         const result = await regenerateMediaImageVariants(data);
         setToast({ id: Date.now(), type: result.ok ? "success" : "error", message: result.ok ? "优化图片已重新生成。" : result.error === "unsupported_format" ? "该格式不支持生成优化图。" : "生成失败，请稍后再试。" });

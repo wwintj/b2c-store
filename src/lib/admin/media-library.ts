@@ -2,6 +2,7 @@ import { stat } from "fs/promises";
 import path from "path";
 import { unstable_noStore as noStore } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { getLibraryMediaAssets } from "@/lib/admin/media-assets";
 import { readImageOptimization, type ImageOptimization } from "@/lib/media-image-variants";
 
 export type MediaKind = "image" | "video" | "attachment";
@@ -13,6 +14,7 @@ export type MediaItem = {
   publicUrl: string;
   fileName: string;
   displayName: string;
+  recommendedFileName: string;
   alt: string;
   title: string;
   caption: string;
@@ -21,6 +23,7 @@ export type MediaItem = {
   size: number | null;
   productId: string;
   productTitle: string;
+  source: "productImage" | "productMetadata" | "library";
   createdAt: Date;
   imageOptimization: ImageOptimization | null;
 };
@@ -46,6 +49,7 @@ type MediaMetadata = {
   storedFileName?: string;
   mimeType?: string;
   displayName?: string;
+  recommendedFileName?: string;
   alt?: string;
   title?: string;
   caption?: string;
@@ -84,17 +88,18 @@ function getUploadBaseDir() {
 }
 
 function getPublicUploadPath(url: string) {
-  if (!url.startsWith("/uploads/products/")) {
+  if (!url.startsWith("/uploads/products/") && !url.startsWith("/uploads/media/")) {
     return null;
   }
 
   const uploadBaseDir = path.resolve(getUploadBaseDir());
-  const productsDir = path.resolve(uploadBaseDir, "uploads", "products");
-  const targetPath = path.resolve(productsDir, url.replace(/^\/uploads\/products\//, ""));
-  const relativePath = path.relative(productsDir, targetPath);
+  const publicRoot = url.startsWith("/uploads/media/") ? "media" : "products";
+  const rootDir = path.resolve(uploadBaseDir, "uploads", publicRoot);
+  const targetPath = path.resolve(rootDir, url.replace(new RegExp(`^/uploads/${publicRoot}/`), ""));
+  const relativePath = path.relative(rootDir, targetPath);
 
   return relativePath && !relativePath.startsWith("..") && !path.isAbsolute(relativePath)
-    ? targetPath
+      ? targetPath
     : null;
 }
 
@@ -167,6 +172,7 @@ function buildProductOptions(items: MediaItem[]) {
   const productMap = new Map<string, MediaProductOption>();
 
   for (const item of items) {
+    if (!item.productId) continue;
     const existing = productMap.get(item.productId);
     if (existing) {
       existing.count += 1;
@@ -198,7 +204,7 @@ export async function getMediaLibraryData({
 } = {}) {
   noStore();
 
-  const [images, products] = await Promise.all([
+  const [images, products, libraryAssets] = await Promise.all([
     prisma.productImage.findMany({
       include: {
         product: {
@@ -221,7 +227,8 @@ export async function getMediaLibraryData({
       orderBy: {
         createdAt: "desc"
       }
-    })
+    }),
+    getLibraryMediaAssets()
   ]);
   const imageItems = await Promise.all(
     images.map(async (image) => {
@@ -236,6 +243,7 @@ export async function getMediaLibraryData({
         publicUrl: image.url,
         fileName,
         displayName,
+        recommendedFileName: readString(metadata.recommendedFileName),
         alt: image.alt ?? readString(metadata.alt),
         title: readString(metadata.title),
         caption: readString(metadata.caption),
@@ -244,6 +252,7 @@ export async function getMediaLibraryData({
         size: await readFileSize(image.url, Number(metadata.size)),
         productId: image.productId,
         productTitle: readProductTitle(image.product),
+        source: "productImage" as const,
         createdAt: image.createdAt,
         imageOptimization: readImageOptimization(metadata)
       } satisfies MediaItem;
@@ -267,6 +276,7 @@ export async function getMediaLibraryData({
             publicUrl: item.url || "",
             fileName,
             displayName,
+            recommendedFileName: readString(item.recommendedFileName),
             alt: readString(item.alt),
             title: readString(item.title),
             caption: readString(item.caption),
@@ -275,15 +285,36 @@ export async function getMediaLibraryData({
             size: await readFileSize(item.url || "", item.size),
             productId: product.id,
             productTitle: readProductTitle(product),
+            source: "productMetadata" as const,
             createdAt: product.createdAt,
             imageOptimization: null
           } satisfies MediaItem;
         });
     })
   );
+  const libraryItems = libraryAssets.map((asset) => ({
+    id: asset.id,
+    kind: asset.kind,
+    url: asset.url,
+    publicUrl: asset.url,
+    fileName: asset.fileName,
+    displayName: asset.displayName,
+    recommendedFileName: asset.recommendedFileName,
+    alt: asset.alt,
+    title: asset.title,
+    caption: asset.caption,
+    description: asset.description,
+    contentType: asset.mimeType,
+    size: asset.size,
+    productId: "",
+    productTitle: "独立媒体",
+    source: "library" as const,
+    createdAt: new Date(asset.createdAt),
+    imageOptimization: asset.imageOptimization
+  } satisfies MediaItem));
   const normalizedQuery = query?.trim().toLowerCase() ?? "";
   const normalizedSort = normalizeSort(sort);
-  const baseItems = [...imageItems, ...metadataItems]
+  const baseItems = [...libraryItems, ...imageItems, ...metadataItems]
     .filter((item) => (kind && kind !== "all" ? item.kind === kind : true))
     .filter((item) => matchesQuery(item, normalizedQuery));
   const productOptions = buildProductOptions(baseItems);

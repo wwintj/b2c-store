@@ -11,6 +11,9 @@ export type UploadKind =
   | "paymentProof"
   | "contactImage"
   | "mediaLibrary"
+  | "mediaLibraryImage"
+  | "mediaLibraryVideo"
+  | "mediaLibraryAttachment"
   | "digitalFile";
 
 export type UploadPolicy = {
@@ -65,7 +68,6 @@ const dangerousExtensions = new Set([
   "html",
   "htm",
   "xhtml",
-  "svg",
   "xml",
   "env",
   "pem",
@@ -177,6 +179,32 @@ const policies: Record<UploadKind, UploadPolicy> = {
     ],
     maxSize: 100 * 1024 * 1024
   },
+  mediaLibraryImage: {
+    kind: "mediaLibraryImage",
+    visibility: "public",
+    allowedExtensions: ["jpg", "jpeg", "png", "webp", "gif", "svg"],
+    allowedMimeTypes: [...imageMimeTypes, "image/gif", "image/svg+xml"],
+    maxSize: 10 * 1024 * 1024
+  },
+  mediaLibraryVideo: {
+    kind: "mediaLibraryVideo",
+    visibility: "public",
+    allowedExtensions: ["mp4", "webm", "mov"],
+    allowedMimeTypes: ["video/mp4", "video/webm", "video/quicktime"],
+    maxSize: 100 * 1024 * 1024
+  },
+  mediaLibraryAttachment: {
+    kind: "mediaLibraryAttachment",
+    visibility: "public",
+    allowedExtensions: ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv", "zip"],
+    allowedMimeTypes: [
+      "application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "application/vnd.ms-powerpoint", "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      "text/plain", "text/csv", "application/zip", "application/x-zip-compressed"
+    ],
+    maxSize: 100 * 1024 * 1024
+  },
   digitalFile: {
     kind: "digitalFile",
     visibility: "private",
@@ -201,6 +229,8 @@ const extensionMimeTypes: Record<string, readonly string[]> = {
   jpeg: ["image/jpeg"],
   png: ["image/png"],
   webp: ["image/webp"],
+  gif: ["image/gif"],
+  svg: ["image/svg+xml"],
   pdf: ["application/pdf"],
   mp4: ["video/mp4"],
   webm: ["video/webm"],
@@ -209,6 +239,8 @@ const extensionMimeTypes: Record<string, readonly string[]> = {
   docx: ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/zip", "application/x-zip-compressed"],
   xls: ["application/vnd.ms-excel", "application/octet-stream"],
   xlsx: ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/zip", "application/x-zip-compressed"],
+  ppt: ["application/vnd.ms-powerpoint", "application/octet-stream"],
+  pptx: ["application/vnd.openxmlformats-officedocument.presentationml.presentation", "application/zip", "application/x-zip-compressed"],
   csv: ["text/csv", "text/plain", "application/vnd.ms-excel"],
   txt: ["text/plain"],
   zip: ["application/zip", "application/x-zip-compressed"]
@@ -251,11 +283,24 @@ function hasMagicBytes(extension: string, bytes: Buffer) {
     return bytes.subarray(0, 4).toString("ascii") === "RIFF" && bytes.subarray(8, 12).toString("ascii") === "WEBP";
   }
 
+  if (extension === "gif") {
+    const signature = bytes.subarray(0, 6).toString("ascii");
+    return signature === "GIF87a" || signature === "GIF89a";
+  }
+
+  if (extension === "svg") {
+    const source = bytes.toString("utf8").trim();
+    return /^(?:<\?xml[^>]*>\s*)?<svg[\s>]/i.test(source)
+      && !/<(?:script|iframe|object|embed|foreignObject)\b/i.test(source)
+      && !/\son[a-z]+\s*=/i.test(source)
+      && !/(?:javascript:|data:text\/html|<!DOCTYPE|<!ENTITY)/i.test(source);
+  }
+
   if (extension === "pdf") {
     return bytes.subarray(0, 5).toString("ascii") === "%PDF-";
   }
 
-  if (extension === "zip" || extension === "docx" || extension === "xlsx") {
+  if (extension === "zip" || extension === "docx" || extension === "xlsx" || extension === "pptx") {
     return bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b;
   }
 
@@ -267,7 +312,7 @@ function hasMagicBytes(extension: string, bytes: Buffer) {
     return bytes.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]));
   }
 
-  if (extension === "doc" || extension === "xls") {
+  if (extension === "doc" || extension === "xls" || extension === "ppt") {
     return bytes.subarray(0, 4).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0]));
   }
 

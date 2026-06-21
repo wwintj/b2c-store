@@ -34,3 +34,11 @@ export async function saveMediaImageManifestEntry(url: string, optimization: Ima
     create: { key: settingKey, value, description: "Maps original public image URLs to generated responsive variants." }
   });
 }
+
+export async function removeMediaImageManifestEntry(url: string) {
+  const current = await prisma.systemSetting.findUnique({ where: { key: settingKey }, select: { value: true } });
+  const value = object(current?.value);
+  if (!(url in value)) return;
+  delete value[url];
+  await prisma.systemSetting.update({ where: { key: settingKey }, data: { value: value as Prisma.InputJsonValue } });
+}

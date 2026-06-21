@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { CopyMediaSnippetButton } from "@/components/admin/copy-media-snippet-button";
 import { Button } from "@/components/ui/button";
+import { AdminToast } from "@/components/admin/admin-toast";
 import { getMediaLibraryData, type MediaSort } from "@/lib/admin/media-library";
 
 const filters = [
@@ -118,9 +119,9 @@ function mediaPreview(kind: string, url: string, alt: string) {
 export default async function AdminMediaPage({
   searchParams
 }: {
-  searchParams: Promise<{ kind?: string; error?: string; q?: string; sort?: string; productId?: string }>;
+  searchParams: Promise<{ kind?: string; error?: string; deleted?: string; q?: string; sort?: string; productId?: string }>;
 }) {
-  const { kind = "all", error, q, sort, productId } = await searchParams;
+  const { kind = "all", error, deleted, q, sort, productId } = await searchParams;
   const query = q?.trim() ?? "";
   const selectedProductId = productId?.trim() ?? "";
   const {
@@ -141,8 +142,14 @@ export default async function AdminMediaPage({
   });
 
   return (
-    <AdminShell title="媒體" description="查看產品圖片、影片和附件。">
+    <AdminShell title="媒體庫" description="统一管理公开图片、影片和附件资源。">
+      {deleted === "1" ? <AdminToast message="媒体删除成功。" /> : null}
+      {error ? <AdminToast type="error" message="媒体不存在或操作失败，请稍后再试。" /> : null}
       <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-card p-4">
+          <div><h2 className="font-semibold">全部媒体</h2><p className="mt-1 text-sm text-muted-foreground">上传、查找、编辑并复制公开资源 URL。</p></div>
+          <Button asChild><Link href="/admin/media/upload">上传媒体</Link></Button>
+        </div>
         <form action="/admin/media" className="grid gap-3 rounded-md border bg-card p-4 xl:grid-cols-[minmax(0,1.6fr)_220px_220px_220px_auto]">
           <label className="space-y-2 text-sm">
             <span className="font-medium">搜尋媒體</span>
@@ -248,8 +255,9 @@ export default async function AdminMediaPage({
                   </h2>
                   <p className="text-muted-foreground">類型：{kindLabels[item.kind]}</p>
                   <p className="text-muted-foreground">大小：{formatFileSize(item.size)}</p>
+                  {item.kind === "image" ? <p className={item.imageOptimization ? "text-emerald-700" : "text-amber-700"}>{item.imageOptimization ? "已生成优化图" : "未生成优化图"}</p> : null}
                   <p className="line-clamp-2 break-words text-muted-foreground" title={item.productTitle}>
-                    所屬產品：{item.productTitle}
+                    关联：{item.productTitle}
                   </p>
                   <p className="text-muted-foreground">
                     上傳時間：{formatDateTime(item.createdAt)}
@@ -257,7 +265,7 @@ export default async function AdminMediaPage({
                   <div className="flex gap-2">
                     <Button asChild variant="outline" size="sm" className="h-7 flex-1 text-xs">
                       <Link href={`/admin/media/${detailKinds[item.kind]}/${item.id}${preservedQueryString}`}>
-                        查看詳情
+                        查看 / 编辑
                       </Link>
                     </Button>
                     <CopyMediaSnippetButton
