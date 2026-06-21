@@ -3,6 +3,7 @@ import { CopyMediaSnippetButton } from "@/components/admin/copy-media-snippet-bu
 import { PendingSubmitButton } from "@/components/admin/pending-submit-button";
 import { ProductImageUploadForm } from "@/components/admin/product-image-upload-form";
 import { ProductMediaFields } from "@/components/admin/product-media-fields";
+import { ProductPricingFields } from "@/components/admin/product-pricing-fields";
 import { Button } from "@/components/ui/button";
 import {
   deleteProductMedia,
@@ -11,7 +12,7 @@ import {
   setPrimaryProductImage
 } from "@/lib/admin/catalog-actions";
 import type { Locale } from "@/i18n/routing";
-import { currencyDefinitions, minorToMajor, type CurrencyCode } from "@/lib/currency";
+import type { CurrencyCode } from "@/lib/currency";
 
 type CategoryOption = {
   id: string;
@@ -115,16 +116,6 @@ export function ProductForm({
               </select>
             </label>
             <label className="space-y-2 text-sm">
-              <span className="font-medium">基础价格（USD）</span>
-              <input name="basePrice" type="number" step="0.01" min="0" defaultValue={product?.basePrice ?? "0.00"} className="h-10 w-full rounded-md border bg-background px-3" />
-              <span className="block text-xs leading-5 text-amber-700">此字段始终按美元计价。例如输入 6800 表示 USD 6,800.00；人民币售价请填写下方 CNY 覆盖价。</span>
-            </label>
-            <label className="space-y-2 text-sm">
-              <span className="font-medium">貨幣</span>
-              <input value="USD（基础币种）" disabled className="h-10 w-full rounded-md border bg-muted px-3" />
-              <input type="hidden" name="currency" value="USD" />
-            </label>
-            <label className="space-y-2 text-sm">
               <span className="font-medium">狀態</span>
               <select name="status" defaultValue={product?.status ?? "DRAFT"} className="h-10 w-full rounded-md border bg-background px-3">
                 <option value="DRAFT">草稿</option>
@@ -153,17 +144,8 @@ export function ProductForm({
           </div>
         </section>
 
-        <section className="rounded-md border bg-card p-5">
-          <h2 className="text-lg font-semibold">多币种价格覆盖</h2>
-          <p className="mt-1 text-sm text-muted-foreground">填写覆盖价时前台优先使用该价格；留空则使用上方 USD 基础价格 × 后台手动汇率自动换算。</p>
-          <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {[...enabledCurrencies.filter((code) => code !== "USD")].sort((left, right) => left === "CNY" ? -1 : right === "CNY" ? 1 : 0).map((code) => {
-              const override = product?.priceOverrides?.[code];
-              const isCny = code === "CNY";
-              return <label key={code} className={`space-y-2 rounded-md border p-4 text-sm ${isCny ? "border-amber-300 bg-amber-50/70" : "bg-background"}`}><span className="font-semibold">{isCny ? "CNY 人民币价格" : `${code} ${currencyDefinitions[code].name}价格`}</span><input name={`priceOverride_${code}`} type="number" min="0" step={currencyDefinitions[code].precision === 0 ? "1" : "0.01"} defaultValue={typeof override === "bigint" ? minorToMajor(override, code) : ""} placeholder="留空则按汇率换算" className="h-10 w-full rounded-md border bg-background px-3" /><span className="block text-xs text-muted-foreground">{isCny ? "填写后，前台选择 CNY 时优先显示该人民币售价。" : "可留空；留空时自动按 USD 基础价格和汇率换算。"}</span></label>;
-            })}
-          </div>
-        </section>
+        <input type="hidden" name="currency" value="USD" />
+        <ProductPricingFields basePrice={product?.basePrice ?? "0.00"} enabledCurrencies={enabledCurrencies} priceOverrides={product?.priceOverrides} />
 
         <section className="rounded-md border bg-card p-5">
           <h2 className="text-lg font-semibold">庫存設定</h2>
