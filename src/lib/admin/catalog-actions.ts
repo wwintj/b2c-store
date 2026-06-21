@@ -12,6 +12,7 @@ import { writeAuditLog } from "@/lib/admin/audit-log";
 import { routing, type Locale } from "@/i18n/routing";
 import { prisma } from "@/lib/prisma";
 import { saveUploadedFile } from "@/lib/uploads/file-storage";
+import { getMediaItem } from "@/lib/admin/media-library";
 
 function text(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -51,6 +52,8 @@ type ProductMetadata = {
     url: string;
     contentType: string;
     size: number;
+    source?: "mediaLibrary";
+    libraryMediaId?: string;
   }>;
 };
 
@@ -400,6 +403,9 @@ export async function saveProduct(formData: FormData) {
   const description = sanitizeHtml(text(formData.get("description")));
   const status = text(formData.get("status"));
   const imageUrl = text(formData.get("imageUrl"));
+  const selectedImageMediaId = text(formData.get("selectedImageMediaId"));
+  const selectedVideoMediaId = text(formData.get("selectedVideoMediaId"));
+  const selectedAttachmentMediaId = text(formData.get("selectedAttachmentMediaId"));
   const sortOrder = parseSortOrder(formData.get("sortOrder"));
   const seoTitle = text(formData.get("seoTitle"));
   const seoDescription = text(formData.get("seoDescription"));
@@ -440,6 +446,11 @@ export async function saveProduct(formData: FormData) {
         }
       })
     : null;
+  const [selectedImage, selectedVideo, selectedAttachment] = await Promise.all([
+    selectedImageMediaId ? getMediaItem("image", selectedImageMediaId) : null,
+    selectedVideoMediaId ? getMediaItem("video", selectedVideoMediaId) : null,
+    selectedAttachmentMediaId ? getMediaItem("attachment", selectedAttachmentMediaId) : null
+  ]);
 
   try {
     const [uploadedVideo, uploadedAttachment] = await Promise.all([
@@ -459,6 +470,12 @@ export async function saveProduct(formData: FormData) {
       const existingMetadata = parseMetadata(existing?.metadata);
       const media = [
         ...(existingMetadata.media ?? []),
+        ...(selectedVideo
+          ? [{ id: randomUUID(), kind: "video" as const, fileName: selectedVideo.displayName || selectedVideo.fileName, originalFileName: selectedVideo.fileName, mimeType: selectedVideo.contentType, url: selectedVideo.publicUrl, contentType: selectedVideo.contentType, size: selectedVideo.size ?? 0, source: "mediaLibrary" as const, libraryMediaId: selectedVideo.id }]
+          : []),
+        ...(selectedAttachment
+          ? [{ id: randomUUID(), kind: "attachment" as const, fileName: selectedAttachment.displayName || selectedAttachment.fileName, originalFileName: selectedAttachment.fileName, mimeType: selectedAttachment.contentType, url: selectedAttachment.publicUrl, contentType: selectedAttachment.contentType, size: selectedAttachment.size ?? 0, source: "mediaLibrary" as const, libraryMediaId: selectedAttachment.id }]
+          : []),
         ...(uploadedVideo
           ? [
               {
@@ -604,22 +621,24 @@ export async function saveProduct(formData: FormData) {
           ? [
               {
                 id: randomUUID(),
-                url: imageUrl
+                url: imageUrl,
+                metadata: selectedImage && selectedImage.publicUrl === imageUrl
+                  ? { source: "mediaLibrary", libraryMediaId: selectedImage.id, displayName: selectedImage.displayName, originalFileName: selectedImage.fileName, alt: selectedImage.alt, title: selectedImage.title, caption: selectedImage.caption, description: selectedImage.description, imageOptimization: selectedImage.imageOptimization }
+                  : {}
               }
             ]
           : [])
       ];
 
       if (newImages.length) {
-        await tx.productImage.createMany({
-          data: newImages.map((image, index) => ({
+        await Promise.all(newImages.map((image, index) => tx.productImage.create({ data: {
             productId: product.id,
             url: image.url,
-            alt: title,
+            alt: selectedImage?.alt || title,
             sortOrder: existingImageCount + index,
-            isPrimary: existingImageCount === 0 && index === 0
-          }))
-        });
+            isPrimary: existingImageCount === 0 && index === 0,
+            metadata: image.metadata as Prisma.InputJsonValue
+          } })));
       }
     });
   } catch (error) {
@@ -1075,7 +1094,8 @@ export async function deleteProductMedia(formData: FormData) {
       },
       select: {
         url: true,
-        isPrimary: true
+        isPrimary: true,
+        metadata: true
       }
     });
     if (!image) {
@@ -1103,7 +1123,8 @@ export async function deleteProductMedia(formData: FormData) {
         }
       }
     });
-    await deletePublicUpload(image.url);
+    const imageMetadata = parseMetadata(image.metadata);
+    if (imageMetadata.source !== "mediaLibrary") await deletePublicUpload(image.url);
     await writeAuditLog({
       action: "update_product_images",
       entityType: "product",
@@ -1137,7 +1158,7 @@ export async function deleteProductMedia(formData: FormData) {
         } as Prisma.InputJsonValue
       }
     });
-    if (mediaItem) {
+    if (mediaItem && mediaItem.source !== "mediaLibrary") {
       await deletePublicUpload(mediaItem.url);
     }
     await writeAuditLog({

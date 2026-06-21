@@ -2,6 +2,7 @@
 import { CopyMediaSnippetButton } from "@/components/admin/copy-media-snippet-button";
 import { PendingSubmitButton } from "@/components/admin/pending-submit-button";
 import { ProductImageUploadForm } from "@/components/admin/product-image-upload-form";
+import { ProductMediaFields } from "@/components/admin/product-media-fields";
 import { Button } from "@/components/ui/button";
 import {
   deleteProductMedia,
@@ -22,6 +23,8 @@ type ProductMediaItem = {
   kind: "video" | "attachment";
   fileName: string;
   url: string;
+  source?: "mediaLibrary";
+  contentType?: string;
 };
 
 const currencyOptions = [
@@ -61,7 +64,7 @@ export type ProductFormValue = {
   allowBackorder?: boolean;
   lowStockThreshold?: number;
   isPinned?: boolean;
-  images?: Array<{ id: string; url: string; alt: string | null; fileName?: string; isPrimary?: boolean; sortOrder?: number }>;
+  images?: Array<{ id: string; url: string; alt: string | null; fileName?: string; isPrimary?: boolean; sortOrder?: number; source?: "mediaLibrary" }>;
   media?: ProductMediaItem[];
   translations?: Partial<Record<Locale, {
     name?: string | null;
@@ -252,23 +255,7 @@ export function ProductForm({
           </div>
         </section>
 
-        <section className="rounded-md border bg-card p-5">
-          <h2 className="text-lg font-semibold">影片和附件</h2>
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
-            <label className="space-y-2 text-sm">
-              <span className="font-medium">圖片 URL（可選）</span>
-              <input name="imageUrl" defaultValue="" placeholder={product?.imageUrl ? "已存在圖片，留空則不重複新增" : ""} className="h-10 w-full rounded-md border bg-background px-3" />
-            </label>
-            <label className="space-y-2 text-sm">
-              <span className="font-medium">上傳影片（mp4/webm，最大 100MB）</span>
-              <input name="videoFile" type="file" accept=".mp4,.webm,video/mp4,video/webm" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
-            </label>
-            <label className="space-y-2 text-sm">
-              <span className="font-medium">上傳附件（pdf/doc/xls/zip，最大 100MB）</span>
-              <input name="attachmentFile" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.zip,application/pdf" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
-            </label>
-          </div>
-        </section>
+        <ProductMediaFields existingImageUrl={product?.imageUrl} />
 
         <details className="rounded-md border bg-card p-5">
           <summary className="cursor-pointer text-lg font-semibold">產品多語言內容</summary>
@@ -347,6 +334,7 @@ export function ProductForm({
                   isPrimary={image.isPrimary}
                   imageCount={product.images?.length ?? 0}
                   imageIndex={index}
+                  source={image.source}
                 />
               ))}
               {product.media?.map((item) => (
@@ -355,7 +343,9 @@ export function ProductForm({
                   productId={product.id ?? ""}
                   mediaId={item.id}
                   kind={item.kind}
-                  label={`${item.kind === "video" ? "影片" : "附件"}：${item.fileName}`}
+                  label={`${item.kind === "video" ? "影片" : "附件"}：${item.fileName}${item.contentType ? ` (${item.contentType})` : ""}`}
+                  previewUrl={item.url}
+                  source={item.source}
                 />
               ))}
             </div>
@@ -380,7 +370,8 @@ function MediaDeleteRow({
   caption = "",
   isPrimary = false,
   imageCount = 0,
-  imageIndex = 0
+  imageIndex = 0,
+  source
 }: {
   productId: string;
   mediaId: string;
@@ -392,6 +383,7 @@ function MediaDeleteRow({
   isPrimary?: boolean;
   imageCount?: number;
   imageIndex?: number;
+  source?: "mediaLibrary";
 }) {
   const safeAlt = escapeAttribute(altText);
   const safeCaption = escapeAttribute(caption);
@@ -402,13 +394,13 @@ function MediaDeleteRow({
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-muted/30 p-3 text-sm">
       <div className="flex min-w-0 flex-1 items-center gap-3">
-        {previewUrl ? (
+        {previewUrl && kind === "image" ? (
           <img
             src={previewUrl}
             alt={label}
             className="h-14 w-14 flex-none rounded-md border bg-background object-contain"
           />
-        ) : null}
+        ) : previewUrl && kind === "video" ? <video src={previewUrl} controls className="h-20 w-28 flex-none rounded-md border bg-black" /> : null}
         <div className="min-w-0 space-y-1">
           <span className="flex flex-wrap items-center gap-2 break-all">
             {label}
@@ -427,7 +419,7 @@ function MediaDeleteRow({
         {previewUrl ? (
           <>
             <CopyMediaSnippetButton text={previewUrl} label="複製 URL" />
-            <CopyMediaSnippetButton text={htmlSnippet} label="複製 HTML" />
+            {kind === "image" ? <CopyMediaSnippetButton text={htmlSnippet} label="複製 HTML" /> : null}
             {!isPrimary ? (
               <form action={setPrimaryProductImage}>
                 <input type="hidden" name="productId" value={productId} />
@@ -461,7 +453,7 @@ function MediaDeleteRow({
           <input type="hidden" name="productId" value={productId} />
           <input type="hidden" name="mediaId" value={mediaId} />
           <input type="hidden" name="kind" value={kind} />
-          <PendingSubmitButton pendingLabel="刪除中..." variant="outline">刪除</PendingSubmitButton>
+          <PendingSubmitButton pendingLabel="清除中..." variant="outline">{source === "mediaLibrary" ? "清除引用" : "刪除"}</PendingSubmitButton>
         </form>
       </div>
     </div>

@@ -19,6 +19,8 @@ type ProductMetadata = {
     kind: "video" | "attachment";
     fileName: string;
     url: string;
+    source?: "mediaLibrary";
+    contentType?: string;
   }>;
 };
 
@@ -137,7 +139,8 @@ export default async function EditProductPage({
       sortOrder: image.sortOrder,
       fileName:
         readString(readObject(image.metadata).originalFileName) ||
-        readString(readObject(image.metadata).displayName)
+        readString(readObject(image.metadata).displayName),
+      source: readObject(image.metadata).source === "mediaLibrary" ? "mediaLibrary" : undefined
     })),
     media: metadata.media ?? []
   };

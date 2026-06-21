@@ -11,6 +11,7 @@ import { writeAuditLog } from "@/lib/admin/audit-log";
 import { generateImageVariants } from "@/lib/media-image-variants";
 import { removeMediaImageManifestEntry, saveMediaImageManifestEntry } from "@/lib/media-image-manifest";
 import { getLibraryMediaAssets, removeLibraryMediaAsset, updateLibraryMediaAsset } from "@/lib/admin/media-assets";
+import { getMediaLibrary } from "@/lib/admin/media-library";
 
 function text(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -249,4 +250,23 @@ export async function regenerateMediaImageVariants(formData: FormData) {
     console.warn("Image variant regeneration failed", error);
     return { ok: false, error: "optimization_failed" } as const;
   }
+}
+
+export async function searchProductMedia(kindInput: string, queryInput = "") {
+  await requireSuperAdmin("/admin/products");
+  const kind = isMediaKind(kindInput) ? kindInput : "image";
+  const items = await getMediaLibrary({ kind, query: queryInput.trim().slice(0, 100), sort: "latest" });
+  return items.slice(0, 60).map((item) => ({
+    id: item.id,
+    kind: item.kind,
+    url: item.publicUrl,
+    fileName: item.fileName,
+    displayName: item.displayName,
+    alt: item.alt,
+    title: item.title,
+    caption: item.caption,
+    description: item.description,
+    contentType: item.contentType,
+    size: item.size
+  }));
 }
