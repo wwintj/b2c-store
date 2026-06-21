@@ -50,10 +50,42 @@ model User {
   contactMessages ContactMessage[]
   contactReplyMessages ContactMessageReply[] @relation("ContactReplyRecipient")
   customerContactReplies ContactMessageReply[] @relation("ContactReplyCustomer")
+  emailSubscriptions EmailSubscriber[]
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
   @@map("users")
+}
+
+
+model EmailSubscriber {
+  id               String    @id @default(cuid())
+  email            String    @db.VarChar(320)
+  normalizedEmail  String    @unique @map("normalized_email") @db.VarChar(320)
+  status           String    @default("confirmed")
+  locale           String?
+  source           String?
+  sourcePath       String?   @map("source_path") @db.VarChar(500)
+  sourcePostId     String?   @map("source_post_id")
+  userId           String?   @map("user_id")
+  confirmToken     String?   @map("confirm_token")
+  confirmedAt      DateTime? @map("confirmed_at")
+  unsubscribeToken String    @unique @map("unsubscribe_token")
+  unsubscribedAt   DateTime? @map("unsubscribed_at")
+  lastSentAt       DateTime? @map("last_sent_at")
+  ipAddress        String?   @map("ip_address")
+  userAgent        String?   @db.VarChar(500) @map("user_agent")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  user             User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([locale])
+  @@index([source])
+  @@index([userId])
+  @@index([createdAt])
+  @@map("email_subscribers")
 }
 
 model AuthAccount {

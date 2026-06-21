@@ -6,6 +6,7 @@ import { AccountMenu, type AccountMenuItem } from "@/components/account-menu";
 import { CartHeaderButton, SiteCartProvider } from "@/components/site-cart";
 import { CountryCurrencySelector } from "@/components/country-currency-selector";
 import { FloatingContactButtons } from "@/components/floating-contact-buttons";
+import { EmailSubscriptionForm } from "@/components/email-subscription-form";
 import { HeaderSearchForm } from "@/components/header-search-form";
 import { MobileStorefrontHeader } from "@/components/mobile-storefront-header";
 import { SiteToastProvider } from "@/components/site-toast";
@@ -21,6 +22,7 @@ import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
 import { getCartSettings } from "@/lib/settings/cart-settings";
 import { getContactSettings } from "@/lib/settings/contact-settings";
+import { getEmailSubscriptionSettings, getLocalizedSubscriptionCopy } from "@/lib/settings/email-subscription-settings";
 import { buildStorefrontNavigation } from "@/lib/storefront-navigation";
 import {
   getSiteSettings,
@@ -117,10 +119,11 @@ export async function StorefrontShell({
   children: React.ReactNode;
   locale?: Locale;
 }) {
-  const [settings, cartSettings, contactSettings, session, footerCategories, footerPolicyLinks] = await Promise.all([
+  const [settings, cartSettings, contactSettings, emailSubscriptionSettings, session, footerCategories, footerPolicyLinks] = await Promise.all([
     getSiteSettings(),
     getCartSettings(),
     getContactSettings(),
+    getEmailSubscriptionSettings(),
     auth(),
     getActiveTopCategories(locale, 12),
     getFooterPolicyLinks(locale)
@@ -405,6 +408,11 @@ export async function StorefrontShell({
         <SiteContainer as="main" className="pt-16 lg:pt-20">{children}</SiteContainer>
 
         <footer className="mt-12 border-t bg-muted/30">
+          {emailSubscriptionSettings.enabled && emailSubscriptionSettings.showOnFooter ? (
+            <SiteContainer className="pt-10">
+              <EmailSubscriptionForm locale={locale} source="footer" sourcePath={localePathFor("/", locale)} copy={getLocalizedSubscriptionCopy(emailSubscriptionSettings, locale)} compact />
+            </SiteContainer>
+          ) : null}
           <SiteContainer
             className="grid gap-8 py-10 sm:grid-cols-2 lg:grid-cols-4"
           >

@@ -97,8 +97,9 @@ const adminNav: AdminNavSection[] = [
   },
   {
     id: "marketing",
-    label: "營銷與 SEO",
+    label: "營銷管理",
     items: [
+      { href: "/admin/marketing/email-subscription", label: "郵件訂閱" },
       { href: "/admin/seo", label: "SEO 設置" },
       { href: "/admin/coupons", label: "優惠碼管理" }
     ]

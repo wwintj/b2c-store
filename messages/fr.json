@@ -818,5 +818,20 @@
       "approved": "Avis complémentaire approuvé",
       "rejected": "Avis complémentaire rejeté"
     }
+  },
+  "emailSubscription": {
+    "unsubscribeTitle": "Se désabonner",
+    "unsubscribeDescription": "Confirmez pour ne plus recevoir d’e-mails marketing.",
+    "unsubscribeButton": "Confirmer le désabonnement",
+    "unsubscribeSuccess": "Vous êtes désabonné.",
+    "unsubscribeError": "Ce lien est invalide ou expiré.",
+    "invalidEmail": "Saisissez une adresse e-mail valide.",
+    "marketingManagement": "Marketing",
+    "emailSubscription": "Abonnements e-mail",
+    "subscribers": "Abonnés",
+    "settings": "Paramètres",
+    "exportCsv": "Exporter CSV",
+    "unsubscribe": "Désabonner",
+    "restore": "Rétablir l’abonnement"
   }
 }

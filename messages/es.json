@@ -818,5 +818,20 @@
       "approved": "Reseña adicional aprobada",
       "rejected": "Reseña adicional rechazada"
     }
+  },
+  "emailSubscription": {
+    "unsubscribeTitle": "Cancelar suscripción",
+    "unsubscribeDescription": "Confirma para dejar de recibir correos de marketing.",
+    "unsubscribeButton": "Confirmar baja",
+    "unsubscribeSuccess": "Has cancelado la suscripción.",
+    "unsubscribeError": "El enlace no es válido o ha caducado.",
+    "invalidEmail": "Introduce un correo válido.",
+    "marketingManagement": "Marketing",
+    "emailSubscription": "Suscripciones por correo",
+    "subscribers": "Suscriptores",
+    "settings": "Configuración",
+    "exportCsv": "Exportar CSV",
+    "unsubscribe": "Dar de baja",
+    "restore": "Restaurar suscripción"
   }
 }

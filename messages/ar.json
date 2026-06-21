@@ -818,5 +818,20 @@
       "approved": "تمت الموافقة على مراجعة المتابعة",
       "rejected": "تم رفض مراجعة المتابعة"
     }
+  },
+  "emailSubscription": {
+    "unsubscribeTitle": "إلغاء الاشتراك",
+    "unsubscribeDescription": "أكد لإيقاف رسائل التسويق.",
+    "unsubscribeButton": "تأكيد إلغاء الاشتراك",
+    "unsubscribeSuccess": "تم إلغاء اشتراكك.",
+    "unsubscribeError": "رابط إلغاء الاشتراك غير صالح أو منتهي.",
+    "invalidEmail": "أدخل بريدًا إلكترونيًا صالحًا.",
+    "marketingManagement": "التسويق",
+    "emailSubscription": "اشتراكات البريد",
+    "subscribers": "المشتركون",
+    "settings": "الإعدادات",
+    "exportCsv": "تصدير CSV",
+    "unsubscribe": "إلغاء الاشتراك",
+    "restore": "استعادة الاشتراك"
   }
 }

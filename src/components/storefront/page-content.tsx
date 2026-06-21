@@ -4,6 +4,7 @@ import { unstable_noStore as noStore } from "next/cache";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { StorefrontShell } from "@/components/storefront-shell";
+import { EmailSubscriptionForm } from "@/components/email-subscription-form";
 import { ContactForm } from "@/components/contact/contact-form";
 import { JsonLd } from "@/components/seo/json-ld";
 import { Button } from "@/components/ui/button";
@@ -32,6 +33,7 @@ import {
 import { getSeoSiteDefaults } from "@/lib/seo/metadata";
 import { buildMapUrls, getAboutMapSettings } from "@/lib/settings/about-settings";
 import { getContactSettings } from "@/lib/settings/contact-settings";
+import { getEmailSubscriptionSettings, getLocalizedSubscriptionCopy } from "@/lib/settings/email-subscription-settings";
 
 export async function AboutUsContent({ locale = "zh" }: { locale?: Locale }) {
   const [aboutMapSettings, contactSettings, seoDefaults, t, commonT, navT] = await Promise.all([
@@ -395,9 +397,10 @@ export async function BlogPostContent({
   locale?: Locale;
 }) {
   noStore();
-  const [post, blogSettings, seoDefaults, t, commonT] = await Promise.all([
+  const [post, blogSettings, emailSubscriptionSettings, seoDefaults, t, commonT] = await Promise.all([
     getPublishedBlogPostBySlug(slug, locale),
     getBlogSettings(),
+    getEmailSubscriptionSettings(),
     getSeoSiteDefaults(),
     getTranslations({ locale, namespace: "blog" }),
     getTranslations({ locale, namespace: "common" })
@@ -479,6 +482,7 @@ export async function BlogPostContent({
             )}
           </div>
         </div>
+        {emailSubscriptionSettings.enabled && emailSubscriptionSettings.showOnBlogPost ? <div className="mt-12"><EmailSubscriptionForm locale={locale} source="blog_post" sourcePath={localePathFor(`/blog/${post.slug}`, locale)} sourcePostId={post.id} copy={getLocalizedSubscriptionCopy(emailSubscriptionSettings, locale)} /></div> : null}
         {relatedPosts.length ? <section className="mt-14 space-y-5"><h2 className="text-2xl font-semibold">{t("relatedPosts")}</h2><BlogPostGrid posts={relatedPosts} locale={locale} settings={blogSettings} emptyLabel="" readMoreLabel={t("readMore")} readingTimeLabel={(minutes) => t("readingTime", { minutes })} /></section> : null}
       </article>
     </StorefrontShell>

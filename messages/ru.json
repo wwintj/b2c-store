@@ -818,5 +818,20 @@
       "approved": "Дополнительный отзыв одобрен",
       "rejected": "Дополнительный отзыв отклонён"
     }
+  },
+  "emailSubscription": {
+    "unsubscribeTitle": "Отписаться от рассылки",
+    "unsubscribeDescription": "Подтвердите, чтобы больше не получать маркетинговые письма.",
+    "unsubscribeButton": "Подтвердить отписку",
+    "unsubscribeSuccess": "Вы успешно отписались.",
+    "unsubscribeError": "Ссылка недействительна или устарела.",
+    "invalidEmail": "Введите корректный email.",
+    "marketingManagement": "Маркетинг",
+    "emailSubscription": "Email-подписки",
+    "subscribers": "Подписчики",
+    "settings": "Настройки",
+    "exportCsv": "Экспорт CSV",
+    "unsubscribe": "Отписать",
+    "restore": "Восстановить подписку"
   }
 }

@@ -818,5 +818,20 @@
       "approved": "追评已通过",
       "rejected": "追评已拒绝"
     }
+  },
+  "emailSubscription": {
+    "unsubscribeTitle": "取消邮件订阅",
+    "unsubscribeDescription": "确认后，您将不再收到营销邮件。",
+    "unsubscribeButton": "确认退订",
+    "unsubscribeSuccess": "您已成功退订。",
+    "unsubscribeError": "退订链接无效或已失效。",
+    "invalidEmail": "请输入有效的邮箱地址。",
+    "marketingManagement": "营销管理",
+    "emailSubscription": "邮件订阅",
+    "subscribers": "订阅者",
+    "settings": "设置",
+    "exportCsv": "导出 CSV",
+    "unsubscribe": "标记退订",
+    "restore": "恢复订阅"
   }
 }

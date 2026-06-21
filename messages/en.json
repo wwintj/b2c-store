@@ -818,5 +818,20 @@
       "approved": "Follow-up review approved",
       "rejected": "Follow-up review rejected"
     }
+  },
+  "emailSubscription": {
+    "unsubscribeTitle": "Unsubscribe from emails",
+    "unsubscribeDescription": "Confirm to stop receiving marketing emails.",
+    "unsubscribeButton": "Confirm unsubscribe",
+    "unsubscribeSuccess": "You have been unsubscribed.",
+    "unsubscribeError": "This unsubscribe link is invalid or expired.",
+    "invalidEmail": "Enter a valid email address.",
+    "marketingManagement": "Marketing",
+    "emailSubscription": "Email subscriptions",
+    "subscribers": "Subscribers",
+    "settings": "Settings",
+    "exportCsv": "Export CSV",
+    "unsubscribe": "Unsubscribe",
+    "restore": "Restore subscription"
   }
 }
