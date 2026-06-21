@@ -418,17 +418,23 @@ export async function StorefrontShell({
             </div>
           ) : null}
           <SiteContainer
-            className="grid gap-8 py-10 sm:grid-cols-2 lg:grid-cols-4"
+            className={`grid gap-8 py-10 sm:grid-cols-2 ${showFooterSubscription && emailSubscriptionSettings.footerDisplayMode === "column" ? "lg:flex lg:flex-wrap xl:flex-nowrap" : "lg:grid-cols-4"}`}
           >
-            {footerColumns.length ? footerColumns.map((column, index) => (
-              <div key={column.id} className="min-w-0">
+            {footerColumns.map((column, index) => (
+              <div key={column.id} className={`min-w-0 ${showFooterSubscription && emailSubscriptionSettings.footerDisplayMode === "column" ? "lg:min-w-[140px] lg:flex-1" : ""}`}>
                 {renderFooterColumn(column)}
                 {index === 0 && showFooterSubscription && emailSubscriptionSettings.footerDisplayMode === "compact" ? (
                   <EmailSubscriptionForm locale={locale} source="footer" sourcePath={localePathFor("/", locale)} copy={footerSubscriptionCopy} variant="footerCompact" />
                 ) : null}
               </div>
-            )) : showFooterSubscription && emailSubscriptionSettings.footerDisplayMode === "compact" ? (
+            ))}
+            {!footerColumns.length && showFooterSubscription && emailSubscriptionSettings.footerDisplayMode === "compact" ? (
               <EmailSubscriptionForm locale={locale} source="footer" sourcePath={localePathFor("/", locale)} copy={footerSubscriptionCopy} variant="footerCompact" />
+            ) : null}
+            {showFooterSubscription && emailSubscriptionSettings.footerDisplayMode === "column" ? (
+              <div className="min-w-0 sm:col-span-2 lg:min-w-[240px] lg:flex-[1.35]">
+                <EmailSubscriptionForm locale={locale} source="footer" sourcePath={localePathFor("/", locale)} copy={footerSubscriptionCopy} variant="footerColumn" />
+              </div>
             ) : null}
           </SiteContainer>
           <div className="border-t py-4">

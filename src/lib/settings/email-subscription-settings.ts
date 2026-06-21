@@ -23,7 +23,7 @@ export type EmailSubscriptionSettings = {
   showOnFooter: boolean;
   showOnBlogPost: boolean;
   requireDoubleOptIn: boolean;
-  footerDisplayMode: "banner" | "compact";
+  footerDisplayMode: "banner" | "compact" | "column";
   home: SubscriptionPlacementCopy;
   footer: SubscriptionPlacementCopy;
   blogPost: SubscriptionPlacementCopy;
@@ -75,13 +75,19 @@ function record(value: unknown) {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
 
-function localized(value: unknown, fallback: SubscriptionLocalizedText, legacyValue?: unknown) {
+function localized(value: unknown, fallback: SubscriptionLocalizedText, legacyValue?: unknown, allowEmpty = false) {
   const source = record(value);
   const legacy = record(legacyValue);
   return Object.fromEntries(subscriptionLocales.map((locale) => {
-    const currentText = typeof source[locale] === "string" ? source[locale].trim() : "";
-    const legacyText = typeof legacy[locale] === "string" ? legacy[locale].trim() : "";
-    return [locale, currentText || legacyText || fallback[locale]];
+    if (typeof source[locale] === "string") {
+      const currentText = source[locale].trim();
+      if (allowEmpty || currentText) return [locale, currentText];
+    }
+    if (typeof legacy[locale] === "string") {
+      const legacyText = legacy[locale].trim();
+      if (allowEmpty || legacyText) return [locale, legacyText];
+    }
+    return [locale, fallback[locale]];
   })) as SubscriptionLocalizedText;
 }
 
@@ -89,10 +95,10 @@ function normalizePlacement(value: unknown, fallback: SubscriptionPlacementCopy,
   const source = record(value);
   return {
     title: localized(source.title, fallback.title, legacy.title),
-    description: localized(source.description, fallback.description, legacy.description),
+    description: localized(source.description, fallback.description, legacy.description, true),
     placeholder: localized(source.placeholder, fallback.placeholder, legacy.placeholder),
     buttonText: localized(source.buttonText, fallback.buttonText, legacy.buttonText),
-    privacyText: localized(source.privacyText, fallback.privacyText, legacy.privacyText)
+    privacyText: localized(source.privacyText, fallback.privacyText, legacy.privacyText, true)
   };
 }
 
@@ -106,7 +112,7 @@ export function normalizeEmailSubscriptionSettings(value: Prisma.JsonValue | und
     showOnFooter: bool("showOnFooter"),
     showOnBlogPost: bool("showOnBlogPost"),
     requireDoubleOptIn: bool("requireDoubleOptIn"),
-    footerDisplayMode: source.footerDisplayMode === "compact" ? "compact" : "banner",
+    footerDisplayMode: source.footerDisplayMode === "compact" || source.footerDisplayMode === "column" ? source.footerDisplayMode : "banner",
     home: normalizePlacement(source.home, defaultEmailSubscriptionSettings.home, source),
     footer: normalizePlacement(source.footer, defaultEmailSubscriptionSettings.footer, source),
     blogPost: normalizePlacement(source.blogPost, defaultEmailSubscriptionSettings.blogPost, source),
