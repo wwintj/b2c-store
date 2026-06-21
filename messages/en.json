@@ -836,8 +836,7 @@
     "restore": "Restore subscription"
   },
   "regionPreference": {
-    "title": "Region preferences", "description": "Choose your region, language, and currency.", "commonRegions": "Common regions", "customize": "Customize", "language": "Language", "currency": "Currency", "apply": "Apply preferences", "ariaLabel": "Region, language, and currency settings",
-    "regions": { "CN": "Mainland China", "US": "United States", "EU": "Europe", "GB": "United Kingdom", "HK": "Hong Kong", "SG": "Singapore", "JP": "Japan", "AU": "Australia", "CA": "Canada", "AE": "United Arab Emirates", "SA": "Saudi Arabia", "RU": "Russia" }
+    "title": "Language", "ariaLabel": "Language and currency settings"
   },
   "currency": { "settings": "Currency and exchange rates", "base": "Base currency", "default": "Default display currency", "enabled": "Enabled currencies", "rate": "Exchange rate", "current": "Current currency", "order": "Order currency", "rateSnapshot": "Exchange-rate snapshot", "priceSource": "Price source", "manual": "Manual price", "converted": "Exchange-rate conversion", "basePrice": "Base price" }
 }

@@ -5,39 +5,35 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { localePathFor } from "@/i18n/locale-detection";
-import { localeCookieName, routing, type Locale } from "@/i18n/routing";
-import { currencyCookieName, currencyDefinitions, type CurrencyCode } from "@/lib/currency";
+import { localeCookieName, type Locale } from "@/i18n/routing";
+import { currencyCookieName, type CurrencyCode } from "@/lib/currency";
 
 export type RegionPreferenceLabels = {
-  title: string; description: string; commonRegions: string; customize: string; language: string; currency: string; apply: string; ariaLabel: string;
-  regions: Record<string, string>;
+  title: string;
+  ariaLabel: string;
 };
 
 const localeLabels: Record<Locale, string> = { zh: "中文", en: "English", es: "Español", fr: "Français", ru: "Русский", ar: "العربية" };
 
-const regionPresets: Array<{ region: string; flag: string; locale: Locale; currency: CurrencyCode }> = [
-  { region: "CN", flag: "🇨🇳", locale: "zh", currency: "CNY" }, { region: "US", flag: "🇺🇸", locale: "en", currency: "USD" },
-  { region: "EU", flag: "🇪🇺", locale: "en", currency: "EUR" }, { region: "GB", flag: "🇬🇧", locale: "en", currency: "GBP" },
-  { region: "HK", flag: "🇭🇰", locale: "zh", currency: "HKD" }, { region: "SG", flag: "🇸🇬", locale: "en", currency: "SGD" },
-  { region: "JP", flag: "🇯🇵", locale: "en", currency: "JPY" }, { region: "AU", flag: "🇦🇺", locale: "en", currency: "AUD" },
-  { region: "CA", flag: "🇨🇦", locale: "en", currency: "CAD" }, { region: "AE", flag: "🇦🇪", locale: "en", currency: "AED" },
-  { region: "SA", flag: "🇸🇦", locale: "ar", currency: "SAR" }, { region: "RU", flag: "🇷🇺", locale: "ru", currency: "RUB" }
+const languageOptions: Array<{ flag: string; locale: Locale; currency: CurrencyCode }> = [
+  { flag: "🇨🇳", locale: "zh", currency: "CNY" },
+  { flag: "🇺🇸", locale: "en", currency: "USD" },
+  { flag: "🇪🇸", locale: "es", currency: "EUR" },
+  { flag: "🇫🇷", locale: "fr", currency: "EUR" },
+  { flag: "🇷🇺", locale: "ru", currency: "RUB" },
+  { flag: "🇸🇦", locale: "ar", currency: "SAR" }
 ];
 
-export function RegionPreferenceSelector({ locale, currentCurrency, enabledCurrencies, labels, mode = "desktop" }: {
-  locale: Locale; currentCurrency: CurrencyCode; enabledCurrencies: CurrencyCode[]; labels: RegionPreferenceLabels; mode?: "desktop" | "compact" | "panel";
+export function RegionPreferenceSelector({ locale, currentCurrency, defaultCurrency, enabledCurrencies, labels, mode = "desktop" }: {
+  locale: Locale; currentCurrency: CurrencyCode; defaultCurrency: CurrencyCode; enabledCurrencies: CurrencyCode[]; labels: RegionPreferenceLabels; mode?: "desktop" | "compact" | "panel";
 }) {
   const [open, setOpen] = useState(false);
-  const [draftLocale, setDraftLocale] = useState(locale);
-  const [draftCurrency, setDraftCurrency] = useState(currentCurrency);
   const rootRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const router = useRouter();
-  const availablePresets = regionPresets.filter((preset) => enabledCurrencies.includes(preset.currency));
-  const matchedPreset = availablePresets.find((preset) => preset.locale === locale && preset.currency === currentCurrency);
+  const currentLanguage = languageOptions.find((option) => option.locale === locale) ?? languageOptions[1];
 
-  useEffect(() => { setDraftLocale(locale); setDraftCurrency(currentCurrency); }, [currentCurrency, locale]);
   useEffect(() => {
     if (mode === "panel" || !open) return;
     const closeOutside = (event: MouseEvent) => { if (!rootRef.current?.contains(event.target as Node)) setOpen(false); };
@@ -45,6 +41,13 @@ export function RegionPreferenceSelector({ locale, currentCurrency, enabledCurre
     document.addEventListener("mousedown", closeOutside); document.addEventListener("keydown", closeEscape);
     return () => { document.removeEventListener("mousedown", closeOutside); document.removeEventListener("keydown", closeEscape); };
   }, [mode, open]);
+
+  function availableCurrency(preferredCurrency: CurrencyCode) {
+    if (enabledCurrencies.includes(preferredCurrency)) return preferredCurrency;
+    if (enabledCurrencies.includes(defaultCurrency)) return defaultCurrency;
+    if (enabledCurrencies.includes("USD")) return "USD";
+    return enabledCurrencies[0] ?? "USD";
+  }
 
   function apply(nextLocale: Locale, nextCurrency: CurrencyCode) {
     document.cookie = `${currencyCookieName}=${nextCurrency}; path=/; max-age=31536000; samesite=lax`;
@@ -56,16 +59,15 @@ export function RegionPreferenceSelector({ locale, currentCurrency, enabledCurre
     router.refresh();
   }
 
-  const content = <div className="space-y-4">
-    <div><h2 className="font-semibold">{labels.title}</h2><p className="mt-1 text-xs leading-5 text-muted-foreground">{labels.description}</p></div>
-    <section><h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{labels.commonRegions}</h3><div className="mt-2 grid grid-cols-2 gap-2">{availablePresets.map((preset) => {
-      const active = preset.locale === locale && preset.currency === currentCurrency;
-      return <button key={preset.region} type="button" aria-current={active ? "true" : undefined} onClick={() => apply(preset.locale, preset.currency)} className={`flex min-w-0 items-center gap-2 rounded-md border px-3 py-2 text-start text-sm ${active ? "border-primary bg-primary/10 text-primary" : "hover:bg-muted"}`}><span className="text-lg">{preset.flag}</span><span className="min-w-0 flex-1"><span className="block truncate">{labels.regions[preset.region]}</span><span className="block text-xs text-muted-foreground">{localeLabels[preset.locale]} / {preset.currency}</span></span>{active ? <Check className="h-4 w-4 shrink-0" /> : null}</button>;
-    })}</div></section>
-    <section className="border-t pt-4"><h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{labels.customize}</h3><div className="mt-2 grid gap-3 sm:grid-cols-2"><label className="space-y-1 text-sm"><span>{labels.language}</span><select value={draftLocale} onChange={(event) => setDraftLocale(event.target.value as Locale)} className="h-10 w-full rounded-md border bg-background px-3">{routing.locales.map((option) => <option key={option} value={option}>{localeLabels[option]}</option>)}</select></label><label className="space-y-1 text-sm"><span>{labels.currency}</span><select value={draftCurrency} onChange={(event) => setDraftCurrency(event.target.value as CurrencyCode)} className="h-10 w-full rounded-md border bg-background px-3">{enabledCurrencies.map((code) => <option key={code} value={code}>{code} · {currencyDefinitions[code].name}</option>)}</select></label></div><Button type="button" className="mt-3 w-full" onClick={() => apply(draftLocale, draftCurrency)}>{labels.apply}</Button></section>
+  const content = <div>
+    <h2 className="px-1 pb-2 text-sm font-semibold">{labels.title}</h2>
+    <div className="space-y-1">{languageOptions.map((option) => {
+      const active = option.locale === locale;
+      const currency = availableCurrency(option.currency);
+      return <button key={option.locale} type="button" aria-current={active ? "true" : undefined} onClick={() => apply(option.locale, currency)} className={`flex w-full min-w-0 items-center gap-3 rounded-md px-3 py-2.5 text-start text-sm ${active ? "bg-primary/10 font-semibold text-primary" : "hover:bg-muted"}`}><span className="text-lg" aria-hidden="true">{option.flag}</span><span className="min-w-0 flex-1">{localeLabels[option.locale]}</span><span className="shrink-0 text-xs text-muted-foreground">{currency}</span>{active ? <Check className="h-4 w-4 shrink-0" /> : null}</button>;
+    })}</div>
   </div>;
 
   if (mode === "panel") return <div className="rounded-md border bg-muted/20 p-3">{content}</div>;
-  const flag = matchedPreset?.flag ?? "🌐";
-  return <div ref={rootRef} className="relative"><Button type="button" variant="outline" size={mode === "compact" ? "icon" : "sm"} className={mode === "compact" ? "text-lg" : "max-w-[190px] gap-2 px-3"} aria-label={labels.ariaLabel} aria-expanded={open} onClick={() => setOpen((value) => !value)}>{flag}{mode === "desktop" ? <><span className="max-w-24 truncate">{localeLabels[locale]}</span><span className="text-muted-foreground">/ {currentCurrency}</span><ChevronDown className="h-3.5 w-3.5" /></> : null}</Button>{open ? <div className="absolute end-0 top-full z-[85] mt-2 w-[min(420px,calc(100vw-1.5rem))] rounded-lg border bg-background p-4 shadow-xl">{content}</div> : null}</div>;
+  return <div ref={rootRef} className="relative"><Button type="button" variant="outline" size={mode === "compact" ? "icon" : "sm"} className={mode === "compact" ? "text-lg" : "max-w-[190px] gap-2 px-3"} aria-label={labels.ariaLabel} aria-expanded={open} onClick={() => setOpen((value) => !value)}>{currentLanguage.flag}{mode === "desktop" ? <><span className="max-w-24 truncate">{localeLabels[locale]}</span><span className="text-muted-foreground">/ {currentCurrency}</span><ChevronDown className="h-3.5 w-3.5" /></> : null}</Button>{open ? <div className="absolute end-0 top-full z-[85] mt-2 w-[min(280px,calc(100vw-1.5rem))] rounded-lg border bg-background p-3 shadow-xl">{content}</div> : null}</div>;
 }

@@ -141,16 +141,7 @@ export async function StorefrontShell({
   ]);
   const regionPreferenceLabels: RegionPreferenceLabels = {
     title: regionT("title"),
-    description: regionT("description"),
-    commonRegions: regionT("commonRegions"),
-    customize: regionT("customize"),
-    language: regionT("language"),
-    currency: regionT("currency"),
-    apply: regionT("apply"),
-    ariaLabel: regionT("ariaLabel"),
-    regions: Object.fromEntries(
-      ["CN", "US", "EU", "GB", "HK", "SG", "JP", "AU", "CA", "AE", "SA", "RU"].map((code) => [code, regionT(`regions.${code}`)])
-    )
+    ariaLabel: regionT("ariaLabel")
   };
   const footer = settings.footerSettings;
   const headerBranding = settings.headerBranding;
@@ -377,6 +368,7 @@ export async function StorefrontShell({
             loginHref={!session?.user ? localePathFor("/login", locale) : undefined}
             loginLabel={headerT("login")}
             enabledCurrencies={currencySettings.enabledCurrencies}
+            defaultCurrency={currencySettings.defaultCurrency}
             currentCurrency={currentCurrency}
           />
           <SiteContainer className="hidden min-h-20 grid-cols-[minmax(0,1fr)_auto] items-center gap-5 py-3 lg:grid">
@@ -394,7 +386,7 @@ export async function StorefrontShell({
             </div>
 
             <div className="flex min-w-0 shrink-0 items-center justify-end gap-2 justify-self-end">
-              <DesktopHeaderTools locale={locale} searchLabel={commonT("search")} searchPlaceholder={headerT("searchPlaceholder")} regionLabels={regionPreferenceLabels} closeLabel={commonT("close")} enabledCurrencies={currencySettings.enabledCurrencies} currentCurrency={currentCurrency} />
+              <DesktopHeaderTools locale={locale} searchLabel={commonT("search")} searchPlaceholder={headerT("searchPlaceholder")} regionLabels={regionPreferenceLabels} closeLabel={commonT("close")} enabledCurrencies={currencySettings.enabledCurrencies} defaultCurrency={currencySettings.defaultCurrency} currentCurrency={currentCurrency} />
               {cartSettings.enabled ? (
                 <CartHeaderButton label={headerT("cart")} />
               ) : null}

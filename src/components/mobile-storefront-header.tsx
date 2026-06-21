@@ -39,6 +39,7 @@ export function MobileStorefrontHeader({
   loginHref,
   loginLabel,
   enabledCurrencies,
+  defaultCurrency,
   currentCurrency
 }: {
   locale: Locale;
@@ -63,6 +64,7 @@ export function MobileStorefrontHeader({
   loginHref?: string;
   loginLabel: string;
   enabledCurrencies: CurrencyCode[];
+  defaultCurrency: CurrencyCode;
   currentCurrency: CurrencyCode;
 }) {
   const pathname = usePathname();
@@ -106,7 +108,7 @@ export function MobileStorefrontHeader({
       <div className="flex shrink-0 items-center gap-1">
         <Button type="button" size="icon" variant="ghost" aria-label={searchLabel} aria-expanded={searchOpen} onClick={() => { setSearchOpen((current) => !current); setMenuOpen(false); }}><Search className="h-5 w-5" /></Button>
         {cartEnabled ? <CartHeaderButton label={cartLabel} /> : null}
-        {showLanguageShortcut ? <RegionPreferenceSelector mode="compact" locale={locale} enabledCurrencies={enabledCurrencies} currentCurrency={currentCurrency} labels={regionPreferenceLabels} /> : null}
+        {showLanguageShortcut ? <RegionPreferenceSelector mode="compact" locale={locale} enabledCurrencies={enabledCurrencies} defaultCurrency={defaultCurrency} currentCurrency={currentCurrency} labels={regionPreferenceLabels} /> : null}
         <Button type="button" size="icon" variant="ghost" aria-label={menuLabel} aria-expanded={menuOpen} onClick={() => { setMenuOpen(true); setSearchOpen(false); }}><Menu className="h-5 w-5" /></Button>
       </div>
     </SiteContainer>
@@ -123,7 +125,7 @@ export function MobileStorefrontHeader({
           </section>
 
           <section className="space-y-2 border-t pt-5">
-            <RegionPreferenceSelector mode="panel" locale={locale} enabledCurrencies={enabledCurrencies} currentCurrency={currentCurrency} labels={regionPreferenceLabels} />
+            <RegionPreferenceSelector mode="panel" locale={locale} enabledCurrencies={enabledCurrencies} defaultCurrency={defaultCurrency} currentCurrency={currentCurrency} labels={regionPreferenceLabels} />
           </section>
 
           <section className="space-y-2 border-t pt-5">

@@ -836,8 +836,7 @@
     "restore": "恢复订阅"
   },
   "regionPreference": {
-    "title": "地区偏好", "description": "选择你的地区、语言和货币。", "commonRegions": "常用地区", "customize": "自定义", "language": "语言", "currency": "货币", "apply": "应用设置", "ariaLabel": "地区、语言和货币设置",
-    "regions": { "CN": "中国大陆", "US": "美国", "EU": "欧洲", "GB": "英国", "HK": "中国香港", "SG": "新加坡", "JP": "日本", "AU": "澳大利亚", "CA": "加拿大", "AE": "阿联酋", "SA": "沙特阿拉伯", "RU": "俄罗斯" }
+    "title": "选择语言", "ariaLabel": "语言和货币设置"
   },
   "currency": { "settings": "货币与汇率", "base": "基础币种", "default": "默认显示币种", "enabled": "启用币种", "rate": "汇率", "current": "当前货币", "order": "订单币种", "rateSnapshot": "汇率快照", "priceSource": "价格来源", "manual": "手动价格", "converted": "汇率换算", "basePrice": "基础价格" }
 }
