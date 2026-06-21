@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Check, Menu, Search, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import type { AccountMenuItem } from "@/components/account-menu";
 import { CountryCurrencySelector } from "@/components/country-currency-selector";
 import { HeaderSearchForm } from "@/components/header-search-form";
@@ -122,18 +123,13 @@ export function MobileStorefrontHeader({
 
     {searchOpen ? <div className="absolute inset-x-0 top-full border-b bg-background p-3 shadow-lg"><SiteContainer><HeaderSearchForm placeholder={searchPlaceholder} locale={locale} onNavigate={() => setSearchOpen(false)} /></SiteContainer></div> : null}
 
-    {menuOpen ? <div className="fixed inset-0 z-[90] bg-black/45" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setMenuOpen(false); }}>
-      <aside role="dialog" aria-modal="true" aria-label={menuLabel} className="absolute inset-y-0 end-0 flex w-[min(88vw,360px)] max-w-full flex-col overflow-x-hidden bg-background shadow-2xl">
+    {menuOpen && typeof document !== "undefined" ? createPortal(<div className="fixed inset-0 z-[90] bg-black/45" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setMenuOpen(false); }}>
+      <aside role="dialog" aria-modal="true" aria-label={menuLabel} className="fixed inset-y-0 end-0 z-[91] flex h-dvh max-h-dvh w-[min(92vw,380px)] max-w-full flex-col overflow-x-hidden bg-background shadow-2xl">
         <header className="flex shrink-0 items-center justify-between gap-3 border-b p-4"><span className="min-w-0 truncate font-semibold">{siteName}</span><Button type="button" size="icon" variant="ghost" aria-label={closeLabel} onClick={() => setMenuOpen(false)}><X className="h-5 w-5" /></Button></header>
-        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overflow-x-hidden p-4">
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overflow-x-hidden overscroll-contain p-4">
           <section className="space-y-2">
             <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{navigationLabel}</h2>
             <nav className="space-y-1">{links.map((item) => <Link key={item.href} href={item.href} onClick={() => setMenuOpen(false)} className={`block break-words rounded-md px-3 py-3 text-sm ${isActive(item.href) ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"}`}>{item.label}</Link>)}</nav>
-          </section>
-
-          <section className="space-y-2 border-t pt-5">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{accountSectionLabel}</h2>
-            {accountItems.length ? <div className="space-y-1">{accountItems.map((item) => <Link key={item.href} href={item.href} onClick={() => setMenuOpen(false)} className={`flex items-center justify-between rounded-md px-3 py-3 text-sm hover:bg-muted ${item.highlight ? "font-semibold text-primary" : ""}`}><span>{item.label}</span>{item.badge ? <span className="rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">{item.badge}</span> : null}</Link>)}</div> : loginHref ? <Button asChild className="w-full"><Link href={loginHref} onClick={() => setMenuOpen(false)}>{loginLabel}</Link></Button> : null}
           </section>
 
           <section className="space-y-2 border-t pt-5">
@@ -151,9 +147,14 @@ export function MobileStorefrontHeader({
             <CountryCurrencySelector locale={locale} />
           </section>
 
+          <section className="space-y-2 border-t pt-5">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{accountSectionLabel}</h2>
+            {accountItems.length ? <div className="space-y-1">{accountItems.map((item) => <Link key={item.href} href={item.href} onClick={() => setMenuOpen(false)} className={`flex items-center justify-between rounded-md px-3 py-3 text-sm hover:bg-muted ${item.highlight ? "font-semibold text-primary" : ""}`}><span>{item.label}</span>{item.badge ? <span className="rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">{item.badge}</span> : null}</Link>)}</div> : loginHref ? <Button asChild className="w-full"><Link href={loginHref} onClick={() => setMenuOpen(false)}>{loginLabel}</Link></Button> : null}
+          </section>
+
           {cartEnabled ? <section className="border-t pt-5"><Button asChild variant="outline" className="w-full"><Link href={cartHref} onClick={() => setMenuOpen(false)}>{cartLabel}</Link></Button></section> : null}
         </div>
       </aside>
-    </div> : null}
+    </div>, document.body) : null}
   </div>;
 }
