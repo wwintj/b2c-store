@@ -563,7 +563,18 @@
     "language": "Langue",
     "navigation": "Navigation",
     "account": "Compte",
-    "regionCurrency": "Région et devise"
+    "regionCurrency": "Région et devise",
+    "branding": "Marque et affichage mobile",
+    "desktopLogo": "Logo ordinateur",
+    "mobileLogo": "Logo mobile",
+    "favicon": "Favicon",
+    "logoAlt": "ALT du logo",
+    "mobileShortSiteName": "Nom court mobile",
+    "showMobileLanguageShortcut": "Afficher le raccourci de langue",
+    "recommendedSize": "Taille recommandée",
+    "clear": "Effacer",
+    "preview": "Aperçu",
+    "selectImage": "Choisir une image"
   },
   "accountMessages": {
     "title": "Messages",

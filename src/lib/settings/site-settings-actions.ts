@@ -3,7 +3,9 @@
 import type { Prisma } from "@prisma/client";
 import { requireSuperAdmin } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
+import { getMediaLibrary } from "@/lib/admin/media-library";
 import {
+  defaultHeaderBrandingSettings,
   defaultHeaderNavigationItems,
   defaultSiteSettings,
   defaultFooterSettings,
@@ -12,6 +14,7 @@ import {
   type FooterColumnType,
   type FooterConfigLink,
   type FooterLocalizedText,
+  type HeaderBrandingSettings,
   type HeaderNavigationItem
 } from "@/lib/settings/site-settings";
 import { writeAuditLog } from "@/lib/admin/audit-log";
@@ -60,6 +63,33 @@ function normalizeNavigationItems(raw: string | null) {
   } catch {
     return defaultHeaderNavigationItems;
   }
+}
+
+function normalizeHeaderBrandingImageUrl(value: FormDataEntryValue | null) {
+  const url = String(value ?? "").trim().slice(0, 2000);
+  return url.startsWith("/") || url.startsWith("https://") || url.startsWith("http://")
+    ? url
+    : "";
+}
+
+function normalizeHeaderBrandingLocalizedText(formData: FormData, prefix: string) {
+  return (["zh", "en", "es", "fr", "ru", "ar"] as const).reduce<FooterLocalizedText>((result, locale) => {
+    const text = String(formData.get(`${prefix}_${locale}`) ?? "").trim().slice(0, 200);
+    if (text) result[locale] = text;
+    return result;
+  }, {});
+}
+
+function normalizeHeaderBrandingSettings(formData: FormData): HeaderBrandingSettings {
+  return {
+    ...defaultHeaderBrandingSettings,
+    desktopLogoUrl: normalizeHeaderBrandingImageUrl(formData.get("desktopLogoUrl")),
+    mobileLogoUrl: normalizeHeaderBrandingImageUrl(formData.get("mobileLogoUrl")),
+    faviconUrl: normalizeHeaderBrandingImageUrl(formData.get("faviconUrl")),
+    logoAlt: normalizeHeaderBrandingLocalizedText(formData, "logoAlt"),
+    mobileShortSiteName: normalizeHeaderBrandingLocalizedText(formData, "mobileShortSiteName"),
+    showMobileLanguageShortcut: formData.get("showMobileLanguageShortcut") === "on"
+  };
 }
 
 function normalizeProductsPerPage(value: FormDataEntryValue | null) {
@@ -368,12 +398,20 @@ export async function updateHeaderNavigationSettings(formData: FormData) {
       ? String(formData.get("headerNavigationItems"))
       : null
   );
+  const headerBranding = normalizeHeaderBrandingSettings(formData);
 
-  await upsertSystemSetting(
-    "header_navigation_items",
-    headerNavigationItems,
-    "Frontend header navigation items."
-  );
+  await Promise.all([
+    upsertSystemSetting(
+      "header_navigation_items",
+      headerNavigationItems,
+      "Frontend header navigation items."
+    ),
+    upsertSystemSetting(
+      "header_branding",
+      headerBranding,
+      "Frontend header branding and favicon settings."
+    )
+  ]);
 
   await writeAuditLog({
     action: "update_header_navigation_settings",
@@ -381,13 +419,28 @@ export async function updateHeaderNavigationSettings(formData: FormData) {
     entityId: "header_navigation_settings",
     entityLabel: "Header 导航",
     after: {
-      navigationItemCount: headerNavigationItems.length
+      navigationItemCount: headerNavigationItems.length,
+      showMobileLanguageShortcut: headerBranding.showMobileLanguageShortcut
     }
   });
 
   return {
     ok: true
   };
+}
+
+export async function searchHeaderBrandingImages(queryInput = "") {
+  await requireSuperAdmin("/admin/settings/header");
+  const query = queryInput.trim().slice(0, 100);
+  const images = await getMediaLibrary({ kind: "image", query, sort: "latest" });
+  return images.slice(0, 60).map((image) => ({
+    id: image.id,
+    url: image.publicUrl,
+    alt: image.alt,
+    title: image.title,
+    displayName: image.displayName,
+    fileName: image.fileName
+  }));
 }
 
 export async function updateFooterSettings(formData: FormData) {

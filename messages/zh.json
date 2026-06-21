@@ -563,7 +563,18 @@
     "language": "语言",
     "navigation": "导航",
     "account": "账户",
-    "regionCurrency": "地区与货币"
+    "regionCurrency": "地区与货币",
+    "branding": "品牌与移动端显示",
+    "desktopLogo": "桌面端 Logo",
+    "mobileLogo": "手机端 Logo",
+    "favicon": "Favicon",
+    "logoAlt": "Logo ALT",
+    "mobileShortSiteName": "手机端短站点名称",
+    "showMobileLanguageShortcut": "显示手机端语言快捷按钮",
+    "recommendedSize": "推荐尺寸",
+    "clear": "清除",
+    "preview": "预览",
+    "selectImage": "选择图片"
   },
   "accountMessages": {
     "title": "我的消息",

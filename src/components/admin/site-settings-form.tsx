@@ -1,6 +1,8 @@
 "use client";
+/* eslint-disable @next/next/no-img-element */
 
 import { useMemo, useState, useTransition } from "react";
+import { HeaderBrandingMediaPicker } from "@/components/admin/header-branding-media-picker";
 import { Button } from "@/components/ui/button";
 import {
   updateFooterSettings,
@@ -15,6 +17,7 @@ import type {
   FooterLink,
   FooterLocalizedText,
   FooterSettings,
+  HeaderBrandingSettings,
   HeaderNavigationItem,
   HomeSeoSettings
 } from "@/lib/settings/site-settings";
@@ -273,11 +276,15 @@ export function HomeSettingsForm({ homeSeoSettings }: { homeSeoSettings: HomeSeo
 }
 
 export function HeaderNavigationSettingsForm({
-  headerNavigationItems
+  headerNavigationItems,
+  headerBranding
 }: {
   headerNavigationItems: HeaderNavigationItem[];
+  headerBranding: HeaderBrandingSettings;
 }) {
   const [items, setItems] = useState(headerNavigationItems);
+  const [branding, setBranding] = useState(headerBranding);
+  const [pickerTarget, setPickerTarget] = useState<"desktopLogoUrl" | "mobileLogoUrl" | "faviconUrl" | null>(null);
   const [status, setStatus] = useState<"idle" | "saved" | "error">("idle");
   const [pending, startTransition] = useTransition();
   const serializedItems = useMemo(() => JSON.stringify(items), [items]);
@@ -317,6 +324,33 @@ export function HeaderNavigationSettingsForm({
         });
       }}
     >
+      <section className="space-y-5 rounded-md border bg-card p-4">
+        <div>
+          <h2 className="text-lg font-semibold">品牌与移动端显示</h2>
+          <p className="mt-1 text-sm text-muted-foreground">配置全站 Header Logo、手机端短名称、语言快捷入口和浏览器 Favicon。</p>
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-3">
+          {([
+            ["desktopLogoUrl", "桌面端 Logo", "推荐 240×80px；前台高度限制 40px，最大宽度 220px。"],
+            ["mobileLogoUrl", "手机端 Logo", "推荐 160×48px；前台高度限制 32px，最大宽度 140px。"],
+            ["faviconUrl", "Favicon", "推荐 512×512px，支持浏览器可显示的 PNG / ICO / SVG。"]
+          ] as const).map(([field, label, hint]) => <div key={field} className="space-y-3 rounded-md border p-3">
+            <label className="block space-y-2 text-sm"><span className="font-medium">{label}</span><input name={field} value={branding[field]} onChange={(event) => setBranding((current) => ({ ...current, [field]: event.target.value }))} placeholder="/uploads/... 或 https://..." className="h-10 w-full rounded-md border bg-background px-3" /></label>
+            <p className="text-xs leading-5 text-muted-foreground">{hint}</p>
+            <div className="flex flex-wrap gap-2"><Button type="button" size="sm" variant="outline" onClick={() => setPickerTarget(field)}>从媒体库选择</Button><Button type="button" size="sm" variant="ghost" disabled={!branding[field]} onClick={() => setBranding((current) => ({ ...current, [field]: "" }))}>清除</Button></div>
+            {branding[field] ? <div className="flex h-24 items-center justify-center overflow-hidden rounded-md border bg-muted/30 p-2"><img src={branding[field]} alt={`${label} 预览`} className={field === "faviconUrl" ? "h-16 w-16 object-contain" : "max-h-20 max-w-full object-contain"} /></div> : <div className="flex h-24 items-center justify-center rounded-md border border-dashed text-xs text-muted-foreground">暂无预览</div>}
+          </div>)}
+        </div>
+
+        <div className="grid gap-5 lg:grid-cols-2">
+          <div className="space-y-3"><div><h3 className="font-medium">Logo ALT</h3><p className="text-xs text-muted-foreground">Fallback：当前语言 → English → 中文 → 站点名称。</p></div><div className="grid gap-3 sm:grid-cols-2">{footerLocales.map(([locale, label]) => <label key={`logo-alt-${locale}`} className="block space-y-1 text-sm"><span>{label}</span><input name={`logoAlt_${locale}`} defaultValue={branding.logoAlt[locale] || ""} className="h-9 w-full rounded-md border bg-background px-2" /></label>)}</div></div>
+          <div className="space-y-3"><div><h3 className="font-medium">手机端短站点名称</h3><p className="text-xs text-muted-foreground">建议不超过 12 个英文字符或 6 个中文字符；前台会自动截断。</p></div><div className="grid gap-3 sm:grid-cols-2">{footerLocales.map(([locale, label]) => <label key={`mobile-name-${locale}`} className="block space-y-1 text-sm"><span>{label}</span><input name={`mobileShortSiteName_${locale}`} defaultValue={branding.mobileShortSiteName[locale] || ""} className="h-9 w-full rounded-md border bg-background px-2" /></label>)}</div></div>
+        </div>
+
+        <label className="flex items-start gap-3 rounded-md border p-3 text-sm"><input type="checkbox" name="showMobileLanguageShortcut" checked={branding.showMobileLanguageShortcut} onChange={(event) => setBranding((current) => ({ ...current, showMobileLanguageShortcut: event.target.checked }))} className="mt-0.5 h-4 w-4" /><span><strong className="block font-medium">显示手机端语言快捷按钮</strong><span className="text-muted-foreground">关闭后仅隐藏 Header 顶部短码，抽屉内完整语言列表仍然保留。</span></span></label>
+      </section>
+
       <section className="space-y-4 rounded-md border bg-card p-4">
         <div>
           <h2 className="text-lg font-semibold">Header 导航</h2>
@@ -387,8 +421,9 @@ export function HeaderNavigationSettingsForm({
 
       <SettingsStatusToast status={status} />
       <Button type="submit" disabled={pending}>
-        保存 Header 导航
+        保存 Header 设置
       </Button>
+      <HeaderBrandingMediaPicker open={Boolean(pickerTarget)} onClose={() => setPickerTarget(null)} onSelect={(image) => { if (pickerTarget) setBranding((current) => ({ ...current, [pickerTarget]: image.url })); setPickerTarget(null); }} />
     </form>
   );
 }

@@ -7,7 +7,7 @@ export default async function AdminHeaderSettingsPage() {
 
   return (
     <AdminShell title="Header 导航" description="管理前台顶部导航菜单和链接排序。">
-      <HeaderNavigationSettingsForm headerNavigationItems={settings.headerNavigationItems} />
+      <HeaderNavigationSettingsForm headerNavigationItems={settings.headerNavigationItems} headerBranding={settings.headerBranding} />
     </AdminShell>
   );
 }

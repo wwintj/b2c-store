@@ -10,6 +10,7 @@ import { CountryCurrencySelector } from "@/components/country-currency-selector"
 import { HeaderSearchForm } from "@/components/header-search-form";
 import { CartHeaderButton } from "@/components/site-cart";
 import { SiteContainer } from "@/components/site-container";
+import { StorefrontBrand } from "@/components/storefront-brand";
 import { Button } from "@/components/ui/button";
 import { localePathFor } from "@/i18n/locale-detection";
 import { localeCookieName, type Locale } from "@/i18n/routing";
@@ -31,6 +32,10 @@ const mobileLocaleOptions: Array<{
 export function MobileStorefrontHeader({
   locale,
   siteName,
+  brandLogoUrl,
+  brandAlt,
+  brandText,
+  showLanguageShortcut,
   homeHref,
   navigationItems,
   searchPlaceholder,
@@ -50,6 +55,10 @@ export function MobileStorefrontHeader({
 }: {
   locale: Locale;
   siteName: string;
+  brandLogoUrl: string;
+  brandAlt: string;
+  brandText: string;
+  showLanguageShortcut: boolean;
   homeHref: string;
   navigationItems: StorefrontNavigationItem[];
   searchPlaceholder: string;
@@ -111,12 +120,24 @@ export function MobileStorefrontHeader({
     router.refresh();
   }
 
+  const localeShortLabel: Record<Locale, string> = {
+    zh: "中",
+    en: "EN",
+    es: "ES",
+    fr: "FR",
+    ru: "RU",
+    ar: "AR"
+  };
+
   return <div className="relative lg:hidden">
     <SiteContainer className="flex h-16 items-center justify-between gap-2">
-      <Link href={homeHref} className="min-w-0 flex-1 truncate text-base font-semibold">{siteName}</Link>
+      <Link href={homeHref} className="flex min-w-0 max-w-[140px] flex-1 items-center overflow-hidden text-base font-semibold">
+        <StorefrontBrand logoUrl={brandLogoUrl} alt={brandAlt} fallbackText={brandText} mobile />
+      </Link>
       <div className="flex shrink-0 items-center gap-1">
         <Button type="button" size="icon" variant="ghost" aria-label={searchLabel} aria-expanded={searchOpen} onClick={() => { setSearchOpen((current) => !current); setMenuOpen(false); }}><Search className="h-5 w-5" /></Button>
         {cartEnabled ? <CartHeaderButton label={cartLabel} /> : null}
+        {showLanguageShortcut ? <Button type="button" size="sm" variant="ghost" className="min-w-9 px-2 text-xs font-semibold" aria-label={languageLabel} onClick={() => { setMenuOpen(true); setSearchOpen(false); }}>{localeShortLabel[locale]}</Button> : null}
         <Button type="button" size="icon" variant="ghost" aria-label={menuLabel} aria-expanded={menuOpen} onClick={() => { setMenuOpen(true); setSearchOpen(false); }}><Menu className="h-5 w-5" /></Button>
       </div>
     </SiteContainer>

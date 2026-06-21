@@ -563,7 +563,18 @@
     "language": "Язык",
     "navigation": "Навигация",
     "account": "Аккаунт",
-    "regionCurrency": "Регион и валюта"
+    "regionCurrency": "Регион и валюта",
+    "branding": "Брендинг и мобильное отображение",
+    "desktopLogo": "Логотип для компьютера",
+    "mobileLogo": "Мобильный логотип",
+    "favicon": "Favicon",
+    "logoAlt": "ALT логотипа",
+    "mobileShortSiteName": "Короткое мобильное название",
+    "showMobileLanguageShortcut": "Показывать переключатель языка",
+    "recommendedSize": "Рекомендуемый размер",
+    "clear": "Очистить",
+    "preview": "Предпросмотр",
+    "selectImage": "Выбрать изображение"
   },
   "accountMessages": {
     "title": "Сообщения",

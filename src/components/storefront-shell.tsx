@@ -10,6 +10,7 @@ import { HeaderSearchForm } from "@/components/header-search-form";
 import { MobileStorefrontHeader } from "@/components/mobile-storefront-header";
 import { SiteToastProvider } from "@/components/site-toast";
 import { SiteContainer } from "@/components/site-container";
+import { StorefrontBrand } from "@/components/storefront-brand";
 import { Button } from "@/components/ui/button";
 import { getCartItemCount } from "@/lib/cart";
 import { getActiveTopCategories } from "@/lib/catalog";
@@ -46,6 +47,10 @@ function localizedFooterText(text: FooterLocalizedText, locale: Locale) {
     Object.values(text).find(Boolean) ||
     ""
   );
+}
+
+function localizedBrandingText(text: FooterLocalizedText, locale: Locale, fallback: string) {
+  return text[locale] || text.en || text.zh || fallback;
 }
 
 function footerHrefFor(href: string, locale: Locale) {
@@ -128,6 +133,10 @@ export async function StorefrontShell({
     getTranslations({ locale, namespace: "common" })
   ]);
   const footer = settings.footerSettings;
+  const headerBranding = settings.headerBranding;
+  const logoAlt = localizedBrandingText(headerBranding.logoAlt, locale, settings.frontendSiteName);
+  const mobileBrandText = localizedBrandingText(headerBranding.mobileShortSiteName, locale, settings.frontendSiteName);
+  const mobileBrandLogo = headerBranding.mobileLogoUrl || headerBranding.desktopLogoUrl;
   const productsPath = localePathFor("/products", locale);
   const footerColumns = footer.footerConfig.columns
     .filter((column) => column.enabled)
@@ -325,6 +334,10 @@ export async function StorefrontShell({
           <MobileStorefrontHeader
             locale={locale}
             siteName={settings.frontendSiteName}
+            brandLogoUrl={mobileBrandLogo}
+            brandAlt={logoAlt}
+            brandText={mobileBrandText}
+            showLanguageShortcut={headerBranding.showMobileLanguageShortcut}
             homeHref={localePathFor("/", locale)}
             navigationItems={navigationItems}
             searchPlaceholder={headerT("searchPlaceholder")}
@@ -346,8 +359,8 @@ export async function StorefrontShell({
             className="hidden min-h-20 grid-cols-[minmax(0,1fr)_minmax(320px,420px)_auto] items-center gap-5 py-3 lg:grid"
           >
             <div className="col-start-1 row-start-1 flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 lg:col-auto lg:row-auto">
-              <Link href={localePathFor("/", locale)} className="min-w-0 truncate text-lg font-semibold sm:max-w-none">
-                {settings.frontendSiteName}
+              <Link href={localePathFor("/", locale)} className="flex min-w-0 max-w-[220px] shrink-0 items-center overflow-hidden text-lg font-semibold">
+                <StorefrontBrand logoUrl={headerBranding.desktopLogoUrl} alt={logoAlt} fallbackText={settings.frontendSiteName} />
               </Link>
               <nav className="flex max-w-full items-center gap-x-5 overflow-x-auto whitespace-nowrap text-sm text-muted-foreground [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {navigationItems.map((item) => (

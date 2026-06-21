@@ -563,7 +563,18 @@
     "language": "اللغة",
     "navigation": "التنقل",
     "account": "الحساب",
-    "regionCurrency": "المنطقة والعملة"
+    "regionCurrency": "المنطقة والعملة",
+    "branding": "العلامة التجارية وعرض الجوال",
+    "desktopLogo": "شعار سطح المكتب",
+    "mobileLogo": "شعار الجوال",
+    "favicon": "أيقونة الموقع",
+    "logoAlt": "النص البديل للشعار",
+    "mobileShortSiteName": "اسم الموقع المختصر للجوال",
+    "showMobileLanguageShortcut": "إظهار اختصار اللغة على الجوال",
+    "recommendedSize": "الحجم الموصى به",
+    "clear": "مسح",
+    "preview": "معاينة",
+    "selectImage": "اختيار صورة"
   },
   "accountMessages": {
     "title": "الرسائل",

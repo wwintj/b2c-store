@@ -10,6 +10,15 @@ export type HeaderNavigationItem = {
   sortOrder: number;
 };
 
+export type HeaderBrandingSettings = {
+  desktopLogoUrl: string;
+  mobileLogoUrl: string;
+  faviconUrl: string;
+  logoAlt: FooterLocalizedText;
+  mobileShortSiteName: FooterLocalizedText;
+  showMobileLanguageShortcut: boolean;
+};
+
 export type HomeSeoSettings = {
   focusKeyword: string;
   title: string;
@@ -106,6 +115,15 @@ export const defaultHeaderNavigationItems: HeaderNavigationItem[] = [
     sortOrder: 50
   }
 ];
+
+export const defaultHeaderBrandingSettings: HeaderBrandingSettings = {
+  desktopLogoUrl: "",
+  mobileLogoUrl: "",
+  faviconUrl: "",
+  logoAlt: {},
+  mobileShortSiteName: {},
+  showMobileLanguageShortcut: true
+};
 
 export const defaultFooterSettings: FooterSettings = {
   companyName: "B2C Store",
@@ -255,6 +273,7 @@ export const defaultSiteSettings = {
   frontendSiteName: "B2C Store",
   adminSiteName: "B2C後台",
   headerNavigationItems: defaultHeaderNavigationItems,
+  headerBranding: defaultHeaderBrandingSettings,
   productsPerPage: 9,
   homeSeoSettings: {
     focusKeyword: "",
@@ -269,6 +288,7 @@ type SiteSettingKey =
   | "frontend_site_name"
   | "admin_site_name"
   | "header_navigation_items"
+  | "header_branding"
   | "products_per_page"
   | "home_seo_settings"
   | "footer_settings";
@@ -335,6 +355,38 @@ function normalizeNavigationItems(value: Prisma.JsonValue | undefined) {
     .sort((left, right) => left.sortOrder - right.sortOrder);
 
   return items.length > 0 ? items : defaultHeaderNavigationItems;
+}
+
+function normalizeHeaderImageUrl(value: unknown) {
+  const url = String(value ?? "").trim().slice(0, 2000);
+  return url.startsWith("/") || url.startsWith("https://") || url.startsWith("http://")
+    ? url
+    : "";
+}
+
+function normalizeHeaderLocalizedText(value: unknown): FooterLocalizedText {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const record = value as Record<string, unknown>;
+  return (["zh", "en", "es", "fr", "ru", "ar"] as const).reduce<FooterLocalizedText>((result, locale) => {
+    const text = String(record[locale] ?? "").trim().slice(0, 200);
+    if (text) result[locale] = text;
+    return result;
+  }, {});
+}
+
+function normalizeHeaderBranding(value: Prisma.JsonValue | undefined): HeaderBrandingSettings {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return defaultHeaderBrandingSettings;
+  }
+  const record = value as Record<string, unknown>;
+  return {
+    desktopLogoUrl: normalizeHeaderImageUrl(record.desktopLogoUrl),
+    mobileLogoUrl: normalizeHeaderImageUrl(record.mobileLogoUrl),
+    faviconUrl: normalizeHeaderImageUrl(record.faviconUrl),
+    logoAlt: normalizeHeaderLocalizedText(record.logoAlt),
+    mobileShortSiteName: normalizeHeaderLocalizedText(record.mobileShortSiteName),
+    showMobileLanguageShortcut: record.showMobileLanguageShortcut !== false
+  };
 }
 
 function normalizeHomeSeoSettings(value: Prisma.JsonValue | undefined): HomeSeoSettings {
@@ -536,6 +588,7 @@ export async function getSiteSettings() {
       frontendSiteName,
       adminSiteName,
       headerNavigation,
+      headerBranding,
       productsPerPage,
       homeSeoSettings,
       footerSettings
@@ -545,6 +598,11 @@ export async function getSiteSettings() {
       prisma.systemSetting.findUnique({
         where: {
           key: "header_navigation_items"
+        }
+      }),
+      prisma.systemSetting.findUnique({
+        where: {
+          key: "header_branding"
         }
       }),
       prisma.systemSetting.findUnique({
@@ -568,6 +626,7 @@ export async function getSiteSettings() {
       frontendSiteName: frontendSiteName ?? defaultSiteSettings.frontendSiteName,
       adminSiteName: adminSiteName ?? defaultSiteSettings.adminSiteName,
       headerNavigationItems: normalizeNavigationItems(headerNavigation?.value),
+      headerBranding: normalizeHeaderBranding(headerBranding?.value),
       productsPerPage: normalizeProductsPerPage(productsPerPage?.value),
       homeSeoSettings: normalizeHomeSeoSettings(homeSeoSettings?.value),
       footerSettings: normalizeFooterSettings(footerSettings?.value)
