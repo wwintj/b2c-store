@@ -9,6 +9,7 @@ REF="main"
 APP_ROOT="/opt/b2c-sites"
 DATA_ROOT="/var/lib/b2c-sites"
 ENV_SOURCE=""
+DATABASE_NAME=""
 DRY_RUN=false
 
 usage() {
@@ -29,6 +30,7 @@ Options:
   --ref REF            Branch, tag, or commit (default: main; stable tags recommended)
   --app-root PATH      Application root (default: /opt/b2c-sites)
   --data-root PATH     Data root (default: /var/lib/b2c-sites)
+  --database-name NAME Expected isolated database name (default: derived from site)
   --dry-run            Validate and print the plan without changing the server
   -h, --help           Show this help
 
@@ -49,6 +51,7 @@ while [[ $# -gt 0 ]]; do
     --ref) REF="${2:-}"; shift 2 ;;
     --app-root) APP_ROOT="${2:-}"; shift 2 ;;
     --data-root) DATA_ROOT="${2:-}"; shift 2 ;;
+    --database-name) DATABASE_NAME="${2:-}"; shift 2 ;;
     --env-file) ENV_SOURCE="${2:-}"; shift 2 ;;
     --dry-run) DRY_RUN=true; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -67,7 +70,9 @@ DATA_DIR="$DATA_ROOT/$SITE"
 ENV_TARGET="$APP_DIR/.env"
 PM2_NAME="b2c-$SITE"
 PM2_CONFIG="$DATA_DIR/pm2.config.cjs"
-DATABASE_NAME="b2c_${SITE//-/_}"
+DATABASE_NAME="${DATABASE_NAME:-b2c_${SITE//-/_}}"
+[[ "$DATABASE_NAME" =~ ^[A-Za-z0-9_]+$ ]] && (( ${#DATABASE_NAME} <= 64 )) \
+  || fail "Invalid --database-name. Use at most 64 letters, numbers, and underscores."
 
 [[ ! -e "$SITE_ROOT" ]] || fail "Application site directory already exists: $SITE_ROOT"
 [[ ! -e "$DATA_DIR" ]] || fail "Data site directory already exists: $DATA_DIR"

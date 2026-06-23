@@ -71,7 +71,9 @@ cd /opt/b2c-store
 scripts/client-sites/client-site-wizard.sh
 ```
 
-向导依次询问 site slug、主域名、www、空闲端口、Git ref/repo、应用与数据根目录以及数据库模式。默认 repo 适配服务器 SSH alias：`github-b2c-store:wwintj/b2c-store`。正式客户建议把 ref 固定到已验证 tag，而不是长期跟随 `main`。
+向导依次执行环境检查，再询问 site slug、主域名、www、空闲端口、Git ref/repo、应用与数据根目录以及数据库模式。默认 repo 适配服务器 SSH alias：`github-b2c-store:wwintj/b2c-store`。正式客户建议把 ref 固定到已验证 tag，而不是长期跟随 `main`。
+
+启动时会检查 `git`、`node`、`pnpm`、`pm2`、`mysql`、`openssl` 和 `ss`，并提示是否检测到常见 aaPanel 目录及 `/opt/b2c-store`。正式安装缺少依赖时会在任何服务器变更前停止；dry-run 只显示缺失项，方便先审阅计划。
 
 ### 4.1 先执行 dry-run
 
@@ -88,17 +90,45 @@ scripts/client-sites/client-site-wizard.sh \
   --dry-run
 ```
 
-### 4.2 自动创建数据库
+### 4.2 三种数据库模式
 
-默认模式为 `--auto-create-db`。向导隐藏读取 MySQL 管理员密码，通过 0600 临时 defaults file 连接 MySQL，并自动生成 URL-safe 客户数据库密码、独立 `AUTH_SECRET` 和 `APP_ENCRYPTION_KEY`。管理员密码不会作为命令参数、不会写入客户 env，也不会出现在安装报告中。
+向导提供明确菜单，默认推荐第一种：
 
-数据库和用户已存在时，向导必须得到明确确认才会继续；继续时会保留数据库内容并为该独立数据库用户设置新生成密码。不要对共享用户或未知旧站使用该确认。
+1. **aaPanel / 手动数据库**：数据库、独立用户和密码已经由 aaPanel 或 MySQL 管理员创建；
+2. **自动创建数据库**：服务器已有 MySQL，由向导使用管理员凭据创建数据库和独立用户；
+3. **直接输入 DATABASE_URL**：适合远程数据库、高级用户和迁移场景。
 
-### 4.3 手动数据库模式
+#### aaPanel / 手动数据库（推荐）
 
-若 MySQL 由 aaPanel 或其他管理员预先创建，选择“否”或使用 `--manual-db`。向导会询问数据库名、独立用户和隐藏密码，只生成连接配置，不执行数据库创建 SQL。数据库名和用户仅允许字母、数字与下划线，并应只授权当前客户数据库。
+先在 aaPanel 创建数据库及仅授权该数据库的用户，再运行向导并选择模式 1。输入数据库 host（默认 `127.0.0.1`）、port（默认 `3306`）、数据库名、用户名和隐藏密码。向导使用 0600 临时 MySQL defaults file 执行连接测试；连接失败不会生成 env，并会提示检查数据库名、用户、密码、主机、端口和授权。
 
-### 4.4 env 与安装输出
+非交互参数示例（密码仍会隐藏询问，不能放在参数中）：
+
+```bash
+scripts/client-sites/client-site-wizard.sh \
+  --site client-a \
+  --domain clientdomain.com \
+  --port 3001 \
+  --manual-db \
+  --db-host 127.0.0.1 \
+  --db-port 3306 \
+  --db-name b2c_client_a \
+  --db-user b2c_client_a_user
+```
+
+#### 自动创建数据库
+
+没有 aaPanel但已有 MySQL 时可选择模式 2 或 `--auto-create-db`。向导隐藏读取 MySQL 管理员密码，通过 0600 临时 defaults file 连接 MySQL，并自动生成 URL-safe 客户数据库密码、独立 `AUTH_SECRET` 和 `APP_ENCRYPTION_KEY`。管理员密码不会作为命令参数、不会写入客户 env，也不会出现在安装报告中。
+
+向导优先使用 `utf8mb4_0900_ai_ci`；服务器不支持时回退 `utf8mb4_unicode_ci`。数据库和用户已存在时必须明确确认才会继续；创建及授权完成后还会使用新客户用户测试连接，通过后才生成 env。不要对共享用户或未知旧站使用该确认。
+
+#### 直接输入 DATABASE_URL
+
+模式 3 接受完整的 `mysql://user:password@host:port/database`，适合远程数据库或迁移。交互输入会隐藏，完整 URL 不会出现在计划或报告中；向导解析非敏感的 host、port、database、user 并测试连接。
+
+虽然支持 `--database-url`，但生产环境不建议把真实 URL 放在命令行，因为 shell history 和进程信息可能泄漏凭据。优先使用交互式隐藏输入。
+
+### 4.3 env 与安装输出
 
 客户 env 保存到 `$HOME/b2c-client-envs/<site>.env`，目录权限为 0700，文件权限为 0600。已有文件不会静默覆盖。env 只作为安全安装源，不放进仓库；底层安装脚本会复制到客户应用目录并校验数据库、域名和数据目录隔离。
 
@@ -117,6 +147,20 @@ scripts/client-sites/client-site-wizard.sh \
 ```bash
 scripts/client-sites/client-site-wizard.sh --help
 ```
+
+### 4.4 全新 VPS 与常见排查
+
+本向导不是 server bootstrap，不会安装 Node.js、pnpm、PM2、MySQL、Git、aaPanel、Nginx 或 SSL。全新 VPS 必须先准备运行环境并 clone 仓库；后续可以单独设计 `server-bootstrap.sh`，但不属于当前向导。
+
+常见问题：
+
+- **数据库连接失败**：核对 host/port、数据库名、用户名、密码及 aaPanel 授权；远程 MySQL 还需检查监听地址和防火墙；
+- **缺少 pnpm / PM2 / Node / Git**：先完成 Node 运行环境和全局工具安装，再重启向导；
+- **缺少 mysql**：安装 MySQL Client；即使使用远程数据库，向导也需要客户端执行安全连接测试；
+- **缺少 ss**：安装 `iproute2`，否则无法可靠检测本机端口；
+- **端口被占用**：改用向导从 3001 起检测到的空闲端口；
+- **env 已存在**：确认是否为同一客户及正确配置；向导不会静默覆盖；
+- **aaPanel 已建库但连接失败**：重点检查绑定用户名、密码和该用户是否拥有目标数据库权限。
 
 ## 5. 手动安装流程
 
