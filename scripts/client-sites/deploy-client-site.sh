@@ -92,11 +92,27 @@ fi
 run git -C "$APP_DIR" fetch --all --tags --prune
 TARGET_COMMIT="$(git -C "$APP_DIR" rev-parse --verify "$REF^{commit}")" || fail "Target ref does not exist after fetch: $REF"
 run git -C "$APP_DIR" checkout --detach "$TARGET_COMMIT"
-run pnpm --dir "$APP_DIR" install --frozen-lockfile
-run pnpm --dir "$APP_DIR" prisma generate
+echo "+ (cd $APP_DIR && pnpm install --frozen-lockfile)"
+(
+  cd "$APP_DIR"
+  pnpm install --frozen-lockfile
+)
+echo "+ (cd $APP_DIR && pnpm exec prisma generate)"
+(
+  cd "$APP_DIR"
+  pnpm exec prisma generate
+)
 echo "Backup complete. Applying migrations; database rollback remains a manual restore operation."
-run pnpm --dir "$APP_DIR" prisma migrate deploy
-run env NODE_OPTIONS="${NODE_BUILD_OPTIONS:---max-old-space-size=4096}" pnpm --dir "$APP_DIR" build
+echo "+ (cd $APP_DIR && pnpm exec prisma migrate deploy)"
+(
+  cd "$APP_DIR"
+  pnpm exec prisma migrate deploy
+)
+echo "+ (cd $APP_DIR && pnpm build)"
+(
+  cd "$APP_DIR"
+  NODE_OPTIONS="${NODE_BUILD_OPTIONS:---max-old-space-size=4096}" pnpm build
+)
 run pm2 restart "$PM2_NAME" --update-env
 run pm2 status "$PM2_NAME"
 

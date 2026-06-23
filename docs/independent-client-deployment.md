@@ -34,6 +34,17 @@
 
 Site slug 只允许 1–23 位小写字母、数字和内部短横线（兼容自动生成的 MySQL 用户名长度）；数据库名将短横线转换为下划线。端口需要人工确认未被占用：当前主站 3000，第一个客户可从 3001 开始，之后 3002、3003 递增。端口不是租户标识，不要在公网安全组开放，只监听 `127.0.0.1`。
 
+同一台 VPS 的端口规划示例：
+
+| 站点 | 本机监听地址 |
+|---|---|
+| `ssrchina.com` | `127.0.0.1:3000` |
+| `coldshrink.xyz` | `127.0.0.1:3001` |
+| `next-client.com` | `127.0.0.1:3002` |
+| 另一个客户站 | `127.0.0.1:3003` |
+
+部署新客户时推荐省略 `--port`，由向导通过 `ss -lntH` 从 3001 起选择第一个空闲端口。手动指定端口时，向导和底层安装脚本都会在创建目录、env 或数据库前拒绝已占用端口。aaPanel/Nginx 始终反向代理到该客户独立的 `http://127.0.0.1:<PORT>`。
+
 共享服务器临时托管时也不得简化上述隔离。服务器 root、aaPanel 管理员、MySQL root 和其它客户目录只由运维方管理。
 
 ## 3. 环境配置标准
@@ -220,18 +231,27 @@ server {
 
 ## 7. PM2 与进程隔离
 
-安装脚本在客户数据目录生成 `/var/lib/b2c-sites/<site>/pm2.config.cjs`，启动命令实际为：
+安装脚本在客户数据目录生成 `/var/lib/b2c-sites/<site>/pm2.config.cjs`，但首次启动会直接调用客户应用内的 Next.js 二进制，等价命令为：
 
 ```text
-pnpm exec next start -H 127.0.0.1 -p <port>
+pm2 start node_modules/next/dist/bin/next --name b2c-<site> --cwd /opt/b2c-sites/<site>/app -- start -H 127.0.0.1 -p <port>
 ```
 
-这是必要的，因为仓库默认 `pnpm start` 固定使用 3000。PM2 名称固定为 `b2c-<site>`，例如 `b2c-client-a`。排查时只操作指定进程：
+客户站不得依赖 `pnpm start`，因为仓库默认 start 命令固定使用 3000。显式传入 `-p <port>` 才能保证每个实例监听自己的端口，并且只绑定 `127.0.0.1`。PM2 名称固定为 `b2c-<site>`，例如 `b2c-client-a`；安装时如果同名进程已经存在，脚本会停止而不会替换它。排查时只操作指定进程：
 
 ```bash
 pm2 status b2c-client-a
 pm2 logs b2c-client-a --lines 100
 ```
+
+### 7.1 首次真实部署故障记录
+
+首个独立客户站部署验证了两项不能依赖本地假设的行为：
+
+- `pnpm --dir <app> prisma generate` 在真实 VPS 上可能被 pnpm 误解析并触发 `EACCES`。安装和更新脚本现在进入客户应用目录后执行 `pnpm exec prisma generate`、`pnpm exec prisma migrate deploy` 与 `pnpm build`；
+- `pnpm start` 会执行 package.json 中固定为 3000 的 start 命令，与主站冲突。客户 PM2 现在直接运行 `node_modules/next/dist/bin/next start -H 127.0.0.1 -p <PORT>`。
+
+如果 3000 和 3001 已占用，下一个客户应使用 3002；最稳妥的方式仍是省略 `--port` 让向导自动选择。
 
 ## 8. 更新策略
 

@@ -63,6 +63,11 @@ done
 [[ "$DOMAIN" =~ ^([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$ ]] || fail "Invalid --domain. Do not include protocol, port, or path."
 [[ "$PORT" =~ ^[0-9]+$ ]] && (( PORT >= 1024 && PORT <= 65535 )) || fail "Invalid --port. Use an integer from 1024 to 65535."
 [[ -n "$REPO" && -n "$REF" ]] || fail "--repo and --ref cannot be empty."
+need_command ss
+
+if ss -lntH | awk '{print $4}' | grep -Eq "(^|:)$PORT$"; then
+  fail "Port $PORT is already in use. Choose another port or omit --port when using the wizard."
+fi
 
 SITE_ROOT="$APP_ROOT/$SITE"
 APP_DIR="$SITE_ROOT/app"
@@ -81,10 +86,6 @@ if ! $DRY_RUN; then
   [[ -f "$ENV_SOURCE" ]] || fail "Env source does not exist: $ENV_SOURCE"
 fi
 
-if command -v ss >/dev/null 2>&1 && ss -ltn | awk '{print $4}' | grep -Eq "(^|:)$PORT$"; then
-  fail "Port $PORT is already in use. Choose another dedicated port."
-fi
-
 echo "Independent client install plan"
 echo "  site:      $SITE"
 echo "  domain:    $DOMAIN"
@@ -101,6 +102,9 @@ if $DRY_RUN; then
 fi
 
 for command in git pnpm pm2 node; do need_command "$command"; done
+if pm2 describe "$PM2_NAME" >/dev/null 2>&1; then
+  fail "PM2 process already exists: $PM2_NAME. Refusing to replace an existing client site."
+fi
 
 run mkdir -p "$APP_ROOT" "$DATA_ROOT"
 run mkdir -p "$DATA_DIR/uploads" "$DATA_DIR/private" "$DATA_DIR/backups" "$DATA_DIR/logs" "$DATA_DIR/temp/uploads"
@@ -162,26 +166,54 @@ module.exports = {
   apps: [{
     name: "$PM2_NAME",
     cwd: "$APP_DIR",
-    script: "pnpm",
-    args: "exec next start -H 127.0.0.1 -p $PORT",
+    script: "$APP_DIR/node_modules/next/dist/bin/next",
+    args: "start -H 127.0.0.1 -p $PORT",
     env: { NODE_ENV: "production" }
   }]
 };
 EOF
 chmod 600 "$PM2_CONFIG"
 
-run pnpm --dir "$APP_DIR" install --frozen-lockfile
-run pnpm --dir "$APP_DIR" prisma generate
+echo "+ (cd $APP_DIR && pnpm install --frozen-lockfile)"
+(
+  cd "$APP_DIR"
+  pnpm install --frozen-lockfile
+)
+echo "+ (cd $APP_DIR && pnpm exec prisma generate)"
+(
+  cd "$APP_DIR"
+  pnpm exec prisma generate
+)
 echo "Applying migrations to the customer database. Confirm that $DATABASE_NAME exists and DATABASE_URL belongs only to $SITE."
-run pnpm --dir "$APP_DIR" prisma migrate deploy
-run env NODE_OPTIONS="${NODE_BUILD_OPTIONS:---max-old-space-size=4096}" pnpm --dir "$APP_DIR" build
-run pm2 start "$PM2_CONFIG"
+echo "+ (cd $APP_DIR && pnpm exec prisma migrate deploy)"
+(
+  cd "$APP_DIR"
+  pnpm exec prisma migrate deploy
+)
+echo "+ (cd $APP_DIR && pnpm build)"
+(
+  cd "$APP_DIR"
+  NODE_OPTIONS="${NODE_BUILD_OPTIONS:---max-old-space-size=4096}" pnpm build
+)
+NEXT_BIN="$APP_DIR/node_modules/next/dist/bin/next"
+[[ -f "$NEXT_BIN" ]] || fail "Next.js executable was not found after install: $NEXT_BIN"
+run pm2 start "$NEXT_BIN" --name "$PM2_NAME" --cwd "$APP_DIR" -- start -H 127.0.0.1 -p "$PORT"
 run pm2 save
 run pm2 status "$PM2_NAME"
 
 cat <<EOF
 
 Install completed. Log: $LOG_FILE
+
+Site:
+  Site slug:     $SITE
+  Domain:        $DOMAIN
+  PM2:           $PM2_NAME
+  Port:          $PORT
+  Local URL:     http://127.0.0.1:$PORT
+  App directory: $APP_DIR
+  Data directory: $DATA_DIR
+  Database:      $DATABASE_NAME
 
 aaPanel / Nginx:
   Domain:        $DOMAIN (optionally www.$DOMAIN)

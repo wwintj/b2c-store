@@ -8,6 +8,7 @@ INSTALL_SCRIPT="$SCRIPT_DIR/install-client-site.sh"
 SITE=""
 DOMAIN=""
 PORT=""
+PORT_PROVIDED=false
 REF="main"
 REPO="github-b2c-store:wwintj/b2c-store"
 APP_ROOT="/opt/b2c-sites"
@@ -127,13 +128,18 @@ port_in_use() {
 }
 
 find_available_port() {
-  local candidate
-  if ! command -v ss >/dev/null 2>&1; then
-    $DRY_RUN && { printf '3001'; return 0; }
-    fail "缺少 ss，无法检测空闲端口。请先安装 iproute2。"
-  fi
+  local candidate first_occupied=""
+  command -v ss >/dev/null 2>&1 || fail "缺少 ss，无法检测空闲端口。请先安装 iproute2。"
   for ((candidate=3001; candidate<=65535; candidate++)); do
-    if ! port_in_use "$candidate"; then printf '%s' "$candidate"; return 0; fi
+    if port_in_use "$candidate"; then
+      [[ -n "$first_occupied" ]] || first_occupied="$candidate"
+      continue
+    fi
+    if [[ -n "$first_occupied" ]]; then
+      echo "检测到 $first_occupied 已占用，自动选择可用端口 ${candidate}。" >&2
+    fi
+    printf '%s' "$candidate"
+    return 0
   done
   fail "从 3001 到 65535 未找到空闲 TCP 端口。"
 }
@@ -267,7 +273,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --site) SITE="${2:-}"; CLI_MODE=true; shift 2 ;;
     --domain) DOMAIN="${2:-}"; CLI_MODE=true; shift 2 ;;
-    --port) PORT="${2:-}"; CLI_MODE=true; shift 2 ;;
+    --port) PORT="${2:-}"; PORT_PROVIDED=true; CLI_MODE=true; shift 2 ;;
     --ref) REF="${2:-}"; CLI_MODE=true; shift 2 ;;
     --repo) REPO="${2:-}"; CLI_MODE=true; shift 2 ;;
     --app-root) APP_ROOT="${2:-}"; CLI_MODE=true; shift 2 ;;
@@ -309,9 +315,16 @@ if ! $CLI_MODE; then
 fi
 
 step "3/8 端口检测"
+command -v ss >/dev/null 2>&1 || fail "缺少 ss，无法验证端口是否可用。请先安装 iproute2。"
 if [[ -z "$PORT" ]]; then
   DETECTED_PORT="$(find_available_port)"
   if $CLI_MODE || confirm "检测到可用端口 $DETECTED_PORT，是否使用？" true; then PORT="$DETECTED_PORT"; fi
+fi
+if $PORT_PROVIDED; then
+  validate_port "$PORT" || fail "--port 必须为 1024-65535 范围内的整数。"
+  if port_in_use "$PORT"; then
+    fail "端口 $PORT 已被占用，请改用其它端口，或省略 --port 让向导自动选择。"
+  fi
 fi
 while ! validate_port "$PORT" || { command -v ss >/dev/null 2>&1 && port_in_use "$PORT"; }; do
   [[ -z "$PORT" || -t 0 ]] || fail "--port 无效或已占用。"
@@ -445,7 +458,7 @@ fi
 
 step "7/8 数据库验证与安装"
 for required_command in git node pnpm pm2 mysql openssl ss; do
-  command -v "$required_command" >/dev/null 2>&1 || fail "缺少 $required_command，请先完成运行环境安装。"
+  command -v "$required_command" >/dev/null 2>&1 || fail "缺少 ${required_command}，请先完成运行环境安装。"
 done
 AUTH_SECRET="$(generate_hex_secret 32)"
 APP_ENCRYPTION_KEY="$(openssl rand -base64 32 | tr -d '\n')"
@@ -481,7 +494,7 @@ case "$DB_MODE" in
     DB_EXISTS="$(mysql --defaults-extra-file="$TEMP_MYSQL_FILE" --batch --skip-column-names -e "SELECT COUNT(*) FROM INFORMATION_SCHEMA.SCHEMATA WHERE SCHEMA_NAME = '$DB_NAME';")"
     USER_EXISTS="$(mysql --defaults-extra-file="$TEMP_MYSQL_FILE" --batch --skip-column-names -e "SELECT COUNT(*) FROM mysql.user WHERE User = '$DB_USER' AND Host = 'localhost';")"
     if [[ "$DB_EXISTS" != "0" || "$USER_EXISTS" != "0" ]]; then
-      echo "检测到已有数据库或用户：database=$DB_EXISTS, user=$USER_EXISTS。" >&2
+      echo "检测到已有数据库或用户：database=$DB_EXISTS, user=${USER_EXISTS}。" >&2
       confirm "继续会保留数据库内容，并重置该独立用户密码，是否继续？" false || fail "数据库创建已取消。"
     fi
     DB_PASSWORD="$(generate_hex_secret 24)"
@@ -515,7 +528,7 @@ SQL
       confirm "是否重新输入 DATABASE_URL？" true || fail "DATABASE_URL 连接测试未通过，安装停止。"
       DATABASE_URL=""
       collect_database_url || fail "DATABASE_URL 格式无效。"
-      echo "已读取新的 DATABASE_URL：数据库主机 $DB_HOST:$DB_PORT，数据库 $DB_NAME，用户 $DB_USER。"
+      echo "已读取新的 DATABASE_URL：数据库主机 $DB_HOST:$DB_PORT，数据库 $DB_NAME，用户 ${DB_USER}。"
     done
     ;;
 esac
@@ -554,7 +567,7 @@ chmod 600 "$ENV_FILE"
 step "8/8 安装完成"
 SITE_HOSTS="$DOMAIN"
 DNS_WWW_STEP=""
-if $WWW_ENABLED; then SITE_HOSTS="$DOMAIN、www.$DOMAIN"; DNS_WWW_STEP="；A www -> 当前服务器公网 IP"; fi
+if $WWW_ENABLED; then SITE_HOSTS="${DOMAIN}、www.$DOMAIN"; DNS_WWW_STEP="；A www -> 当前服务器公网 IP"; fi
 cat <<EOF
 客户站点安装完成
 
@@ -567,6 +580,7 @@ www：$WWW_LABEL
 数据库用户：$DB_USER
 PM2：$PM2_NAME
 端口：$PORT
+本地访问：http://127.0.0.1:$PORT
 env 文件：$ENV_FILE
 
 下一步：
@@ -579,6 +593,8 @@ env 文件：$ENV_FILE
 7. 查看日志：pm2 logs $PM2_NAME --lines 100
 8. 备份：scripts/client-sites/backup-client-site.sh --site $SITE --database $DB_NAME
 9. 更新：scripts/client-sites/deploy-client-site.sh --site $SITE --ref $REF --yes
+
+端口提示：同一 VPS 若 3000、3001 已占用，下一个客户站应使用 3002，或省略 --port 让向导自动选择。
 
 安全提示：报告未显示数据库密码、DATABASE_URL、AUTH_SECRET 或 APP_ENCRYPTION_KEY。
 EOF
