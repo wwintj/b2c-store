@@ -1,6 +1,9 @@
 /* eslint-disable @next/next/no-img-element */
+import Link from "next/link";
 import { CopyMediaSnippetButton } from "@/components/admin/copy-media-snippet-button";
 import { PendingSubmitButton } from "@/components/admin/pending-submit-button";
+import { ProductContentEditor } from "@/components/admin/product-content-editor";
+import { ProductFormProgress } from "@/components/admin/product-form-progress";
 import { ProductImageUploadForm } from "@/components/admin/product-image-upload-form";
 import { ProductMediaFields } from "@/components/admin/product-media-fields";
 import { ProductPricingFields } from "@/components/admin/product-pricing-fields";
@@ -61,14 +64,6 @@ export type ProductFormValue = {
   }>>;
 };
 
-const translationLocales: Array<{ locale: Exclude<Locale, "en">; label: string }> = [
-  { locale: "zh", label: "中文" },
-  { locale: "es", label: "Español" },
-  { locale: "fr", label: "Français" },
-  { locale: "ru", label: "Русский" },
-  { locale: "ar", label: "العربية" }
-];
-
 export function ProductForm({
   product,
   categories,
@@ -82,32 +77,40 @@ export function ProductForm({
   currencyRates?: Partial<Record<CurrencyCode, number>>;
   defaultCurrency?: CurrencyCode;
 }) {
+  const localizedValues = Object.fromEntries((["en", "zh", "es", "fr", "ru", "ar"] as Locale[]).map((locale) => {
+    if (locale === "en") return [locale, { name: product?.title ?? "", shortDescription: product?.shortDescription ?? "", description: product?.description ?? "" }];
+    const translation = product?.translations?.[locale];
+    return [locale, { name: translation?.name ?? "", shortDescription: translation?.shortDescription ?? "", description: translation?.description ?? "" }];
+  })) as Record<Locale, { name: string; shortDescription: string; description: string }>;
+  const hasPrimaryImage = Boolean(product?.images?.some((image) => image.isPrimary) || product?.imageUrl);
+  const hasImageAlt = Boolean(product?.images?.length && product.images.every((image) => image.alt?.trim()));
+
   return (
     <div className="space-y-8">
-      <form action={saveProduct} className="space-y-8" encType="multipart/form-data">
+      <header className="sticky top-20 z-20 rounded-lg border bg-background/95 p-4 shadow-sm backdrop-blur">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"><div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{product?.status === "ACTIVE" ? "已上架" : product?.status === "ARCHIVED" ? "已封存" : "草稿"}</p><h1 className="mt-1 text-xl font-semibold">{product?.title || "新增产品"}</h1></div><div className="flex flex-wrap gap-2"><Button type="submit" form="product-form">保存产品</Button>{product?.id && product.slug ? <Button asChild type="button" variant="outline"><Link href={`/products/${product.slug}`} target="_blank">前台预览</Link></Button> : <Button type="button" variant="outline" disabled>保存后预览</Button>}</div></div>
+        <nav className="mt-4 flex gap-2 overflow-x-auto pb-1 text-sm" aria-label="产品表单区块导航">{[["basic", "基础信息"], ["content", "多语言内容"], ["pricing", "价格"], ["inventory", "类型与库存"], ["seo", "SEO"], ["media", "媒体"]].map(([id, label]) => <a key={id} href={`#${id}`} className="whitespace-nowrap rounded-full border px-3 py-1.5 text-muted-foreground hover:border-primary hover:text-primary">{label}</a>)}</nav>
+      </header>
+      <ProductFormProgress hasPrimaryImage={hasPrimaryImage} hasImageAlt={hasImageAlt} />
+
+      <form id="product-form" action={saveProduct} className="space-y-8" encType="multipart/form-data">
         {product?.id ? <input type="hidden" name="id" value={product.id} /> : null}
-        <section className="rounded-md border bg-card p-5">
-          <h2 className="text-lg font-semibold">產品基礎資訊</h2>
+        <section id="basic" className="scroll-mt-28 rounded-md border bg-card p-5">
+          <h2 className="text-lg font-semibold">基础信息与发布</h2>
+          <p className="mt-1 text-sm text-muted-foreground">先确定产品类型、链接、分类和发布状态；标题及描述在下一节按语言维护。</p>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <label className="space-y-2 text-sm">
-              <span className="font-medium">產品標題（英文 / 預設）</span>
-              <input name="title" defaultValue={product?.title ?? ""} className="h-10 w-full rounded-md border bg-background px-3" required />
-            </label>
-            <label className="space-y-2 text-sm">
-              <span className="font-medium">Permalink / slug</span>
-              <input name="slug" defaultValue={product?.slug ?? ""} className="h-10 w-full rounded-md border bg-background px-3" required />
-            </label>
-            <label className="space-y-2 text-sm">
-              <span className="font-medium">產品形態</span>
+              <span className="font-medium">产品类型 *</span>
               <select name="productType" defaultValue={product?.productType ?? "PHYSICAL"} className="h-10 w-full rounded-md border bg-background px-3">
                 <option value="PHYSICAL">實體產品</option>
                 <option value="DIGITAL">數位產品</option>
                 <option value="SERVICE">服務產品</option>
               </select>
               <span className="block text-xs text-muted-foreground">
-                產品形態用於區分實體、數位產品和服務；商品所屬類別請在「分類」中選擇。
+                产品类型会推荐对应详情模板。数字产品关注交付，服务产品关注预约，实体产品关注库存和发货。
               </span>
             </label>
+            <label className="space-y-2 text-sm"><span className="font-medium">Permalink / Slug *</span><input name="slug" defaultValue={product?.slug ?? ""} className="h-10 w-full rounded-md border bg-background px-3 font-mono" required /><span className="block text-xs text-muted-foreground">用于产品 URL，仅建议使用小写英文、数字和短横线。</span></label>
             <label className="space-y-2 text-sm">
               <span className="font-medium">分類</span>
               <select name="categoryId" defaultValue={product?.categoryId ?? ""} className="h-10 w-full rounded-md border bg-background px-3">
@@ -131,28 +134,16 @@ export function ProductForm({
               <span className="font-medium">排序 sortOrder</span>
               <input name="sortOrder" type="number" defaultValue={product?.sortOrder ?? 0} className="h-10 w-full rounded-md border bg-background px-3" />
             </label>
-            <label className="space-y-2 text-sm md:col-span-2">
-              <span className="font-medium">短描述（英文 / 預設）</span>
-              <textarea name="shortDescription" defaultValue={product?.shortDescription ?? ""} className="min-h-24 w-full rounded-md border bg-background px-3 py-2" />
-              <span className="block text-xs text-muted-foreground">
-                支援安全 HTML，例如段落、表格、圖片和 WordPress caption。前台會過濾危險標籤與事件屬性。
-              </span>
-            </label>
-            <label className="space-y-2 text-sm md:col-span-2">
-              <span className="font-medium">詳情描述（英文 / 預設）</span>
-              <textarea name="description" defaultValue={product?.description ?? ""} className="min-h-40 w-full rounded-md border bg-background px-3 py-2" />
-              <span className="block text-xs text-muted-foreground">
-                可輸入 HTML 內容；禁止 script、iframe、事件屬性和 javascript: 連結。
-              </span>
-            </label>
           </div>
         </section>
 
-        <input type="hidden" name="currency" value="USD" />
-        <ProductPricingFields basePrice={product?.basePrice ?? "0.00"} enabledCurrencies={enabledCurrencies} priceOverrides={product?.priceOverrides} rates={currencyRates} initialEntryCurrency={typeof product?.priceOverrides?.CNY === "bigint" ? "CNY" : product?.id ? "USD" : defaultCurrency} />
+        <ProductContentEditor initialProductType={product?.productType ?? "PHYSICAL"} values={localizedValues} />
 
-        <section className="rounded-md border bg-card p-5">
-          <h2 className="text-lg font-semibold">庫存設定</h2>
+        <input type="hidden" name="currency" value="USD" />
+        <div id="pricing" className="scroll-mt-28"><ProductPricingFields basePrice={product?.basePrice ?? "0.00"} enabledCurrencies={enabledCurrencies} priceOverrides={product?.priceOverrides} rates={currencyRates} initialEntryCurrency={typeof product?.priceOverrides?.CNY === "bigint" ? "CNY" : product?.id ? "USD" : defaultCurrency} /></div>
+
+        <section id="inventory" className="scroll-mt-28 rounded-md border bg-card p-5">
+          <h2 className="text-lg font-semibold">产品类型与库存设置</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             啟用庫存追蹤後，系統會在加入購物車、下單和支付確認時校驗庫存。不允許缺貨下單時，庫存不足的商品不能購買。
           </p>
@@ -216,8 +207,9 @@ export function ProductForm({
           </div>
         </section>
 
-        <section className="rounded-md border bg-card p-5">
-          <h2 className="text-lg font-semibold">SEO 設定</h2>
+        <details id="seo" className="scroll-mt-28 rounded-md border bg-card" open>
+          <summary className="cursor-pointer px-5 py-4 text-lg font-semibold">SEO 设置与检查</summary>
+          <div className="border-t p-5"><p className="text-sm text-muted-foreground">SEO 缺失仅作运营提示，不阻止保存。建议 Meta Description 保持在 80–160 字。</p>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <label className="space-y-2 text-sm">
               <span className="font-medium">SEO 標題</span>
@@ -236,62 +228,19 @@ export function ProductForm({
               <input name="seoTags" defaultValue={product?.seoTags ?? ""} placeholder="tag1, tag2" className="h-10 w-full rounded-md border bg-background px-3" />
             </label>
           </div>
-        </section>
-
-        <ProductMediaFields existingImageUrl={product?.imageUrl} />
-
-        <details className="rounded-md border bg-card p-5">
-          <summary className="cursor-pointer text-lg font-semibold">產品多語言內容</summary>
-          <p className="mt-3 text-sm text-muted-foreground">
-            英文內容使用上方預設欄位；其他語言可手動填寫。留空時前台會依序回退到英文、中文或 slug。
-          </p>
-          <div className="mt-4 space-y-5">
-            {translationLocales.map(({ locale, label }) => {
-              const translation = product?.translations?.[locale];
-
-              return (
-                <fieldset key={locale} className="rounded-md border bg-background p-4">
-                  <legend className="px-1 text-sm font-semibold">{label}</legend>
-                  <div className="mt-3 grid gap-4 md:grid-cols-2">
-                    <label className="space-y-2 text-sm md:col-span-2">
-                      <span className="font-medium">產品標題</span>
-                      <input
-                        name={`translation_${locale}_name`}
-                        defaultValue={translation?.name ?? ""}
-                        className="h-10 w-full rounded-md border bg-background px-3"
-                      />
-                    </label>
-                    <label className="space-y-2 text-sm md:col-span-2">
-                      <span className="font-medium">短描述</span>
-                      <textarea
-                        name={`translation_${locale}_shortDescription`}
-                        defaultValue={translation?.shortDescription ?? ""}
-                        className="min-h-20 w-full rounded-md border bg-background px-3 py-2"
-                      />
-                    </label>
-                    <label className="space-y-2 text-sm md:col-span-2">
-                      <span className="font-medium">詳情描述</span>
-                      <textarea
-                        name={`translation_${locale}_description`}
-                        defaultValue={translation?.description ?? ""}
-                        className="min-h-28 w-full rounded-md border bg-background px-3 py-2"
-                      />
-                    </label>
-                  </div>
-                </fieldset>
-              );
-            })}
           </div>
         </details>
 
-        <Button type="submit">儲存產品</Button>
+        <div id="media" className="scroll-mt-28"><ProductMediaFields existingImageUrl={product?.imageUrl} /></div>
+
+        <Button type="submit" className="w-full sm:w-auto">保存产品</Button>
       </form>
 
       <section className="space-y-4 rounded-md border bg-card p-5">
         <div>
           <h2 className="text-lg font-semibold">產品圖片</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            新增產品請先儲存基礎資訊，進入編輯頁後再逐張上傳圖片。複製 HTML 後可貼到詳情描述中插入圖片。
+            新增产品请先保存基础信息，进入编辑页后再逐张上传图片。复制 Markdown 后可贴到详情描述中插入图片。
           </p>
         </div>
         {product?.id ? (
@@ -373,6 +322,8 @@ function MediaDeleteRow({
   const htmlSnippet = previewUrl
     ? `<figure>\n  <img src="${previewUrl}" alt="${safeAlt}" />${safeCaption ? `\n  <figcaption>${safeCaption}</figcaption>` : ""}\n</figure>`
     : "";
+  const markdownAlt = (altText || label).replace(/[\[\]\r\n]/g, " ").trim() || "product image";
+  const markdownSnippet = previewUrl && kind === "image" ? `![${markdownAlt}](${previewUrl.replace(/\(/g, "%28").replace(/\)/g, "%29")})` : "";
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-muted/30 p-3 text-sm">
@@ -402,7 +353,7 @@ function MediaDeleteRow({
         {previewUrl ? (
           <>
             <CopyMediaSnippetButton text={previewUrl} label="複製 URL" />
-            {kind === "image" ? <CopyMediaSnippetButton text={htmlSnippet} label="複製 HTML" /> : null}
+            {kind === "image" ? <><CopyMediaSnippetButton text={markdownSnippet} label="复制 Markdown" /><CopyMediaSnippetButton text={htmlSnippet} label="复制 HTML（旧内容）" /></> : null}
             {!isPrimary ? (
               <form action={setPrimaryProductImage}>
                 <input type="hidden" name="productId" value={productId} />

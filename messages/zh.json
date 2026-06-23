@@ -838,5 +838,6 @@
   "regionPreference": {
     "title": "选择语言", "ariaLabel": "语言和货币设置"
   },
+  "productEditor": { "details": "产品详情描述", "edit": "编辑", "preview": "预览", "insertTemplate": "插入产品模板", "insertFaq": "插入 FAQ", "saveCheck": "保存前检查", "completion": "完成度", "todo": "待完善", "seoCheck": "SEO 检查", "priceSummary": "价格摘要", "toolbar": { "heading2": "二级标题", "heading3": "三级标题", "bold": "加粗", "unorderedList": "无序列表", "orderedList": "有序列表", "table": "表格", "quote": "引用", "divider": "分隔线", "link": "链接", "image": "图片" } },
   "currency": { "settings": "货币与汇率", "base": "基础币种", "default": "默认显示币种", "enabled": "启用币种", "rate": "汇率", "current": "当前货币", "order": "订单币种", "rateSnapshot": "汇率快照", "priceSource": "价格来源", "manual": "手动价格", "converted": "汇率换算", "basePrice": "基础价格" }
 }

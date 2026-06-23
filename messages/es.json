@@ -838,5 +838,6 @@
   "regionPreference": {
     "title": "Idioma", "ariaLabel": "Configuración de idioma y moneda"
   },
+  "productEditor": { "details": "Detalles del producto", "edit": "Editar", "preview": "Vista previa", "insertTemplate": "Insertar plantilla", "insertFaq": "Insertar FAQ", "saveCheck": "Comprobación previa", "completion": "Progreso", "todo": "Pendiente", "seoCheck": "Comprobación SEO", "priceSummary": "Resumen de precios", "toolbar": { "heading2": "Título 2", "heading3": "Título 3", "bold": "Negrita", "unorderedList": "Lista", "orderedList": "Lista numerada", "table": "Tabla", "quote": "Cita", "divider": "Separador", "link": "Enlace", "image": "Imagen" } },
   "currency": { "settings": "Monedas y tipos de cambio", "base": "Moneda base", "default": "Moneda de visualización predeterminada", "enabled": "Monedas habilitadas", "rate": "Tipo de cambio", "current": "Moneda actual", "order": "Moneda del pedido", "rateSnapshot": "Tipo de cambio registrado", "priceSource": "Origen del precio", "manual": "Precio manual", "converted": "Conversión por tipo de cambio", "basePrice": "Precio base" }
 }

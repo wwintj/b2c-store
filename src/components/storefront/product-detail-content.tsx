@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { AddToCartButton } from "@/components/add-to-cart-button";
+import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { ProductImageGallery } from "@/components/product-image-gallery";
 import { JsonLd } from "@/components/seo/json-ld";
 import { ProductReviewsSection } from "@/components/storefront/product-reviews-section";
@@ -207,19 +208,10 @@ export async function ProductDetailContent({
         </div>
       </section>
 
-      <section className="space-y-4 border-t pt-8">
+      {product.description ? <section className="space-y-4 border-t pt-8">
         <h2 className="text-2xl font-semibold">{detailT("details")}</h2>
-        {product.description ? (
-          <div
-            className={htmlContentClassName}
-            dangerouslySetInnerHTML={{ __html: sanitizeHtml(product.description) }}
-          />
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            {productsT("detailsPending")}
-          </p>
-        )}
-      </section>
+        <MarkdownRenderer content={product.description} allowLegacyHtml className="text-base text-muted-foreground" />
+      </section> : null}
 
       {product.media.length ? (
         <section className="space-y-2 rounded-md border bg-muted/30 p-4">

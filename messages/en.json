@@ -838,5 +838,6 @@
   "regionPreference": {
     "title": "Language", "ariaLabel": "Language and currency settings"
   },
+  "productEditor": { "details": "Product details", "edit": "Edit", "preview": "Preview", "insertTemplate": "Insert product template", "insertFaq": "Insert FAQ", "saveCheck": "Pre-save check", "completion": "Completion", "todo": "Needs attention", "seoCheck": "SEO check", "priceSummary": "Price summary", "toolbar": { "heading2": "Heading 2", "heading3": "Heading 3", "bold": "Bold", "unorderedList": "Bullet list", "orderedList": "Numbered list", "table": "Table", "quote": "Quote", "divider": "Divider", "link": "Link", "image": "Image" } },
   "currency": { "settings": "Currency and exchange rates", "base": "Base currency", "default": "Default display currency", "enabled": "Enabled currencies", "rate": "Exchange rate", "current": "Current currency", "order": "Order currency", "rateSnapshot": "Exchange-rate snapshot", "priceSource": "Price source", "manual": "Manual price", "converted": "Exchange-rate conversion", "basePrice": "Base price" }
 }

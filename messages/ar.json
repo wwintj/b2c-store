@@ -838,5 +838,6 @@
   "regionPreference": {
     "title": "اللغة", "ariaLabel": "إعدادات اللغة والعملة"
   },
+  "productEditor": { "details": "تفاصيل المنتج", "edit": "تحرير", "preview": "معاينة", "insertTemplate": "إدراج قالب", "insertFaq": "إدراج الأسئلة الشائعة", "saveCheck": "فحص قبل الحفظ", "completion": "نسبة الاكتمال", "todo": "بحاجة إلى إكمال", "seoCheck": "فحص SEO", "priceSummary": "ملخص الأسعار", "toolbar": { "heading2": "عنوان 2", "heading3": "عنوان 3", "bold": "عريض", "unorderedList": "قائمة", "orderedList": "قائمة مرقمة", "table": "جدول", "quote": "اقتباس", "divider": "فاصل", "link": "رابط", "image": "صورة" } },
   "currency": { "settings": "العملات وأسعار الصرف", "base": "العملة الأساسية", "default": "عملة العرض الافتراضية", "enabled": "العملات المفعلة", "rate": "سعر الصرف", "current": "العملة الحالية", "order": "عملة الطلب", "rateSnapshot": "لقطة سعر الصرف", "priceSource": "مصدر السعر", "manual": "سعر يدوي", "converted": "تحويل بسعر الصرف", "basePrice": "السعر الأساسي" }
 }

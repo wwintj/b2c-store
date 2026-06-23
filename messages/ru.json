@@ -838,5 +838,6 @@
   "regionPreference": {
     "title": "Язык", "ariaLabel": "Настройки языка и валюты"
   },
+  "productEditor": { "details": "Описание продукта", "edit": "Редактировать", "preview": "Предпросмотр", "insertTemplate": "Вставить шаблон", "insertFaq": "Вставить FAQ", "saveCheck": "Проверка перед сохранением", "completion": "Готовность", "todo": "Требует внимания", "seoCheck": "Проверка SEO", "priceSummary": "Сводка цен", "toolbar": { "heading2": "Заголовок 2", "heading3": "Заголовок 3", "bold": "Жирный", "unorderedList": "Список", "orderedList": "Нумерованный список", "table": "Таблица", "quote": "Цитата", "divider": "Разделитель", "link": "Ссылка", "image": "Изображение" } },
   "currency": { "settings": "Валюты и курсы", "base": "Базовая валюта", "default": "Валюта отображения по умолчанию", "enabled": "Доступные валюты", "rate": "Курс обмена", "current": "Текущая валюта", "order": "Валюта заказа", "rateSnapshot": "Снимок курса", "priceSource": "Источник цены", "manual": "Ручная цена", "converted": "Конвертация по курсу", "basePrice": "Базовая цена" }
 }
