@@ -4,8 +4,11 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 INSTALL_SCRIPT="$SCRIPT_DIR/install-client-site.sh"
+# shellcheck source=site-registry.sh
+source "$SCRIPT_DIR/site-registry.sh"
 
 SITE=""
+SITE_ROLE=""
 DOMAIN=""
 PORT=""
 PORT_PROVIDED=false
@@ -50,6 +53,7 @@ Usage:
 
 Site options:
   --site SITE              1-23 lowercase letters, numbers, and internal hyphens
+  --role ROLE              test, production, or client (default: client)
   --domain DOMAIN          Customer domain without protocol or path
   --port PORT              Dedicated local port (default: first free port from 3001)
   --ref REF                Branch, tag, or commit (default: main)
@@ -289,6 +293,7 @@ generate_hex_secret() { openssl rand -hex "$1"; }
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --site) SITE="${2:-}"; CLI_MODE=true; shift 2 ;;
+    --role) SITE_ROLE="${2:-}"; CLI_MODE=true; shift 2 ;;
     --domain) DOMAIN="${2:-}"; CLI_MODE=true; shift 2 ;;
     --port) PORT="${2:-}"; PORT_PROVIDED=true; CLI_MODE=true; shift 2 ;;
     --ref) REF="${2:-}"; CLI_MODE=true; shift 2 ;;
@@ -329,6 +334,14 @@ while ! validate_site "$SITE"; do
   SITE="$(trim "$(prompt_value "请输入客户站点代号，例如 abcshop")")"
   validate_site "$SITE" || echo "站点代号格式无效，请重新输入。" >&2
 done
+if [[ -z "$SITE_ROLE" ]]; then
+  case "$SITE" in
+    ssrchina) SITE_ROLE="test" ;;
+    coldshrink) SITE_ROLE="production" ;;
+    *) SITE_ROLE="client" ;;
+  esac
+fi
+validate_registry_role "$SITE_ROLE" || fail "--role 仅支持 test、production 或 client。"
 while ! validate_domain "$DOMAIN"; do
   [[ -z "$DOMAIN" || -t 0 ]] || fail "--domain 无效；不要包含协议、端口或路径。"
   DOMAIN="$(trim "$(prompt_value "请输入客户主域名，例如 example.com")")"
@@ -478,6 +491,7 @@ step "7/9 安装计划"
 cat <<EOF
 即将安装客户站点：
   站点代号：  $SITE
+  站点角色：  $SITE_ROLE
   域名：      $DOMAIN
   www：       $WWW_LABEL
   端口：      $PORT
@@ -515,7 +529,7 @@ if $DRY_RUN; then
   "$INSTALL_SCRIPT" --site "$SITE" --domain "$DOMAIN" --port "$PORT" \
     --repo "$REPO" --ref "$REF" --app-root "$APP_ROOT" --data-root "$DATA_ROOT" \
     --database-name "$DB_NAME" --dry-run
-  echo "DRY RUN 完成：服务器未发生任何修改。"
+  echo "DRY RUN 完成：服务器未发生任何修改，也不会写入站点注册表。"
   exit 0
 fi
 
@@ -688,6 +702,8 @@ else
   ADMIN_NAME_REPORT="未创建"
 fi
 
+REGISTRY_FILE="$(write_site_registry "$SITE" "$SITE_ROLE" "$DOMAIN" "$APP_DIR" "$DATA_DIR" "$PM2_NAME" "$PORT" "$REF")"
+
 step "9/9 安装完成"
 SITE_HOSTS="$DOMAIN"
 DNS_WWW_STEP=""
@@ -696,6 +712,7 @@ cat <<EOF
 客户站点安装完成
 
 站点代号：$SITE
+站点角色：$SITE_ROLE
 域名：$DOMAIN
 www：$WWW_LABEL
 应用目录：$APP_DIR
@@ -708,6 +725,7 @@ PM2：$PM2_NAME
 env 文件：$ENV_FILE
 初始管理员：$ADMIN_REPORT
 管理员凭据文件：$ADMIN_CREDENTIALS_REPORT
+站点注册表：$REGISTRY_FILE
 
 下一步：
 1. 到 aaPanel 新建网站：$SITE_HOSTS
@@ -718,12 +736,13 @@ env 文件：$ENV_FILE
 6. 公网检查：curl -I https://$DOMAIN
 7. 查看日志：pm2 logs $PM2_NAME --lines 100
 8. 备份：scripts/client-sites/backup-client-site.sh --site $SITE --database $DB_NAME
-9. 更新：scripts/client-sites/deploy-client-site.sh --site $SITE --ref $REF --yes
+9. 更新：scripts/client-sites/update-site.sh --site $SITE --ref $REF
 10. 后台地址：https://$DOMAIN/admin
 11. 管理员邮箱：$ADMIN_EMAIL_REPORT
 12. 管理员姓名：$ADMIN_NAME_REPORT
 13. 管理员密码：不会显示，请查看管理员凭据文件或使用安装时安全记录
 14. 首次登录后请立即修改管理员密码
+15. 安全卸载预览：scripts/client-sites/uninstall-client-site.sh --site $SITE --dry-run
 
 端口提示：同一 VPS 若 3000、3001 已占用，下一个客户站应使用 3002，或省略 --port 让向导自动选择。
 

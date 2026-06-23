@@ -5,6 +5,8 @@ SITE=""
 DATABASE=""
 APP_ROOT="/opt/b2c-sites"
 DATA_ROOT="/var/lib/b2c-sites"
+APP_DIR_OVERRIDE=""
+DATA_DIR_OVERRIDE=""
 DRY_RUN=false
 MYSQL_DEFAULTS_FILE=""
 TEMP_DUMP=""
@@ -20,6 +22,8 @@ Options:
   --database NAME     Expected database name (validated against DATABASE_URL)
   --app-root PATH     Application root (default: /opt/b2c-sites)
   --data-root PATH    Data root (default: /var/lib/b2c-sites)
+  --app-dir PATH      Explicit app directory (overrides --app-root)
+  --data-dir PATH     Explicit data directory (overrides --data-root)
   --dry-run           Validate paths and print the planned backup
   -h, --help          Show this help
 
@@ -39,6 +43,8 @@ while [[ $# -gt 0 ]]; do
     --database) DATABASE="${2:-}"; shift 2 ;;
     --app-root) APP_ROOT="${2:-}"; shift 2 ;;
     --data-root) DATA_ROOT="${2:-}"; shift 2 ;;
+    --app-dir) APP_DIR_OVERRIDE="${2:-}"; shift 2 ;;
+    --data-dir) DATA_DIR_OVERRIDE="${2:-}"; shift 2 ;;
     --dry-run) DRY_RUN=true; shift ;;
     -h|--help) usage; exit 0 ;;
     *) fail "Unknown argument: $1" ;;
@@ -46,8 +52,10 @@ while [[ $# -gt 0 ]]; do
 done
 
 [[ "$SITE" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]] || fail "Invalid --site."
-APP_DIR="$APP_ROOT/$SITE/app"
-DATA_DIR="$DATA_ROOT/$SITE"
+APP_DIR="${APP_DIR_OVERRIDE:-$APP_ROOT/$SITE/app}"
+DATA_DIR="${DATA_DIR_OVERRIDE:-$DATA_ROOT/$SITE}"
+[[ "$APP_DIR" == /* && "$APP_DIR" != "/" ]] || fail "App directory must be an absolute, non-root path."
+[[ "$DATA_DIR" == /* && "$DATA_DIR" != "/" ]] || fail "Data directory must be an absolute, non-root path."
 ENV_FILE="$APP_DIR/.env"
 [[ -f "$ENV_FILE" ]] || fail "Missing client env file: $ENV_FILE"
 [[ -d "$DATA_DIR/uploads" ]] || fail "Missing uploads directory: $DATA_DIR/uploads"

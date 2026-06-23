@@ -11,7 +11,7 @@
 - 一个客户一个域名、Nginx server block 和 SSL 证书；
 - 支付、邮件、通知、OAuth 和加密密钥全部客户独立。
 
-严禁多个客户共享数据库、`.env`、uploads 或 private files。`ssrchina.com` 继续使用现有 `/opt/b2c-store`、`/var/lib/b2c-store` 和 3000 端口，不纳入客户脚本，也不应被客户脚本修改。
+严禁多个客户共享数据库、`.env`、uploads 或 private files。`ssrchina.com` 继续使用现有 `/opt/b2c-store`、`/var/lib/b2c-store` 和 3000 端口；生命周期脚本只把它作为受保护的测试站进行更新/状态管理，绝不通过卸载流程移动或删除主控仓库。
 
 ## 2. 标准命名与目录
 
@@ -79,8 +79,10 @@ MySQL 数据库与最小权限用户建议先在 aaPanel 创建；脚本不假�
 
 ```bash
 cd /opt/b2c-store
-scripts/client-sites/client-site-wizard.sh
+scripts/client-sites/install.sh
 ```
+
+`install.sh` 是稳定的一键入口，参数会原样交给 `client-site-wizard.sh`，不会重复实现安装逻辑。安装、migration、构建、PM2 启动和可选初始管理员全部成功后，向导会把非敏感站点信息写入 `$HOME/b2c-client-envs/sites/<site>.site.env`；目录权限为 0700，文件权限为 0600，不含数据库 URL、密码、token 或管理员凭据。
 
 向导依次执行环境检查，再询问 site slug、主域名、www、空闲端口、Git ref/repo、应用与数据根目录以及数据库模式。默认 repo 适配服务器 SSH alias：`github-b2c-store:wwintj/b2c-store`。正式客户建议把 ref 固定到已验证 tag，而不是长期跟随 `main`。
 
@@ -168,7 +170,7 @@ scripts/client-sites/client-site-wizard.sh \
 完整参数可查看：
 
 ```bash
-scripts/client-sites/client-site-wizard.sh --help
+scripts/client-sites/install.sh --help
 ```
 
 ### 4.4 全新 VPS 与常见排查
@@ -217,7 +219,7 @@ unset SEED_ADMIN_EMAIL SEED_ADMIN_NAME SEED_ADMIN_PASSWORD
 
 ### 4.6 推荐的新站交付流程
 
-新客户站统一运行 `scripts/client-sites/client-site-wizard.sh`。向导会依次选择空闲端口、配置并验证数据库、生成隔离 env、执行 migration/build、启动独立 PM2、创建或更新管理员、验证密码、清理该邮箱登录锁，最后输出 `https://客户域名/admin` 和 0600 凭据文件路径。无需再手工执行 Prisma seed 或直接运行 TypeScript 文件。
+新客户站统一运行 `scripts/client-sites/install.sh`。该入口委托现有向导，依次选择空闲端口、配置并验证数据库、生成隔离 env、执行 migration/build、启动独立 PM2、创建或更新管理员、验证密码、清理该邮箱登录锁，最后输出 `https://客户域名/admin`、0600 凭据文件和站点 registry 路径。无需再手工执行 Prisma seed 或直接运行 TypeScript 文件。
 
 ## 5. 手动安装流程
 
@@ -299,7 +301,26 @@ pm2 logs b2c-client-a --lines 100
 
 如果 3000 和 3001 已占用，下一个客户应使用 3002；最稳妥的方式仍是省略 `--port` 让向导自动选择。
 
-## 8. 更新策略
+## 8. 站点生命周期与更新策略
+
+### 8.1 角色与注册表
+
+统一生命周期脚本识别三类角色：`test`、`production` 和 `client`。当前约定：
+
+- `ssrchina` / `ssrchina.com`：测试站，应用 `/opt/b2c-store`、数据 `/var/lib/b2c-store`、PM2 `b2c-store`、端口 3000；
+- `coldshrink` / `coldshrink.xyz`：正式站，应用 `/opt/b2c-sites/coldshrink/app`、数据 `/var/lib/b2c-sites/coldshrink`、PM2 `b2c-coldshrink`、端口 3001；
+- 未来客户：默认角色 `client`，使用标准独立 app/data/PM2 路径。
+
+已有 VPS 可补建两个已知站点的 registry，并查看所有站点与 PM2 状态：
+
+```bash
+scripts/client-sites/list-sites.sh --register-known
+scripts/client-sites/list-sites.sh
+```
+
+registry 不存在时，脚本会使用已知站点默认值，或从标准客户目录和非敏感 env 字段推断；不会输出 secrets。
+
+### 8.2 先测试站、后正式站
 
 推荐策略：
 
@@ -308,18 +329,36 @@ pm2 logs b2c-client-a --lines 100
 - 新功能先在主站验证，通过后打 tag，再逐个客户更新；
 - 2C CPU 或共享服务器一次只 build 一个客户站，禁止并发部署。
 
-更新命令：
+标准发布流程：
 
 ```bash
-scripts/client-sites/deploy-client-site.sh \
-  --site client-a \
-  --ref v1.1.0 \
-  --yes
+cd /opt/b2c-store
+git pull origin main
+
+scripts/client-sites/update-site.sh --site ssrchina
+
+# 浏览器检查测试站、后台、下单、上传和日志后再继续
+scripts/client-sites/update-site.sh --site coldshrink
 ```
 
-脚本仅更新指定 site，会记录旧 commit 和目标 ref，默认先执行完整备份，然后 fetch、checkout、install、Prisma generate、migrate、build、PM2 restart。`--skip-backup` 仅用于已有同时间点外部备份的特殊情况，不推荐。
+脚本仅更新指定 site，默认目标为 `origin/main`，也支持 `--ref <tag|branch|commit>`、`--dry-run` 和 `--yes`。正式站默认必须输入 `UPDATE <site>`；`--yes` 只适合受控自动化，人工生产更新不建议使用。脚本记录旧 commit 和目标 ref，默认先执行完整备份，然后 fetch、checkout、install、Prisma generate、migrate、build；只有 build 成功后才重启指定 PM2，随后执行 `pm2 save` 和 `curl -I http://127.0.0.1:<PORT>` 健康检查。
 
-更新失败时保留日志和旧 commit。代码可以在确认 migration 兼容后手工 checkout 旧 commit；数据库 migration 不自动回滚，必须通过经过验证的数据库备份恢复。不要删除旧代码或在多个客户站批量执行未经验证的 `main`。
+更新失败时保留 `$DATA_DIR/logs/update-*.log` 和旧 commit，且 build 失败不会重启 PM2。代码可以在确认 migration 兼容后手工 checkout 旧 commit；数据库 migration 不自动回滚，必须通过经过验证的数据库备份恢复。不要删除旧代码或在多个客户站批量执行未经验证的 `main`。旧 `deploy-client-site.sh` 仅作为兼容 wrapper，统一委托 `update-site.sh`。
+
+### 8.3 安全卸载
+
+先 dry-run 再执行：
+
+```bash
+scripts/client-sites/uninstall-client-site.sh --site demo --dry-run
+scripts/client-sites/uninstall-client-site.sh --site demo
+```
+
+默认安全卸载只停止并移除该 PM2 进程，将 app 移到 `/opt/b2c-sites/.trash/<site>-<UTC timestamp>`，并保留 data、uploads、private、backups、数据库、外部 env 和管理员凭据。正式站必须增加 `--allow-production` 并输入完整确认。危险参数 `--remove-data`、`--remove-env` 和 `--drop-database` 需要更强确认；数据库始终只输出人工核对指南，脚本不自动执行 DROP。
+
+`ssrchina` 的 `/opt/b2c-store` 是主控仓库，卸载脚本永不移动或删除该目录，也拒绝删除其 data/env；确认后最多停止对应 PM2。卸载后 aaPanel/Nginx 网站、SSL 和 Cloudflare DNS 仍需人工核对并删除，脚本不会自动操作外部控制面。
+
+完整生命周期说明见 `scripts/client-sites/README.md`。
 
 ## 9. 备份策略
 
