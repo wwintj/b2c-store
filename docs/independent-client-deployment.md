@@ -32,7 +32,7 @@
 | PM2 名称 | `b2c-client-a` |
 | 端口 | `3001` |
 
-Site slug 只允许小写字母、数字和内部短横线；数据库名将短横线转换为下划线。端口需要人工确认未被占用：当前主站 3000，第一个客户可从 3001 开始，之后 3002、3003 递增。端口不是租户标识，不要在公网安全组开放，只监听 `127.0.0.1`。
+Site slug 只允许 1–23 位小写字母、数字和内部短横线（兼容自动生成的 MySQL 用户名长度）；数据库名将短横线转换为下划线。端口需要人工确认未被占用：当前主站 3000，第一个客户可从 3001 开始，之后 3002、3003 递增。端口不是租户标识，不要在公网安全组开放，只监听 `127.0.0.1`。
 
 共享服务器临时托管时也不得简化上述隔离。服务器 root、aaPanel 管理员、MySQL root 和其它客户目录只由运维方管理。
 
@@ -62,7 +62,63 @@ TEMP_UPLOAD_DIR=/var/lib/b2c-sites/client-a/temp/uploads
 
 MySQL 数据库与最小权限用户建议先在 aaPanel 创建；脚本不假设拥有 MySQL root 权限。数据库使用 `utf8mb4` 字符集和排序规则，数据库用户只授权自己的数据库。
 
-## 4. 首个客户安装流程
+## 4. 推荐：客户站点安装向导
+
+新客户优先使用交互式向导。向导只负责收集和校验配置、创建独立数据库与 env，然后调用现有 `install-client-site.sh`；clone、依赖安装、migration、build 和 PM2 启动仍由底层脚本统一维护。
+
+```bash
+cd /opt/b2c-store
+scripts/client-sites/client-site-wizard.sh
+```
+
+向导依次询问 site slug、主域名、www、空闲端口、Git ref/repo、应用与数据根目录以及数据库模式。默认 repo 适配服务器 SSH alias：`github-b2c-store:wwintj/b2c-store`。正式客户建议把 ref 固定到已验证 tag，而不是长期跟随 `main`。
+
+### 4.1 先执行 dry-run
+
+dry-run 会打印应用目录、数据目录、数据库、数据库用户、PM2、端口及 Nginx 反代计划，但不会创建数据库、目录或 env，也不会 clone、install、migrate、build 或启动 PM2。参数齐全时不会询问 MySQL 管理员密码：
+
+```bash
+scripts/client-sites/client-site-wizard.sh \
+  --site test-client \
+  --domain example.com \
+  --port 3001 \
+  --ref main \
+  --repo github-b2c-store:wwintj/b2c-store \
+  --auto-create-db \
+  --dry-run
+```
+
+### 4.2 自动创建数据库
+
+默认模式为 `--auto-create-db`。向导隐藏读取 MySQL 管理员密码，通过 0600 临时 defaults file 连接 MySQL，并自动生成 URL-safe 客户数据库密码、独立 `AUTH_SECRET` 和 `APP_ENCRYPTION_KEY`。管理员密码不会作为命令参数、不会写入客户 env，也不会出现在安装报告中。
+
+数据库和用户已存在时，向导必须得到明确确认才会继续；继续时会保留数据库内容并为该独立数据库用户设置新生成密码。不要对共享用户或未知旧站使用该确认。
+
+### 4.3 手动数据库模式
+
+若 MySQL 由 aaPanel 或其他管理员预先创建，选择“否”或使用 `--manual-db`。向导会询问数据库名、独立用户和隐藏密码，只生成连接配置，不执行数据库创建 SQL。数据库名和用户仅允许字母、数字与下划线，并应只授权当前客户数据库。
+
+### 4.4 env 与安装输出
+
+客户 env 保存到 `$HOME/b2c-client-envs/<site>.env`，目录权限为 0700，文件权限为 0600。已有文件不会静默覆盖。env 只作为安全安装源，不放进仓库；底层安装脚本会复制到客户应用目录并校验数据库、域名和数据目录隔离。
+
+安装报告会列出非敏感的路径、数据库名/用户、PM2 名称、端口、env 路径，以及 curl、PM2 日志、备份和更新命令。数据库密码与 secrets 永不输出。
+
+向导不会配置 DNS、aaPanel、Nginx 或 SSL。安装后仍需手动完成：
+
+1. 为主域名（以及启用的 www 域名）创建 aaPanel 网站；
+2. 反向代理到报告中的 `http://127.0.0.1:<port>`；
+3. 配置 DNS A 记录并申请独立 SSL；
+4. 用本机 curl、公网 HTTPS 和 PM2 logs 验证；
+5. 测试后台登录、上传、下单、通知和客户独立备份。
+
+完整参数可查看：
+
+```bash
+scripts/client-sites/client-site-wizard.sh --help
+```
+
+## 5. 手动安装流程
 
 1. 确认域名、site slug、独立端口和数据库名。
 2. 在 aaPanel/MySQL 创建 `b2c_client_a` 及独立用户。
@@ -87,7 +143,7 @@ scripts/client-sites/install-client-site.sh \
 
 安装脚本拒绝已有应用或数据目录，不会删除或“接管”旧站。需要恢复/续装时应由运维人员先检查现场，不要通过强制覆盖解决。
 
-## 5. aaPanel、Nginx、DNS 与 SSL
+## 6. aaPanel、Nginx、DNS 与 SSL
 
 ### aaPanel
 
@@ -118,7 +174,7 @@ server {
 
 启用配置并验证 `nginx -t` 后 reload，再通过 Certbot 或面板申请证书。每个客户使用独立 server block，不能把多个域名指向同一个客户端口。
 
-## 6. PM2 与进程隔离
+## 7. PM2 与进程隔离
 
 安装脚本在客户数据目录生成 `/var/lib/b2c-sites/<site>/pm2.config.cjs`，启动命令实际为：
 
@@ -133,7 +189,7 @@ pm2 status b2c-client-a
 pm2 logs b2c-client-a --lines 100
 ```
 
-## 7. 更新策略
+## 8. 更新策略
 
 推荐策略：
 
@@ -155,7 +211,7 @@ scripts/client-sites/deploy-client-site.sh \
 
 更新失败时保留日志和旧 commit。代码可以在确认 migration 兼容后手工 checkout 旧 commit；数据库 migration 不自动回滚，必须通过经过验证的数据库备份恢复。不要删除旧代码或在多个客户站批量执行未经验证的 `main`。
 
-## 8. 备份策略
+## 9. 备份策略
 
 每次 migration 前必须备份。建议：
 
@@ -181,7 +237,7 @@ scripts/client-sites/backup-client-site.sh \
 
 不要把备份、`.env`、uploads 或 private files 提交到 Git。
 
-## 9. 迁移到客户自己的 VPS
+## 10. 迁移到客户自己的 VPS
 
 独立实例迁移只需要同版本代码、`.env`、数据库、uploads/private、PM2/Nginx 配置：
 
@@ -199,13 +255,13 @@ scripts/client-sites/backup-client-site.sh \
 12. 切换 DNS，持续观察旧站和新站日志。
 13. 若验证失败，DNS 回切旧服务器；数据库写入已经分叉时先停止下单并人工处理，不能盲目双向合并。
 
-## 10. 客户权限边界
+## 11. 客户权限边界
 
 临时托管期间，客户可以获得网站后台账号、自己的域名、自己的站点数据，以及订单/产品/内容导出。客户不获得服务器 root、aaPanel 管理员、MySQL root、其它客户目录、`ssrchina.com` 配置或 GitHub 写权限（除非合同另有约定）。
 
 后台管理员仍只能管理该独立实例中的数据。运维账号和客户后台账号分离；交付、迁移、备份下载要经过身份确认并使用加密通道。
 
-## 11. VPS 配置建议
+## 12. VPS 配置建议
 
 | 场景 | 配置 | 说明 |
 |---|---|---|
@@ -217,7 +273,7 @@ scripts/client-sites/backup-client-site.sh \
 
 安装 aaPanel 建议至少 2C4G。1C2G 可以运行但构建较慢；图片多或计划投放广告优先 2C8G。多站共享服务器时需监控内存、磁盘、MySQL 连接、PM2 进程和备份空间，并严格串行 build。
 
-## 12. 回滚与首发检查
+## 13. 回滚与首发检查
 
 回滚原则：先停写、判断是代码问题还是数据问题；代码回滚到记录的旧 commit，数据库只从已验证备份恢复；文件恢复需同时考虑数据库中的媒体引用。不要自动反向执行 migration。
 
