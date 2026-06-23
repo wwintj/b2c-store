@@ -38,6 +38,12 @@ The script refuses existing site directories and never overwrites .env.
 Initial administrator creation is handled by client-site-wizard.sh. For direct installs,
 run pnpm exec tsx scripts/client-sites/create-admin-user.ts inside the client app after migrations.
 The administrator password is accepted only through SEED_ADMIN_PASSWORD, never a CLI argument.
+The wizard also verifies the password, clears email-specific login locks, and reports /admin.
+
+Direct-install example (replace placeholders through secure hidden input):
+  SEED_ADMIN_EMAIL="admin@example.com" SEED_ADMIN_NAME="Super Admin" \
+  SEED_ADMIN_PASSWORD="..." SEED_ADMIN_ALLOW_EXISTING_UPDATE=true \
+  pnpm exec tsx scripts/client-sites/create-admin-user.ts
 EOF
 }
 

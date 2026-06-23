@@ -1,7 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
-import { hashPassword } from "../../src/lib/auth/password";
+import { hashPassword, verifyPassword } from "../../src/lib/auth/password";
 
 const prisma = new PrismaClient();
 
@@ -32,7 +32,7 @@ async function confirmExistingUser(email: string) {
   }
   if (!stdin.isTTY || !stdout.isTTY) {
     throw new Error(
-      `User ${email} already exists. Re-run interactively or explicitly confirm the update through the install wizard.`
+      `User ${email} already exists. To update it non-interactively, set SEED_ADMIN_ALLOW_EXISTING_UPDATE=true.`
     );
   }
 
@@ -61,7 +61,7 @@ async function main() {
   }
 
   const passwordHash = await hashPassword(password);
-  await prisma.user.upsert({
+  const admin = await prisma.user.upsert({
     where: { email },
     update: {
       email,
@@ -78,10 +78,31 @@ async function main() {
       role: "super_admin",
       status: "active",
       emailVerifiedAt: new Date()
+    },
+    select: {
+      passwordHash: true
     }
   });
 
-  console.log(`Initial super_admin is ready: ${email} (${name})`);
+  if (!admin.passwordHash || !(await verifyPassword(password, admin.passwordHash))) {
+    throw new Error(`Password verification failed for admin: ${email}`);
+  }
+
+  const clearedLocks = await prisma.loginLock.deleteMany({
+    where: {
+      OR: [
+        { scope: "email", key: email },
+        { scope: "email_ip", key: { startsWith: `${email}|` } }
+      ]
+    }
+  });
+
+  console.log("Initial super_admin is ready.");
+  console.log(`Email: ${email}`);
+  console.log(`Name: ${name}`);
+  console.log(`Password verification passed for admin: ${email}`);
+  console.log(`Cleared login locks for admin email: ${clearedLocks.count}`);
+  console.log("Login URL: /admin");
 }
 
 main()

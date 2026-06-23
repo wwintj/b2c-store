@@ -145,13 +145,17 @@ scripts/client-sites/client-site-wizard.sh \
 
 #### 初始管理员
 
-向导默认询问是否创建初始后台管理员，并收集管理员邮箱、显示姓名（默认 `Super Admin`）以及两次隐藏输入的密码。管理员使用**邮箱**登录，姓名只是后台显示名；密码至少 12 位，不写入 `.env`，也不会出现在计划、日志或安装报告中。
+向导默认询问是否创建初始后台管理员，并收集管理员邮箱、显示姓名（默认 `Super Admin`）以及两次隐藏输入的密码。管理员使用**邮箱**登录，姓名只是后台显示名；密码至少 12 位，不写入 `.env`，也不会出现在计划或日志中。
 
-数据库 migration 和站点安装完成后，向导调用专用 `scripts/client-sites/create-admin-user.ts`，只 upsert 一个状态为 `active`、邮箱已验证的 `super_admin`。它不会创建示例分类、产品或默认业务数据。已有邮箱在更新/提升前需要交互确认；向导使用 `--yes` 时视为明确确认。可以使用 `--skip-admin` 跳过，此时报告会提示尚未创建管理员。
+数据库 migration 和站点安装完成后，向导调用专用 `scripts/client-sites/create-admin-user.ts`，只 upsert 一个状态为 `active`、邮箱已验证的 `super_admin`。它不会创建示例分类、产品或默认业务数据。向导已经完成安装确认，因此会自动允许更新同邮箱用户，不会再次卡在 `[y/N]`。
+
+脚本随后使用项目现有 `verifyPassword` 回验刚写入的密码，并只清理该邮箱的 `email` 和 `email_ip` 登录锁，不清理其他用户或共享 IP 锁。可以使用 `--skip-admin` 跳过，此时报告会提示尚未创建管理员。
+
+创建成功后，向导将一次性交付凭据保存到 `$HOME/b2c-client-envs/<site>-admin-credentials.txt`。目录权限为 0700，文件权限为 0600；控制台只输出文件路径，不显示密码。凭据文件留在服务器本地，安全交付并确认客户首次登录修改密码后，应按运维策略转移或删除。
 
 不要为了创建管理员运行 `pnpm prisma db seed`，因为完整 seed 还会写入示例分类、示例产品和默认设置。
 
-安装报告会列出非敏感的路径、数据库名/用户、PM2 名称、端口、env 路径，以及 curl、PM2 日志、备份和更新命令。数据库密码与 secrets 永不输出。
+安装报告会列出非敏感的路径、数据库名/用户、PM2 名称、端口、env 与管理员凭据文件路径，以及 curl、PM2 日志、备份和更新命令。数据库密码与 secrets 永不输出。
 
 向导不会配置 DNS、aaPanel、Nginx 或 SSL。安装后仍需手动完成：
 
@@ -183,7 +187,7 @@ scripts/client-sites/client-site-wizard.sh --help
 
 ### 4.5 已有站点补建管理员
 
-已有客户站不需要运行完整 seed。拉取包含专用脚本的代码后，在客户应用目录使用隐藏输入：
+已有客户站不需要运行完整 seed。拉取包含专用脚本的代码后，在客户应用目录使用隐藏输入。不要直接执行 `.ts` 文件；正确方式是 `pnpm exec tsx scripts/client-sites/create-admin-user.ts`：
 
 ```bash
 cd /opt/b2c-sites/coldshrink/app
@@ -195,11 +199,14 @@ read -r -s -p "Admin password: " SEED_ADMIN_PASSWORD
 echo
 
 export SEED_ADMIN_EMAIL SEED_ADMIN_NAME SEED_ADMIN_PASSWORD
-pnpm exec tsx scripts/client-sites/create-admin-user.ts
+SEED_ADMIN_ALLOW_EXISTING_UPDATE=true \
+  pnpm exec tsx scripts/client-sites/create-admin-user.ts
 unset SEED_ADMIN_EMAIL SEED_ADMIN_NAME SEED_ADMIN_PASSWORD
 ```
 
-如果邮箱已经存在，脚本会要求确认后才更新姓名、密码、角色、状态和邮箱验证时间。成功后通过 `https://客户域名/admin` 登录。
+手动运行时，若不设置 `SEED_ADMIN_ALLOW_EXISTING_UPDATE=true`，脚本会对已有邮箱进行保护性确认；设置后可免交互更新姓名、密码、角色、状态和邮箱验证时间。脚本还会回验密码并清理该邮箱相关登录锁，成功后通过 `https://客户域名/admin` 登录。邮箱必须完整输入，密码至少 12 位，禁止把密码粘贴到聊天、工单或命令行参数。
+
+若要像向导一样留存一次性交付凭据，应在服务器安全目录创建 0600 文件，绝不能提交到 Git。登录成功后建议立即修改密码。
 
 客户交付清单应记录：
 
@@ -207,6 +214,10 @@ unset SEED_ADMIN_EMAIL SEED_ADMIN_NAME SEED_ADMIN_PASSWORD
 - 管理员邮箱（登录账号）；
 - 初始密码仅通过安全渠道单独交付，不写入部署文档或工单；
 - 提醒客户首次登录后立即修改密码。
+
+### 4.6 推荐的新站交付流程
+
+新客户站统一运行 `scripts/client-sites/client-site-wizard.sh`。向导会依次选择空闲端口、配置并验证数据库、生成隔离 env、执行 migration/build、启动独立 PM2、创建或更新管理员、验证密码、清理该邮箱登录锁，最后输出 `https://客户域名/admin` 和 0600 凭据文件路径。无需再手工执行 Prisma seed 或直接运行 TypeScript 文件。
 
 ## 5. 手动安装流程
 

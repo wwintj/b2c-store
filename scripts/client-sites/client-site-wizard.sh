@@ -39,6 +39,7 @@ DRY_RUN=false
 CLI_MODE=false
 TEMP_MYSQL_FILE=""
 TEMP_ENV_FILE=""
+TEMP_ADMIN_CREDENTIALS_FILE=""
 
 usage() {
   cat <<'EOF'
@@ -90,6 +91,7 @@ trim() { printf '%s' "$1" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//'; }
 cleanup() {
   [[ -z "$TEMP_MYSQL_FILE" || ! -e "$TEMP_MYSQL_FILE" ]] || rm -f "$TEMP_MYSQL_FILE"
   [[ -z "$TEMP_ENV_FILE" || ! -e "$TEMP_ENV_FILE" ]] || rm -f "$TEMP_ENV_FILE"
+  [[ -z "$TEMP_ADMIN_CREDENTIALS_FILE" || ! -e "$TEMP_ADMIN_CREDENTIALS_FILE" ]] || rm -f "$TEMP_ADMIN_CREDENTIALS_FILE"
 }
 trap cleanup EXIT INT TERM
 
@@ -463,6 +465,7 @@ DATA_DIR="$DATA_ROOT/$SITE"
 PM2_NAME="b2c-$SITE"
 ENV_DIR="$HOME/b2c-client-envs"
 ENV_FILE="$ENV_DIR/$SITE.env"
+ADMIN_CREDENTIALS_FILE="$ENV_DIR/$SITE-admin-credentials.txt"
 WWW_LABEL="未启用"
 $WWW_ENABLED && WWW_LABEL="已启用"
 case "$DB_MODE" in
@@ -501,6 +504,9 @@ else
   [[ ! -e "$DATA_DIR" ]] || fail "数据目录已存在：$DATA_DIR"
   if [[ -e "$ENV_FILE" ]]; then
     confirm "env 已存在，明确覆盖 $ENV_FILE？" false || fail "拒绝覆盖现有客户 env。"
+  fi
+  if $CREATE_ADMIN && [[ -e "$ADMIN_CREDENTIALS_FILE" ]]; then
+    confirm "管理员凭据文件已存在，明确覆盖 $ADMIN_CREDENTIALS_FILE？" false || fail "拒绝覆盖现有管理员凭据文件。"
   fi
   confirm "是否继续安装？" false || fail "安装已取消。"
 fi
@@ -650,15 +656,36 @@ if $CREATE_ADMIN; then
     SEED_ADMIN_EMAIL="$ADMIN_EMAIL" \
     SEED_ADMIN_NAME="$ADMIN_NAME" \
     SEED_ADMIN_PASSWORD="$ADMIN_PASSWORD" \
-    SEED_ADMIN_ALLOW_EXISTING_UPDATE="$ASSUME_YES" \
+    SEED_ADMIN_ALLOW_EXISTING_UPDATE=true \
       pnpm exec tsx scripts/client-sites/create-admin-user.ts
   ) || fail "初始管理员创建失败；站点文件已安装，请修复后单独重试管理员创建脚本。"
+
+  TEMP_ADMIN_CREDENTIALS_FILE="$(mktemp "$ENV_DIR/.${SITE}-admin-credentials.tmp.XXXXXX")"
+  chmod 600 "$TEMP_ADMIN_CREDENTIALS_FILE"
+  cat > "$TEMP_ADMIN_CREDENTIALS_FILE" <<EOF
+Client Site Admin Login
+Site: $SITE
+URL: https://$DOMAIN/admin
+Email: $ADMIN_EMAIL
+Name: $ADMIN_NAME
+Password: $ADMIN_PASSWORD
+Created at: $(date -u +%Y-%m-%dT%H:%M:%SZ)
+EOF
+  mv -f "$TEMP_ADMIN_CREDENTIALS_FILE" "$ADMIN_CREDENTIALS_FILE"
+  TEMP_ADMIN_CREDENTIALS_FILE=""
+  chmod 600 "$ADMIN_CREDENTIALS_FILE"
   ADMIN_PASSWORD=""
   ADMIN_PASSWORD_CONFIRM=""
   unset ADMIN_PASSWORD ADMIN_PASSWORD_CONFIRM
   ADMIN_REPORT="已创建 $ADMIN_EMAIL"
+  ADMIN_CREDENTIALS_REPORT="$ADMIN_CREDENTIALS_FILE"
+  ADMIN_EMAIL_REPORT="$ADMIN_EMAIL"
+  ADMIN_NAME_REPORT="$ADMIN_NAME"
 else
   ADMIN_REPORT="尚未创建管理员账号"
+  ADMIN_CREDENTIALS_REPORT="未创建"
+  ADMIN_EMAIL_REPORT="未创建"
+  ADMIN_NAME_REPORT="未创建"
 fi
 
 step "9/9 安装完成"
@@ -680,6 +707,7 @@ PM2：$PM2_NAME
 本地访问：http://127.0.0.1:$PORT
 env 文件：$ENV_FILE
 初始管理员：$ADMIN_REPORT
+管理员凭据文件：$ADMIN_CREDENTIALS_REPORT
 
 下一步：
 1. 到 aaPanel 新建网站：$SITE_HOSTS
@@ -692,6 +720,10 @@ env 文件：$ENV_FILE
 8. 备份：scripts/client-sites/backup-client-site.sh --site $SITE --database $DB_NAME
 9. 更新：scripts/client-sites/deploy-client-site.sh --site $SITE --ref $REF --yes
 10. 后台地址：https://$DOMAIN/admin
+11. 管理员邮箱：$ADMIN_EMAIL_REPORT
+12. 管理员姓名：$ADMIN_NAME_REPORT
+13. 管理员密码：不会显示，请查看管理员凭据文件或使用安装时安全记录
+14. 首次登录后请立即修改管理员密码
 
 端口提示：同一 VPS 若 3000、3001 已占用，下一个客户站应使用 3002，或省略 --port 让向导自动选择。
 
