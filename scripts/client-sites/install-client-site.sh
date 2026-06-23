@@ -35,6 +35,9 @@ Options:
   -h, --help           Show this help
 
 The script refuses existing site directories and never overwrites .env.
+Initial administrator creation is handled by client-site-wizard.sh. For direct installs,
+run pnpm exec tsx scripts/client-sites/create-admin-user.ts inside the client app after migrations.
+The administrator password is accepted only through SEED_ADMIN_PASSWORD, never a CLI argument.
 EOF
 }
 
@@ -226,4 +229,6 @@ Verify:
   pm2 logs $PM2_NAME --lines 100
 
 Keep $ENV_TARGET, $DATA_DIR/uploads, and $DATA_DIR/private isolated from every other site.
+Initial admin: handled separately by the wizard after this installer returns. Direct-install
+users should run scripts/client-sites/create-admin-user.ts with hidden environment input.
 EOF

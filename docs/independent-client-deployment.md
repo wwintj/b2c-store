@@ -143,6 +143,14 @@ scripts/client-sites/client-site-wizard.sh \
 
 客户 env 保存到 `$HOME/b2c-client-envs/<site>.env`，目录权限为 0700，文件权限为 0600。已有文件不会静默覆盖。env 只作为安全安装源，不放进仓库；底层安装脚本会复制到客户应用目录并校验数据库、域名和数据目录隔离。
 
+#### 初始管理员
+
+向导默认询问是否创建初始后台管理员，并收集管理员邮箱、显示姓名（默认 `Super Admin`）以及两次隐藏输入的密码。管理员使用**邮箱**登录，姓名只是后台显示名；密码至少 12 位，不写入 `.env`，也不会出现在计划、日志或安装报告中。
+
+数据库 migration 和站点安装完成后，向导调用专用 `scripts/client-sites/create-admin-user.ts`，只 upsert 一个状态为 `active`、邮箱已验证的 `super_admin`。它不会创建示例分类、产品或默认业务数据。已有邮箱在更新/提升前需要交互确认；向导使用 `--yes` 时视为明确确认。可以使用 `--skip-admin` 跳过，此时报告会提示尚未创建管理员。
+
+不要为了创建管理员运行 `pnpm prisma db seed`，因为完整 seed 还会写入示例分类、示例产品和默认设置。
+
 安装报告会列出非敏感的路径、数据库名/用户、PM2 名称、端口、env 路径，以及 curl、PM2 日志、备份和更新命令。数据库密码与 secrets 永不输出。
 
 向导不会配置 DNS、aaPanel、Nginx 或 SSL。安装后仍需手动完成：
@@ -172,6 +180,33 @@ scripts/client-sites/client-site-wizard.sh --help
 - **端口被占用**：改用向导从 3001 起检测到的空闲端口；
 - **env 已存在**：确认是否为同一客户及正确配置；向导不会静默覆盖；
 - **aaPanel 已建库但连接失败**：重点检查绑定用户名、密码和该用户是否拥有目标数据库权限。
+
+### 4.5 已有站点补建管理员
+
+已有客户站不需要运行完整 seed。拉取包含专用脚本的代码后，在客户应用目录使用隐藏输入：
+
+```bash
+cd /opt/b2c-sites/coldshrink/app
+
+read -r -p "Admin email: " SEED_ADMIN_EMAIL
+read -r -p "Admin name [Super Admin]: " SEED_ADMIN_NAME
+SEED_ADMIN_NAME="${SEED_ADMIN_NAME:-Super Admin}"
+read -r -s -p "Admin password: " SEED_ADMIN_PASSWORD
+echo
+
+export SEED_ADMIN_EMAIL SEED_ADMIN_NAME SEED_ADMIN_PASSWORD
+pnpm exec tsx scripts/client-sites/create-admin-user.ts
+unset SEED_ADMIN_EMAIL SEED_ADMIN_NAME SEED_ADMIN_PASSWORD
+```
+
+如果邮箱已经存在，脚本会要求确认后才更新姓名、密码、角色、状态和邮箱验证时间。成功后通过 `https://客户域名/admin` 登录。
+
+客户交付清单应记录：
+
+- 初始后台地址：`https://客户域名/admin`；
+- 管理员邮箱（登录账号）；
+- 初始密码仅通过安全渠道单独交付，不写入部署文档或工单；
+- 提醒客户首次登录后立即修改密码。
 
 ## 5. 手动安装流程
 

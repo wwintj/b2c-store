@@ -25,6 +25,14 @@ DB_NAME_PROVIDED=false
 DB_USER_PROVIDED=false
 MYSQL_ADMIN_USER="root"
 MYSQL_ADMIN_USER_PROVIDED=false
+CREATE_ADMIN=""
+ADMIN_EMAIL=""
+ADMIN_NAME="Super Admin"
+ADMIN_PASSWORD=""
+ADMIN_PASSWORD_CONFIRM=""
+ADMIN_EMAIL_PROVIDED=false
+ADMIN_NAME_PROVIDED=false
+SKIP_ADMIN=false
 WWW_ENABLED=true
 ASSUME_YES=false
 DRY_RUN=false
@@ -58,6 +66,11 @@ Database modes (choose one):
   --db-user USER           Manual database user
   --mysql-admin-user USER  Auto mode administrator user (default: root)
 
+Initial administrator:
+  --admin-email EMAIL      Initial super_admin login email
+  --admin-name NAME        Initial super_admin display name (default: Super Admin)
+  --skip-admin             Install without creating an initial administrator
+
 Other options:
   --www                    Include the www hostname (default)
   --no-www                 Do not include the www hostname
@@ -67,6 +80,7 @@ Other options:
 
 Passwords are never accepted as command-line arguments. Passing --database-url can expose
 credentials in shell history, so production use should prefer hidden interactive input.
+There is intentionally no --admin-password option; administrator passwords are hidden input only.
 EOF
 }
 
@@ -121,6 +135,7 @@ validate_db_port() { [[ "$1" =~ ^[0-9]+$ ]] && (( 10#$1 >= 1 && 10#$1 <= 65535 )
 validate_db_identifier() { [[ "$1" =~ ^[A-Za-z0-9_]+$ ]] && (( ${#1} <= 64 )); }
 validate_db_user() { [[ "$1" =~ ^[A-Za-z0-9_]+$ ]] && (( ${#1} <= 32 )); }
 validate_db_host() { [[ "$1" =~ ^[A-Za-z0-9.-]+$ ]] && [[ "$1" != -* && "$1" != *- ]]; }
+validate_email() { [[ "$1" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]]; }
 
 port_in_use() {
   local port="$1"
@@ -146,7 +161,7 @@ find_available_port() {
 
 print_environment_check() {
   local command_name missing=""
-  step "1/8 环境检查"
+  step "1/9 环境检查"
   for command_name in git node pnpm pm2 mysql openssl ss; do
     if command -v "$command_name" >/dev/null 2>&1; then
       printf '  [OK] %s\n' "$command_name"
@@ -286,6 +301,10 @@ while [[ $# -gt 0 ]]; do
     --db-name) DB_NAME="${2:-}"; DB_NAME_PROVIDED=true; CLI_MODE=true; shift 2 ;;
     --db-user) DB_USER="${2:-}"; DB_USER_PROVIDED=true; CLI_MODE=true; shift 2 ;;
     --mysql-admin-user) MYSQL_ADMIN_USER="${2:-}"; MYSQL_ADMIN_USER_PROVIDED=true; CLI_MODE=true; shift 2 ;;
+    --admin-email) ADMIN_EMAIL="${2:-}"; ADMIN_EMAIL_PROVIDED=true; CLI_MODE=true; shift 2 ;;
+    --admin-name) ADMIN_NAME="${2:-}"; ADMIN_NAME_PROVIDED=true; CLI_MODE=true; shift 2 ;;
+    --skip-admin) SKIP_ADMIN=true; CREATE_ADMIN=false; CLI_MODE=true; shift ;;
+    --admin-password) fail "不支持 --admin-password；管理员密码必须交互式隐藏输入，避免进入 shell history。" ;;
     --www) WWW_ENABLED=true; CLI_MODE=true; shift ;;
     --no-www) WWW_ENABLED=false; CLI_MODE=true; shift ;;
     --yes) ASSUME_YES=true; CLI_MODE=true; shift ;;
@@ -295,10 +314,14 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+if $SKIP_ADMIN && { $ADMIN_EMAIL_PROVIDED || $ADMIN_NAME_PROVIDED; }; then
+  fail "--skip-admin 不能与 --admin-email 或 --admin-name 同时使用。"
+fi
+
 [[ -x "$INSTALL_SCRIPT" ]] || fail "底层安装脚本不存在或不可执行：$INSTALL_SCRIPT"
 print_environment_check
 
-step "2/8 站点信息"
+step "2/9 站点信息"
 while ! validate_site "$SITE"; do
   [[ -z "$SITE" || -t 0 ]] || fail "--site 无效；仅允许 1-23 位小写字母、数字和内部横线。"
   SITE="$(trim "$(prompt_value "请输入客户站点代号，例如 abcshop")")"
@@ -314,7 +337,7 @@ if ! $CLI_MODE; then
   if confirm "是否同时配置 www 域名？" true; then WWW_ENABLED=true; else WWW_ENABLED=false; fi
 fi
 
-step "3/8 端口检测"
+step "3/9 端口检测"
 command -v ss >/dev/null 2>&1 || fail "缺少 ss，无法验证端口是否可用。请先安装 iproute2。"
 if [[ -z "$PORT" ]]; then
   DETECTED_PORT="$(find_available_port)"
@@ -334,7 +357,7 @@ if [[ "$PORT" == "3000" ]] && ! confirm "3000 通常由主站使用，确定仍�
   fail "请选择独立客户端口，通常从 3001 开始。"
 fi
 
-step "4/8 代码版本"
+step "4/9 代码版本"
 if ! $CLI_MODE; then
   REF="$(trim "$(prompt_value "请输入部署版本 branch/tag/commit" "$REF")")"
   REPO="$(trim "$(prompt_value "请输入 Git 仓库地址" "$REPO")")"
@@ -344,7 +367,7 @@ fi
 [[ -n "$REF" && -n "$REPO" && "$APP_ROOT" == /* && "$DATA_ROOT" == /* ]] \
   || fail "版本和仓库不能为空，应用/数据根目录必须为绝对路径。"
 
-step "5/8 数据库配置"
+step "5/9 数据库配置"
 SITE_DB_PART="${SITE//-/_}"
 DEFAULT_DB_NAME="b2c_$SITE_DB_PART"
 DEFAULT_DB_USER="b2c_${SITE_DB_PART}_user"
@@ -406,6 +429,35 @@ validate_db_identifier "$DB_NAME" || fail "数据库名仅允许 64 位以内字
 validate_db_user "$DB_USER" || fail "数据库用户名仅允许 32 位以内字母、数字和下划线。"
 validate_db_user "$MYSQL_ADMIN_USER" || fail "MySQL 管理员用户名格式无效。"
 
+step "6/9 初始管理员账户"
+if $SKIP_ADMIN; then
+  CREATE_ADMIN=false
+elif $ADMIN_EMAIL_PROVIDED || $ADMIN_NAME_PROVIDED; then
+  CREATE_ADMIN=true
+elif [[ -t 0 ]]; then
+  if confirm "是否创建初始后台管理员账号？" true; then CREATE_ADMIN=true; else CREATE_ADMIN=false; fi
+else
+  CREATE_ADMIN=false
+  echo "当前非交互模式且未提供 --admin-email，将跳过初始管理员创建。" >&2
+fi
+
+if $CREATE_ADMIN; then
+  while ! validate_email "$ADMIN_EMAIL"; do
+    [[ -z "$ADMIN_EMAIL" || -t 0 ]] || fail "--admin-email 格式无效。"
+    ADMIN_EMAIL="$(trim "$(prompt_value "管理员邮箱")")"
+    validate_email "$ADMIN_EMAIL" || echo "管理员邮箱格式无效，请重新输入。" >&2
+  done
+  ADMIN_EMAIL="$(printf '%s' "$ADMIN_EMAIL" | tr '[:upper:]' '[:lower:]')"
+  if ! $ADMIN_NAME_PROVIDED && [[ -t 0 ]]; then
+    ADMIN_NAME="$(trim "$(prompt_value "管理员姓名" "$ADMIN_NAME")")"
+  else
+    ADMIN_NAME="$(trim "$ADMIN_NAME")"
+  fi
+  ADMIN_NAME="${ADMIN_NAME:-Super Admin}"
+  [[ "$ADMIN_NAME" != *$'\n'* && "$ADMIN_NAME" != *$'\r'* ]] || fail "管理员姓名不能包含换行。"
+  (( ${#ADMIN_NAME} <= 100 )) || fail "管理员姓名不能超过 100 个字符。"
+fi
+
 APP_DIR="$APP_ROOT/$SITE/app"
 DATA_DIR="$DATA_ROOT/$SITE"
 PM2_NAME="b2c-$SITE"
@@ -419,7 +471,7 @@ case "$DB_MODE" in
   url) DB_MODE_LABEL="直接输入 DATABASE_URL" ;;
 esac
 
-step "6/8 安装计划"
+step "7/9 安装计划"
 cat <<EOF
 即将安装客户站点：
   站点代号：  $SITE
@@ -437,8 +489,13 @@ cat <<EOF
   Git：       $REPO
   env 路径：  $ENV_FILE
 EOF
+if $CREATE_ADMIN; then
+  echo "  初始管理员：将创建 ${ADMIN_EMAIL}（${ADMIN_NAME}）"
+else
+  echo "  初始管理员：跳过"
+fi
 if $DRY_RUN; then
-  echo "DRY RUN：不会连接或创建数据库，不会写 env、创建目录、安装依赖、构建或启动 PM2。"
+  echo "DRY RUN：不会连接或创建数据库、管理员，不会写 env、创建目录、安装依赖、构建或启动 PM2。"
 else
   [[ ! -e "$APP_ROOT/$SITE" ]] || fail "应用目录已存在：$APP_ROOT/$SITE"
   [[ ! -e "$DATA_DIR" ]] || fail "数据目录已存在：$DATA_DIR"
@@ -456,7 +513,26 @@ if $DRY_RUN; then
   exit 0
 fi
 
-step "7/8 数据库验证与安装"
+if $CREATE_ADMIN; then
+  while :; do
+    ADMIN_PASSWORD="$(read_secret "请输入管理员密码（至少 12 位）")"
+    ADMIN_PASSWORD_CONFIRM="$(read_secret "请再次输入管理员密码")"
+    if (( ${#ADMIN_PASSWORD} < 12 )); then
+      echo "管理员密码至少需要 12 位，请重新输入。" >&2
+      ADMIN_PASSWORD=""; ADMIN_PASSWORD_CONFIRM=""
+      continue
+    fi
+    if [[ "$ADMIN_PASSWORD" != "$ADMIN_PASSWORD_CONFIRM" ]]; then
+      echo "两次管理员密码不一致，请重新输入。" >&2
+      ADMIN_PASSWORD=""; ADMIN_PASSWORD_CONFIRM=""
+      continue
+    fi
+    ADMIN_PASSWORD_CONFIRM=""
+    break
+  done
+fi
+
+step "8/9 数据库验证与安装"
 for required_command in git node pnpm pm2 mysql openssl ss; do
   command -v "$required_command" >/dev/null 2>&1 || fail "缺少 ${required_command}，请先完成运行环境安装。"
 done
@@ -564,7 +640,28 @@ chmod 600 "$ENV_FILE"
   --repo "$REPO" --ref "$REF" --app-root "$APP_ROOT" --data-root "$DATA_ROOT" \
   --database-name "$DB_NAME" --env-file "$ENV_FILE"
 
-step "8/8 安装完成"
+if $CREATE_ADMIN; then
+  ADMIN_SCRIPT="$APP_DIR/scripts/client-sites/create-admin-user.ts"
+  [[ -f "$ADMIN_SCRIPT" ]] || fail "客户代码版本缺少管理员创建脚本：$ADMIN_SCRIPT"
+  echo "正在创建初始 super_admin：$ADMIN_EMAIL"
+  (
+    cd "$APP_DIR"
+    DATABASE_URL="$DATABASE_URL" \
+    SEED_ADMIN_EMAIL="$ADMIN_EMAIL" \
+    SEED_ADMIN_NAME="$ADMIN_NAME" \
+    SEED_ADMIN_PASSWORD="$ADMIN_PASSWORD" \
+    SEED_ADMIN_ALLOW_EXISTING_UPDATE="$ASSUME_YES" \
+      pnpm exec tsx scripts/client-sites/create-admin-user.ts
+  ) || fail "初始管理员创建失败；站点文件已安装，请修复后单独重试管理员创建脚本。"
+  ADMIN_PASSWORD=""
+  ADMIN_PASSWORD_CONFIRM=""
+  unset ADMIN_PASSWORD ADMIN_PASSWORD_CONFIRM
+  ADMIN_REPORT="已创建 $ADMIN_EMAIL"
+else
+  ADMIN_REPORT="尚未创建管理员账号"
+fi
+
+step "9/9 安装完成"
 SITE_HOSTS="$DOMAIN"
 DNS_WWW_STEP=""
 if $WWW_ENABLED; then SITE_HOSTS="${DOMAIN}、www.$DOMAIN"; DNS_WWW_STEP="；A www -> 当前服务器公网 IP"; fi
@@ -582,6 +679,7 @@ PM2：$PM2_NAME
 端口：$PORT
 本地访问：http://127.0.0.1:$PORT
 env 文件：$ENV_FILE
+初始管理员：$ADMIN_REPORT
 
 下一步：
 1. 到 aaPanel 新建网站：$SITE_HOSTS
@@ -593,6 +691,7 @@ env 文件：$ENV_FILE
 7. 查看日志：pm2 logs $PM2_NAME --lines 100
 8. 备份：scripts/client-sites/backup-client-site.sh --site $SITE --database $DB_NAME
 9. 更新：scripts/client-sites/deploy-client-site.sh --site $SITE --ref $REF --yes
+10. 后台地址：https://$DOMAIN/admin
 
 端口提示：同一 VPS 若 3000、3001 已占用，下一个客户站应使用 3002，或省略 --port 让向导自动选择。
 
