@@ -335,15 +335,24 @@ registry 不存在时，脚本会使用已知站点默认值，或从标准客�
 cd /opt/b2c-store
 git pull origin main
 
-scripts/client-sites/update-site.sh --site ssrchina
+scripts/client-sites/sitectl.sh update ssrchina
 
 # 浏览器检查测试站、后台、下单、上传和日志后再继续
-scripts/client-sites/update-site.sh --site coldshrink
+scripts/client-sites/sitectl.sh update coldshrink
 ```
 
-脚本仅更新指定 site，默认目标为 `origin/main`，也支持 `--ref <tag|branch|commit>`、`--dry-run` 和 `--yes`。正式站默认必须输入 `UPDATE <site>`；`--yes` 只适合受控自动化，人工生产更新不建议使用。脚本记录旧 commit 和目标 ref，默认先执行完整备份，然后 fetch、checkout、install、Prisma generate、migrate、build；只有 build 成功后才重启指定 PM2，随后执行 `pm2 save` 和 `curl -I http://127.0.0.1:<PORT>` 健康检查。
+`sitectl update` 只更新指定 site，默认委托 `update-site.sh` 更新 `origin/main` 并执行 strict brand/domain audit；audit 会从 registry 自动推断其它站点域名。底层也支持 `--ref <tag|branch|commit>`、`--dry-run` 和 `--yes`。正式站默认必须输入 `UPDATE <site>`；`--yes` 只适合受控自动化，人工生产更新不建议使用。脚本记录旧 commit、目标 ref/commit，默认先执行完整备份，然后 fetch、checkout、install、Prisma generate、migrate、build；只有 build 成功后才重启指定 PM2，随后执行 `pm2 save`、本地健康检查、registry 写入和 audit。
 
-更新失败时保留 `$DATA_DIR/logs/update-*.log` 和旧 commit，且 build 失败不会重启 PM2。代码可以在确认 migration 兼容后手工 checkout 旧 commit；数据库 migration 不自动回滚，必须通过经过验证的数据库备份恢复。不要删除旧代码或在多个客户站批量执行未经验证的 `main`。旧 `deploy-client-site.sh` 仅作为兼容 wrapper，统一委托 `update-site.sh`。
+每一步均输出 `[step NN]` 并写入 `$DATA_DIR/logs/update-*.log`；成功和失败都会维护 `update-current.record`。失败摘要包含 failed step、sanitized command、exit code、旧 commit、migration/PM2 状态和日志路径。使用 `scripts/client-sites/sitectl.sh logs <site>` 查看最新 update record/log 和 audit 结果。build 失败不会重启 PM2；数据库 migration 不自动回滚，必须通过经过验证的备份人工恢复。`--init-brand` 默认只补缺失设置，只有显式 `--force-init-brand` 才覆盖所列品牌设置。旧 `deploy-client-site.sh` 仅作为兼容 wrapper，统一委托 `update-site.sh`。
+
+常用生命周期命令：
+
+```bash
+scripts/client-sites/sitectl.sh status
+scripts/client-sites/sitectl.sh audit coldshrink
+scripts/client-sites/sitectl.sh init-brand coldshrink
+scripts/client-sites/sitectl.sh logs coldshrink
+```
 
 ### 8.3 安全卸载
 

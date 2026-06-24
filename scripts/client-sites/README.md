@@ -90,15 +90,24 @@ Preview the same operation without a database connection by adding `--dry-run`. 
 email, phone, and WhatsApp are optional `CLIENT_CONTACT_*` values and should be omitted or
 left empty until real customer details are available.
 
-## List
+## One-command lifecycle control
 
 ```bash
-scripts/client-sites/list-sites.sh
+scripts/client-sites/sitectl.sh status
+scripts/client-sites/sitectl.sh update coldshrink
+scripts/client-sites/sitectl.sh audit coldshrink
+scripts/client-sites/sitectl.sh init-brand coldshrink
+scripts/client-sites/sitectl.sh logs coldshrink
 ```
 
-The output combines registry entries, built-in sites, and discoverable
-`/opt/b2c-sites/*/app` directories. It shows PM2 as `online`, `stopped`, `missing`, or
-`unavailable` and never reads or prints secrets.
+`status` combines registry entries, built-in sites, and discoverable app directories and
+shows role, domain, commit, PM2 name, port, and localhost health. `update` runs the safe
+updater plus strict brand/domain audit. The audit already infers every other registered
+domain as forbidden, so customer-specific domains are not hard-coded in the wrapper.
+
+`init-brand` is idempotent by default. Add `--force` only when intentionally replacing the
+listed brand/content settings. `logs` prints `update-current.record` and tails the newest
+update and audit logs without reading or printing secrets.
 
 ## Update: test first, production second
 
@@ -108,10 +117,10 @@ Always update one site at a time:
 cd /opt/b2c-store
 git pull origin main
 
-scripts/client-sites/update-site.sh --site ssrchina
+scripts/client-sites/sitectl.sh update ssrchina
 
 # Verify storefront, admin, checkout, uploads, and logs. Only then continue:
-scripts/client-sites/update-site.sh --site coldshrink
+scripts/client-sites/sitectl.sh update coldshrink
 ```
 
 Use `--ref main`, a tag, or a commit when needed. The default is `origin/main`.
@@ -120,21 +129,24 @@ Use `--ref main`, a tag, or a commit when needed. The default is `origin/main`.
 scripts/client-sites/update-site.sh --site coldshrink --ref v1.2.0 --dry-run
 ```
 
-The updater prints the resolved plan, takes a backup, fetches/checks out code, installs
-locked dependencies, generates Prisma Client, deploys migrations, builds, and only then
-restarts the site's PM2 process. It runs `pm2 save` and a localhost health check. A build
-failure does not restart PM2. If migrations began, the failure message explicitly warns
-that database rollback must be reviewed and restored manually from backup.
+The updater prints and logs every named step: backup, fetch, target resolution, checkout,
+locked install, Prisma generate/migrate, build, PM2 restart/save, health, registry, optional
+brand initialization, and audit. A build failure never restarts PM2. Failures print the exact
+step, sanitized command, exit code, previous commit, migration/restart state, and log path.
+`logs/<update timestamp>.log` and `logs/update-current.record` retain the same details; if
+migrations began, database rollback must be reviewed and restored manually from backup.
 
 Production and client-site updates require typing `UPDATE <site>`. `--yes` can bypass
 confirmations for controlled automation, but is not recommended for interactive production maintenance.
-Logs are stored under the registered data directory in `logs/update-*.log` without secrets.
+Logs are stored under the registered data directory without secrets. Use
+`scripts/client-sites/sitectl.sh logs <site>` instead of manually searching paths.
 
 After the update and browser checks, run the brand/domain audit before releasing production:
 
 ```bash
 scripts/client-sites/audit-site.sh --site coldshrink --forbidden-domain ssrchina.com
 scripts/client-sites/audit-site.sh --site coldshrink --forbidden-domain ssrchina.com --strict-brand
+scripts/client-sites/update-site.sh --site coldshrink --audit --strict-brand --forbidden-domain ssrchina.com
 ```
 
 Any audit `FAIL` blocks release. The audit validates public env keys, runtime source,
@@ -188,6 +200,8 @@ Uninstalling a site does not remove any of those external settings automatically
 ```bash
 bash -n scripts/client-sites/*.sh
 scripts/client-sites/install.sh --help
+scripts/client-sites/sitectl.sh --help
+scripts/client-sites/sitectl.sh status
 scripts/client-sites/update-site.sh --help
 scripts/client-sites/uninstall-client-site.sh --help
 scripts/client-sites/list-sites.sh --help

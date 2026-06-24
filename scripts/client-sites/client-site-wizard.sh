@@ -857,14 +857,16 @@ env 文件：$ENV_FILE
 6. 公网检查：curl -I https://$DOMAIN
 7. 查看日志：pm2 logs $PM2_NAME --lines 100
 8. 备份：scripts/client-sites/backup-client-site.sh --site $SITE --database $DB_NAME
-9. 更新：scripts/client-sites/update-site.sh --site $SITE --ref $REF
+9. 推荐更新：scripts/client-sites/sitectl.sh update $SITE --ref $REF
 10. 后台地址：https://$DOMAIN/admin
 11. 管理员邮箱：$ADMIN_EMAIL_REPORT
 12. 管理员姓名：$ADMIN_NAME_REPORT
 13. 管理员密码：不会显示，请查看管理员凭据文件或使用安装时安全记录
 14. 首次登录后请立即修改管理员密码
 15. 安全卸载预览：scripts/client-sites/uninstall-client-site.sh --site $SITE --dry-run
-16. 品牌隔离审计：scripts/client-sites/audit-site.sh --site $SITE
+16. 品牌隔离审计：scripts/client-sites/sitectl.sh audit $SITE
+17. 生命周期状态：scripts/client-sites/sitectl.sh status
+18. 更新/审计日志：scripts/client-sites/sitectl.sh logs $SITE
 
 端口提示：同一 VPS 若 3000、3001 已占用，下一个客户站应使用 3002，或省略 --port 让向导自动选择。
 
