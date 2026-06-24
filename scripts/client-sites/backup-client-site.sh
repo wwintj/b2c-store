@@ -34,7 +34,15 @@ EOF
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
 need_command() { command -v "$1" >/dev/null 2>&1 || fail "$1 is required. Install it before continuing."; }
-cleanup() { [[ -n "$MYSQL_DEFAULTS_FILE" && -f "$MYSQL_DEFAULTS_FILE" ]] && rm -f "$MYSQL_DEFAULTS_FILE"; [[ -n "$TEMP_DUMP" && -f "$TEMP_DUMP" ]] && rm -f "$TEMP_DUMP"; }
+cleanup() {
+  if [[ -n "${MYSQL_DEFAULTS_FILE:-}" && -f "$MYSQL_DEFAULTS_FILE" ]]; then
+    rm -f "$MYSQL_DEFAULTS_FILE" || true
+  fi
+  if [[ -n "${TEMP_DUMP:-}" && -f "$TEMP_DUMP" ]]; then
+    rm -f "$TEMP_DUMP" || true
+  fi
+  return 0
+}
 trap cleanup EXIT
 
 while [[ $# -gt 0 ]]; do
