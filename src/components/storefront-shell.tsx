@@ -273,7 +273,7 @@ export async function StorefrontShell({
             </div>
           ) : null}
           {column.options.showSocial !== false && socialMediaLinks.length ? (
-            <div className="flex flex-wrap gap-2" aria-label="Social media">
+            <div className="grid w-fit max-w-full grid-cols-5 gap-2" aria-label="Social media">
               {socialMediaLinks.map((link) => (
                 <a
                   key={link.key}
@@ -282,7 +282,7 @@ export async function StorefrontShell({
                   rel="noopener noreferrer"
                   aria-label={link.label}
                   title={link.label}
-                  className={`inline-flex h-9 w-9 items-center justify-center rounded-full border bg-background text-muted-foreground transition-colors duration-200 hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${link.hoverClass}`}
+                  className={`inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition-colors duration-200 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${link.hoverClass}`}
                 >
                   <SocialMediaIcon platform={link.key} />
                 </a>

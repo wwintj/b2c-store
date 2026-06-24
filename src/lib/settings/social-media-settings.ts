@@ -1,14 +1,14 @@
 export const socialMediaPlatforms = [
-  { key: "youtube", label: "YouTube", fieldName: "socialYoutube", hoverClass: "hover:text-[#FF0000]" },
-  { key: "x", label: "X / Twitter", fieldName: "socialX", hoverClass: "hover:text-foreground" },
-  { key: "facebook", label: "Facebook", fieldName: "socialFacebook", hoverClass: "hover:text-[#1877F2]" },
-  { key: "instagram", label: "Instagram", fieldName: "socialInstagram", hoverClass: "hover:text-[#E4405F]" },
-  { key: "tiktok", label: "TikTok", fieldName: "socialTiktok", hoverClass: "hover:text-[#25F4EE]" },
-  { key: "pinterest", label: "Pinterest", fieldName: "socialPinterest", hoverClass: "hover:text-[#E60023]" },
-  { key: "linkedin", label: "LinkedIn", fieldName: "socialLinkedin", hoverClass: "hover:text-[#0A66C2]" },
-  { key: "reddit", label: "Reddit", fieldName: "socialReddit", hoverClass: "hover:text-[#FF4500]" },
-  { key: "vk", label: "VK / VKontakte", fieldName: "socialVk", hoverClass: "hover:text-[#0077FF]" },
-  { key: "tumblr", label: "Tumblr", fieldName: "socialTumblr", hoverClass: "hover:text-[#36465D]" }
+  { key: "youtube", label: "YouTube", fieldName: "socialYoutube", hoverClass: "hover:border-[#FF0000] hover:bg-[#FF0000] hover:text-white" },
+  { key: "x", label: "X / Twitter", fieldName: "socialX", hoverClass: "hover:border-black hover:bg-black hover:text-white" },
+  { key: "facebook", label: "Facebook", fieldName: "socialFacebook", hoverClass: "hover:border-[#1877F2] hover:bg-[#1877F2] hover:text-white" },
+  { key: "instagram", label: "Instagram", fieldName: "socialInstagram", hoverClass: "hover:border-[#E4405F] hover:bg-[#E4405F] hover:text-white" },
+  { key: "tiktok", label: "TikTok", fieldName: "socialTiktok", hoverClass: "hover:border-black hover:bg-black hover:text-white" },
+  { key: "pinterest", label: "Pinterest", fieldName: "socialPinterest", hoverClass: "hover:border-[#E60023] hover:bg-[#E60023] hover:text-white" },
+  { key: "linkedin", label: "LinkedIn", fieldName: "socialLinkedin", hoverClass: "hover:border-[#0A66C2] hover:bg-[#0A66C2] hover:text-white" },
+  { key: "reddit", label: "Reddit", fieldName: "socialReddit", hoverClass: "hover:border-[#FF4500] hover:bg-[#FF4500] hover:text-white" },
+  { key: "vk", label: "VK / VKontakte", fieldName: "socialVk", hoverClass: "hover:border-[#0077FF] hover:bg-[#0077FF] hover:text-white" },
+  { key: "tumblr", label: "Tumblr", fieldName: "socialTumblr", hoverClass: "hover:border-[#36465D] hover:bg-[#36465D] hover:text-white" }
 ] as const;
 
 export type SocialMediaPlatform = (typeof socialMediaPlatforms)[number]["key"];
