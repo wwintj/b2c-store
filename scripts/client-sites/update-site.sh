@@ -192,7 +192,28 @@ restart_site() {
 }
 
 health_check() {
-  curl --fail --silent --show-error --head --retry 5 --retry-delay 2 "http://127.0.0.1:$SITE_PORT" >/dev/null
+  local url="http://127.0.0.1:$SITE_PORT"
+  local max_attempts="${B2C_UPDATE_HEALTH_ATTEMPTS:-30}"
+  local delay_seconds="${B2C_UPDATE_HEALTH_DELAY:-2}"
+  local attempt=1
+
+  echo "Waiting for local health check: $url"
+  while (( attempt <= max_attempts )); do
+    if curl --fail --silent --show-error --head --max-time 5 "$url" >/dev/null; then
+      echo "Health check passed on attempt $attempt/$max_attempts: $url"
+      return 0
+    fi
+    if (( attempt < max_attempts )); then
+      echo "Health check not ready yet (attempt $attempt/$max_attempts). Retrying in ${delay_seconds}s..."
+      sleep "$delay_seconds"
+    fi
+    attempt=$((attempt + 1))
+  done
+
+  echo "Health check failed after $max_attempts attempts: $url" >&2
+  echo "Recent PM2 logs for $SITE_PM2_NAME:" >&2
+  pm2 logs "$SITE_PM2_NAME" --lines 80 --nostream >&2 || true
+  return 1
 }
 
 write_updated_registry() {
@@ -378,7 +399,7 @@ run_step_display "prisma migrate deploy" "cd $SITE_APP_DIR && pnpm exec prisma m
 run_step_display "build" "cd $SITE_APP_DIR && pnpm build" build_site
 run_step_display "pm2 restart" "restart or start PM2 process $SITE_PM2_NAME on 127.0.0.1:$SITE_PORT" restart_site
 run_step "pm2 save" pm2 save
-run_step_display "health check" "curl --head http://127.0.0.1:$SITE_PORT" health_check
+run_step_display "health check" "wait for http://127.0.0.1:$SITE_PORT" health_check
 run_step_display "write registry" "write registry metadata for $SITE" write_updated_registry
 
 if $INIT_BRAND; then
