@@ -21,6 +21,7 @@ import { getBlogSettings } from "@/lib/blog-settings";
 import { getCartSettings } from "@/lib/settings/cart-settings";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 import { getEmailSubscriptionSettings, getLocalizedSubscriptionCopy } from "@/lib/settings/email-subscription-settings";
+import { getVisibleSocialMediaLinks } from "@/lib/settings/social-media-settings";
 
 export async function generateMetadata({
   params
@@ -75,9 +76,7 @@ export default async function HomePage({
       siteUrl: seoDefaults.siteUrl,
       description: seoDefaults.description,
       logoUrl: seoDefaults.defaultOgImage,
-      sameAs: siteSettings.footerSettings.socialLinks
-        .map((link) => link.href)
-        .filter((href) => href.startsWith("http://") || href.startsWith("https://"))
+      sameAs: getVisibleSocialMediaLinks(siteSettings.footerSettings.socialLinks).map((link) => link.href)
     }),
     buildWebsiteJsonLd({
       siteName: seoDefaults.siteName,

@@ -276,15 +276,15 @@ export async function StorefrontShell({
             <div className="flex flex-wrap gap-2" aria-label="Social media">
               {socialMediaLinks.map((link) => (
                 <a
-                  key={link.platform}
+                  key={link.key}
                   href={link.href}
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={link.label}
                   title={link.label}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border bg-background text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  className={`inline-flex h-9 w-9 items-center justify-center rounded-full border bg-background text-muted-foreground transition-colors duration-200 hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${link.hoverClass}`}
                 >
-                  <SocialMediaIcon platform={link.platform} />
+                  <SocialMediaIcon platform={link.key} />
                 </a>
               ))}
             </div>

@@ -18,6 +18,12 @@ import {
   type HeaderNavigationItem
 } from "@/lib/settings/site-settings";
 import { writeAuditLog } from "@/lib/admin/audit-log";
+import {
+  createDefaultSocialMediaLinks,
+  normalizeSocialMediaLinks,
+  socialMediaPlatforms,
+  type SocialMediaLinksSettings
+} from "@/lib/settings/social-media-settings";
 
 function normalizeNavigationItems(raw: string | null) {
   if (!raw) {
@@ -139,28 +145,24 @@ function parseFooterLinks(value: FormDataEntryValue | null) {
     .filter((item): item is { label: string; href: string } => Boolean(item));
 }
 
-const socialMediaFields = [
-  ["socialYoutube", "YouTube", "YouTube"],
-  ["socialX", "X / Twitter", "X / Twitter"],
-  ["socialFacebook", "Facebook", "Facebook"],
-  ["socialInstagram", "Instagram", "Instagram"],
-  ["socialTiktok", "TikTok", "TikTok"]
-] as const;
-
 function parseSocialMediaLinks(formData: FormData) {
-  const links: Array<{ label: string; href: string; openInNewTab: true }> = [];
-  for (const [fieldName, label, errorLabel] of socialMediaFields) {
-    const href = String(formData.get(fieldName) ?? "").trim();
-    if (!href) continue;
+  const links = createDefaultSocialMediaLinks();
+  for (const platform of socialMediaPlatforms) {
+    const url = String(formData.get(platform.fieldName) ?? "").trim();
+    const enabled = String(formData.get(`${platform.fieldName}Enabled`) ?? "") === "true";
+    if (!url) {
+      links[platform.key] = { enabled, url: "" };
+      continue;
+    }
     try {
-      const url = new URL(href);
-      if (url.protocol !== "http:" && url.protocol !== "https:") {
-        return { ok: false as const, message: `${errorLabel} 链接无效，请使用 http:// 或 https:// 开头的完整 URL。` };
+      const parsedUrl = new URL(url);
+      if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
+        return { ok: false as const, message: `${platform.label} URL 必须以 http:// 或 https:// 开头。` };
       }
     } catch {
-      return { ok: false as const, message: `${errorLabel} 链接格式不正确，请检查后重试。` };
+      return { ok: false as const, message: `${platform.label} URL 格式不正确，请检查后重试。` };
     }
-    links.push({ label, href, openInNewTab: true });
+    links[platform.key] = { enabled, url };
   }
   return { ok: true as const, links };
 }
@@ -311,7 +313,7 @@ function normalizeFooterSettings(formData: FormData) {
       String(formData.get("footerColumn2Title") ?? "").trim() ||
       defaultFooterSettings.column2Title,
     column2Links: column2Links.length ? column2Links : defaultFooterSettings.column2Links,
-    socialLinks: socialLinks.length ? socialLinks : defaultFooterSettings.socialLinks,
+    socialLinks: normalizeSocialMediaLinks(socialLinks),
     footerConfig
   };
 }
@@ -319,7 +321,7 @@ function normalizeFooterSettings(formData: FormData) {
 function mergeFooterBasics(
   formData: FormData,
   current: Awaited<ReturnType<typeof getSiteSettings>>["footerSettings"],
-  socialLinks: Array<{ label: string; href: string; openInNewTab: true }>
+  socialLinks: SocialMediaLinksSettings
 ) {
   return {
     ...current,
@@ -391,7 +393,9 @@ export async function updateSiteBasicsSettings(formData: FormData) {
       adminSiteName,
       productsPerPage,
       footerCompanyName: footerSettings.companyName,
-      socialPlatforms: footerSettings.socialLinks.map((link) => link.label)
+      socialPlatforms: socialMediaPlatforms
+        .filter((platform) => footerSettings.socialLinks[platform.key].enabled)
+        .map((platform) => platform.label)
     }
   });
 
@@ -632,7 +636,7 @@ export async function updateSiteSettings(formData: FormData) {
       footerLinkCount:
         footerSettings.column1Links.length +
         footerSettings.column2Links.length +
-        footerSettings.socialLinks.length +
+        Object.values(footerSettings.socialLinks).filter((link) => link.url).length +
         footerSettings.footerConfig.columns.reduce(
           (total, column) => total + column.links.length,
           0

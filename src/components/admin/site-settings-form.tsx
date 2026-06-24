@@ -214,20 +214,33 @@ export function SiteBasicsSettingsForm({
         </div>
         <div className="space-y-3">
           {socialMediaPlatforms.map((platform) => (
-            <label key={platform.key} className="grid gap-2 rounded-md border bg-muted/20 p-3 text-sm sm:grid-cols-[180px_minmax(0,1fr)] sm:items-center">
+            <div key={platform.key} className="grid gap-3 rounded-md border bg-muted/20 p-3 text-sm sm:grid-cols-[auto_180px_minmax(0,1fr)] sm:items-center">
+              <label className="flex items-center gap-2 font-medium">
+                <input
+                  type="checkbox"
+                  name={`${platform.fieldName}Enabled`}
+                  value="true"
+                  defaultChecked={footerSettings.socialLinks[platform.key].enabled}
+                  className="h-4 w-4"
+                />
+                启用
+              </label>
               <span className="flex items-center gap-2 font-medium">
                 <SocialMediaIcon platform={platform.key} className="h-5 w-5 text-muted-foreground" />
-                {platform.label} URL
+                {platform.label}
               </span>
-              <input
-                type="url"
-                inputMode="url"
-                name={platform.fieldName}
-                defaultValue={getSocialMediaUrl(footerSettings.socialLinks, platform.key)}
-                placeholder="https://..."
-                className="h-10 min-w-0 w-full rounded-md border bg-background px-3"
-              />
-            </label>
+              <label className="min-w-0">
+                <span className="sr-only">{platform.label} URL</span>
+                <input
+                  type="url"
+                  inputMode="url"
+                  name={platform.fieldName}
+                  defaultValue={getSocialMediaUrl(footerSettings.socialLinks, platform.key)}
+                  placeholder="https://..."
+                  className="h-10 min-w-0 w-full rounded-md border bg-background px-3"
+                />
+              </label>
+            </div>
           ))}
         </div>
         <p className="text-xs text-muted-foreground">链接为空可正常保存；非空链接必须以 http:// 或 https:// 开头。</p>

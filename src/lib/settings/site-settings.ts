@@ -2,6 +2,11 @@ import { unstable_noStore as noStore } from "next/cache";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getPublicSiteName } from "@/lib/site-url";
+import {
+  createDefaultSocialMediaLinks,
+  normalizeSocialMediaLinks,
+  type SocialMediaLinksSettings
+} from "@/lib/settings/social-media-settings";
 
 export type HeaderNavigationItem = {
   labelZh: string;
@@ -95,7 +100,7 @@ export type FooterSettings = {
   column1Links: FooterLink[];
   column2Title: string;
   column2Links: FooterLink[];
-  socialLinks: FooterLink[];
+  socialLinks: SocialMediaLinksSettings;
   footerConfig: FooterConfig;
 };
 
@@ -160,7 +165,7 @@ export const defaultFooterSettings: FooterSettings = {
     { label: "Refund Policy", href: "/refund-policy" },
     { label: "Payment Policy", href: "/payment-policy" }
   ],
-  socialLinks: [],
+  socialLinks: createDefaultSocialMediaLinks(),
   footerConfig: {
     columns: [
       {
@@ -606,7 +611,7 @@ function normalizeFooterSettings(value: Prisma.JsonValue | undefined): FooterSet
     column1Links: normalizeFooterLinks(record.column1Links, defaultFooterSettings.column1Links),
     column2Title: String(record.column2Title ?? "").trim() || defaultFooterSettings.column2Title,
     column2Links: normalizeFooterLinks(record.column2Links, defaultFooterSettings.column2Links),
-    socialLinks: normalizeFooterLinks(record.socialLinks, defaultFooterSettings.socialLinks),
+    socialLinks: normalizeSocialMediaLinks(record.socialLinks),
     footerConfig: normalizeFooterConfig(record.footerConfig ?? record.columns)
   };
 }
