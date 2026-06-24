@@ -2,7 +2,9 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { useMemo, useState, useTransition } from "react";
+import { AdminToast } from "@/components/admin/admin-toast";
 import { HeaderBrandingMediaPicker } from "@/components/admin/header-branding-media-picker";
+import { getSocialMediaUrl, SocialMediaIcon, socialMediaPlatforms } from "@/components/social-media-links";
 import { Button } from "@/components/ui/button";
 import {
   updateFooterSettings,
@@ -14,17 +16,12 @@ import type {
   FooterColumn,
   FooterColumnType,
   FooterConfigLink,
-  FooterLink,
   FooterLocalizedText,
   FooterSettings,
   HeaderBrandingSettings,
   HeaderNavigationItem,
   HomeSeoSettings
 } from "@/lib/settings/site-settings";
-
-function linksToLines(links: FooterLink[]) {
-  return links.map((link) => `${link.label}|${link.href}`).join("\n");
-}
 
 const footerLocales = [
   ["zh", "中文"],
@@ -127,7 +124,7 @@ export function SiteBasicsSettingsForm({
   productsPerPage: number;
   footerSettings: FooterSettings;
 }) {
-  const [status, setStatus] = useState<"idle" | "saved" | "error">("idle");
+  const [toast, setToast] = useState<{ id: number; type: "success" | "error"; message: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
   return (
@@ -135,14 +132,18 @@ export function SiteBasicsSettingsForm({
       className="space-y-5"
       onSubmit={(event) => {
         event.preventDefault();
-        setStatus("idle");
+        setToast(null);
         const formData = new FormData(event.currentTarget);
         startTransition(async () => {
           try {
             const result = await updateSiteBasicsSettings(formData);
-            setStatus(result.ok ? "saved" : "error");
+            setToast({
+              id: Date.now(),
+              type: result.ok ? "success" : "error",
+              message: result.message
+            });
           } catch {
-            setStatus("error");
+            setToast({ id: Date.now(), type: "error", message: "保存失败，请稍后再试。" });
           }
         });
       }}
@@ -203,17 +204,38 @@ export function SiteBasicsSettingsForm({
             <span className="font-medium">版权文字</span>
             <input name="footerCopyright" defaultValue={footerSettings.copyright} className="h-10 w-full rounded-md border bg-background px-3" />
           </label>
-          <label className="block space-y-2 text-sm md:col-span-2">
-            <span className="font-medium">社群媒体链接</span>
-            <textarea name="footerSocialLinks" defaultValue={linksToLines(footerSettings.socialLinks)} className="min-h-20 w-full rounded-md border bg-background px-3 py-2 font-mono text-xs" />
-            <span className="text-xs text-muted-foreground">每行格式：Label|https://example.com，Footer 公司信息栏目启用社群时显示。</span>
-          </label>
         </div>
       </section>
 
-      <SettingsStatusToast status={status} />
+      <section className="space-y-4 rounded-md border bg-card p-4">
+        <div>
+          <h2 className="text-lg font-semibold">社群媒体链接</h2>
+          <p className="mt-1 text-sm text-muted-foreground">仅填写需要在 Footer 展示的平台；留空的平台不会显示。</p>
+        </div>
+        <div className="space-y-3">
+          {socialMediaPlatforms.map((platform) => (
+            <label key={platform.key} className="grid gap-2 rounded-md border bg-muted/20 p-3 text-sm sm:grid-cols-[180px_minmax(0,1fr)] sm:items-center">
+              <span className="flex items-center gap-2 font-medium">
+                <SocialMediaIcon platform={platform.key} className="h-5 w-5 text-muted-foreground" />
+                {platform.label} URL
+              </span>
+              <input
+                type="url"
+                inputMode="url"
+                name={platform.fieldName}
+                defaultValue={getSocialMediaUrl(footerSettings.socialLinks, platform.key)}
+                placeholder="https://..."
+                className="h-10 min-w-0 w-full rounded-md border bg-background px-3"
+              />
+            </label>
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground">链接为空可正常保存；非空链接必须以 http:// 或 https:// 开头。</p>
+      </section>
+
+      {toast ? <AdminToast key={toast.id} type={toast.type} message={toast.message} /> : null}
       <Button type="submit" disabled={pending}>
-        保存基础设置
+        {pending ? "保存中..." : "保存基础设置"}
       </Button>
     </form>
   );

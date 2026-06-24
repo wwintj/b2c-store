@@ -139,6 +139,32 @@ function parseFooterLinks(value: FormDataEntryValue | null) {
     .filter((item): item is { label: string; href: string } => Boolean(item));
 }
 
+const socialMediaFields = [
+  ["socialYoutube", "YouTube", "YouTube"],
+  ["socialX", "X / Twitter", "X / Twitter"],
+  ["socialFacebook", "Facebook", "Facebook"],
+  ["socialInstagram", "Instagram", "Instagram"],
+  ["socialTiktok", "TikTok", "TikTok"]
+] as const;
+
+function parseSocialMediaLinks(formData: FormData) {
+  const links: Array<{ label: string; href: string; openInNewTab: true }> = [];
+  for (const [fieldName, label, errorLabel] of socialMediaFields) {
+    const href = String(formData.get(fieldName) ?? "").trim();
+    if (!href) continue;
+    try {
+      const url = new URL(href);
+      if (url.protocol !== "http:" && url.protocol !== "https:") {
+        return { ok: false as const, message: `${errorLabel} 链接无效，请使用 http:// 或 https:// 开头的完整 URL。` };
+      }
+    } catch {
+      return { ok: false as const, message: `${errorLabel} 链接格式不正确，请检查后重试。` };
+    }
+    links.push({ label, href, openInNewTab: true });
+  }
+  return { ok: true as const, links };
+}
+
 function normalizeFooterLocalizedText(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return {};
@@ -290,9 +316,11 @@ function normalizeFooterSettings(formData: FormData) {
   };
 }
 
-function mergeFooterBasics(formData: FormData, current: Awaited<ReturnType<typeof getSiteSettings>>["footerSettings"]) {
-  const socialLinks = parseFooterLinks(formData.get("footerSocialLinks"));
-
+function mergeFooterBasics(
+  formData: FormData,
+  current: Awaited<ReturnType<typeof getSiteSettings>>["footerSettings"],
+  socialLinks: Array<{ label: string; href: string; openInNewTab: true }>
+) {
   return {
     ...current,
     companyName:
@@ -305,7 +333,7 @@ function mergeFooterBasics(formData: FormData, current: Awaited<ReturnType<typeo
     copyright:
       String(formData.get("footerCopyright") ?? "").trim() ||
       defaultFooterSettings.copyright,
-    socialLinks: socialLinks.length ? socialLinks : defaultFooterSettings.socialLinks
+    socialLinks
   };
 }
 
@@ -329,6 +357,9 @@ function upsertSystemSetting(key: string, value: Prisma.InputJsonValue, descript
 export async function updateSiteBasicsSettings(formData: FormData) {
   await requireSuperAdmin("/admin/settings/site");
 
+  const socialMediaResult = parseSocialMediaLinks(formData);
+  if (!socialMediaResult.ok) return socialMediaResult;
+
   const current = await getSiteSettings();
   const frontendSiteName =
     String(formData.get("frontendSiteName") ?? "").trim() ||
@@ -337,7 +368,7 @@ export async function updateSiteBasicsSettings(formData: FormData) {
     String(formData.get("adminSiteName") ?? "").trim() ||
     defaultSiteSettings.adminSiteName;
   const productsPerPage = normalizeProductsPerPage(formData.get("productsPerPage"));
-  const footerSettings = mergeFooterBasics(formData, current.footerSettings);
+  const footerSettings = mergeFooterBasics(formData, current.footerSettings, socialMediaResult.links);
 
   await prisma.$transaction([
     upsertSystemSetting("frontend_site_name", frontendSiteName, "Frontend website title."),
@@ -359,12 +390,14 @@ export async function updateSiteBasicsSettings(formData: FormData) {
       frontendSiteName,
       adminSiteName,
       productsPerPage,
-      footerCompanyName: footerSettings.companyName
+      footerCompanyName: footerSettings.companyName,
+      socialPlatforms: footerSettings.socialLinks.map((link) => link.label)
     }
   });
 
   return {
-    ok: true
+    ok: true,
+    message: "基础设置和社群媒体链接已保存。"
   };
 }
 

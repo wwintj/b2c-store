@@ -12,6 +12,7 @@ import type { RegionPreferenceLabels } from "@/components/region-preference-sele
 import { SiteToastProvider } from "@/components/site-toast";
 import { SiteContainer } from "@/components/site-container";
 import { StorefrontBrand } from "@/components/storefront-brand";
+import { getSocialMediaLinks, SocialMediaIcon } from "@/components/social-media-links";
 import { Button } from "@/components/ui/button";
 import { getCartItemCount } from "@/lib/cart";
 import { getActiveTopCategories } from "@/lib/catalog";
@@ -146,6 +147,7 @@ export async function StorefrontShell({
     ariaLabel: regionT("ariaLabel")
   };
   const footer = settings.footerSettings;
+  const socialMediaLinks = getSocialMediaLinks(footer.socialLinks);
   const headerBranding = settings.headerBranding;
   const logoAlt = localizedBrandingText(headerBranding.logoAlt, locale, settings.frontendSiteName);
   const mobileBrandText = localizedBrandingText(headerBranding.mobileShortSiteName, locale, settings.frontendSiteName);
@@ -270,17 +272,19 @@ export async function StorefrontShell({
               {footer.address ? <p>{footer.address}</p> : null}
             </div>
           ) : null}
-          {column.options.showSocial !== false && footer.socialLinks.length ? (
-            <div className="flex flex-wrap gap-3 text-sm">
-              {footer.socialLinks.map((link) => (
+          {column.options.showSocial !== false && socialMediaLinks.length ? (
+            <div className="flex flex-wrap gap-2" aria-label="Social media">
+              {socialMediaLinks.map((link) => (
                 <a
-                  key={`${link.label}-${link.href}`}
+                  key={link.platform}
                   href={link.href}
-                  target={isExternalHref(link.href) ? "_blank" : undefined}
-                  rel={isExternalHref(link.href) ? "noopener noreferrer" : undefined}
-                  className="text-muted-foreground hover:text-foreground"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={link.label}
+                  title={link.label}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border bg-background text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 >
-                  {link.label}
+                  <SocialMediaIcon platform={link.platform} />
                 </a>
               ))}
             </div>
