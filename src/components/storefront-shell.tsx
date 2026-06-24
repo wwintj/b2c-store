@@ -165,11 +165,17 @@ export async function StorefrontShell({
       contact: navT("contact")
     }
   });
-  const phoneSource = `${contactSettings.phoneCountryCode}${contactSettings.phoneNumber || contactSettings.phone}`;
+  const configuredPhone = contactSettings.phoneNumber || contactSettings.phone;
+  const phoneSource = configuredPhone
+    ? `${contactSettings.phoneCountryCode}${configuredPhone}`
+    : "";
   const phoneDigits = sanitizePhoneDigits(
     phoneSource
   );
-  const whatsappSource = `${contactSettings.whatsappCountryCode}${contactSettings.whatsappNumber || contactSettings.whatsapp}`;
+  const configuredWhatsapp = contactSettings.whatsappNumber || contactSettings.whatsapp;
+  const whatsappSource = configuredWhatsapp
+    ? `${contactSettings.whatsappCountryCode}${configuredWhatsapp}`
+    : "";
   const whatsappDigits = sanitizePhoneDigits(
     whatsappSource
   );

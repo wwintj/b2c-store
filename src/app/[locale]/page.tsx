@@ -67,6 +67,8 @@ export default async function HomePage({
     : [];
   const homeBlogPosts = featuredBlogPosts.length ? featuredBlogPosts : blogPosts.slice(0, 3);
   const productCardLabels = { price: productsT("price"), addToCart: productsT("addToCart"), addedToCart: productsT("addedToCart"), addToCartFailed: productsT("addToCartFailed"), notEnoughStock: productsT("notEnoughStock"), viewCart: productsT("viewCart"), outOfStock: productsT("outOfStock"), lowStock: productsT("lowStock"), backorderAvailable: productsT("backorderAvailable") };
+  const homeContent = siteSettings.homeContentSettings;
+  const homeText = (value: string, fallbackKey: string) => value || t(fallbackKey);
   const jsonLd = [
     buildOrganizationJsonLd({
       siteName: seoDefaults.siteName,
@@ -102,15 +104,15 @@ export default async function HomePage({
       <section className="relative overflow-hidden rounded-2xl border bg-gradient-to-br from-slate-50 via-background to-amber-50 px-5 py-12 sm:px-10 sm:py-16 lg:px-14">
         <div className="relative z-10 max-w-3xl space-y-5">
           <p className="text-sm font-medium uppercase tracking-wide text-primary">
-            {t("eyebrow")}
+            {homeText(homeContent.eyebrow, "eyebrow")}
           </p>
           <h1 className="break-words text-4xl font-semibold leading-tight md:text-5xl">
-            {t("title")}
+            {homeText(homeContent.title, "title")}
           </h1>
           <p className="max-w-2xl text-lg text-muted-foreground">
-            {t("description")}
+            {homeText(homeContent.description, "description")}
           </p>
-          <div className="flex flex-col gap-3 sm:flex-row"><Button asChild><a href={localePathFor("/products", locale)}>{t("browseProducts")}</a></Button><Button asChild variant="outline"><a href={localePathFor("/contact-us", locale)}>{t("contactButton")}</a></Button></div>
+          <div className="flex flex-col gap-3 sm:flex-row"><Button asChild><a href={localePathFor("/products", locale)}>{homeText(homeContent.browseProducts, "browseProducts")}</a></Button><Button asChild variant="outline"><a href={localePathFor("/contact-us", locale)}>{homeText(homeContent.contactButton, "contactButton")}</a></Button></div>
         </div>
       </section>
 
@@ -118,11 +120,11 @@ export default async function HomePage({
 
       {homeBlogPosts.length ? <section className="space-y-6"><div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm font-medium uppercase tracking-wide text-primary">{t("blogEyebrow")}</p><h2 className="mt-1 text-3xl font-semibold">{featuredBlogPosts.length ? t("featuredBlog") : t("latestBlog")}</h2></div><Button asChild variant="outline"><a href={localePathFor("/blog", locale)}>{t("viewAllArticles")}</a></Button></div><BlogPostGrid posts={homeBlogPosts} locale={locale} settings={blogSettings} emptyLabel="" readMoreLabel={blogT("readMore")} readingTimeLabel={(minutes) => blogT("readingTime", { minutes })} /></section> : null}
 
-      {serviceProducts.length ? <section className="space-y-6"><div><p className="text-sm font-medium uppercase tracking-wide text-primary">{t("servicesEyebrow")}</p><h2 className="mt-1 text-3xl font-semibold">{t("services")}</h2><p className="mt-2 max-w-2xl text-muted-foreground">{t("servicesDescription")}</p></div><div className="grid gap-4 md:grid-cols-3">{serviceProducts.map((product) => <Card key={product.id}><CardContent className="flex h-full flex-col p-5"><h3 className="break-words text-lg font-semibold">{product.title}</h3>{product.shortDescription ? <p className="mt-2 line-clamp-3 text-sm leading-6 text-muted-foreground">{product.shortDescription}</p> : null}<Button asChild variant="outline" className="mt-5 w-full"><a href={localePathFor(`/products/${product.slug}`, locale)}>{t("viewService")}</a></Button></CardContent></Card>)}</div></section> : null}
+      {serviceProducts.length ? <section className="space-y-6"><div><p className="text-sm font-medium uppercase tracking-wide text-primary">{homeText(homeContent.servicesEyebrow, "servicesEyebrow")}</p><h2 className="mt-1 text-3xl font-semibold">{homeText(homeContent.servicesTitle, "services")}</h2><p className="mt-2 max-w-2xl text-muted-foreground">{homeText(homeContent.servicesDescription, "servicesDescription")}</p></div><div className="grid gap-4 md:grid-cols-3">{serviceProducts.map((product) => <Card key={product.id}><CardContent className="flex h-full flex-col p-5"><h3 className="break-words text-lg font-semibold">{product.title}</h3>{product.shortDescription ? <p className="mt-2 line-clamp-3 text-sm leading-6 text-muted-foreground">{product.shortDescription}</p> : null}<Button asChild variant="outline" className="mt-5 w-full"><a href={localePathFor(`/products/${product.slug}`, locale)}>{t("viewService")}</a></Button></CardContent></Card>)}</div></section> : null}
 
       {emailSubscriptionSettings.enabled && emailSubscriptionSettings.showOnHome ? <EmailSubscriptionForm locale={locale} source="home" sourcePath={localePathFor("/", locale)} copy={getLocalizedSubscriptionCopy(emailSubscriptionSettings, locale, "home")} variant="home" /> : null}
 
-      <section className="rounded-2xl border bg-slate-950 px-5 py-10 text-white sm:px-10"><div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between"><div className="max-w-2xl"><h2 className="text-3xl font-semibold">{t("contactTitle")}</h2><p className="mt-3 text-slate-300">{t("contactDescription")}</p></div><Button asChild variant="secondary" size="lg" className="w-full md:w-auto"><a href={localePathFor("/contact-us", locale)}>{t("contactButton")}</a></Button></div></section>
+      <section className="rounded-2xl border bg-slate-950 px-5 py-10 text-white sm:px-10"><div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between"><div className="max-w-2xl"><h2 className="text-3xl font-semibold">{homeText(homeContent.contactTitle, "contactTitle")}</h2><p className="mt-3 text-slate-300">{homeText(homeContent.contactDescription, "contactDescription")}</p></div><Button asChild variant="secondary" size="lg" className="w-full md:w-auto"><a href={localePathFor("/contact-us", locale)}>{homeText(homeContent.contactButton, "contactButton")}</a></Button></div></section>
       </div>
     </StorefrontShell>
   );

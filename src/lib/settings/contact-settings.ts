@@ -39,12 +39,12 @@ export const defaultContactSettings: ContactSettings = {
   phoneCountryCode: "+86",
   phoneNumber: "",
   phone: "",
-  showFloatingPhone: true,
+  showFloatingPhone: false,
   whatsappCountryCode: "+86",
   whatsappNumber: "",
   whatsappMessage: "",
   whatsapp: "",
-  showFloatingWhatsapp: true,
+  showFloatingWhatsapp: false,
   wechatId: "",
   wechatQrUrl: "",
   wechatQrOriginalFileName: "",
@@ -52,7 +52,7 @@ export const defaultContactSettings: ContactSettings = {
   wechatQrMimeType: "",
   wechatQrSize: null,
   wechat: "",
-  showFloatingWechat: true,
+  showFloatingWechat: false,
   address: "",
   businessHours: "",
   successMessage: "您的留言已提交，我們會盡快聯絡您。"
@@ -85,7 +85,10 @@ function normalizeContactSettings(value: Prisma.JsonValue | undefined): ContactS
     recipientEmail: readString(record.recipientEmail),
     companyName: readString(record.companyName),
     contactEmail: readString(record.contactEmail),
-    phoneCountryCode: readString(record.phoneCountryCode) || defaultContactSettings.phoneCountryCode,
+    phoneCountryCode:
+      typeof record.phoneCountryCode === "string"
+        ? readString(record.phoneCountryCode)
+        : defaultContactSettings.phoneCountryCode,
     phoneNumber: readString(record.phoneNumber) || readString(record.phone),
     phone: readString(record.phone),
     showFloatingPhone:
@@ -93,7 +96,9 @@ function normalizeContactSettings(value: Prisma.JsonValue | undefined): ContactS
         ? record.showFloatingPhone
         : defaultContactSettings.showFloatingPhone,
     whatsappCountryCode:
-      readString(record.whatsappCountryCode) || defaultContactSettings.whatsappCountryCode,
+      typeof record.whatsappCountryCode === "string"
+        ? readString(record.whatsappCountryCode)
+        : defaultContactSettings.whatsappCountryCode,
     whatsappNumber: readString(record.whatsappNumber) || readString(record.whatsapp),
     whatsappMessage: readString(record.whatsappMessage),
     whatsapp: readString(record.whatsapp),

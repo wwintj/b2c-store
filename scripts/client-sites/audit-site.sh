@@ -7,6 +7,7 @@ source "$SCRIPT_DIR/site-registry.sh"
 
 SITE=""
 FORBIDDEN_DOMAINS=()
+STRICT_BRAND=false
 PASS_COUNT=0
 WARN_COUNT=0
 FAIL_COUNT=0
@@ -17,7 +18,7 @@ usage() {
 Audit one B2C site's public brand and domain isolation without printing secrets.
 
 Usage:
-  audit-site.sh --site SITE [--forbidden-domain DOMAIN ...]
+  audit-site.sh --site SITE [--forbidden-domain DOMAIN ...] [--strict-brand]
 
 Checks:
   registry, public env keys, runtime source, database text/JSON columns,
@@ -26,6 +27,7 @@ Checks:
 
 Other registered/known site domains are forbidden automatically. Documentation is
 not scanned, so references to test domains in operational docs are not fatal.
+--strict-brand makes generic B2C Store branding fatal for production/client sites.
 Any FAIL produces exit 1; WARN-only and all-PASS audits exit 0.
 EOF
 }
@@ -63,6 +65,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --site) SITE="${2:-}"; shift 2 ;;
     --forbidden-domain) FORBIDDEN_DOMAINS+=("${2:-}"); shift 2 ;;
+    --strict-brand) STRICT_BRAND=true; shift ;;
     -h|--help) usage; exit 0 ;;
     *) fatal "Unknown argument: $1" ;;
   esac
@@ -101,6 +104,14 @@ echo "Port: ${SITE_PORT:-not recorded}"
 echo "Forbidden domains: ${FORBIDDEN_DOMAINS[*]:-none}"
 echo
 pass "Registry/default metadata loaded from $SITE_REGISTRY_SOURCE"
+
+brand_issue() {
+  if $STRICT_BRAND && [[ "$SITE_ROLE" == "production" || "$SITE_ROLE" == "client" ]]; then
+    fail_check "$*"
+  else
+    warn "$*"
+  fi
+}
 
 contains_forbidden_file() {
   local file="$1" domain
@@ -303,6 +314,66 @@ if fetch_public_file "Homepage" "$EXPECTED_URL" "$HOME_FILE"; then
     pass "Homepage exposes twitter:url"
   else
     warn "Homepage does not expose twitter:url (canonical and og:url were checked separately)"
+  fi
+
+  title_tag="$(grep -Eio '<title[^>]*>[^<]*</title>' "$HOME_FILE" | head -n 1 || true)"
+  if [[ "$(printf '%s' "$title_tag" | tr '[:upper:]' '[:lower:]')" == *"b2c store"* ]]; then
+    brand_issue "Homepage title still uses generic B2C Store branding"
+  else
+    pass "Homepage title does not use generic B2C Store branding"
+  fi
+
+  description_tag="$(grep -Eio '<meta[^>]+name=["'\'']description["'\''][^>]*>|<meta[^>]+content=["'\''][^"'\'']+["'\''][^>]+name=["'\'']description["'\''][^>]*>' "$HOME_FILE" | head -n 1 || true)"
+  if [[ "$(printf '%s' "$description_tag" | tr '[:upper:]' '[:lower:]')" == *"online store for b2c store"* ]]; then
+    brand_issue "Homepage meta description still uses generic B2C Store copy"
+  else
+    pass "Homepage meta description does not use generic B2C Store copy"
+  fi
+
+  og_site_name_tag="$(grep -Eio '<meta[^>]+property=["'\'']og:site_name["'\''][^>]*>|<meta[^>]+content=["'\''][^"'\'']+["'\''][^>]+property=["'\'']og:site_name["'\''][^>]*>' "$HOME_FILE" | head -n 1 || true)"
+  if [[ "$(printf '%s' "$og_site_name_tag" | tr '[:upper:]' '[:lower:]')" == *"b2c store"* ]]; then
+    brand_issue "Homepage og:site_name still uses generic B2C Store branding"
+  else
+    pass "Homepage og:site_name does not use generic B2C Store branding"
+  fi
+
+  html_section_contains_generic() {
+    local tag="$1"
+    node - "$HOME_FILE" "$tag" <<'NODE'
+const fs = require("fs");
+const [file, tag] = process.argv.slice(2);
+const html = fs.readFileSync(file, "utf8");
+const match = html.match(new RegExp(`<${tag}\\b[\\s\\S]*?<\\/${tag}>`, "i"));
+process.exit(match && /B2C Store/i.test(match[0]) ? 0 : 1);
+NODE
+  }
+
+  if command -v node >/dev/null 2>&1 && html_section_contains_generic "header"; then
+    brand_issue "Header still displays generic B2C Store branding"
+  else
+    pass "Header does not display generic B2C Store branding"
+  fi
+  if command -v node >/dev/null 2>&1 && html_section_contains_generic "footer"; then
+    brand_issue "Footer still displays generic B2C Store branding"
+  else
+    pass "Footer does not display generic B2C Store branding"
+  fi
+
+  if grep -Eqi '"@type"[[:space:]]*:[[:space:]]*"Organization"[^<]*"name"[[:space:]]*:[[:space:]]*"B2C Store"' "$HOME_FILE"; then
+    brand_issue "Organization structured data still uses generic B2C Store branding"
+  else
+    pass "Organization structured data does not use generic B2C Store branding"
+  fi
+
+  if grep -Eqi 'tel:(%2B|\+)?86(["'\''?#/]|$)' "$HOME_FILE"; then
+    fail_check "Homepage contains invalid default phone link tel:+86"
+  else
+    pass "Homepage contains no invalid tel:+86 link"
+  fi
+  if grep -Eqi 'wa\.me/86(["'\''?#/]|$)' "$HOME_FILE"; then
+    fail_check "Homepage contains invalid default WhatsApp link wa.me/86"
+  else
+    pass "Homepage contains no invalid wa.me/86 link"
   fi
 fi
 

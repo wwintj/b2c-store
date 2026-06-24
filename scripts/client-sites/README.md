@@ -55,6 +55,41 @@ Every customer env must define its own `APP_URL`, `NEXT_PUBLIC_SITE_URL`, `NEXTA
 `SITE_NAME`, and `NEXT_PUBLIC_SITE_NAME`. Runtime source must never use `ssrchina.com` as a
 fallback; that domain is only the registered test site and may appear in operational docs.
 
+Interactive installs also collect a friendly site/brand name, SEO and homepage copy,
+Footer company name, optional email/phone/WhatsApp, and the initial commerce state. Phone,
+WhatsApp, and WeChat floating actions are not rendered when their corresponding contact
+value is empty. The default onboarding state keeps cart/account purchasing and prices hidden.
+
+### Initialize or repair an existing site's brand
+
+The initializer is idempotent: it creates missing settings and skips existing administrator
+configuration. Use `CLIENT_SITE_INIT_FORCE=true` or `--force` only when deliberately replacing
+the listed brand/content settings. It never touches products, orders, users, administrators,
+or payment settings.
+
+```bash
+cd /opt/b2c-sites/coldshrink/app
+
+CLIENT_SITE_SLUG=coldshrink \
+CLIENT_SITE_DOMAIN=coldshrink.xyz \
+CLIENT_SITE_URL=https://coldshrink.xyz \
+CLIENT_SITE_NAME=Coldshrink \
+CLIENT_BRAND_NAME=Coldshrink \
+CLIENT_SEO_TITLE='Coldshrink | Official Store' \
+CLIENT_SEO_DESCRIPTION='Official online store for Coldshrink.' \
+CLIENT_HOME_TITLE=Coldshrink \
+CLIENT_HOME_DESCRIPTION='Official online store for Coldshrink.' \
+CLIENT_FOOTER_COMPANY_NAME=Coldshrink \
+CLIENT_ENABLE_CART=false \
+CLIENT_SHOW_PRICES=false \
+CLIENT_SITE_INIT_FORCE=true \
+pnpm exec tsx scripts/client-sites/initialize-site-settings.ts
+```
+
+Preview the same operation without a database connection by adding `--dry-run`. Contact
+email, phone, and WhatsApp are optional `CLIENT_CONTACT_*` values and should be omitted or
+left empty until real customer details are available.
+
 ## List
 
 ```bash
@@ -99,10 +134,12 @@ After the update and browser checks, run the brand/domain audit before releasing
 
 ```bash
 scripts/client-sites/audit-site.sh --site coldshrink --forbidden-domain ssrchina.com
+scripts/client-sites/audit-site.sh --site coldshrink --forbidden-domain ssrchina.com --strict-brand
 ```
 
 Any audit `FAIL` blocks release. The audit validates public env keys, runtime source,
-database text/JSON columns, robots, sitemap, homepage canonical/Open Graph metadata, PM2,
+database text/JSON columns, robots, sitemap, homepage canonical/Open Graph metadata,
+generic Header/Footer/structured-data branding, invalid empty contact links, PM2,
 and localhost health. It never prints `DATABASE_URL`, passwords, tokens, secrets, or matched
 database values. Documentation is deliberately excluded from runtime source scanning.
 

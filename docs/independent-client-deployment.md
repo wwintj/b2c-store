@@ -143,7 +143,7 @@ scripts/client-sites/client-site-wizard.sh \
 
 ### 4.3 env 与安装输出
 
-客户 env 保存到 `$HOME/b2c-client-envs/<site>.env`，目录权限为 0700，文件权限为 0600。已有文件不会静默覆盖。env 只作为安全安装源，不放进仓库；底层安装脚本会复制到客户应用目录并校验数据库、域名和数据目录隔离。每个实例必须设置自己的 `APP_URL`、`NEXT_PUBLIC_SITE_URL`、`NEXTAUTH_URL`、`SITE_NAME` 与 `NEXT_PUBLIC_SITE_NAME`。向导会按客户域名/站点代号生成这些值，并在新库中幂等创建缺失的 `frontend_site_name`、`admin_site_name`、`home_seo_settings` 和 `seo.settings`；已经存在的管理员配置不会被覆盖。
+客户 env 保存到 `$HOME/b2c-client-envs/<site>.env`，目录权限为 0700，文件权限为 0600。已有文件不会静默覆盖。env 只作为安全安装源，不放进仓库；底层安装脚本会复制到客户应用目录并校验数据库、域名和数据目录隔离。每个实例必须设置自己的 `APP_URL`、`NEXT_PUBLIC_SITE_URL`、`NEXTAUTH_URL`、`SITE_NAME` 与 `NEXT_PUBLIC_SITE_NAME`。向导会收集站点/品牌名、SEO、首页、Footer、可选联系方式和 commerce 初始状态，并在新库中幂等创建缺失的基础设置；已经存在的管理员配置不会被覆盖。联系方式留空时，不渲染电话、WhatsApp 或微信浮动按钮，也不会生成 `tel:+86` / `wa.me/86`。
 
 #### 初始管理员
 
@@ -369,9 +369,12 @@ scripts/client-sites/uninstall-client-site.sh --site demo
 ```bash
 scripts/client-sites/audit-site.sh --site client-a
 scripts/client-sites/audit-site.sh --site coldshrink --forbidden-domain ssrchina.com
+scripts/client-sites/audit-site.sh --site coldshrink --forbidden-domain ssrchina.com --strict-brand
 ```
 
-审计会核对 registry、公开 env key、runtime source、数据库文本/JSON 列、线上 robots/sitemap、首页 canonical/OG/Twitter metadata、PM2 与本地健康检查。其它 registry 域名会自动加入 forbidden domains；docs 不属于 runtime source，因此测试站说明不会造成 FAIL。只要出现任何 `FAIL` 就不能上线。
+审计会核对 registry、公开 env key、runtime source、数据库文本/JSON 列、线上 robots/sitemap、首页 canonical/OG/Twitter metadata、Header/Footer/Organization 通用品牌、无效 `tel:+86` / `wa.me/86`、PM2 与本地健康检查。其它 registry 域名会自动加入 forbidden domains；docs 不属于 runtime source，因此测试站说明不会造成 FAIL。production/client 使用 `--strict-brand` 时，残留 `B2C Store` 会从 WARN 升级为 FAIL。只要出现任何 `FAIL` 就不能上线。
+
+已有 coldshrink 若仍显示通用品牌，可在 `/opt/b2c-sites/coldshrink/app` 使用 `CLIENT_SITE_*` / `CLIENT_BRAND_NAME` / `CLIENT_SEO_*` / `CLIENT_HOME_*` / `CLIENT_FOOTER_*` 环境变量运行 `pnpm exec tsx scripts/client-sites/initialize-site-settings.ts --force`。先加 `--dry-run` 核对摘要；force 只覆盖明确列出的站点基础、Header、首页、SEO、Footer、Contact 和 cart setting，不修改产品、订单、用户、管理员或支付密钥。完整可复制命令见 `scripts/client-sites/README.md`。
 
 审计不会打印 DATABASE_URL、数据库密码、token、secret、管理员凭据或命中的数据库字段内容；`.env` 和数据库凭据也不得粘贴到聊天、工单或 GitHub issue。`coldshrink.xyz` 的 APP/NEXT_PUBLIC/NEXTAUTH URL、sitemap、robots、canonical 和 OG 必须全部指向 `coldshrink.xyz`。
 

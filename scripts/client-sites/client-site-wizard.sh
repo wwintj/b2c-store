@@ -10,6 +10,18 @@ source "$SCRIPT_DIR/site-registry.sh"
 SITE=""
 SITE_ROLE=""
 DOMAIN=""
+BRAND_SITE_NAME=""
+BRAND_NAME=""
+BRAND_SEO_TITLE=""
+BRAND_SEO_DESCRIPTION=""
+BRAND_HOME_TITLE=""
+BRAND_HOME_DESCRIPTION=""
+BRAND_FOOTER_COMPANY_NAME=""
+BRAND_CONTACT_EMAIL=""
+BRAND_CONTACT_PHONE=""
+BRAND_CONTACT_WHATSAPP=""
+BRAND_ENABLE_CART=false
+BRAND_SHOW_PRICES=false
 PORT=""
 PORT_PROVIDED=false
 REF="main"
@@ -60,6 +72,20 @@ Site options:
   --repo URL               Git repository (default: github-b2c-store:wwintj/b2c-store)
   --app-root PATH          Application root (default: /opt/b2c-sites)
   --data-root PATH         Data root (default: /var/lib/b2c-sites)
+
+Brand onboarding:
+  --site-name NAME         Storefront display name (default: title-cased site slug)
+  --brand-name NAME        Brand name (default: site name)
+  --seo-title TEXT         Default SEO title
+  --seo-description TEXT   Default SEO description
+  --home-title TEXT        Homepage hero title
+  --home-description TEXT  Homepage hero description
+  --footer-company NAME    Footer company name
+  --contact-email EMAIL    Optional public contact email
+  --contact-phone PHONE    Optional public phone number
+  --contact-whatsapp PHONE Optional WhatsApp number
+  --enable-cart            Enable the existing cart/account/price feature switch
+  --show-prices            Allow price display (commerce opens only when both flags are set)
 
 Database modes (choose one):
   --manual-db              Use an aaPanel/MySQL database created separately (default)
@@ -142,6 +168,10 @@ validate_db_identifier() { [[ "$1" =~ ^[A-Za-z0-9_]+$ ]] && (( ${#1} <= 64 )); }
 validate_db_user() { [[ "$1" =~ ^[A-Za-z0-9_]+$ ]] && (( ${#1} <= 32 )); }
 validate_db_host() { [[ "$1" =~ ^[A-Za-z0-9.-]+$ ]] && [[ "$1" != -* && "$1" != *- ]]; }
 validate_email() { [[ "$1" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]]; }
+validate_public_contact() { [[ -z "$1" || "$1" =~ ^[+()0-9[:space:].-]+$ ]]; }
+default_display_name() {
+  printf '%s' "$1" | awk -F- '{ for (i = 1; i <= NF; i++) { $i = toupper(substr($i, 1, 1)) substr($i, 2) } print }' OFS=' '
+}
 
 port_in_use() {
   local port="$1"
@@ -300,6 +330,18 @@ while [[ $# -gt 0 ]]; do
     --repo) REPO="${2:-}"; CLI_MODE=true; shift 2 ;;
     --app-root) APP_ROOT="${2:-}"; CLI_MODE=true; shift 2 ;;
     --data-root) DATA_ROOT="${2:-}"; CLI_MODE=true; shift 2 ;;
+    --site-name) BRAND_SITE_NAME="${2:-}"; CLI_MODE=true; shift 2 ;;
+    --brand-name) BRAND_NAME="${2:-}"; CLI_MODE=true; shift 2 ;;
+    --seo-title) BRAND_SEO_TITLE="${2:-}"; CLI_MODE=true; shift 2 ;;
+    --seo-description) BRAND_SEO_DESCRIPTION="${2:-}"; CLI_MODE=true; shift 2 ;;
+    --home-title) BRAND_HOME_TITLE="${2:-}"; CLI_MODE=true; shift 2 ;;
+    --home-description) BRAND_HOME_DESCRIPTION="${2:-}"; CLI_MODE=true; shift 2 ;;
+    --footer-company) BRAND_FOOTER_COMPANY_NAME="${2:-}"; CLI_MODE=true; shift 2 ;;
+    --contact-email) BRAND_CONTACT_EMAIL="${2:-}"; CLI_MODE=true; shift 2 ;;
+    --contact-phone) BRAND_CONTACT_PHONE="${2:-}"; CLI_MODE=true; shift 2 ;;
+    --contact-whatsapp) BRAND_CONTACT_WHATSAPP="${2:-}"; CLI_MODE=true; shift 2 ;;
+    --enable-cart) BRAND_ENABLE_CART=true; CLI_MODE=true; shift ;;
+    --show-prices) BRAND_SHOW_PRICES=true; CLI_MODE=true; shift ;;
     --manual-db) [[ -z "$DB_MODE" || "$DB_MODE" == "manual" ]] || fail "只能选择一种数据库模式。"; DB_MODE="manual"; CLI_MODE=true; shift ;;
     --auto-create-db) [[ -z "$DB_MODE" || "$DB_MODE" == "auto" ]] || fail "只能选择一种数据库模式。"; DB_MODE="auto"; CLI_MODE=true; shift ;;
     --database-url) [[ -z "$DB_MODE" || "$DB_MODE" == "url" ]] || fail "只能选择一种数据库模式。"; DB_MODE="url"; DATABASE_URL="${2:-}"; CLI_MODE=true; shift 2 ;;
@@ -351,6 +393,43 @@ DOMAIN="$(printf '%s' "$DOMAIN" | tr '[:upper:]' '[:lower:]')"
 if ! $CLI_MODE; then
   if confirm "是否同时配置 www 域名？" true; then WWW_ENABLED=true; else WWW_ENABLED=false; fi
 fi
+
+DEFAULT_BRAND_NAME="$(default_display_name "$SITE")"
+BRAND_SITE_NAME="$(trim "${BRAND_SITE_NAME:-$DEFAULT_BRAND_NAME}")"
+BRAND_NAME="$(trim "${BRAND_NAME:-$BRAND_SITE_NAME}")"
+BRAND_SEO_TITLE="$(trim "${BRAND_SEO_TITLE:-$BRAND_NAME | Official Store}")"
+BRAND_SEO_DESCRIPTION="$(trim "${BRAND_SEO_DESCRIPTION:-Official online store for $BRAND_NAME.}")"
+BRAND_HOME_TITLE="$(trim "${BRAND_HOME_TITLE:-$BRAND_NAME}")"
+BRAND_HOME_DESCRIPTION="$(trim "${BRAND_HOME_DESCRIPTION:-Official online store for $BRAND_NAME.}")"
+BRAND_FOOTER_COMPANY_NAME="$(trim "${BRAND_FOOTER_COMPANY_NAME:-$BRAND_NAME}")"
+BRAND_CONTACT_EMAIL="$(trim "$BRAND_CONTACT_EMAIL")"
+BRAND_CONTACT_PHONE="$(trim "$BRAND_CONTACT_PHONE")"
+BRAND_CONTACT_WHATSAPP="$(trim "$BRAND_CONTACT_WHATSAPP")"
+
+if ! $CLI_MODE; then
+  echo
+  echo "站点品牌初始化（联系方式可直接回车跳过）："
+  BRAND_SITE_NAME="$(trim "$(prompt_value "站点显示名称" "$BRAND_SITE_NAME")")"
+  BRAND_NAME="$(trim "$(prompt_value "品牌名称" "$BRAND_NAME")")"
+  BRAND_SEO_TITLE="$(trim "$(prompt_value "SEO 默认标题" "$BRAND_SEO_TITLE")")"
+  BRAND_SEO_DESCRIPTION="$(trim "$(prompt_value "SEO 默认描述" "$BRAND_SEO_DESCRIPTION")")"
+  BRAND_HOME_TITLE="$(trim "$(prompt_value "首页标题" "$BRAND_HOME_TITLE")")"
+  BRAND_HOME_DESCRIPTION="$(trim "$(prompt_value "首页副标题" "$BRAND_HOME_DESCRIPTION")")"
+  BRAND_FOOTER_COMPANY_NAME="$(trim "$(prompt_value "Footer 公司名" "$BRAND_FOOTER_COMPANY_NAME")")"
+  BRAND_CONTACT_EMAIL="$(trim "$(prompt_value "联系邮箱（可留空）")")"
+  BRAND_CONTACT_PHONE="$(trim "$(prompt_value "联系电话（可留空）")")"
+  BRAND_CONTACT_WHATSAPP="$(trim "$(prompt_value "WhatsApp（可留空）")")"
+  if confirm "是否启用购物车与会员功能？" false; then BRAND_ENABLE_CART=true; else BRAND_ENABLE_CART=false; fi
+  if confirm "是否显示商品价格？" false; then BRAND_SHOW_PRICES=true; else BRAND_SHOW_PRICES=false; fi
+fi
+
+for brand_value in "$BRAND_SITE_NAME" "$BRAND_NAME" "$BRAND_SEO_TITLE" "$BRAND_SEO_DESCRIPTION" "$BRAND_HOME_TITLE" "$BRAND_HOME_DESCRIPTION" "$BRAND_FOOTER_COMPANY_NAME"; do
+  [[ -n "$brand_value" && "$brand_value" != *$'\n'* && "$brand_value" != *$'\r'* ]] || fail "品牌初始化文本不能为空或包含换行。"
+  (( ${#brand_value} <= 1000 )) || fail "品牌初始化文本不能超过 1000 个字符。"
+done
+[[ -z "$BRAND_CONTACT_EMAIL" ]] || validate_email "$BRAND_CONTACT_EMAIL" || fail "联系邮箱格式无效。"
+validate_public_contact "$BRAND_CONTACT_PHONE" || fail "联系电话包含不支持的字符。"
+validate_public_contact "$BRAND_CONTACT_WHATSAPP" || fail "WhatsApp 包含不支持的字符。"
 
 step "3/9 端口检测"
 command -v ss >/dev/null 2>&1 || fail "缺少 ss，无法验证端口是否可用。请先安装 iproute2。"
@@ -505,6 +584,16 @@ cat <<EOF
   部署版本：  $REF
   Git：       $REPO
   env 路径：  $ENV_FILE
+  站点名称：  $BRAND_SITE_NAME
+  品牌名称：  $BRAND_NAME
+  SEO 标题：  $BRAND_SEO_TITLE
+  首页标题：  $BRAND_HOME_TITLE
+  Footer：    $BRAND_FOOTER_COMPANY_NAME
+  联系邮箱：  ${BRAND_CONTACT_EMAIL:-未设置}
+  联系电话：  ${BRAND_CONTACT_PHONE:-未设置}
+  WhatsApp：  ${BRAND_CONTACT_WHATSAPP:-未设置}
+  购物车：    $([[ "$BRAND_ENABLE_CART" == true ]] && echo 启用 || echo 关闭)
+  价格显示：  $([[ "$BRAND_SHOW_PRICES" == true ]] && echo 启用 || echo 关闭)
 EOF
 if $CREATE_ADMIN; then
   echo "  初始管理员：将创建 ${ADMIN_EMAIL}（${ADMIN_NAME}）"
@@ -638,8 +727,8 @@ NODE_ENV=production
 APP_URL=https://$DOMAIN
 NEXT_PUBLIC_SITE_URL=https://$DOMAIN
 NEXTAUTH_URL=https://$DOMAIN
-SITE_NAME=$SITE
-NEXT_PUBLIC_SITE_NAME=$SITE
+SITE_NAME=$BRAND_SITE_NAME
+NEXT_PUBLIC_SITE_NAME=$BRAND_SITE_NAME
 AUTH_SECRET=$AUTH_SECRET
 NEXTAUTH_SECRET=$AUTH_SECRET
 APP_ENCRYPTION_KEY=$APP_ENCRYPTION_KEY
@@ -671,8 +760,23 @@ echo "正在初始化站点品牌与 SEO 默认设置：$SITE"
   APP_URL="https://$DOMAIN" \
   NEXT_PUBLIC_SITE_URL="https://$DOMAIN" \
   NEXTAUTH_URL="https://$DOMAIN" \
-  SITE_NAME="$SITE" \
-  NEXT_PUBLIC_SITE_NAME="$SITE" \
+  SITE_NAME="$BRAND_SITE_NAME" \
+  NEXT_PUBLIC_SITE_NAME="$BRAND_SITE_NAME" \
+  CLIENT_SITE_SLUG="$SITE" \
+  CLIENT_SITE_DOMAIN="$DOMAIN" \
+  CLIENT_SITE_URL="https://$DOMAIN" \
+  CLIENT_SITE_NAME="$BRAND_SITE_NAME" \
+  CLIENT_BRAND_NAME="$BRAND_NAME" \
+  CLIENT_SEO_TITLE="$BRAND_SEO_TITLE" \
+  CLIENT_SEO_DESCRIPTION="$BRAND_SEO_DESCRIPTION" \
+  CLIENT_HOME_TITLE="$BRAND_HOME_TITLE" \
+  CLIENT_HOME_DESCRIPTION="$BRAND_HOME_DESCRIPTION" \
+  CLIENT_FOOTER_COMPANY_NAME="$BRAND_FOOTER_COMPANY_NAME" \
+  CLIENT_CONTACT_EMAIL="$BRAND_CONTACT_EMAIL" \
+  CLIENT_CONTACT_PHONE="$BRAND_CONTACT_PHONE" \
+  CLIENT_CONTACT_WHATSAPP="$BRAND_CONTACT_WHATSAPP" \
+  CLIENT_ENABLE_CART="$BRAND_ENABLE_CART" \
+  CLIENT_SHOW_PRICES="$BRAND_SHOW_PRICES" \
     pnpm exec tsx scripts/client-sites/initialize-site-settings.ts
 ) || fail "站点品牌与 SEO 默认设置初始化失败；不会覆盖已有设置，请修复后重试初始化脚本。"
 
@@ -742,6 +846,7 @@ env 文件：$ENV_FILE
 初始管理员：$ADMIN_REPORT
 管理员凭据文件：$ADMIN_CREDENTIALS_REPORT
 站点注册表：$REGISTRY_FILE
+品牌初始化：$BRAND_NAME（SEO：$BRAND_SEO_TITLE）
 
 下一步：
 1. 到 aaPanel 新建网站：$SITE_HOSTS
