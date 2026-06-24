@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import type { Locale } from "@/i18n/routing";
 import { prisma } from "@/lib/prisma";
 import {
+  buildAlternateLanguages,
   buildLocalizedPath,
   buildSitemapAlternates,
   getDefaultLocale,
@@ -10,6 +11,7 @@ import {
 import { getPublishedPolicySitemapPages } from "@/lib/content/policies";
 import { absoluteUrl } from "@/lib/seo/metadata";
 import { getSeoSettings } from "@/lib/seo/seo-settings";
+import { getAboutLocalizedPaths, getAboutPageSettings } from "@/lib/settings/about-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -70,7 +72,7 @@ function blogCategoryEntries(category: {
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const settings = await getSeoSettings();
+  const [settings, aboutSettings] = await Promise.all([getSeoSettings(), getAboutPageSettings()]);
   const siteUrl = settings.siteUrl;
   const baseEntries: MetadataRoute.Sitemap = [];
   if (!settings.sitemap.enabled) {
@@ -79,7 +81,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (settings.sitemap.includeHome) baseEntries.push(...localizedEntries("/", siteUrl, { changeFrequency: "daily", priority: 1 }));
   if (settings.sitemap.includeProducts) baseEntries.push(...localizedEntries("/products", siteUrl, { changeFrequency: "daily", priority: 0.9 }));
   if (settings.sitemap.includeBlog) baseEntries.push(...localizedEntries("/blog", siteUrl, { changeFrequency: "weekly", priority: 0.8 }));
-  if (settings.sitemap.includeAbout) baseEntries.push(...localizedEntries("/about-us", siteUrl, { changeFrequency: "monthly", priority: 0.6 }));
+  if (settings.sitemap.includeAbout) {
+    const aboutPaths = getAboutLocalizedPaths(aboutSettings);
+    const languages = buildAlternateLanguages("/about-us", siteUrl, aboutPaths);
+    baseEntries.push(...getSupportedLocales().map((locale) => ({
+      url: absoluteUrl(buildLocalizedPath(aboutPaths[locale as Locale], locale as Locale), siteUrl) || siteUrl,
+      lastModified: new Date(),
+      changeFrequency: "monthly" as const,
+      priority: 0.6,
+      alternates: languages ? { languages } : undefined
+    })));
+  }
   baseEntries.push(...localizedEntries("/faq", siteUrl, { changeFrequency: "weekly", priority: 0.7 }));
   const policyPages = await getPublishedPolicySitemapPages();
   baseEntries.push(

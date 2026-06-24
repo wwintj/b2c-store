@@ -99,6 +99,16 @@ export default function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // A configured default-locale About slug is resolved by the localized dynamic route.
+  // Unknown single-segment paths still end in notFound(), but never become message filenames.
+  if (pathname.split("/").filter(Boolean).length === 1) {
+    const url = request.nextUrl.clone();
+    url.pathname = `/${defaultPathLocale}${pathname}`;
+    const headers = new Headers(request.headers);
+    headers.set("X-NEXT-INTL-LOCALE", defaultPathLocale);
+    return NextResponse.rewrite(url, { request: { headers } });
+  }
+
   return NextResponse.next();
 }
 

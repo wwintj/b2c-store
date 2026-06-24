@@ -32,6 +32,7 @@ import {
   type FooterLocalizedText
 } from "@/lib/settings/site-settings";
 import { getCurrencySettings, getCurrentCurrency } from "@/lib/settings/currency-settings";
+import { getAboutPageSettings, getAboutSlug } from "@/lib/settings/about-settings";
 
 function isExternalHref(href: string) {
   return (
@@ -120,7 +121,7 @@ export async function StorefrontShell({
   children: React.ReactNode;
   locale?: Locale;
 }) {
-  const [settings, cartSettings, contactSettings, emailSubscriptionSettings, session, footerCategories, footerPolicyLinks, currencySettings] = await Promise.all([
+  const [settings, cartSettings, contactSettings, emailSubscriptionSettings, session, footerCategories, footerPolicyLinks, currencySettings, aboutPageSettings] = await Promise.all([
     getSiteSettings(),
     getCartSettings(),
     getContactSettings(),
@@ -128,7 +129,8 @@ export async function StorefrontShell({
     auth(),
     getActiveTopCategories(locale, 12),
     getFooterPolicyLinks(locale),
-    getCurrencySettings()
+    getCurrencySettings(),
+    getAboutPageSettings()
   ]);
   const currentCurrency = await getCurrentCurrency(currencySettings);
   const [messages, navT, headerT, cartT, commonT, regionT] = await Promise.all([
@@ -157,6 +159,7 @@ export async function StorefrontShell({
   const navigationItems = buildStorefrontNavigation({
     configuredItems: settings.headerNavigationItems,
     locale,
+    aboutPath: `/${getAboutSlug(aboutPageSettings, locale)}`,
     labels: {
       home: commonT("home"),
       products: navT("products"),

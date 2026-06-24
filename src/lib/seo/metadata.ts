@@ -77,6 +77,11 @@ export async function buildPageMetadata({
   keywords,
   openGraphTitle,
   openGraphDescription,
+  openGraphImageAlt,
+  twitterTitle,
+  twitterDescription,
+  twitterImage,
+  localizedPaths,
   type = "website",
   noIndex = false
 }: {
@@ -88,15 +93,21 @@ export async function buildPageMetadata({
   keywords?: string[];
   openGraphTitle?: string;
   openGraphDescription?: string;
+  openGraphImageAlt?: string;
+  twitterTitle?: string;
+  twitterDescription?: string;
+  twitterImage?: string | null;
+  localizedPaths?: Partial<Record<Locale, string>>;
   type?: "website" | "article";
   noIndex?: boolean;
 }): Promise<Metadata> {
   const defaults = await getSeoSiteDefaults();
-  const alternates = buildMetadataAlternates(path, locale, defaults.siteUrl);
+  const alternates = buildMetadataAlternates(path, locale, defaults.siteUrl, localizedPaths);
   const canonical = alternates.canonical;
   const pageTitle = titleWithSite(title || defaults.siteName, defaults.siteName);
   const pageDescription = truncateSeoDescription(description || defaults.description);
   const imageUrl = absoluteUrl(image || defaults.defaultOgImage, defaults.siteUrl);
+  const twitterImageUrl = absoluteUrl(twitterImage || image || defaults.defaultOgImage, defaults.siteUrl);
   const shouldNoIndex = noIndex || !defaults.indexingEnabled;
 
   return {
@@ -112,13 +123,13 @@ export async function buildPageMetadata({
       description: truncateSeoDescription(openGraphDescription || pageDescription),
       url: canonical,
       locale: localeMap[locale],
-      images: imageUrl ? [{ url: imageUrl }] : undefined
+      images: imageUrl ? [{ url: imageUrl, alt: openGraphImageAlt || undefined }] : undefined
     },
     twitter: {
-      card: imageUrl ? "summary_large_image" : "summary",
-      title: pageTitle,
-      description: pageDescription,
-      images: imageUrl ? [imageUrl] : undefined
+      card: twitterImageUrl ? "summary_large_image" : "summary",
+      title: twitterTitle || openGraphTitle || pageTitle,
+      description: truncateSeoDescription(twitterDescription || openGraphDescription || pageDescription),
+      images: twitterImageUrl ? [twitterImageUrl] : undefined
     }
   };
 }

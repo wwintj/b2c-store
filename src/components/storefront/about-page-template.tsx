@@ -4,7 +4,7 @@ import { Globe2, MessageCircle, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
-import type { AboutPageSettings } from "@/lib/settings/about-settings";
+import type { AboutPageLocaleSettings } from "@/lib/settings/about-settings";
 
 function isExternalUrl(value: string) {
   return value.startsWith("http://") || value.startsWith("https://");
@@ -29,7 +29,7 @@ function AdvantageIcon({ value }: { value: string }) {
   return <span>{value}</span>;
 }
 
-export function AboutPageTemplate({ settings, locale }: { settings: AboutPageSettings; locale: Locale }) {
+export function AboutPageTemplate({ settings, locale }: { settings: AboutPageLocaleSettings; locale: Locale }) {
   const missionItems = [
     [settings.missionVision.missionTitle, settings.missionVision.missionDescription],
     [settings.missionVision.visionTitle, settings.missionVision.visionDescription],
@@ -47,7 +47,7 @@ export function AboutPageTemplate({ settings, locale }: { settings: AboutPageSet
   return (
     <>
       {settings.hero.enabled && (settings.hero.eyebrow || settings.hero.title || settings.hero.description || settings.hero.imageUrl) ? (
-        <section className={`grid items-center gap-8 rounded-2xl border bg-gradient-to-br from-slate-50 to-background p-6 sm:p-10 ${settings.hero.imageUrl ? "lg:grid-cols-[minmax(0,1.1fr)_minmax(280px,0.9fr)]" : ""}`}>
+        <section className={`grid items-center gap-8 rounded-2xl border bg-muted/30 p-6 shadow-sm sm:p-10 ${settings.hero.imageUrl ? "lg:grid-cols-[minmax(0,1.1fr)_minmax(280px,0.9fr)]" : ""}`}>
           <div className="max-w-3xl space-y-4">
             {settings.hero.eyebrow ? <p className="text-sm font-medium uppercase tracking-[0.18em] text-primary">{settings.hero.eyebrow}</p> : null}
             {settings.hero.title ? <h1 className="text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">{settings.hero.title}</h1> : null}
@@ -102,11 +102,11 @@ export function AboutPageTemplate({ settings, locale }: { settings: AboutPageSet
       ) : null}
 
       {settings.stats.enabled && stats.length ? (
-        <section className="grid gap-4 rounded-2xl bg-slate-950 p-6 text-white sm:grid-cols-2 sm:p-8 lg:grid-cols-3">
+        <section className="grid gap-4 rounded-2xl border bg-muted/30 p-6 shadow-sm sm:grid-cols-2 sm:p-8 lg:grid-cols-3">
           {stats.map((item, index) => (
-            <div key={`${item.value}-${index}`} className="text-center">
-              {item.value ? <p className="text-3xl font-semibold">{item.value}</p> : null}
-              {item.label ? <p className="mt-2 text-sm text-slate-300">{item.label}</p> : null}
+            <div key={`${item.value}-${index}`} className="rounded-xl border bg-card p-5 text-center">
+              {item.value ? <p className="text-3xl font-semibold text-foreground">{item.value}</p> : null}
+              {item.label ? <p className="mt-2 text-sm text-muted-foreground">{item.label}</p> : null}
             </div>
           ))}
         </section>

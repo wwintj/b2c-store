@@ -29,11 +29,13 @@ const navigationLabelKeys: Record<string, keyof Omit<NavigationLabels, "home">> 
 export function buildStorefrontNavigation({
   configuredItems,
   locale,
-  labels
+  labels,
+  aboutPath = "/about-us"
 }: {
   configuredItems: HeaderNavigationItem[];
   locale: Locale;
   labels: NavigationLabels;
+  aboutPath?: string;
 }): StorefrontNavigationItem[] {
   const enabledItems = configuredItems
     .filter((item) => item.enabled && item.href !== "/")
@@ -51,7 +53,7 @@ export function buildStorefrontNavigation({
 
       return {
         key: `${item.href}-${item.sortOrder}`,
-        href: localePathFor(item.href, locale),
+        href: localePathFor(item.href === "/about-us" ? aboutPath : item.href, locale),
         label: labelKey
           ? labels[labelKey]
           : locale === "zh"

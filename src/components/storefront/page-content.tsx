@@ -32,7 +32,7 @@ import {
   buildOrganizationJsonLd
 } from "@/lib/seo/json-ld";
 import { getSeoSiteDefaults } from "@/lib/seo/metadata";
-import { buildMapUrls, getAboutMapSettings, getAboutPageSettings } from "@/lib/settings/about-settings";
+import { buildMapUrls, getAboutMapSettings, getAboutPageSettings, getAboutSlug, getLocalizedAboutPageSettings } from "@/lib/settings/about-settings";
 import { getContactSettings } from "@/lib/settings/contact-settings";
 import { getEmailSubscriptionSettings, getLocalizedSubscriptionCopy } from "@/lib/settings/email-subscription-settings";
 
@@ -47,6 +47,10 @@ export async function AboutUsContent({ locale = "zh" }: { locale?: Locale }) {
     getTranslations({ locale, namespace: "nav" })
   ]);
   const mapUrls = buildMapUrls(aboutMapSettings);
+  const localizedAboutPageSettings = aboutPageSettings
+    ? getLocalizedAboutPageSettings(aboutPageSettings, locale)
+    : null;
+  const aboutPath = `/${getAboutSlug(aboutPageSettings, locale)}`;
   const shouldShowMap =
     aboutMapSettings.enabled &&
     Boolean(
@@ -60,7 +64,7 @@ export async function AboutUsContent({ locale = "zh" }: { locale?: Locale }) {
       siteUrl: seoDefaults.siteUrl,
       items: [
         { name: commonT("home"), path: "/" },
-        { name: navT("about"), path: "/about-us" }
+        { name: navT("about"), path: aboutPath }
       ]
     }),
     buildOrganizationJsonLd({
@@ -86,8 +90,8 @@ export async function AboutUsContent({ locale = "zh" }: { locale?: Locale }) {
     <StorefrontShell locale={locale}>
       <JsonLd data={jsonLd} />
       <main className="space-y-10 py-12">
-        {aboutPageSettings ? (
-          <AboutPageTemplate settings={aboutPageSettings} locale={locale} />
+        {localizedAboutPageSettings ? (
+          <AboutPageTemplate settings={localizedAboutPageSettings} locale={locale} />
         ) : (
           <>
             <section className="max-w-3xl space-y-4">

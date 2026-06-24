@@ -1,5 +1,6 @@
 import { unstable_noStore as noStore } from "next/cache";
 import type { Prisma } from "@prisma/client";
+import { routing, type Locale } from "@/i18n/routing";
 import { prisma } from "@/lib/prisma";
 
 export type AboutMapProvider = "google" | "amap" | "baidu" | "custom";
@@ -21,11 +22,23 @@ export type AboutPageGalleryItem = {
   title: string;
 };
 
-export type AboutPageSettings = {
+export type AboutPageSeoSettings = {
+  slug: string;
+  title: string;
+  description: string;
+  focusKeyword: string;
+  ogTitle: string;
+  ogDescription: string;
+  ogImageUrl: string;
+  ogImageAlt: string;
+  twitterTitle: string;
+  twitterDescription: string;
+  twitterImageUrl: string;
+};
+
+export type AboutPageLocaleSettings = {
   seo: {
-    title: string;
-    description: string;
-  };
+  } & AboutPageSeoSettings;
   hero: {
     enabled: boolean;
     eyebrow: string;
@@ -76,6 +89,12 @@ export type AboutPageSettings = {
   };
 };
 
+export type AboutPageSettings = {
+  version: 2;
+  defaultLocale: Locale;
+  locales: Record<Locale, AboutPageLocaleSettings>;
+};
+
 export type AboutMapSettings = {
   enabled: boolean;
   provider: AboutMapProvider;
@@ -96,10 +115,19 @@ export const defaultAboutMapSettings: AboutMapSettings = {
   navigationUrl: ""
 };
 
-export const defaultAboutPageSettings: AboutPageSettings = {
+export const defaultAboutPageLocaleSettings: AboutPageLocaleSettings = {
   seo: {
+    slug: "about-us",
     title: "About Us",
-    description: "Learn more about our company, products, service, and values."
+    description: "Learn more about our company, products, service, and values.",
+    focusKeyword: "",
+    ogTitle: "",
+    ogDescription: "",
+    ogImageUrl: "",
+    ogImageAlt: "",
+    twitterTitle: "",
+    twitterDescription: "",
+    twitterImageUrl: ""
   },
   hero: {
     enabled: true,
@@ -159,6 +187,42 @@ export const defaultAboutPageSettings: AboutPageSettings = {
   }
 };
 
+function emptyLocaleSettings(): AboutPageLocaleSettings {
+  return {
+    seo: {
+      slug: "about-us",
+      title: "",
+      description: "",
+      focusKeyword: "",
+      ogTitle: "",
+      ogDescription: "",
+      ogImageUrl: "",
+      ogImageAlt: "",
+      twitterTitle: "",
+      twitterDescription: "",
+      twitterImageUrl: ""
+    },
+    hero: { enabled: false, eyebrow: "", title: "", description: "", imageUrl: "", imageAlt: "" },
+    intro: { enabled: false, title: "", content: "", imageUrl: "", imageAlt: "", imagePosition: "right" },
+    missionVision: { enabled: false, missionTitle: "", missionDescription: "", visionTitle: "", visionDescription: "", valuesTitle: "", valuesDescription: "" },
+    advantages: { enabled: false, title: "", description: "", items: [] },
+    stats: { enabled: false, items: [] },
+    gallery: { enabled: false, title: "", description: "", items: [] },
+    cta: { enabled: false, title: "", description: "", buttonText: "", buttonUrl: "" }
+  };
+}
+
+export const defaultAboutPageSettings: AboutPageSettings = {
+  version: 2,
+  defaultLocale: "en",
+  locales: Object.fromEntries(
+    routing.locales.map((locale) => [
+      locale,
+      locale === "en" ? defaultAboutPageLocaleSettings : emptyLocaleSettings()
+    ])
+  ) as Record<Locale, AboutPageLocaleSettings>
+};
+
 function readString(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
 }
@@ -178,11 +242,8 @@ function normalizeItems<T>(value: unknown, normalize: (item: Record<string, unkn
   return value.slice(0, 6).map((item) => normalize(readObject(item)));
 }
 
-function normalizeAboutPageSettings(value: Prisma.JsonValue | undefined): AboutPageSettings | null {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const record = value as Record<string, unknown>;
-  const knownSections = ["seo", "hero", "intro", "missionVision", "advantages", "stats", "gallery", "cta"];
-  if (!knownSections.some((key) => Object.keys(readObject(record[key])).length > 0)) return null;
+function normalizeLocaleSettings(value: unknown, fallbackEnabled = false): AboutPageLocaleSettings {
+  const record = readObject(value);
   const seo = readObject(record.seo);
   const hero = readObject(record.hero);
   const intro = readObject(record.intro);
@@ -191,14 +252,24 @@ function normalizeAboutPageSettings(value: Prisma.JsonValue | undefined): AboutP
   const stats = readObject(record.stats);
   const gallery = readObject(record.gallery);
   const cta = readObject(record.cta);
+  const defaults = fallbackEnabled ? defaultAboutPageLocaleSettings : emptyLocaleSettings();
 
   return {
     seo: {
+      slug: readString(seo.slug) || "about-us",
       title: readString(seo.title),
-      description: readString(seo.description)
+      description: readString(seo.description),
+      focusKeyword: readString(seo.focusKeyword),
+      ogTitle: readString(seo.ogTitle),
+      ogDescription: readString(seo.ogDescription),
+      ogImageUrl: readString(seo.ogImageUrl),
+      ogImageAlt: readString(seo.ogImageAlt),
+      twitterTitle: readString(seo.twitterTitle),
+      twitterDescription: readString(seo.twitterDescription),
+      twitterImageUrl: readString(seo.twitterImageUrl)
     },
     hero: {
-      enabled: readBoolean(hero.enabled, defaultAboutPageSettings.hero.enabled),
+      enabled: readBoolean(hero.enabled, defaults.hero.enabled),
       eyebrow: readString(hero.eyebrow),
       title: readString(hero.title),
       description: readString(hero.description),
@@ -206,7 +277,7 @@ function normalizeAboutPageSettings(value: Prisma.JsonValue | undefined): AboutP
       imageAlt: readString(hero.imageAlt)
     },
     intro: {
-      enabled: readBoolean(intro.enabled, defaultAboutPageSettings.intro.enabled),
+      enabled: readBoolean(intro.enabled, defaults.intro.enabled),
       title: readString(intro.title),
       content: readString(intro.content),
       imageUrl: readString(intro.imageUrl),
@@ -214,7 +285,7 @@ function normalizeAboutPageSettings(value: Prisma.JsonValue | undefined): AboutP
       imagePosition: intro.imagePosition === "left" ? "left" : "right"
     },
     missionVision: {
-      enabled: readBoolean(missionVision.enabled, defaultAboutPageSettings.missionVision.enabled),
+      enabled: readBoolean(missionVision.enabled, defaults.missionVision.enabled),
       missionTitle: readString(missionVision.missionTitle),
       missionDescription: readString(missionVision.missionDescription),
       visionTitle: readString(missionVision.visionTitle),
@@ -223,40 +294,111 @@ function normalizeAboutPageSettings(value: Prisma.JsonValue | undefined): AboutP
       valuesDescription: readString(missionVision.valuesDescription)
     },
     advantages: {
-      enabled: readBoolean(advantages.enabled, defaultAboutPageSettings.advantages.enabled),
+      enabled: readBoolean(advantages.enabled, defaults.advantages.enabled),
       title: readString(advantages.title),
       description: readString(advantages.description),
       items: normalizeItems(advantages.items, (item) => ({
-        title: readString(item.title),
-        description: readString(item.description),
-        icon: readString(item.icon)
+        title: readString(item.title), description: readString(item.description), icon: readString(item.icon)
       })).filter((item) => item.title || item.description || item.icon)
     },
     stats: {
-      enabled: readBoolean(stats.enabled, defaultAboutPageSettings.stats.enabled),
-      items: normalizeItems(stats.items, (item) => ({
-        value: readString(item.value),
-        label: readString(item.label)
-      })).filter((item) => item.value || item.label)
+      enabled: readBoolean(stats.enabled, defaults.stats.enabled),
+      items: normalizeItems(stats.items, (item) => ({ value: readString(item.value), label: readString(item.label) }))
+        .filter((item) => item.value || item.label)
     },
     gallery: {
-      enabled: readBoolean(gallery.enabled, defaultAboutPageSettings.gallery.enabled),
+      enabled: readBoolean(gallery.enabled, defaults.gallery.enabled),
       title: readString(gallery.title),
       description: readString(gallery.description),
       items: normalizeItems(gallery.items, (item) => ({
-        imageUrl: readString(item.imageUrl),
-        imageAlt: readString(item.imageAlt),
-        title: readString(item.title)
+        imageUrl: readString(item.imageUrl), imageAlt: readString(item.imageAlt), title: readString(item.title)
       })).filter((item) => item.imageUrl)
     },
     cta: {
-      enabled: readBoolean(cta.enabled, defaultAboutPageSettings.cta.enabled),
+      enabled: readBoolean(cta.enabled, defaults.cta.enabled),
       title: readString(cta.title),
       description: readString(cta.description),
       buttonText: readString(cta.buttonText),
       buttonUrl: readString(cta.buttonUrl)
     }
   };
+}
+
+function normalizeAboutPageSettings(value: Prisma.JsonValue | undefined): AboutPageSettings | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  const knownSections = ["seo", "hero", "intro", "missionVision", "advantages", "stats", "gallery", "cta"];
+  const localesRecord = readObject(record.locales);
+
+  if (record.version === 2 && Object.keys(localesRecord).length) {
+    const defaultLocale = routing.locales.includes(record.defaultLocale as Locale)
+      ? record.defaultLocale as Locale
+      : routing.defaultLocale;
+    return {
+      version: 2,
+      defaultLocale,
+      locales: Object.fromEntries(routing.locales.map((locale) => [
+        locale,
+        normalizeLocaleSettings(localesRecord[locale])
+      ])) as Record<Locale, AboutPageLocaleSettings>
+    };
+  }
+
+  if (!knownSections.some((key) => Object.keys(readObject(record[key])).length > 0)) return null;
+  const legacy = normalizeLocaleSettings(record, true);
+  return {
+    version: 2,
+    defaultLocale: "en",
+    locales: Object.fromEntries(routing.locales.map((locale) => [
+      locale,
+      locale === "en" ? legacy : emptyLocaleSettings()
+    ])) as Record<Locale, AboutPageLocaleSettings>
+  };
+}
+
+function hasLocaleContent(settings: AboutPageLocaleSettings) {
+  return Boolean(
+    settings.hero.eyebrow || settings.hero.title || settings.hero.description || settings.hero.imageUrl ||
+    settings.intro.title || settings.intro.content || settings.intro.imageUrl ||
+    settings.missionVision.missionTitle || settings.missionVision.missionDescription ||
+    settings.missionVision.visionTitle || settings.missionVision.visionDescription ||
+    settings.missionVision.valuesTitle || settings.missionVision.valuesDescription ||
+    settings.advantages.title || settings.advantages.description || settings.advantages.items.length ||
+    settings.stats.items.length || settings.gallery.title || settings.gallery.description || settings.gallery.items.length ||
+    settings.cta.title || settings.cta.description || settings.cta.buttonText || settings.cta.buttonUrl
+  );
+}
+
+export function getLocalizedAboutPageSettings(settings: AboutPageSettings, locale: Locale) {
+  const localized = settings.locales[locale];
+  const fallback = settings.locales[settings.defaultLocale];
+  const content = hasLocaleContent(localized)
+    ? localized
+    : hasLocaleContent(fallback)
+      ? fallback
+      : null;
+  if (!content) return null;
+
+  const localizedSeo = localized.seo.title || localized.seo.description || localized.seo.focusKeyword ||
+    localized.seo.ogTitle || localized.seo.ogDescription || localized.seo.ogImageUrl ||
+    localized.seo.twitterTitle || localized.seo.twitterDescription || localized.seo.twitterImageUrl;
+  return {
+    ...content,
+    seo: localizedSeo ? localized.seo : fallback.seo
+  };
+}
+
+export function getAboutSlug(settings: AboutPageSettings | null, locale: Locale) {
+  const localized = settings?.locales[locale];
+  const fallback = settings?.locales[settings.defaultLocale];
+  return localized?.seo.slug || fallback?.seo.slug || "about-us";
+}
+
+export function getAboutLocalizedPaths(settings: AboutPageSettings | null) {
+  return Object.fromEntries(routing.locales.map((locale) => [
+    locale,
+    `/${getAboutSlug(settings, locale)}`
+  ])) as Record<Locale, string>;
 }
 
 function normalizeProvider(value: unknown): AboutMapProvider {
