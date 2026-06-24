@@ -6,10 +6,11 @@ import { deductInventoryForOrder } from "@/lib/inventory";
 import { paymentStatusUpdatedEmail } from "@/lib/notifications/email-templates";
 import { formatOrderAmount } from "@/lib/order-format";
 import { prisma } from "@/lib/prisma";
+import { getPublicSiteUrl } from "@/lib/site-url";
 import { getPaymentSettings } from "@/lib/settings/payment-settings";
 
 function appUrl() {
-  return (process.env.APP_URL || "https://ssrchina.com").replace(/\/+$/, "");
+  return getPublicSiteUrl();
 }
 
 function localizedPath(locale: string, path: string) {

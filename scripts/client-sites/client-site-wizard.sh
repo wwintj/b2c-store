@@ -638,6 +638,8 @@ NODE_ENV=production
 APP_URL=https://$DOMAIN
 NEXT_PUBLIC_SITE_URL=https://$DOMAIN
 NEXTAUTH_URL=https://$DOMAIN
+SITE_NAME=$SITE
+NEXT_PUBLIC_SITE_NAME=$SITE
 AUTH_SECRET=$AUTH_SECRET
 NEXTAUTH_SECRET=$AUTH_SECRET
 APP_ENCRYPTION_KEY=$APP_ENCRYPTION_KEY
@@ -659,6 +661,20 @@ chmod 600 "$ENV_FILE"
 "$INSTALL_SCRIPT" --site "$SITE" --domain "$DOMAIN" --port "$PORT" \
   --repo "$REPO" --ref "$REF" --app-root "$APP_ROOT" --data-root "$DATA_ROOT" \
   --database-name "$DB_NAME" --env-file "$ENV_FILE"
+
+SITE_SETTINGS_SCRIPT="$APP_DIR/scripts/client-sites/initialize-site-settings.ts"
+[[ -f "$SITE_SETTINGS_SCRIPT" ]] || fail "客户代码版本缺少站点品牌初始化脚本：$SITE_SETTINGS_SCRIPT"
+echo "正在初始化站点品牌与 SEO 默认设置：$SITE"
+(
+  cd "$APP_DIR"
+  DATABASE_URL="$DATABASE_URL" \
+  APP_URL="https://$DOMAIN" \
+  NEXT_PUBLIC_SITE_URL="https://$DOMAIN" \
+  NEXTAUTH_URL="https://$DOMAIN" \
+  SITE_NAME="$SITE" \
+  NEXT_PUBLIC_SITE_NAME="$SITE" \
+    pnpm exec tsx scripts/client-sites/initialize-site-settings.ts
+) || fail "站点品牌与 SEO 默认设置初始化失败；不会覆盖已有设置，请修复后重试初始化脚本。"
 
 if $CREATE_ADMIN; then
   ADMIN_SCRIPT="$APP_DIR/scripts/client-sites/create-admin-user.ts"
@@ -743,6 +759,7 @@ env 文件：$ENV_FILE
 13. 管理员密码：不会显示，请查看管理员凭据文件或使用安装时安全记录
 14. 首次登录后请立即修改管理员密码
 15. 安全卸载预览：scripts/client-sites/uninstall-client-site.sh --site $SITE --dry-run
+16. 品牌隔离审计：scripts/client-sites/audit-site.sh --site $SITE
 
 端口提示：同一 VPS 若 3000、3001 已占用，下一个客户站应使用 3002，或省略 --port 让向导自动选择。
 

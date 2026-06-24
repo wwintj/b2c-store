@@ -143,7 +143,7 @@ scripts/client-sites/client-site-wizard.sh \
 
 ### 4.3 env 与安装输出
 
-客户 env 保存到 `$HOME/b2c-client-envs/<site>.env`，目录权限为 0700，文件权限为 0600。已有文件不会静默覆盖。env 只作为安全安装源，不放进仓库；底层安装脚本会复制到客户应用目录并校验数据库、域名和数据目录隔离。
+客户 env 保存到 `$HOME/b2c-client-envs/<site>.env`，目录权限为 0700，文件权限为 0600。已有文件不会静默覆盖。env 只作为安全安装源，不放进仓库；底层安装脚本会复制到客户应用目录并校验数据库、域名和数据目录隔离。每个实例必须设置自己的 `APP_URL`、`NEXT_PUBLIC_SITE_URL`、`NEXTAUTH_URL`、`SITE_NAME` 与 `NEXT_PUBLIC_SITE_NAME`。向导会按客户域名/站点代号生成这些值，并在新库中幂等创建缺失的 `frontend_site_name`、`admin_site_name`、`home_seo_settings` 和 `seo.settings`；已经存在的管理员配置不会被覆盖。
 
 #### 初始管理员
 
@@ -359,6 +359,21 @@ scripts/client-sites/uninstall-client-site.sh --site demo
 `ssrchina` 的 `/opt/b2c-store` 是主控仓库，卸载脚本永不移动或删除该目录，也拒绝删除其 data/env；确认后最多停止对应 PM2。卸载后 aaPanel/Nginx 网站、SSL 和 Cloudflare DNS 仍需人工核对并删除，脚本不会自动操作外部控制面。
 
 完整生命周期说明见 `scripts/client-sites/README.md`。
+
+### 8.4 品牌与域名隔离审计
+
+新客户站并非只要独立数据库就完成隔离。sitemap、robots、canonical、Open Graph、支付回调和通知链接也必须来自该实例自己的 URL。`src/` 运行时代码禁止把 `ssrchina.com` 用作 fallback；它只可作为测试站说明出现在运维文档和 registry。生产运行缺少 `NEXT_PUBLIC_SITE_URL` / `APP_URL` / `NEXTAUTH_URL` 时应用会明确报错，不会静默使用其它站点域名。
+
+安装或更新后执行：
+
+```bash
+scripts/client-sites/audit-site.sh --site client-a
+scripts/client-sites/audit-site.sh --site coldshrink --forbidden-domain ssrchina.com
+```
+
+审计会核对 registry、公开 env key、runtime source、数据库文本/JSON 列、线上 robots/sitemap、首页 canonical/OG/Twitter metadata、PM2 与本地健康检查。其它 registry 域名会自动加入 forbidden domains；docs 不属于 runtime source，因此测试站说明不会造成 FAIL。只要出现任何 `FAIL` 就不能上线。
+
+审计不会打印 DATABASE_URL、数据库密码、token、secret、管理员凭据或命中的数据库字段内容；`.env` 和数据库凭据也不得粘贴到聊天、工单或 GitHub issue。`coldshrink.xyz` 的 APP/NEXT_PUBLIC/NEXTAUTH URL、sitemap、robots、canonical 和 OG 必须全部指向 `coldshrink.xyz`。
 
 ## 9. 备份策略
 

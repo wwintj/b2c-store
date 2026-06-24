@@ -1,6 +1,7 @@
 import { unstable_noStore as noStore } from "next/cache";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { getPublicSiteDescription, getPublicSiteName, getPublicSiteUrl } from "@/lib/site-url";
 
 export type SeoSettings = {
   enabled: boolean;
@@ -38,9 +39,9 @@ const defaultNoindexPaths = ["/admin", "/account", "/cart", "/checkout", "/login
 
 export const defaultSeoSettings: SeoSettings = {
   enabled: true,
-  siteUrl: "https://ssrchina.com",
-  defaultTitle: "SSR China",
-  defaultDescription: "SSR China official online store.",
+  siteUrl: getPublicSiteUrl(),
+  defaultTitle: getPublicSiteName(),
+  defaultDescription: getPublicSiteDescription(),
   defaultOgImage: "",
   indexingEnabled: true,
   sitemap: {

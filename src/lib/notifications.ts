@@ -3,6 +3,7 @@ import {
   getNotificationSettings,
   type NotificationSettings
 } from "@/lib/settings/notification-settings";
+import { getPublicSiteUrl } from "@/lib/site-url";
 
 type NotifyEvent =
   | "new_order"
@@ -40,7 +41,7 @@ const emailEventSettingKey: Record<NotifyEvent, keyof NotificationSettings> = {
 };
 
 function appUrl() {
-  return (process.env.APP_URL || "https://ssrchina.com").replace(/\/+$/, "");
+  return getPublicSiteUrl();
 }
 
 export function adminUrl(path: string) {

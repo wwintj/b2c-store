@@ -1,22 +1,22 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { getSiteUrl } from "@/lib/seo/metadata";
+import { getSeoSiteDefaults, getSiteUrl } from "@/lib/seo/metadata";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const settings = await getSiteSettings();
+  const [settings, seoDefaults] = await Promise.all([getSiteSettings(), getSeoSiteDefaults()]);
   const faviconUrl = settings.headerBranding.faviconUrl;
 
   return {
     metadataBase: new URL(getSiteUrl()),
     title: {
-      default: "SSR China",
+      default: seoDefaults.homeTitle,
       template: "%s"
     },
-    description: "SSR China official online store.",
+    description: seoDefaults.description,
     icons: faviconUrl ? { icon: faviconUrl, shortcut: faviconUrl } : undefined,
     openGraph: {
-      siteName: "SSR China",
+      siteName: seoDefaults.siteName,
       type: "website"
     },
     twitter: {

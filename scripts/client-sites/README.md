@@ -47,7 +47,13 @@ scripts/client-sites/install.sh --site demo --domain demo.example --role client
 ```
 
 The wizard installs one isolated instance, optionally creates its first administrator,
-and only then writes the registry. DNS, aaPanel/Nginx reverse proxy, and SSL remain manual.
+initializes missing site-name/home-SEO/SEO settings from the customer domain and site slug,
+and only then writes the registry. Existing settings are never overwritten. DNS,
+aaPanel/Nginx reverse proxy, and SSL remain manual.
+
+Every customer env must define its own `APP_URL`, `NEXT_PUBLIC_SITE_URL`, `NEXTAUTH_URL`,
+`SITE_NAME`, and `NEXT_PUBLIC_SITE_NAME`. Runtime source must never use `ssrchina.com` as a
+fallback; that domain is only the registered test site and may appear in operational docs.
 
 ## List
 
@@ -88,6 +94,17 @@ that database rollback must be reviewed and restored manually from backup.
 Production and client-site updates require typing `UPDATE <site>`. `--yes` can bypass
 confirmations for controlled automation, but is not recommended for interactive production maintenance.
 Logs are stored under the registered data directory in `logs/update-*.log` without secrets.
+
+After the update and browser checks, run the brand/domain audit before releasing production:
+
+```bash
+scripts/client-sites/audit-site.sh --site coldshrink --forbidden-domain ssrchina.com
+```
+
+Any audit `FAIL` blocks release. The audit validates public env keys, runtime source,
+database text/JSON columns, robots, sitemap, homepage canonical/Open Graph metadata, PM2,
+and localhost health. It never prints `DATABASE_URL`, passwords, tokens, secrets, or matched
+database values. Documentation is deliberately excluded from runtime source scanning.
 
 `deploy-client-site.sh` remains as a compatibility wrapper and delegates to
 `update-site.sh`.
@@ -137,8 +154,10 @@ scripts/client-sites/install.sh --help
 scripts/client-sites/update-site.sh --help
 scripts/client-sites/uninstall-client-site.sh --help
 scripts/client-sites/list-sites.sh --help
+scripts/client-sites/audit-site.sh --help
 scripts/client-sites/update-site.sh --site ssrchina --dry-run
 scripts/client-sites/update-site.sh --site coldshrink --dry-run
 scripts/client-sites/uninstall-client-site.sh --site coldshrink --dry-run
 scripts/client-sites/list-sites.sh
+scripts/client-sites/audit-site.sh --site coldshrink --forbidden-domain ssrchina.com
 ```

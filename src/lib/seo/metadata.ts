@@ -3,11 +3,9 @@ import type { Locale } from "@/i18n/routing";
 import { localePathFor } from "@/i18n/locale-detection";
 import { stripHtml } from "@/lib/html-sanitize";
 import { buildMetadataAlternates } from "@/lib/seo/alternate-languages";
-import { getSeoSettings, normalizeSiteUrl } from "@/lib/seo/seo-settings";
+import { getSeoSettings } from "@/lib/seo/seo-settings";
+import { getPublicSiteDescription, getPublicSiteName, getPublicSiteUrl } from "@/lib/site-url";
 import { getSiteSettings } from "@/lib/settings/site-settings";
-
-const fallbackSiteName = "SSR China";
-const fallbackDescription = "SSR China official online store.";
 
 const localeMap: Record<Locale, string> = {
   zh: "zh_CN",
@@ -19,11 +17,7 @@ const localeMap: Record<Locale, string> = {
 };
 
 export function getSiteUrl() {
-  return (
-    normalizeSiteUrl(process.env.NEXT_PUBLIC_SITE_URL) ||
-    normalizeSiteUrl(process.env.APP_URL) ||
-    "https://ssrchina.com"
-  );
+  return getPublicSiteUrl();
 }
 
 export async function getConfiguredSiteUrl() {
@@ -57,12 +51,12 @@ function titleWithSite(title: string, siteName: string) {
 
 export async function getSeoSiteDefaults() {
   const [settings, seoSettings] = await Promise.all([getSiteSettings(), getSeoSettings()]);
-  const siteName = settings.frontendSiteName || seoSettings.defaultTitle || fallbackSiteName;
+  const siteName = settings.frontendSiteName || seoSettings.defaultTitle || getPublicSiteName();
   const description =
     seoSettings.defaultDescription ||
     settings.homeSeoSettings.description ||
     settings.footerSettings.description ||
-    fallbackDescription;
+    getPublicSiteDescription(siteName);
 
   return {
     siteName,

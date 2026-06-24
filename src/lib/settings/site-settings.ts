@@ -1,6 +1,7 @@
 import { unstable_noStore as noStore } from "next/cache";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { getPublicSiteName } from "@/lib/site-url";
 
 export type HeaderNavigationItem = {
   labelZh: string;
@@ -270,8 +271,8 @@ export const defaultFooterSettings: FooterSettings = {
 };
 
 export const defaultSiteSettings = {
-  frontendSiteName: "B2C Store",
-  adminSiteName: "B2C後台",
+  frontendSiteName: getPublicSiteName(),
+  adminSiteName: `${getPublicSiteName()} Admin`,
   headerNavigationItems: defaultHeaderNavigationItems,
   headerBranding: defaultHeaderBrandingSettings,
   productsPerPage: 9,

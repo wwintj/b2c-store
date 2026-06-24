@@ -92,7 +92,7 @@ export function SeoSettingsForm({ settings }: { settings: SeoSettings }) {
             <CheckboxField name="enabled" title="啟用 SEO 設置" defaultChecked={settings.enabled} />
             <CheckboxField name="indexingEnabled" title="允許搜索引擎收錄" defaultChecked={settings.indexingEnabled} />
             <Field label="站點主域名 / Site URL" hint="保存時會自動移除末尾斜線。">
-              <input name="siteUrl" required defaultValue={settings.siteUrl} className={inputClass} placeholder="https://ssrchina.com" />
+              <input name="siteUrl" required defaultValue={settings.siteUrl} className={inputClass} placeholder="https://example.com" />
             </Field>
             <Field label="默認 Open Graph 圖片 URL">
               <input name="defaultOgImage" defaultValue={settings.defaultOgImage} className={inputClass} placeholder="/uploads/..." />
