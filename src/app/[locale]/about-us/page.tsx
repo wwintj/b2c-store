@@ -1,6 +1,7 @@
 import { AboutUsContent } from "@/components/storefront/page-content";
 import type { Locale } from "@/i18n/routing";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { getAboutPageSettings } from "@/lib/settings/about-settings";
 
 const copy: Record<Locale, { title: string; description: string }> = {
   zh: { title: "關於我們", description: "了解我們的品牌、使命與產品選品理念。" },
@@ -19,12 +20,13 @@ export async function generateMetadata({
   const { locale } = await params;
   const currentLocale = locale as Locale;
   const text = copy[currentLocale] ?? copy.en;
+  const settings = await getAboutPageSettings();
 
   return buildPageMetadata({
     locale: currentLocale,
     path: "/about-us",
-    title: text.title,
-    description: text.description
+    title: settings?.seo.title || text.title,
+    description: settings?.seo.description || text.description
   });
 }
 

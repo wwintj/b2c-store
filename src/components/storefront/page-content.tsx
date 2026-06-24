@@ -4,6 +4,7 @@ import { unstable_noStore as noStore } from "next/cache";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { StorefrontShell } from "@/components/storefront-shell";
+import { AboutPageTemplate } from "@/components/storefront/about-page-template";
 import { EmailSubscriptionForm } from "@/components/email-subscription-form";
 import { ContactForm } from "@/components/contact/contact-form";
 import { JsonLd } from "@/components/seo/json-ld";
@@ -31,13 +32,14 @@ import {
   buildOrganizationJsonLd
 } from "@/lib/seo/json-ld";
 import { getSeoSiteDefaults } from "@/lib/seo/metadata";
-import { buildMapUrls, getAboutMapSettings } from "@/lib/settings/about-settings";
+import { buildMapUrls, getAboutMapSettings, getAboutPageSettings } from "@/lib/settings/about-settings";
 import { getContactSettings } from "@/lib/settings/contact-settings";
 import { getEmailSubscriptionSettings, getLocalizedSubscriptionCopy } from "@/lib/settings/email-subscription-settings";
 
 export async function AboutUsContent({ locale = "zh" }: { locale?: Locale }) {
-  const [aboutMapSettings, contactSettings, seoDefaults, t, commonT, navT] = await Promise.all([
+  const [aboutMapSettings, aboutPageSettings, contactSettings, seoDefaults, t, commonT, navT] = await Promise.all([
     getAboutMapSettings(),
+    getAboutPageSettings(),
     getContactSettings(),
     getSeoSiteDefaults(),
     getTranslations({ locale, namespace: "about" }),
@@ -84,46 +86,42 @@ export async function AboutUsContent({ locale = "zh" }: { locale?: Locale }) {
     <StorefrontShell locale={locale}>
       <JsonLd data={jsonLd} />
       <main className="space-y-10 py-12">
-        <section className="max-w-3xl space-y-4">
-          <p className="text-sm uppercase tracking-wide text-muted-foreground">
-            {t("eyebrow")}
-          </p>
-          <h1 className="text-4xl font-semibold">{t("title")}</h1>
-          <p className="text-muted-foreground">
-            {t("description")}
-          </p>
-        </section>
+        {aboutPageSettings ? (
+          <AboutPageTemplate settings={aboutPageSettings} locale={locale} />
+        ) : (
+          <>
+            <section className="max-w-3xl space-y-4">
+              <p className="text-sm uppercase tracking-wide text-muted-foreground">{t("eyebrow")}</p>
+              <h1 className="text-4xl font-semibold">{t("title")}</h1>
+              <p className="text-muted-foreground">{t("description")}</p>
+            </section>
 
-        <section className="grid gap-5 md:grid-cols-3">
-          {[
-            [t("missionTitle"), t("missionDescription")],
-            [t("customersTitle"), t("customersDescription")],
-            [t("qualityTitle"), t("qualityDescription")]
-          ].map(([title, description]) => (
-            <article key={title} className="rounded-md border bg-card p-5">
-              <h2 className="font-semibold">{title}</h2>
-              <p className="mt-2 text-sm text-muted-foreground">{description}</p>
-            </article>
-          ))}
-        </section>
+            <section className="grid gap-5 md:grid-cols-3">
+              {[
+                [t("missionTitle"), t("missionDescription")],
+                [t("customersTitle"), t("customersDescription")],
+                [t("qualityTitle"), t("qualityDescription")]
+              ].map(([title, description]) => (
+                <article key={title} className="rounded-md border bg-card p-5">
+                  <h2 className="font-semibold">{title}</h2>
+                  <p className="mt-2 text-sm text-muted-foreground">{description}</p>
+                </article>
+              ))}
+            </section>
 
-        <section className="rounded-md border bg-muted/30 p-6">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="text-xl font-semibold">
-                {t("browseTitle")}
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {t("browseDescription")}
-              </p>
-            </div>
-            <Button asChild>
-              <Link href={localePathFor("/products", locale)}>
-                {t("browseButton")}
-              </Link>
-            </Button>
-          </div>
-        </section>
+            <section className="rounded-md border bg-muted/30 p-6">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 className="text-xl font-semibold">{t("browseTitle")}</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">{t("browseDescription")}</p>
+                </div>
+                <Button asChild>
+                  <Link href={localePathFor("/products", locale)}>{t("browseButton")}</Link>
+                </Button>
+              </div>
+            </section>
+          </>
+        )}
 
         {shouldShowMap ? (
           <section className="space-y-4 rounded-md border bg-card p-6">

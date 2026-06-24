@@ -1,16 +1,29 @@
 import { AdminShell } from "@/components/admin-shell";
 import { AboutMapSettingsForm } from "@/components/admin/about-map-settings-form";
-import { getAboutMapSettings } from "@/lib/settings/about-settings";
+import { AboutPageSettingsForm } from "@/components/admin/about-page-settings-form";
+import {
+  defaultAboutPageSettings,
+  getAboutMapSettings,
+  getAboutPageSettings
+} from "@/lib/settings/about-settings";
 
 export default async function AdminAboutPage() {
-  const settings = await getAboutMapSettings();
+  const [mapSettings, pageSettings] = await Promise.all([
+    getAboutMapSettings(),
+    getAboutPageSettings()
+  ]);
 
   return (
     <AdminShell
       title="關於我們"
-      description="管理前端關於我們頁面的地圖顯示、地址與導航設定。"
+      description="使用固定模板管理 About Us 的內容、圖片、SEO 與地圖設定。"
     >
-      <AboutMapSettingsForm settings={settings} />
+      <div className="space-y-8">
+        <AboutPageSettingsForm settings={pageSettings ?? defaultAboutPageSettings} />
+        <div className="border-t pt-8">
+          <AboutMapSettingsForm settings={mapSettings} />
+        </div>
+      </div>
     </AdminShell>
   );
 }

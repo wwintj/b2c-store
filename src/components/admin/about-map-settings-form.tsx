@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { AdminToast } from "@/components/admin/admin-toast";
 import { Button } from "@/components/ui/button";
 import {
   updateAboutMapSettings
@@ -12,7 +13,7 @@ export function AboutMapSettingsForm({
 }: {
   settings: AboutMapSettings;
 }) {
-  const [status, setStatus] = useState<"idle" | "saved" | "error">("idle");
+  const [toast, setToast] = useState<{ id: number; type: "success" | "error"; message: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
   return (
@@ -20,19 +21,20 @@ export function AboutMapSettingsForm({
       className="space-y-5"
       onSubmit={(event) => {
         event.preventDefault();
-        setStatus("idle");
+        setToast(null);
 
         const formData = new FormData(event.currentTarget);
         startTransition(async () => {
           try {
             const result = await updateAboutMapSettings(formData);
-            setStatus(result.ok ? "saved" : "error");
+            setToast({ id: Date.now(), type: result.ok ? "success" : "error", message: result.ok ? "關於我們地圖設定已保存。" : "保存失敗，請稍後再試。" });
           } catch {
-            setStatus("error");
+            setToast({ id: Date.now(), type: "error", message: "保存失敗，請稍後再試。" });
           }
         });
       }}
     >
+      {toast ? <AdminToast key={toast.id} type={toast.type} message={toast.message} /> : null}
       <section className="space-y-4 rounded-md border bg-card p-4">
         <div>
           <h2 className="text-lg font-semibold">關於我們地圖設定</h2>
@@ -128,15 +130,8 @@ export function AboutMapSettingsForm({
         </div>
       </section>
 
-      {status === "saved" ? (
-        <p className="text-sm text-muted-foreground">關於我們地圖設定已儲存。</p>
-      ) : null}
-      {status === "error" ? (
-        <p className="text-sm text-destructive">儲存失敗，請稍後再試。</p>
-      ) : null}
-
       <Button type="submit" disabled={pending}>
-        儲存設定
+        {pending ? "保存中..." : "保存地圖設定"}
       </Button>
     </form>
   );
