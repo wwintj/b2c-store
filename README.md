@@ -1,57 +1,185 @@
 # B2C Store
 
-B2C Store 是一個單商戶 B2C 獨立商城專案，用於銷售實體產品、數位商品與服務型產品。此專案不是 C2C marketplace，不是多賣家平台，也不使用 Stripe Connect 或多賣家分帳。
+## 这是什么？
 
-## 技術棧
+B2C Store 是一个**单商户、独立部署**的多语言商城系统。它适合一家公司、一个品牌或一个个人服务商，用来展示和销售实物产品、数字产品与服务型产品。
 
-- Next.js App Router + TypeScript
-- Tailwind CSS + shadcn/ui 基礎結構
-- next-intl 多語系路由基礎
+同一套代码可以部署多个客户站，但每个客户站都有自己的域名、数据库、环境配置、上传目录和 PM2 进程。它不是 marketplace，也不包含卖家入驻、平台佣金、多卖家分账或 Stripe Connect。
+
+如果你不熟悉 Next.js、Prisma 或 PM2，也可以先记住两件事：
+
+1. 新建客户站使用 `scripts/client-sites/install.sh`。
+2. 已有客户站的状态、更新、审计和日志统一使用 `scripts/client-sites/sitectl.sh`。
+
+## 适合谁？
+
+- 外贸企业与出口品牌
+- 小型品牌官网加商城
+- 个人顾问和服务提供者
+- 数字产品销售者
+- 需要多语言内容和 SEO 的独立站
+- 需要为不同客户分别部署独立实例的开发或运维团队
+
+## 主要功能
+
+- 中文、英文、西班牙语、法语、俄语、阿拉伯语前台
+- 产品、分类、库存、多币种价格与媒体管理
+- 实物、数字和服务型产品
+- 购物车、Checkout、订单、优惠码、运费与税费
+- Stripe、PayPal 及手动支付方式扩展
+- 客户账户、地址簿、订单查询和商品评价
+- Blog、FAQ、政策页面和 Contact / 客服工单
+- 首页、Header、Footer、SEO、Sitemap、Robots 后台设置
+- 邮件、Telegram 和事件通知设置
+- 上传安全、敏感配置加密、Audit Log 和登录保护
+- 客户站安装向导与品牌初始化
+- 更新前安全备份、构建后 PM2 重启、健康检查和站点审计
+
+## 技术栈
+
+- Next.js App Router、TypeScript、Tailwind CSS、shadcn/ui
+- next-intl
 - Prisma + MySQL
 - Auth.js / NextAuth
-- 本機檔案儲存，用於產品媒體 MVP
-- PM2 部署
-- Nginx 反向代理範例設定
+- Stripe Checkout、PayPal、Nodemailer
+- PM2 + Nginx
 
-## 目前已完成
+## 服务器要求
 
-- Next.js B2C 商城基礎架構
-- 多語系路由基礎：`zh`、`en`、`es`、`fr`、`ru`、`ar`
-- 前台 Header / Footer
-- 前台產品列表、搜尋、分類篩選與分頁
-- 前台產品詳情頁
-- 產品圖片 Gallery、縮略圖 hover / click / focus 切換、大圖 lightbox
-- 產品詳情 HTML 描述渲染，包含表格、圖片與 WordPress caption 基礎處理
-- About Us / Blog / Contact Us 基礎頁面
-- 後台登入與 `super_admin` guard
-- 後台儀表盤
-- 後台產品管理
-- 後台分類管理
-- 後台媒體庫，包含圖片、影片、附件列表與詳情頁
-- 後台首頁 SEO 設定
-- 後台頁腳設定
-- 登入防暴力破解基礎
-- Prisma migration 與 seed 基礎
-- PM2 部署設定
-- Prisma + MySQL 整合
+| 组件 | 建议 | 用途 |
+|---|---|---|
+| 操作系统 | Ubuntu 24.04 LTS | 运行服务器 |
+| Node.js | 20 LTS 或项目当前支持版本 | 运行和构建 Next.js |
+| pnpm | 9+ | 安装依赖与执行脚本 |
+| MySQL | 8+ | 保存商城数据 |
+| PM2 | 当前稳定版 | 后台运行站点进程 |
+| Nginx | 当前稳定版 | HTTPS 与反向代理 |
+| Git | 当前稳定版 | 拉取和更新代码 |
 
-## 尚未實現
+正式站建议至少 2C4G；同机运行 MySQL 和构建任务时更推荐 2C8G，并配置 swap。Next.js 只监听 `127.0.0.1`，公网请求由 Nginx 转发。
 
-- 支付
-- 訂單
-- 真實購物車
-- 結算流程
-- 物流
-- 退款
-- 優惠碼
-- 正式 Blog CRUD / CMS
-- Contact form 真實發送
-- 郵件發送
-- 完整會員中心
-- 完整多幣種價格與匯率系統
-- 正式富文字編輯器
+## 快速开始
 
-## 本地開發
+### 更新已有客户站
+
+下面以 `coldshrink` 为例。`<site>` 是站点代号，不是域名。
+
+```bash
+cd /opt/b2c-store
+git pull origin main
+scripts/client-sites/sitectl.sh status
+scripts/client-sites/sitectl.sh update coldshrink
+```
+
+更新流程会自动备份、拉取代码、安装依赖、生成 Prisma Client、部署 migration、构建、重启对应 PM2、检查本地端口并运行严格审计。**不要再手动拼接 `git checkout`、`pnpm build` 和 `pm2 restart`。**
+
+### 新建客户站
+
+```bash
+cd /opt/b2c-store
+git pull origin main
+scripts/client-sites/install.sh
+```
+
+向导会询问站点代号、域名、数据库、品牌信息和初始管理员。密码使用隐藏输入，不会打印在计划或日志中。
+
+## 常用命令
+
+```bash
+# 查看所有站点、commit、PM2、端口和健康状态
+scripts/client-sites/sitectl.sh status
+
+# 安全更新并运行严格审计
+scripts/client-sites/sitectl.sh update <site>
+
+# 单独审计域名、品牌、SEO、PM2 和健康状态
+scripts/client-sites/sitectl.sh audit <site>
+
+# 查看最近一次更新记录、更新日志和审计结果
+scripts/client-sites/sitectl.sh logs <site>
+
+# 幂等补齐缺失的品牌设置，不覆盖后台已有配置
+scripts/client-sites/sitectl.sh init-brand <site>
+```
+
+查看命令说明：
+
+```bash
+scripts/client-sites/install.sh --help
+scripts/client-sites/sitectl.sh --help
+scripts/client-sites/update-site.sh --help
+```
+
+## 新建客户站流程
+
+1. 准备客户域名，并确认可以修改 DNS。
+2. 在 MySQL 或 aaPanel 中准备独立数据库和独立数据库用户。
+3. 在 `/opt/b2c-store` 运行 `scripts/client-sites/install.sh`。
+4. 按提示填写站点名、域名、品牌、SEO、联系方式和管理员账号。
+5. 根据安装报告配置 Nginx 反向代理、DNS 和 SSL。
+6. 运行 `scripts/client-sites/sitectl.sh audit <site>`。
+7. 登录 `https://客户域名/admin`，继续配置产品、内容、支付和通知。
+
+每个客户必须拥有独立的数据库、`.env`、uploads、private、backups、logs、PM2 名称和本机端口。完整说明见 [客户独立部署文档](docs/independent-client-deployment.md)。
+
+## 更新客户站流程
+
+推荐先更新测试站，浏览器验证后再更新正式客户站：
+
+```bash
+scripts/client-sites/sitectl.sh update ssrchina
+scripts/client-sites/sitectl.sh update coldshrink
+```
+
+正式站会要求输入 `UPDATE <site>` 确认。更新脚本默认不会跳过备份，也不会强制覆盖品牌配置。只有 install、Prisma 和 build 成功后才会重启 PM2。
+
+需要先预览时：
+
+```bash
+scripts/client-sites/update-site.sh --site <site> --audit --strict-brand --dry-run
+```
+
+## 审计客户站
+
+```bash
+scripts/client-sites/sitectl.sh audit <site>
+```
+
+审计会检查：
+
+- `.env` 中公开 URL 是否属于当前站点
+- robots.txt 和 sitemap.xml 是否使用当前域名
+- canonical、`og:url` 与 `og:site_name` 是否正确
+- 运行时代码、数据库文本和页面是否混入其它站点域名
+- 是否残留 `B2C Store` 通用品牌
+- Header、Footer 和 Organization 结构化数据是否正确
+- 是否出现 `tel:+86`、`wa.me/86` 等空联系方式生成的无效链接
+- PM2 是否存在，本地端口是否健康
+
+生产和客户站通过 `sitectl` 审计时默认使用 strict-brand。`FAIL` 会阻塞发布；`WARN` 需要人工阅读，但不一定阻塞。
+
+## 查看日志
+
+如果更新失败，第一步运行：
+
+```bash
+scripts/client-sites/sitectl.sh logs <site>
+```
+
+输出会包含：
+
+- 最近一次更新日志路径
+- `update-current.record`
+- failed step、failed command 和 exit code
+- migration 是否已经开始
+- PM2 是否已经重启
+- 最近的审计结果（如果存在）
+
+客户站日志通常位于 `/var/lib/b2c-sites/<site>/logs/`，备份位于 `/var/lib/b2c-sites/<site>/backups/`。
+
+## 本地开发
+
+本地开发需要 Node.js、pnpm 和可用的 MySQL 数据库：
 
 ```bash
 pnpm install
@@ -60,208 +188,93 @@ pnpm prisma generate
 pnpm dev
 ```
 
-本地 `.env` 必須自行建立，請勿提交 `.env`、`.env.production` 或任何真實密鑰。
+`.env.example` 只有占位符。请在本机 `.env` 中填写自己的开发配置，不要提交它。
 
-## 環境變數
-
-請參考 `.env.example`。常用 key 包含：
-
-- `NODE_ENV`
-- `APP_URL`
-- `NEXTAUTH_URL`
-- `NEXTAUTH_SECRET`
-- `APP_ENCRYPTION_KEY`
-- `DATABASE_URL`
-- `DEFAULT_CURRENCY`
-- `GOOGLE_CLIENT_ID`
-- `GOOGLE_CLIENT_SECRET`
-- `GMAIL_USER`
-- `GMAIL_APP_PASSWORD`
-- `MAIL_FROM`
-- `STRIPE_SECRET_KEY`
-- `STRIPE_WEBHOOK_SECRET`
-- `PAYPAL_CLIENT_ID`
-- `PAYPAL_CLIENT_SECRET`
-- `UPLOAD_BASE_DIR`
-- `PRODUCT_IMAGE_DIR`
-- `DIGITAL_FILE_DIR`
-- `TEMP_UPLOAD_DIR`
-- `SEED_ADMIN_EMAIL`
-- `SEED_ADMIN_PASSWORD`
-- `SEED_ADMIN_NAME`
-
-README 不包含任何真實密碼、真實 OAuth secret、Gmail App Password、支付密鑰或資料庫密碼。
-
-`APP_ENCRYPTION_KEY` 用於加密存放在資料庫 settings JSON 內的 Telegram、SMTP、Gmail、Stripe、PayPal、支付寶與微信支付敏感配置。正式環境必須長期保存同一把 key；更換或遺失 key 會導致已加密配置無法解密。可使用以下命令生成占位之外的真實 key：
+生产构建检查：
 
 ```bash
-openssl rand -base64 32
-```
-
-更多說明請看 [`docs/security-secrets.md`](docs/security-secrets.md)。
-
-## MySQL 與 Prisma
-
-本專案使用 MySQL，不使用 PostgreSQL。金額欄位以 cents 儲存，Prisma schema 中使用 `BigInt`。
-
-常用指令：
-
-```bash
-pnpm prisma generate
-pnpm prisma migrate deploy
-pnpm prisma:seed
-```
-
-開發環境需要建立 migration 時可使用：
-
-```bash
-pnpm prisma migrate dev --name your_migration_name
-```
-
-正式環境應使用已提交的 migration：
-
-```bash
-pnpm prisma migrate deploy
-```
-
-Seed 可重複執行，會建立或更新基礎設定與 sample catalog 資料。只有在設定 `SEED_ADMIN_EMAIL` 與 `SEED_ADMIN_PASSWORD` 時，才會建立或更新第一個 `super_admin`。
-
-## Build 與啟動
-
-```bash
+pnpm exec tsc --noEmit
 pnpm build
-pnpm start
 ```
 
-Next.js 應用預設由 PM2 在 `127.0.0.1:3000` 執行，再由 Nginx 反向代理。
+## 数据库与文件
 
-## Backup and restore
+- 项目只使用 MySQL，不使用 PostgreSQL。
+- Prisma migration 必须提交到仓库，生产环境只运行 `pnpm prisma migrate deploy`。
+- 金额以最小货币单位保存，时间按 UTC 处理。
+- 上传与私有文件保存在可配置的持久化目录中。
+- `private/digital-files` 不能通过 Nginx 直接公开。
 
-備份腳本位於 `deploy/`：
+备份与恢复说明见 [Backup and restore](docs/backup-and-restore.md)。
 
-- `deploy/backup-database.sh`
-- `deploy/backup-uploads.sh`
-- `deploy/backup-all.sh`
-- `deploy/prune-backups.sh`
-- `deploy/deploy-b2c-store.example.sh`
+## 安全提醒
 
-完整恢復、遷移與 PM2 日誌輪轉說明請看 [`docs/backup-and-restore.md`](docs/backup-and-restore.md)。
+不要提交或粘贴到 GitHub、聊天、工单和公开日志：
 
-## Server security check
+- `.env`、`.env.production` 或客户 env 文件
+- 数据库 URL、用户名和密码
+- `AUTH_SECRET`、`NEXTAUTH_SECRET`、`APP_ENCRYPTION_KEY`
+- 管理员密码或一次性交付凭据
+- Stripe、PayPal、SMTP、Gmail、Telegram 等 secrets
+- 客户上传文件、私有数字文件或付款凭证
+- 数据库与 uploads 备份
+- `node_modules` 和 `.next`
 
-生產 VPS 可用只讀安全檢查腳本快速核對 UFW、SSH/MySQL/Next.js 端口、PM2、Nginx、備份、磁碟與記憶體狀態：
+真实配置只能放在受保护的服务器环境或权限为 0600 的客户配置文件中。仓库中的示例必须使用明显的占位符。
+
+更多安全文档：
+
+- [敏感配置说明](docs/security-secrets.md)
+- [上传安全](docs/upload-security.md)
+- [服务器安全加固](docs/server-security-hardening.md)
+- [上线检查](docs/launch-checklist.md)
+
+## 常见问题
+
+### 更新失败怎么办？
+
+先运行：
 
 ```bash
-bash deploy/security-check.sh
+scripts/client-sites/sitectl.sh logs <site>
 ```
 
-服務器層安全加固清單請看 [`docs/server-security-hardening.md`](docs/server-security-hardening.md)。腳本只做檢查和建議，不會自動修改 UFW、Nginx、MySQL 或 SSH 配置。
+查看 `failed_step`、`failed_command` 和 exit code。不要在不知道失败步骤时反复运行更新。
 
-## Launch readiness check
+### Build 失败会不会影响当前线上进程？
 
-正式上线前可执行只读上线检查脚本，核对 PM2、本地服务、安全检查、公网页面、扫描路径、商品、支付、通知、SEO、备份、上传目录与日志摘要：
+不会。更新流程只在 build 成功后重启 PM2。旧进程会继续使用上一次成功构建。
 
-```bash
-bash deploy/launch-check.sh
-```
+### Migration 失败怎么办？
 
-指定公网域名：
+不要自动反向执行 migration，也不要盲目 checkout 后重启。先查看更新日志和本次备份，确认数据库已经执行到哪一步，再决定修复 migration 或从经过验证的备份恢复。
 
-```bash
-SITE_URL=https://your-domain.com bash deploy/launch-check.sh
-```
+### 为什么 audit 有 WARN？
 
-上线前人工检查清单请看 [`docs/launch-checklist.md`](docs/launch-checklist.md)。脚本只输出 PASS / WARN / FAIL，不会修改服务器、数据库、`.env`、PM2 或 Nginx 配置。
+WARN 是需要人工查看的非致命提示。`FAIL` 才会让 audit 和更新流程返回失败。上线前仍应理解每一条 WARN。
 
-建議部署流程在 `pnpm prisma migrate deploy` 前自動備份資料庫，並且只在 `pnpm build` 成功後重啟 PM2。VPS build 建議使用：
+### 为什么有 `twitter:url` WARN？
 
-```bash
-NODE_OPTIONS=--max-old-space-size=6144 pnpm build
-```
+这是非阻塞项。只要 canonical 和 `og:url` 正确，站点域名隔离的核心检查仍然通过；以后可以继续完善 Twitter metadata。
 
-資料庫備份腳本會使用 `mysqldump --no-tablespaces` 兼容 MySQL 8 普通應用帳號缺少 `PROCESS` 權限的情況，並會做 gzip、`CREATE TABLE` 與表數量校驗。校驗失敗時部署會在 migration 前停止，不會把不可靠備份當作成功。
+### 为什么源码或构建内容还能搜到 `B2C Store`？
 
-伺服器配置建議：
+Next.js 可能把默认多语言消息序列化进页面或构建文件，这不一定代表用户可见区域仍展示通用品牌。请以 `sitectl.sh audit <site>` 的 Header、Footer、metadata 和 strict-brand 结果为准。
 
-- 最低運行：2C / 4GB
-- VPS 上 build 推薦：2C / 8GB 起步
-- 更舒適：4C / 8GB 或 4C / 16GB
+### 为什么 `sitectl status` 显示 health failed？
 
-## 伺服器配置建議
+先确认你是否在实际运行站点的 VPS 上执行。然后检查 PM2、registry 中的端口和 Nginx 反代目标。可继续运行 `pm2 status` 和 `sitectl.sh logs <site>`。
 
-正式環境建議使用 Ubuntu LTS、Node.js 20 LTS、PNPM 9+、MySQL 8+、PM2 與 Nginx。建議至少配置 2 vCPU / 2GB RAM；如果同一台 VPS 同時執行 MySQL 與 `pnpm build`，更建議 4GB RAM 或配置 1GB 以上 swap，避免 Next.js build 因記憶體不足被系統終止。
+## 详细文档
 
-部署前請確認：
+- [客户站生命周期脚本](scripts/client-sites/README.md)：部署人员常用命令
+- [客户独立部署标准](docs/independent-client-deployment.md)：目录、数据库、PM2、Nginx、迁移与回滚
+- [Backup and restore](docs/backup-and-restore.md)：备份和恢复
+- [Server security](docs/server-security-hardening.md)：VPS 安全检查
 
-- `pnpm prisma migrate deploy` 會在部署流程中執行。
-- `UPLOAD_BASE_DIR` 指向可寫入的持久化目錄，例如 `/var/lib/b2c-store`。
-- 上傳目錄應由執行 PM2 的使用者可寫，例如 `/var/lib/b2c-store/uploads`。
-- Nginx / PM2 不應直接暴露 `/var/lib/b2c-store/private/digital-files`。
-- 若要支援較大的影片、附件或付款截圖上傳，Nginx 需要設定合適的 `client_max_body_size`，例如 `100m`。
-- 上傳允許類型、大小限制、公私文件邊界與安全響應頭請參考 [`docs/upload-security.md`](docs/upload-security.md)。
-- 建議讓 `NEXTAUTH_URL`、`APP_URL`、資料庫連線、支付密鑰、Gmail App Password 等真實配置只存在於 VPS 環境變數或 PM2 環境中。
+## Roadmap
 
-## PM2 部署
-
-專案包含 `ecosystem.config.js`：
-
-```bash
-pm2 start ecosystem.config.js
-pm2 save
-pm2 status
-```
-
-VPS 上的正式環境變數應由伺服器安全管理，不要提交到 GitHub。
-
-## 本機檔案目錄
-
-預設規劃：
-
-- `/var/lib/b2c-store/uploads/products/images`
-- `/var/lib/b2c-store/uploads/products/videos`
-- `/var/lib/b2c-store/uploads/products/attachments`
-- `/var/lib/b2c-store/uploads/blog/images`
-- `/var/lib/b2c-store/uploads/contact/images`
-- `/var/lib/b2c-store/uploads/payments/qrcodes`
-- `/var/lib/b2c-store/uploads/payment-proofs/images`
-- `/var/lib/b2c-store/private/digital-files`
-- `/var/lib/b2c-store/temp/uploads`
-
-公開產品媒體只能透過安全 route 或受控代理提供。`private/digital-files` 不應直接暴露。
-
-## 安全注意事項
-
-- 不要提交 `.env`
-- 不要提交 `.env.production`
-- 不要提交真實資料庫密碼
-- 不要提交 Gmail App Password
-- 不要提交 Stripe / PayPal secret
-- 不要提交 Google OAuth secret
-- 不要提交 `node_modules`
-- 不要提交 `.next`
-- 不要暴露虛擬商品私有檔案路徑
-- 後台寫入操作必須在服務端校驗 `super_admin`
-
-## VPS 部署流程參考
-
-```bash
-git pull
-pnpm install
-pnpm prisma generate
-pnpm prisma migrate deploy
-pnpm build
-pm2 restart b2c-store --update-env
-```
-
-如有產品媒體上傳功能，請確認 `/var/lib/b2c-store/uploads/products` 相關目錄存在且權限正確。
-
-## 後續規劃
-
-- 真實購物車資料模型與流程
-- Checkout 與支付整合
-- 訂單模型與訂單後台
-- 會員中心
-- 郵件通知
-- 正式 Blog / CMS
-- 數位商品私有下載 token
-- 部署腳本：`scripts/deploy.sh`、`scripts/update.sh`、`scripts/backup.sh`、`scripts/uninstall.sh`
+- 持续优化新手文档与交付清单
+- 完善自动恢复和恢复演练工具
+- 增加可复用的新客户站内容模板
+- 增加更多部署前后自动化检查

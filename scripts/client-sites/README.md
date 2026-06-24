@@ -3,6 +3,29 @@
 These scripts manage independent B2C instances on one VPS. They do not create a
 multi-tenant application and never share a database, `.env`, uploads, or private files.
 
+## Start here
+
+Most operators only need two entry points:
+
+```bash
+# Create a new isolated customer site
+scripts/client-sites/install.sh
+
+# Operate existing sites
+scripts/client-sites/sitectl.sh --help
+```
+
+Do not manually chain Git checkout, dependency installation, migration, build, and PM2
+commands for routine updates. `sitectl.sh update <site>` delegates to the guarded updater,
+which performs backup and reports the exact failed step if anything stops.
+
+Terminology:
+
+- **site**: the short registry name, such as `coldshrink`; it is not the domain.
+- **app directory**: the checked-out application code for one site.
+- **data directory**: uploads, private files, backups, logs, and PM2 config for one site.
+- **registry**: non-secret metadata that lets lifecycle commands find the correct instance.
+
 ## Site registry
 
 Non-secret metadata is stored in:
@@ -50,6 +73,18 @@ The wizard installs one isolated instance, optionally creates its first administ
 initializes missing site-name/home-SEO/SEO settings from the customer domain and site slug,
 and only then writes the registry. Existing settings are never overwritten. DNS,
 aaPanel/Nginx reverse proxy, and SSL remain manual.
+
+Before starting, prepare the customer domain and an isolated MySQL database/user. During an
+interactive install, pressing Enter accepts displayed defaults; optional contact fields may
+be left empty. The final report prints the public/admin URL, PM2 name, port, data directory,
+brand summary, audit command, update command, and log command.
+
+After Nginx, DNS, and SSL are configured, verify the result:
+
+```bash
+scripts/client-sites/sitectl.sh status
+scripts/client-sites/sitectl.sh audit <site>
+```
 
 Every customer env must define its own `APP_URL`, `NEXT_PUBLIC_SITE_URL`, `NEXTAUTH_URL`,
 `SITE_NAME`, and `NEXT_PUBLIC_SITE_NAME`. Runtime source must never use `ssrchina.com` as a
@@ -109,6 +144,63 @@ domain as forbidden, so customer-specific domains are not hard-coded in the wrap
 listed brand/content settings. `logs` prints `update-current.record` and tails the newest
 update and audit logs without reading or printing secrets.
 
+### `status`: find the right instance first
+
+```bash
+scripts/client-sites/sitectl.sh status
+```
+
+Use this before maintenance to confirm the site name, role, domain, deployed commit, PM2
+name, local port, and health. `health=failed` means the registered localhost endpoint did
+not answer; it does not reveal any environment values.
+
+### `update`: routine safe release
+
+```bash
+scripts/client-sites/sitectl.sh update <site>
+```
+
+The default wrapper enables strict audit and automatically treats other registered site
+domains as forbidden. Production/client updates require typing `UPDATE <site>`. The flow is:
+
+1. validate registry, env, PM2, port, Git worktree, and commands;
+2. create database/uploads/private/env backup;
+3. fetch and resolve the target ref;
+4. checkout, install, generate Prisma Client, and deploy migrations;
+5. build successfully before touching PM2;
+6. restart/save PM2 and run localhost health check;
+7. write registry state and run strict audit.
+
+For routine work, call `sitectl.sh`; `update-site.sh` is the lower-level command used for
+advanced flags and diagnostics. Preview an advanced update without changes:
+
+```bash
+scripts/client-sites/update-site.sh --site <site> --audit --strict-brand --dry-run
+```
+
+### `audit`: release gate
+
+```bash
+scripts/client-sites/sitectl.sh audit <site>
+```
+
+Production/client roles automatically use strict brand checks. Audit verifies public URL
+settings, cross-site domain isolation, database text/JSON, robots, sitemap, canonical,
+Open Graph, visible generic branding, invalid empty contact links, PM2, and localhost health.
+`FAIL` returns exit code 1; `WARN` is reported for review but does not fail by itself.
+
+### `logs`: first response to update failure
+
+```bash
+scripts/client-sites/sitectl.sh logs <site>
+scripts/client-sites/sitectl.sh logs <site> --lines 250
+```
+
+The command prints the latest paths and tails the update/audit output. Check these fields in
+`update-current.record`: `failed_step`, `failed_command`, `exit_code`,
+`migrations_started`, and `pm2_restarted`. If migrations started, do not automatically roll
+back the database; inspect the validated backup first.
+
 ## Update: test first, production second
 
 Always update one site at a time:
@@ -140,6 +232,18 @@ Production and client-site updates require typing `UPDATE <site>`. `--yes` can b
 confirmations for controlled automation, but is not recommended for interactive production maintenance.
 Logs are stored under the registered data directory without secrets. Use
 `scripts/client-sites/sitectl.sh logs <site>` instead of manually searching paths.
+
+Standard locations for site `<site>`:
+
+| Item | Location |
+|---|---|
+| Update logs | `/var/lib/b2c-sites/<site>/logs/update-*.log` |
+| Current update record | `/var/lib/b2c-sites/<site>/logs/update-current.record` |
+| Audit logs created by sitectl | `/var/lib/b2c-sites/<site>/logs/audit-*.log` |
+| Backups | `/var/lib/b2c-sites/<site>/backups/<UTC timestamp>/` |
+
+Each backup contains the validated database dump, uploads, private files, protected site
+env copy, and a non-secret manifest. Backup contents must never be committed to Git.
 
 After the update and browser checks, run the brand/domain audit before releasing production:
 

@@ -1,5 +1,17 @@
 # 客户独立实例部署标准（Phase 1）
 
+本文面向需要管理目录、MySQL、PM2、Nginx、备份和迁移的部署人员。第一次使用时，先阅读根目录 [`README.md`](../README.md)；日常操作命令请看 [`scripts/client-sites/README.md`](../scripts/client-sites/README.md)。本文件保留高级实现细节和故障恢复边界。
+
+快速导航：
+
+- 新站安装：第 4 节；
+- Nginx / DNS / SSL：第 6 节；
+- PM2 与端口：第 7 节；
+- 更新、日志与审计：第 8 节；
+- 备份：第 9 节；
+- 跨 VPS 恢复：第 10 节；
+- 回滚原则：第 13 节。
+
 ## 1. 定位与原则
 
 本项目的商业交付模式是**单商户、独立部署版**，不是 SaaS，也不是数据库层或应用层多租户。无论客户先托管在共享服务器，还是直接购买自己的 VPS，都必须从第一天遵守：
@@ -32,6 +44,20 @@
 | PM2 名称 | `b2c-client-a` |
 | 端口 | `3001` |
 
+生命周期相关文件位置：
+
+| 内容 | 标准位置 | 是否包含敏感信息 |
+|---|---|---|
+| 站点 registry | `$HOME/b2c-client-envs/sites/client-a.site.env` | 否，仅路径、域名、PM2、端口、ref |
+| 安装源 env | `$HOME/b2c-client-envs/client-a.env` | 是，必须 0600 |
+| 应用 env | `/opt/b2c-sites/client-a/app/.env` | 是，必须保护 |
+| 更新日志 | `/var/lib/b2c-sites/client-a/logs/update-*.log` | 不应包含 secret |
+| 更新状态记录 | `/var/lib/b2c-sites/client-a/logs/update-current.record` | 否 |
+| sitectl 审计日志 | `/var/lib/b2c-sites/client-a/logs/audit-*.log` | 不应包含 secret |
+| 版本化备份 | `/var/lib/b2c-sites/client-a/backups/<UTC timestamp>/` | 是，包含受保护 env 副本 |
+
+registry 不是 `.env` 的替代品。它只帮助脚本找到正确的站点，绝不能加入数据库密码、管理员密码、OAuth token、支付密钥或加密密钥。
+
 Site slug 只允许 1–23 位小写字母、数字和内部短横线（兼容自动生成的 MySQL 用户名长度）；数据库名将短横线转换为下划线。端口需要人工确认未被占用：当前主站 3000，第一个客户可从 3001 开始，之后 3002、3003 递增。端口不是租户标识，不要在公网安全组开放，只监听 `127.0.0.1`。
 
 同一台 VPS 的端口规划示例：
@@ -61,7 +87,7 @@ NEXTAUTH_URL=https://clientdomain.com
 AUTH_SECRET=unique_customer_secret
 NEXTAUTH_SECRET=unique_customer_secret
 APP_ENCRYPTION_KEY=unique_customer_32_byte_base64_key
-DATABASE_URL=mysql://b2c_client_a_user:password@127.0.0.1:3306/b2c_client_a
+DATABASE_URL=<customer-specific-mysql-connection-url>
 
 UPLOAD_BASE_DIR=/var/lib/b2c-sites/client-a
 PRODUCT_IMAGE_DIR=/var/lib/b2c-sites/client-a/uploads/products/images
@@ -354,7 +380,23 @@ scripts/client-sites/sitectl.sh init-brand coldshrink
 scripts/client-sites/sitectl.sh logs coldshrink
 ```
 
-### 8.3 安全卸载
+### 8.3 品牌初始化与覆盖边界
+
+安装向导会自动创建缺失的站点名、Header、首页、Footer、Contact、SEO 和 commerce 初始设置。已有站点可幂等补齐：
+
+```bash
+scripts/client-sites/sitectl.sh init-brand <site>
+```
+
+该命令从 registry 和站点 env 读取 site、domain、URL 与显示名称；缺少必要信息时会停止，不会猜测其它客户品牌。只有明确需要替换现有基础品牌设置时才使用：
+
+```bash
+scripts/client-sites/sitectl.sh init-brand <site> --force
+```
+
+需要覆盖 SEO、首页或联系方式等更完整内容时，可在命令当前环境提供对应的 `CLIENT_SITE_*`、`CLIENT_BRAND_NAME`、`CLIENT_SEO_*`、`CLIENT_HOME_*`、`CLIENT_FOOTER_*`、`CLIENT_CONTACT_*` 变量。不要把这些变量写入仓库；初始化器不修改产品、订单、用户、管理员或支付密钥。
+
+### 8.4 安全卸载
 
 先 dry-run 再执行：
 
@@ -369,13 +411,14 @@ scripts/client-sites/uninstall-client-site.sh --site demo
 
 完整生命周期说明见 `scripts/client-sites/README.md`。
 
-### 8.4 品牌与域名隔离审计
+### 8.5 品牌与域名隔离审计
 
 新客户站并非只要独立数据库就完成隔离。sitemap、robots、canonical、Open Graph、支付回调和通知链接也必须来自该实例自己的 URL。`src/` 运行时代码禁止把 `ssrchina.com` 用作 fallback；它只可作为测试站说明出现在运维文档和 registry。生产运行缺少 `NEXT_PUBLIC_SITE_URL` / `APP_URL` / `NEXTAUTH_URL` 时应用会明确报错，不会静默使用其它站点域名。
 
-安装或更新后执行：
+安装或更新后优先执行：
 
 ```bash
+scripts/client-sites/sitectl.sh audit coldshrink
 scripts/client-sites/audit-site.sh --site client-a
 scripts/client-sites/audit-site.sh --site coldshrink --forbidden-domain ssrchina.com
 scripts/client-sites/audit-site.sh --site coldshrink --forbidden-domain ssrchina.com --strict-brand
@@ -452,6 +495,16 @@ scripts/client-sites/backup-client-site.sh \
 ## 13. 回滚与首发检查
 
 回滚原则：先停写、判断是代码问题还是数据问题；代码回滚到记录的旧 commit，数据库只从已验证备份恢复；文件恢复需同时考虑数据库中的媒体引用。不要自动反向执行 migration。
+
+更新失败后的判断顺序：
+
+1. 运行 `scripts/client-sites/sitectl.sh logs <site>`，确认 `failed_step`；
+2. 如果失败发生在 build 之前，PM2 不会被更新脚本重启，先修复代码或环境；
+3. 如果 `migrations_started=false`，数据库尚未进入 migration 步骤；
+4. 如果 `migrations_started=true`，先查看 migration 输出和本次备份，禁止盲目反向执行 SQL；
+5. 如果 `pm2_restarted=true` 且 health/audit 失败，保留日志并检查 PM2、端口和公网代理；
+6. 代码回退只能在确认数据库 schema 与旧代码兼容后进行；
+7. 数据库恢复必须使用已验证的 `database.sql.gz`，并同步评估 uploads/private 与数据库引用的一致性。
 
 首发检查：
 
