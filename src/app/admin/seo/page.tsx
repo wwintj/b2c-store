@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
+import { GoogleIntegrationsSettingsForm } from "@/components/admin/google-integrations-settings-form";
 import { SeoSettingsForm } from "@/components/admin/seo-settings-form";
 import { getSeoSettings } from "@/lib/seo/seo-settings";
+import { getGoogleIntegrationsSettings } from "@/lib/settings/google-integrations-settings";
 
 export default async function AdminSeoSettingsPage() {
-  const settings = await getSeoSettings();
+  const [settings, googleSettings] = await Promise.all([getSeoSettings(), getGoogleIntegrationsSettings()]);
 
   return (
     <AdminShell
@@ -17,7 +19,10 @@ export default async function AdminSeoSettingsPage() {
           SEO 檢查
         </Link>
       </div>
-      <SeoSettingsForm settings={settings} />
+      <div className="space-y-8">
+        <SeoSettingsForm settings={settings} />
+        <GoogleIntegrationsSettingsForm settings={googleSettings} />
+      </div>
     </AdminShell>
   );
 }
