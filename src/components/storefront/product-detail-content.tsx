@@ -17,6 +17,7 @@ import { buildBreadcrumbJsonLd, buildProductJsonLd } from "@/lib/seo/json-ld";
 import { getSeoSiteDefaults } from "@/lib/seo/metadata";
 import { visibleProductDetailSections } from "@/lib/product-detail-sections";
 import { getCartSettings } from "@/lib/settings/cart-settings";
+import { getGoogleIntegrationsSettings } from "@/lib/settings/google-integrations-settings";
 
 const htmlContentClassName =
   "product-html-content prose prose-sm max-w-none overflow-x-auto text-muted-foreground [&_figcaption]:mt-2 [&_figcaption]:text-center [&_figcaption]:text-xs [&_figure]:my-4 [&_img]:mx-auto [&_img]:h-auto [&_img]:max-w-full [&_table]:my-4 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:px-3 [&_td]:py-2 [&_th]:border [&_th]:px-3 [&_th]:py-2";
@@ -28,9 +29,10 @@ export async function ProductDetailContent({
   locale?: Locale;
   slug: string;
 }) {
-  const [product, cartSettings, seoDefaults, productsT, detailT, commonT] = await Promise.all([
+  const [product, cartSettings, googleSettings, seoDefaults, productsT, detailT, commonT] = await Promise.all([
     getActiveProductBySlug(slug, locale),
     getCartSettings(),
+    getGoogleIntegrationsSettings(),
     getSeoSiteDefaults(),
     getTranslations({ locale, namespace: "products" }),
     getTranslations({ locale, namespace: "productDetail" }),
@@ -62,6 +64,14 @@ export async function ProductDetailContent({
   const isBackorder = product.inventoryStatus === "backorder";
   const detailSections = visibleProductDetailSections(product.detailSections);
   const inquiryHref = localizedInquiryHref(detailSections.inquiry.buttonLink, locale, product.slug);
+  const structuredDataMode =
+    googleSettings.productStructuredData.mode === "auto"
+      ? cartSettings.enabled
+        ? "ecommerce"
+        : "inquiry"
+      : googleSettings.productStructuredData.mode;
+  const includeProductJsonLd = googleSettings.productStructuredData.enableProductJsonLd;
+  const includeOffers = includeProductJsonLd && structuredDataMode === "ecommerce" && cartSettings.enabled && Boolean(product.price && product.currency);
   const productCardLabels = { price: productsT("price"), addToCart: productsT("addToCart"), addedToCart: productsT("addedToCart"), addToCartFailed: productsT("addToCartFailed"), notEnoughStock: productsT("notEnoughStock"), viewCart: productsT("viewCart"), outOfStock: productsT("outOfStock"), lowStock: productsT("lowStock"), backorderAvailable: productsT("backorderAvailable") };
   const stockLabel =
     product.inventoryStatus === "out_of_stock"
@@ -79,14 +89,16 @@ export async function ProductDetailContent({
     { name: product.title, path: `/products/${product.slug}` }
   ];
   const jsonLd = [
-    buildProductJsonLd({
-      product,
-      reviews: approvedReviews,
-      locale,
-      siteName: seoDefaults.siteName,
-      siteUrl: seoDefaults.siteUrl,
-      includeOffers: cartSettings.enabled
-    }),
+    includeProductJsonLd
+      ? buildProductJsonLd({
+          product,
+          reviews: approvedReviews,
+          locale,
+          siteName: seoDefaults.siteName,
+          siteUrl: seoDefaults.siteUrl,
+          includeOffers
+        })
+      : undefined,
     buildBreadcrumbJsonLd({
       locale,
       siteUrl: seoDefaults.siteUrl,
@@ -103,7 +115,7 @@ export async function ProductDetailContent({
 
       <section className="grid items-start gap-8 lg:grid-cols-[minmax(0,720px)_minmax(360px,1fr)]">
         <div className="min-w-0">
-          <ProductImageGallery images={product.images} title={product.title} />
+          <ProductImageGallery images={product.images} title={product.title} priority />
         </div>
 
         <div className="min-w-0 space-y-6">

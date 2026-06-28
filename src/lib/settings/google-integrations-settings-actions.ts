@@ -22,6 +22,10 @@ function checkbox(formData: FormData, key: string) {
   return text(formData.get(key)) === "true";
 }
 
+function structuredDataMode(value: string): GoogleIntegrationsSettings["productStructuredData"]["mode"] {
+  return value === "inquiry" || value === "ecommerce" || value === "auto" ? value : "auto";
+}
+
 export async function saveGoogleIntegrationsSettings(formData: FormData) {
   await requireSuperAdmin("/admin/seo");
 
@@ -45,6 +49,11 @@ export async function saveGoogleIntegrationsSettings(formData: FormData) {
       enabled: analyticsEnabled,
       measurementId,
       trackAdminVisits: checkbox(formData, "ga4TrackAdminVisits")
+    },
+    productStructuredData: {
+      mode: structuredDataMode(text(formData.get("productStructuredDataMode"))),
+      enableProductJsonLd: checkbox(formData, "enableProductJsonLd"),
+      enableMerchantListingFields: false
     }
   };
 
@@ -75,7 +84,9 @@ export async function saveGoogleIntegrationsSettings(formData: FormData) {
       searchConsoleConfigured: Boolean(settings.searchConsole.verificationCode),
       ga4Enabled: settings.analytics.enabled,
       ga4MeasurementId: settings.analytics.measurementId,
-      trackAdminVisits: settings.analytics.trackAdminVisits
+      trackAdminVisits: settings.analytics.trackAdminVisits,
+      productStructuredDataMode: settings.productStructuredData.mode,
+      enableProductJsonLd: settings.productStructuredData.enableProductJsonLd
     }
   });
 

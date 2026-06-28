@@ -25,10 +25,12 @@ const defaultDesktopVisibleCount = 5;
 
 export function ProductImageGallery({
   images,
-  title
+  title,
+  priority = false
 }: {
   images: GalleryImage[];
   title: string;
+  priority?: boolean;
 }) {
   const t = useTranslations("productDetail");
   const initialImageId = images.find((image) => image.isPrimary)?.id ?? images[0]?.id ?? "";
@@ -282,6 +284,9 @@ export function ProductImageGallery({
                 sizes="(min-width: 1280px) 560px, (min-width: 640px) 50vw, 100vw"
                 alt={selectedImage.alt || title}
                 title={selectedImage.title || undefined}
+                loading={priority ? "eager" : "lazy"}
+                fetchPriority={priority ? "high" : undefined}
+                decoding="async"
                 className="max-h-full max-w-full object-contain"
               />
             </button>

@@ -122,6 +122,35 @@ export function GoogleIntegrationsSettingsForm({ settings }: { settings: GoogleI
           </label>
         </section>
 
+        <section className="space-y-4 rounded-xl border bg-card p-5">
+          <div>
+            <h2 className="text-xl font-semibold">产品结构化数据模式</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              B2B 询盘模式只输出基础 Product 结构化数据，不输出价格、物流、退货、评分等字段。B2C 电商模式只有购物车开启且价格可见时才输出 Offer。不要填写或伪造 GTIN、评分或评论。
+            </p>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <label className="block space-y-2 text-sm">
+              <span className="font-medium">Structured Data Mode</span>
+              <select name="productStructuredDataMode" defaultValue={settings.productStructuredData.mode} className={inputClass}>
+                <option value="auto">Auto（跟随购物车开关）</option>
+                <option value="inquiry">B2B Inquiry（只输出基础 Product）</option>
+                <option value="ecommerce">B2C Ecommerce（允许输出 Offer）</option>
+              </select>
+              <span className="block text-xs text-muted-foreground">
+                Auto：购物车关闭时按 B2B Inquiry，购物车开启时按 B2C Ecommerce。
+              </span>
+            </label>
+            <CheckboxField
+              name="enableProductJsonLd"
+              title="Enable Product JSON-LD"
+              defaultChecked={settings.productStructuredData.enableProductJsonLd}
+              description="关闭后产品详情页不输出 Product JSON-LD。"
+            />
+          </div>
+        </section>
+
         <button
           type="submit"
           disabled={pending}

@@ -18,6 +18,11 @@ export type GoogleIntegrationsSettings = {
     measurementId: string;
     trackAdminVisits: boolean;
   };
+  productStructuredData: {
+    mode: "auto" | "inquiry" | "ecommerce";
+    enableProductJsonLd: boolean;
+    enableMerchantListingFields: boolean;
+  };
 };
 
 export const defaultGoogleIntegrationsSettings: GoogleIntegrationsSettings = {
@@ -28,6 +33,11 @@ export const defaultGoogleIntegrationsSettings: GoogleIntegrationsSettings = {
     enabled: false,
     measurementId: "",
     trackAdminVisits: false
+  },
+  productStructuredData: {
+    mode: "auto",
+    enableProductJsonLd: true,
+    enableMerchantListingFields: false
   }
 };
 
@@ -43,10 +53,15 @@ function readBoolean(value: unknown, fallback = false) {
   return typeof value === "boolean" ? value : fallback;
 }
 
+function readStructuredDataMode(value: unknown): GoogleIntegrationsSettings["productStructuredData"]["mode"] {
+  return value === "inquiry" || value === "ecommerce" || value === "auto" ? value : "auto";
+}
+
 export function normalizeGoogleIntegrationsSettings(value: Prisma.JsonValue | undefined): GoogleIntegrationsSettings {
   const record = readObject(value);
   const searchConsole = readObject(record.searchConsole);
   const analytics = readObject(record.analytics);
+  const productStructuredData = readObject(record.productStructuredData);
   const measurementId = normalizeGa4MeasurementId(readString(analytics.measurementId));
 
   return {
@@ -57,6 +72,11 @@ export function normalizeGoogleIntegrationsSettings(value: Prisma.JsonValue | un
       enabled: readBoolean(analytics.enabled, defaultGoogleIntegrationsSettings.analytics.enabled),
       measurementId: isValidGa4MeasurementId(measurementId) ? measurementId : "",
       trackAdminVisits: readBoolean(analytics.trackAdminVisits, defaultGoogleIntegrationsSettings.analytics.trackAdminVisits)
+    },
+    productStructuredData: {
+      mode: readStructuredDataMode(productStructuredData.mode),
+      enableProductJsonLd: readBoolean(productStructuredData.enableProductJsonLd, defaultGoogleIntegrationsSettings.productStructuredData.enableProductJsonLd),
+      enableMerchantListingFields: readBoolean(productStructuredData.enableMerchantListingFields, defaultGoogleIntegrationsSettings.productStructuredData.enableMerchantListingFields)
     }
   };
 }

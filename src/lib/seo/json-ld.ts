@@ -231,10 +231,11 @@ export function buildProductJsonLd({
   siteUrl: string;
   includeOffers?: boolean;
 }) {
-  const validReviews = reviews.filter((review) => review.rating >= 1 && review.rating <= 5);
+  const validReviews = includeOffers ? reviews.filter((review) => review.rating >= 1 && review.rating <= 5) : [];
   const averageRating = validReviews.length
     ? validReviews.reduce((sum, review) => sum + review.rating, 0) / validReviews.length
     : null;
+  const validOffer = includeOffers && product.currency && priceFromCents(product.basePriceCents, product.currency) >= 0;
 
   return cleanJsonLd({
     "@context": "https://schema.org",
@@ -250,7 +251,7 @@ export function buildProductJsonLd({
     productID: product.id,
     category: product.categoryName,
     url: getCanonicalUrl(`/products/${product.slug}`, locale, siteUrl),
-    offers: includeOffers
+    offers: validOffer
       ? {
       "@type": "Offer",
       priceCurrency: product.currency,
