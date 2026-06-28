@@ -12,6 +12,9 @@ type GalleryImage = {
   originalUrl?: string;
   srcSet?: string;
   alt: string | null;
+  title?: string | null;
+  caption?: string | null;
+  description?: string | null;
   isPrimary?: boolean;
 };
 
@@ -193,7 +196,7 @@ export function ProductImageGallery({
                         >
                           <img
                             src={image.thumbnailUrl || image.url}
-                            alt={image.alt ?? title}
+                            alt={image.alt || title}
                             className="h-full w-full object-contain"
                           />
                         </button>
@@ -251,7 +254,7 @@ export function ProductImageGallery({
                         >
                           <img
                             src={image.thumbnailUrl || image.url}
-                            alt={image.alt ?? title}
+                            alt={image.alt || title}
                             className="h-full w-full object-contain"
                           />
                         </button>
@@ -266,20 +269,26 @@ export function ProductImageGallery({
           <div className="hidden w-20 sm:block" aria-hidden="true" />
         )}
         {selectedImage ? (
-          <button
-            type="button"
-            className="flex aspect-square min-h-[320px] items-center justify-center rounded-md border bg-muted p-1"
-            onClick={() => setIsPreviewOpen(true)}
-            aria-label={t("openPreview")}
-          >
-            <img
-              src={selectedImage.url}
-              srcSet={selectedImage.srcSet}
-              sizes="(min-width: 1280px) 560px, (min-width: 640px) 50vw, 100vw"
-              alt={selectedImage.alt ?? title}
-              className="max-h-full max-w-full object-contain"
-            />
-          </button>
+          <figure className="space-y-2">
+            <button
+              type="button"
+              className="flex aspect-square min-h-[320px] w-full items-center justify-center rounded-md border bg-muted p-1"
+              onClick={() => setIsPreviewOpen(true)}
+              aria-label={t("openPreview")}
+            >
+              <img
+                src={selectedImage.url}
+                srcSet={selectedImage.srcSet}
+                sizes="(min-width: 1280px) 560px, (min-width: 640px) 50vw, 100vw"
+                alt={selectedImage.alt || title}
+                title={selectedImage.title || undefined}
+                className="max-h-full max-w-full object-contain"
+              />
+            </button>
+            {selectedImage.caption ? (
+              <figcaption className="text-center text-xs text-muted-foreground">{selectedImage.caption}</figcaption>
+            ) : null}
+          </figure>
         ) : (
           <div className="flex aspect-square min-h-[320px] items-center justify-center rounded-md border bg-muted text-sm text-muted-foreground">
             {t("noImages")}
@@ -306,7 +315,7 @@ export function ProductImageGallery({
           </button>
           <img
             src={selectedImage.originalUrl || selectedImage.url}
-            alt={selectedImage.alt ?? title}
+            alt={selectedImage.alt || title}
             className="max-h-[90vh] max-w-[90vw] object-contain"
             onClick={(event) => event.stopPropagation()}
           />

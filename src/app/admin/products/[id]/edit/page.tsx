@@ -5,6 +5,7 @@ import { AdminToast } from "@/components/admin/admin-toast";
 import { ProductForm, type ProductFormValue } from "@/components/admin/product-form";
 import type { Locale } from "@/i18n/routing";
 import { prisma } from "@/lib/prisma";
+import { normalizeProductDetailSections, type ProductDetailSections } from "@/lib/product-detail-sections";
 import { readPriceOverrides } from "@/lib/currency";
 import { getCurrencySettings } from "@/lib/settings/currency-settings";
 
@@ -24,6 +25,7 @@ type ProductMetadata = {
     source?: "mediaLibrary";
     contentType?: string;
   }>;
+  detailSections?: ProductDetailSections;
 };
 
 function readObject(value: unknown): Record<string, unknown> {
@@ -146,6 +148,7 @@ export default async function EditProductPage({
     seoDescription: metadata.seo?.description ?? "",
     seoFocusKeyword: metadata.seo?.focusKeyword ?? "",
     seoTags: metadata.seo?.tags?.join(", ") ?? "",
+    detailSections: normalizeProductDetailSections(metadata.detailSections),
     images: product.images.map((image) => ({
       id: image.id,
       url: image.url,
@@ -155,6 +158,10 @@ export default async function EditProductPage({
       fileName:
         readString(readObject(image.metadata).originalFileName) ||
         readString(readObject(image.metadata).displayName),
+      title: readString(readObject(image.metadata).title),
+      caption: readString(readObject(image.metadata).caption),
+      description: readString(readObject(image.metadata).description),
+      recommendedFileName: readString(readObject(image.metadata).recommendedFileName),
       source: readObject(image.metadata).source === "mediaLibrary" ? "mediaLibrary" : undefined
     })),
     media: metadata.media ?? []

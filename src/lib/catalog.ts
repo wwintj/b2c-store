@@ -4,6 +4,7 @@ import { getAvailableStock, getInventoryStatus } from "@/lib/inventory";
 import { stripHtml } from "@/lib/html-sanitize";
 import { prisma } from "@/lib/prisma";
 import { getOptimizedImageSrcSet, getOptimizedImageUrl, readImageOptimization } from "@/lib/media-image-variants";
+import { normalizeProductDetailSections } from "@/lib/product-detail-sections";
 import { formatMoneyFromMinor, getProductPriceForCurrency } from "@/lib/currency";
 import { getCurrencySettings, getCurrentCurrency } from "@/lib/settings/currency-settings";
 
@@ -424,6 +425,7 @@ export async function getActiveProductBySlug(slug: string, locale: Locale = "zh"
     ? readTranslation(product.category.translations, locale)
     : null;
   const priceResult = getProductPriceForCurrency({ basePriceCents: product.basePriceCents, metadata: product.metadata, currency: selectedCurrency, rates: currencySettings.rates });
+  const metadata = product.metadata as { detailSections?: unknown; media?: unknown[]; seo?: unknown } | null;
 
   return {
     id: product.id,
@@ -437,12 +439,18 @@ export async function getActiveProductBySlug(slug: string, locale: Locale = "zh"
     categoryId: product.categoryId,
     categorySlug: product.category?.slug ?? "",
     imageUrl: product.images[0] ? getOptimizedImageUrl(product.images[0].url, readImageOptimization(product.images[0].metadata), "detail") : "",
+    seoTitle: typeof metadata?.seo === "object" && metadata.seo && "title" in metadata.seo ? String((metadata.seo as { title?: unknown }).title ?? "") : "",
+    seoDescription: typeof metadata?.seo === "object" && metadata.seo && "description" in metadata.seo ? String((metadata.seo as { description?: unknown }).description ?? "") : "",
+    seoOgImage: typeof metadata?.seo === "object" && metadata.seo && "ogImage" in metadata.seo ? String((metadata.seo as { ogImage?: unknown }).ogImage ?? "") : "",
     inventoryStatus: getInventoryStatus({ product }),
     availableStock: getAvailableStock({ product }),
     stockQuantity: product.stockQuantity,
     allowBackorder: product.allowBackorder,
     images: product.images.map((image) => {
       const optimization = readImageOptimization(image.metadata);
+      const imageMetadata = image.metadata && typeof image.metadata === "object" && !Array.isArray(image.metadata)
+        ? (image.metadata as Record<string, unknown>)
+        : {};
       return {
         id: image.id,
         url: getOptimizedImageUrl(image.url, optimization, "detail"),
@@ -450,11 +458,15 @@ export async function getActiveProductBySlug(slug: string, locale: Locale = "zh"
         originalUrl: image.url,
         srcSet: getOptimizedImageSrcSet(optimization),
         alt: image.alt,
+        title: typeof imageMetadata.title === "string" ? imageMetadata.title : "",
+        caption: typeof imageMetadata.caption === "string" ? imageMetadata.caption : "",
+        description: typeof imageMetadata.description === "string" ? imageMetadata.description : "",
         isPrimary: image.isPrimary
       };
     }),
-    media: Array.isArray((product.metadata as { media?: unknown[] } | null)?.media)
-      ? ((product.metadata as { media: unknown[] }).media as Array<{
+    detailSections: normalizeProductDetailSections(metadata?.detailSections),
+    media: Array.isArray(metadata?.media)
+      ? (metadata.media as Array<{
           id: string;
           kind: string;
           fileName: string;

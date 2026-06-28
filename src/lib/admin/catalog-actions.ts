@@ -11,6 +11,7 @@ import { sanitizeHtml } from "@/lib/html-sanitize";
 import { writeAuditLog } from "@/lib/admin/audit-log";
 import { routing, type Locale } from "@/i18n/routing";
 import { prisma } from "@/lib/prisma";
+import { defaultProductDetailSections, type ProductDetailSections } from "@/lib/product-detail-sections";
 import { saveUploadedFile } from "@/lib/uploads/file-storage";
 import { getMediaItem } from "@/lib/admin/media-library";
 import { isCurrencyCode, minorToMajor, parseMoneyToMinor, readPriceOverrides, supportedCurrencyCodes, type CurrencyCode } from "@/lib/currency";
@@ -53,6 +54,7 @@ type ProductMetadata = {
     source?: "mediaLibrary";
     libraryMediaId?: string;
   }>;
+  detailSections?: ProductDetailSections;
 };
 
 const allowedCurrencies = new Set([
@@ -99,6 +101,50 @@ function parseTags(value: string) {
     .split(",")
     .map((item) => item.trim())
     .filter(Boolean);
+}
+
+function checkbox(formData: FormData, key: string) {
+  return text(formData.get(key)) === "on";
+}
+
+function parseProductDetailSections(formData: FormData): ProductDetailSections {
+  const highlights = Array.from({ length: 8 }, (_, index) => ({
+    text: text(formData.get(`highlight_${index}_text`)),
+    enabled: checkbox(formData, `highlight_${index}_enabled`)
+  })).filter((item) => item.text);
+  const specifications = Array.from({ length: 20 }, (_, index) => ({
+    name: text(formData.get(`specification_${index}_name`)),
+    value: text(formData.get(`specification_${index}_value`)),
+    enabled: checkbox(formData, `specification_${index}_enabled`)
+  })).filter((item) => item.name && item.value);
+  const applications = Array.from({ length: 8 }, (_, index) => ({
+    text: text(formData.get(`application_${index}_text`)),
+    enabled: checkbox(formData, `application_${index}_enabled`)
+  })).filter((item) => item.text);
+  const faqs = Array.from({ length: 10 }, (_, index) => ({
+    question: text(formData.get(`faq_${index}_question`)),
+    answer: text(formData.get(`faq_${index}_answer`)),
+    enabled: checkbox(formData, `faq_${index}_enabled`)
+  })).filter((item) => item.question && item.answer);
+  const buttonLink = text(formData.get("inquiryButtonLink")) || defaultProductDetailSections.inquiry.buttonLink;
+
+  return {
+    highlights,
+    specifications,
+    applications,
+    faqs,
+    inquiry: {
+      enabled: checkbox(formData, "inquiryEnabled"),
+      title: text(formData.get("inquiryTitle")) || defaultProductDetailSections.inquiry.title,
+      description: text(formData.get("inquiryDescription")) || defaultProductDetailSections.inquiry.description,
+      buttonText: text(formData.get("inquiryButtonText")) || defaultProductDetailSections.inquiry.buttonText,
+      buttonLink: buttonLink.startsWith("/") || buttonLink.startsWith("http://") || buttonLink.startsWith("https://")
+        ? buttonLink
+        : defaultProductDetailSections.inquiry.buttonLink,
+      showWhatsAppButton: checkbox(formData, "inquiryShowWhatsAppButton"),
+      showContactButton: checkbox(formData, "inquiryShowContactButton")
+    }
+  };
 }
 
 async function nextFirstPinnedSort(client: Prisma.TransactionClient | typeof prisma = prisma) {
@@ -410,6 +456,7 @@ export async function saveProduct(formData: FormData) {
   const seoDescription = text(formData.get("seoDescription"));
   const seoFocusKeyword = text(formData.get("seoFocusKeyword"));
   const seoTags = parseTags(text(formData.get("seoTags")));
+  const detailSections = parseProductDetailSections(formData);
   const stockQuantity = parseNonNegativeInt(formData.get("stockQuantity"));
   const trackInventory = text(formData.get("trackInventory")) === "on";
   const allowBackorder = text(formData.get("allowBackorder")) === "on";
@@ -537,6 +584,7 @@ export async function saveProduct(formData: FormData) {
           focusKeyword: seoFocusKeyword,
           tags: seoTags
         },
+        detailSections,
         media
       };
       const product = id

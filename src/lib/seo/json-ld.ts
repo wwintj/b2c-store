@@ -33,6 +33,7 @@ type ContactJsonLdOptions = {
 };
 
 type ProductJsonLdInput = {
+  id?: string;
   slug: string;
   title: string;
   shortDescription?: string | null;
@@ -43,6 +44,7 @@ type ProductJsonLdInput = {
   basePriceCents: bigint | number;
   inventoryStatus: string;
   categoryName?: string | null;
+  type?: string | null;
 };
 
 type ProductReviewJsonLdInput = {
@@ -219,13 +221,15 @@ export function buildProductJsonLd({
   reviews = [],
   locale = "zh",
   siteName,
-  siteUrl
+  siteUrl,
+  includeOffers = true
 }: {
   product: ProductJsonLdInput;
   reviews?: ProductReviewJsonLdInput[];
   locale?: Locale;
   siteName: string;
   siteUrl: string;
+  includeOffers?: boolean;
 }) {
   const validReviews = reviews.filter((review) => review.rating >= 1 && review.rating <= 5);
   const averageRating = validReviews.length
@@ -238,9 +242,16 @@ export function buildProductJsonLd({
     name: product.title,
     description: truncateSeoDescription(product.shortDescription || product.description || product.title),
     image: productImages(product, siteUrl),
+    brand: {
+      "@type": "Brand",
+      name: siteName
+    },
+    sku: product.id || product.slug,
+    productID: product.id,
     category: product.categoryName,
     url: getCanonicalUrl(`/products/${product.slug}`, locale, siteUrl),
-    offers: {
+    offers: includeOffers
+      ? {
       "@type": "Offer",
       priceCurrency: product.currency,
       price: priceFromCents(product.basePriceCents, product.currency),
@@ -251,7 +262,8 @@ export function buildProductJsonLd({
         "@type": "Organization",
         name: siteName
       }
-    },
+    }
+      : undefined,
     aggregateRating: averageRating
       ? {
           "@type": "AggregateRating",

@@ -15,6 +15,7 @@ import { sanitizeHtml } from "@/lib/html-sanitize";
 import { prisma } from "@/lib/prisma";
 import { buildBreadcrumbJsonLd, buildProductJsonLd } from "@/lib/seo/json-ld";
 import { getSeoSiteDefaults } from "@/lib/seo/metadata";
+import { visibleProductDetailSections } from "@/lib/product-detail-sections";
 import { getCartSettings } from "@/lib/settings/cart-settings";
 
 const htmlContentClassName =
@@ -59,6 +60,8 @@ export async function ProductDetailContent({
   const cartPath = localePathFor("/cart", locale);
   const isOutOfStock = product.inventoryStatus === "out_of_stock";
   const isBackorder = product.inventoryStatus === "backorder";
+  const detailSections = visibleProductDetailSections(product.detailSections);
+  const inquiryHref = localizedInquiryHref(detailSections.inquiry.buttonLink, locale, product.slug);
   const productCardLabels = { price: productsT("price"), addToCart: productsT("addToCart"), addedToCart: productsT("addedToCart"), addToCartFailed: productsT("addToCartFailed"), notEnoughStock: productsT("notEnoughStock"), viewCart: productsT("viewCart"), outOfStock: productsT("outOfStock"), lowStock: productsT("lowStock"), backorderAvailable: productsT("backorderAvailable") };
   const stockLabel =
     product.inventoryStatus === "out_of_stock"
@@ -81,7 +84,8 @@ export async function ProductDetailContent({
       reviews: approvedReviews,
       locale,
       siteName: seoDefaults.siteName,
-      siteUrl: seoDefaults.siteUrl
+      siteUrl: seoDefaults.siteUrl,
+      includeOffers: cartSettings.enabled
     }),
     buildBreadcrumbJsonLd({
       locale,
@@ -198,20 +202,95 @@ export async function ProductDetailContent({
                   {productsT("backorderNotice")}
                 </p>
               ) : null}
+              <InquiryCta
+                title={detailSections.inquiry.title}
+                description={detailSections.inquiry.description}
+                buttonText={detailSections.inquiry.buttonText}
+                href={inquiryHref}
+                visible={detailSections.inquiry.enabled && Boolean(detailSections.inquiry.buttonText)}
+                compact
+              />
             </div>
           ) : (
-            <div className="rounded-md border bg-muted/30 p-4 text-sm text-muted-foreground">
-              <p className="font-medium text-foreground">{productsT("buyingUnavailable")}</p>
-              <p className="mt-1">{productsT("contactForMore")}</p>
-            </div>
+            <InquiryCta
+              title={detailSections.inquiry.enabled ? detailSections.inquiry.title : productsT("buyingUnavailable")}
+              description={detailSections.inquiry.enabled ? detailSections.inquiry.description : productsT("contactForMore")}
+              buttonText={detailSections.inquiry.enabled ? detailSections.inquiry.buttonText : "Contact Us"}
+              href={inquiryHref}
+              visible
+            />
           )}
         </div>
       </section>
+
+      {detailSections.highlights.length ? (
+        <section className="grid gap-3 rounded-xl border bg-card p-5 sm:grid-cols-2 lg:grid-cols-4">
+          {detailSections.highlights.map((item, index) => (
+            <div key={`${item.text}-${index}`} className="rounded-lg border bg-muted/20 p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-primary">0{index + 1}</p>
+              <p className="mt-2 text-sm font-medium">{item.text}</p>
+            </div>
+          ))}
+        </section>
+      ) : null}
+
+      {detailSections.specifications.length ? (
+        <section className="space-y-4 rounded-xl border bg-card p-5">
+          <h2 className="text-2xl font-semibold">Specifications</h2>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[480px] border-collapse text-sm">
+              <tbody>
+                {detailSections.specifications.map((item, index) => (
+                  <tr key={`${item.name}-${index}`} className="border-b last:border-b-0">
+                    <th className="w-1/3 bg-muted/30 px-4 py-3 text-start font-medium">{item.name}</th>
+                    <td className="px-4 py-3 text-muted-foreground">{item.value}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
+
+      {detailSections.applications.length ? (
+        <section className="space-y-4 rounded-xl border bg-card p-5">
+          <h2 className="text-2xl font-semibold">Applications</h2>
+          <div className="flex flex-wrap gap-2">
+            {detailSections.applications.map((item, index) => (
+              <span key={`${item.text}-${index}`} className="rounded-full border bg-muted/30 px-3 py-1.5 text-sm text-muted-foreground">
+                {item.text}
+              </span>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       {product.description ? <section className="space-y-4 border-t pt-8">
         <h2 className="text-2xl font-semibold">{detailT("details")}</h2>
         <MarkdownRenderer content={product.description} allowLegacyHtml className="text-base text-muted-foreground" />
       </section> : null}
+
+      {detailSections.faqs.length ? (
+        <section className="space-y-4 rounded-xl border bg-card p-5">
+          <h2 className="text-2xl font-semibold">Product FAQ</h2>
+          <div className="space-y-3">
+            {detailSections.faqs.map((item, index) => (
+              <details key={`${item.question}-${index}`} className="rounded-lg border bg-muted/20">
+                <summary className="cursor-pointer px-4 py-3 font-medium">{item.question}</summary>
+                <p className="border-t px-4 py-3 text-sm leading-6 text-muted-foreground">{item.answer}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      <InquiryCta
+        title={detailSections.inquiry.title}
+        description={detailSections.inquiry.description}
+        buttonText={detailSections.inquiry.buttonText}
+        href={inquiryHref}
+        visible={cartSettings.enabled && detailSections.inquiry.enabled && Boolean(detailSections.inquiry.buttonText)}
+      />
 
       {product.media.length ? (
         <section className="space-y-2 rounded-md border bg-muted/30 p-4">
@@ -232,5 +311,52 @@ export async function ProductDetailContent({
 
       {relatedProducts.length ? <section className="space-y-5 border-t pt-8"><h2 className="text-2xl font-semibold">{detailT("relatedProducts")}</h2><div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">{relatedProducts.map((relatedProduct) => <StorefrontProductCard key={relatedProduct.id} product={relatedProduct} locale={locale} cartEnabled={cartSettings.enabled} labels={productCardLabels} />)}</div></section> : null}
     </article>
+  );
+}
+
+function localizedInquiryHref(href: string, locale: Locale, slug: string) {
+  const cleanHref = href.trim() || "/contact-us";
+  if (cleanHref.startsWith("http://") || cleanHref.startsWith("https://")) {
+    return cleanHref;
+  }
+
+  const [pathname, query = ""] = cleanHref.split("?");
+  const params = new URLSearchParams(query);
+  if (!params.has("product")) {
+    params.set("product", slug);
+  }
+
+  return `${localePathFor(pathname || "/contact-us", locale)}?${params.toString()}`;
+}
+
+function InquiryCta({
+  title,
+  description,
+  buttonText,
+  href,
+  visible,
+  compact = false
+}: {
+  title: string;
+  description: string;
+  buttonText: string;
+  href: string;
+  visible: boolean;
+  compact?: boolean;
+}) {
+  if (!visible) return null;
+
+  return (
+    <section className={`rounded-xl border bg-muted/30 ${compact ? "p-4" : "p-5"}`}>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className={compact ? "font-semibold" : "text-2xl font-semibold"}>{title}</h2>
+          {description ? <p className="mt-1 text-sm leading-6 text-muted-foreground">{description}</p> : null}
+        </div>
+        <Button asChild className="shrink-0">
+          <Link href={href}>{buttonText}</Link>
+        </Button>
+      </div>
+    </section>
   );
 }

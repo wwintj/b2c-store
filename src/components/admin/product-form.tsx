@@ -16,6 +16,10 @@ import {
 } from "@/lib/admin/catalog-actions";
 import type { Locale } from "@/i18n/routing";
 import type { CurrencyCode } from "@/lib/currency";
+import {
+  defaultProductDetailSections,
+  type ProductDetailSections
+} from "@/lib/product-detail-sections";
 
 type CategoryOption = {
   id: string;
@@ -55,8 +59,9 @@ export type ProductFormValue = {
   allowBackorder?: boolean;
   lowStockThreshold?: number;
   isPinned?: boolean;
-  images?: Array<{ id: string; url: string; alt: string | null; fileName?: string; isPrimary?: boolean; sortOrder?: number; source?: "mediaLibrary" }>;
+  images?: Array<{ id: string; url: string; alt: string | null; fileName?: string; title?: string; caption?: string; description?: string; recommendedFileName?: string; isPrimary?: boolean; sortOrder?: number; source?: "mediaLibrary" }>;
   media?: ProductMediaItem[];
+  detailSections?: ProductDetailSections;
   translations?: Partial<Record<Locale, {
     name?: string | null;
     shortDescription?: string | null;
@@ -84,12 +89,13 @@ export function ProductForm({
   })) as Record<Locale, { name: string; shortDescription: string; description: string }>;
   const hasPrimaryImage = Boolean(product?.images?.some((image) => image.isPrimary) || product?.imageUrl);
   const hasImageAlt = Boolean(product?.images?.length && product.images.every((image) => image.alt?.trim()));
+  const detailSections = product?.detailSections ?? defaultProductDetailSections;
 
   return (
     <div className="space-y-8">
       <header className="sticky top-20 z-20 rounded-lg border bg-background/95 p-4 shadow-sm backdrop-blur">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"><div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{product?.status === "ACTIVE" ? "已上架" : product?.status === "ARCHIVED" ? "已封存" : "草稿"}</p><h1 className="mt-1 text-xl font-semibold">{product?.title || "新增产品"}</h1></div><div className="flex flex-wrap gap-2"><Button type="submit" form="product-form">保存产品</Button>{product?.id && product.slug ? <Button asChild type="button" variant="outline"><Link href={`/products/${product.slug}`} target="_blank">前台预览</Link></Button> : <Button type="button" variant="outline" disabled>保存后预览</Button>}</div></div>
-        <nav className="mt-4 flex gap-2 overflow-x-auto pb-1 text-sm" aria-label="产品表单区块导航">{[["basic", "基础信息"], ["content", "多语言内容"], ["pricing", "价格"], ["inventory", "类型与库存"], ["seo", "SEO"], ["media", "媒体"]].map(([id, label]) => <a key={id} href={`#${id}`} className="whitespace-nowrap rounded-full border px-3 py-1.5 text-muted-foreground hover:border-primary hover:text-primary">{label}</a>)}</nav>
+        <nav className="mt-4 flex gap-2 overflow-x-auto pb-1 text-sm" aria-label="产品表单区块导航">{[["basic", "基础信息"], ["content", "多语言内容"], ["pricing", "价格"], ["inventory", "类型与库存"], ["seo", "SEO"], ["b2b-sections", "外贸落地页"], ["media", "媒体"]].map(([id, label]) => <a key={id} href={`#${id}`} className="whitespace-nowrap rounded-full border px-3 py-1.5 text-muted-foreground hover:border-primary hover:text-primary">{label}</a>)}</nav>
       </header>
       <ProductFormProgress hasPrimaryImage={hasPrimaryImage} hasImageAlt={hasImageAlt} />
 
@@ -231,6 +237,8 @@ export function ProductForm({
           </div>
         </details>
 
+        <ProductDetailSectionsFields sections={detailSections} />
+
         <div id="media" className="scroll-mt-28"><ProductMediaFields existingImageUrl={product?.imageUrl} /></div>
 
         <Button type="submit" className="w-full sm:w-auto">保存产品</Button>
@@ -241,6 +249,9 @@ export function ProductForm({
           <h2 className="text-lg font-semibold">產品圖片</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             新增产品请先保存基础信息，进入编辑页后再逐张上传图片。复制 Markdown 后可贴到详情描述中插入图片。
+          </p>
+          <p className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            建議為產品圖片補齊 Recommended File Name、Alternative Text (ALT)、Title、Caption、Description。前台圖片 ALT 會優先使用 ALT，缺失時 fallback 到產品標題。
           </p>
         </div>
         {product?.id ? (
@@ -263,6 +274,10 @@ export function ProductForm({
                   label={image.fileName || image.url.split("/").pop() || image.url}
                   previewUrl={image.url}
                   altText={image.alt ?? ""}
+                  caption={image.caption ?? ""}
+                  titleText={image.title ?? ""}
+                  description={image.description ?? ""}
+                  recommendedFileName={image.recommendedFileName ?? ""}
                   isPrimary={image.isPrimary}
                   imageCount={product.images?.length ?? 0}
                   imageIndex={index}
@@ -288,6 +303,123 @@ export function ProductForm({
   );
 }
 
+function ProductDetailSectionsFields({ sections }: { sections: ProductDetailSections }) {
+  const highlights = Array.from({ length: 8 }, (_, index) => sections.highlights[index] ?? { text: "", enabled: true });
+  const specifications = Array.from({ length: 20 }, (_, index) => sections.specifications[index] ?? { name: "", value: "", enabled: true });
+  const applications = Array.from({ length: 8 }, (_, index) => sections.applications[index] ?? { text: "", enabled: true });
+  const faqs = Array.from({ length: 10 }, (_, index) => sections.faqs[index] ?? { question: "", answer: "", enabled: true });
+
+  return (
+    <section id="b2b-sections" className="scroll-mt-28 space-y-6 rounded-md border bg-card p-5">
+      <div>
+        <h2 className="text-lg font-semibold">外贸产品落地页增强</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          用于产品详情页的亮点、规格、应用场景、FAQ 和询盘 CTA。当前版本为产品级内容，所有语言页面共用；空行不会展示。
+        </p>
+      </div>
+
+      <details className="rounded-md border bg-background" open>
+        <summary className="cursor-pointer px-4 py-3 font-medium">产品亮点 Highlights（最多 8 条）</summary>
+        <div className="space-y-3 border-t p-4">
+          {highlights.map((item, index) => (
+            <div key={`highlight-${index}`} className="grid gap-2 md:grid-cols-[auto_minmax(0,1fr)] md:items-center">
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" name={`highlight_${index}_enabled`} defaultChecked={item.enabled} className="h-4 w-4" />
+                启用
+              </label>
+              <input name={`highlight_${index}_text`} defaultValue={item.text} className="h-10 w-full rounded-md border bg-background px-3" placeholder={`Highlight ${index + 1}`} />
+            </div>
+          ))}
+        </div>
+      </details>
+
+      <details className="rounded-md border bg-background">
+        <summary className="cursor-pointer px-4 py-3 font-medium">规格参数 Specifications（最多 20 行）</summary>
+        <div className="space-y-3 border-t p-4">
+          {specifications.map((item, index) => (
+            <div key={`specification-${index}`} className="grid gap-2 md:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] md:items-center">
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" name={`specification_${index}_enabled`} defaultChecked={item.enabled} className="h-4 w-4" />
+                启用
+              </label>
+              <input name={`specification_${index}_name`} defaultValue={item.name} className="h-10 w-full rounded-md border bg-background px-3" placeholder="Material / Size / MOQ" />
+              <input name={`specification_${index}_value`} defaultValue={item.value} className="h-10 w-full rounded-md border bg-background px-3" placeholder="Silicone rubber / Custom / 100 pcs" />
+            </div>
+          ))}
+        </div>
+      </details>
+
+      <details className="rounded-md border bg-background">
+        <summary className="cursor-pointer px-4 py-3 font-medium">应用场景 Applications（最多 8 条）</summary>
+        <div className="space-y-3 border-t p-4">
+          {applications.map((item, index) => (
+            <div key={`application-${index}`} className="grid gap-2 md:grid-cols-[auto_minmax(0,1fr)] md:items-center">
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" name={`application_${index}_enabled`} defaultChecked={item.enabled} className="h-4 w-4" />
+                启用
+              </label>
+              <input name={`application_${index}_text`} defaultValue={item.text} className="h-10 w-full rounded-md border bg-background px-3" placeholder={`Application ${index + 1}`} />
+            </div>
+          ))}
+        </div>
+      </details>
+
+      <details className="rounded-md border bg-background">
+        <summary className="cursor-pointer px-4 py-3 font-medium">产品 FAQ（最多 10 条）</summary>
+        <div className="space-y-4 border-t p-4">
+          {faqs.map((item, index) => (
+            <div key={`faq-${index}`} className="space-y-2 rounded-md border bg-muted/20 p-3">
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" name={`faq_${index}_enabled`} defaultChecked={item.enabled} className="h-4 w-4" />
+                启用 FAQ {index + 1}
+              </label>
+              <input name={`faq_${index}_question`} defaultValue={item.question} className="h-10 w-full rounded-md border bg-background px-3" placeholder="Question" />
+              <textarea name={`faq_${index}_answer`} defaultValue={item.answer} rows={3} className="w-full rounded-md border bg-background px-3 py-2" placeholder="Answer" />
+            </div>
+          ))}
+        </div>
+      </details>
+
+      <details className="rounded-md border bg-background" open>
+        <summary className="cursor-pointer px-4 py-3 font-medium">询盘 CTA / Request a Quote</summary>
+        <div className="grid gap-4 border-t p-4 md:grid-cols-2">
+          <label className="flex items-center gap-3 rounded-md border bg-muted/20 p-3 text-sm md:col-span-2">
+            <input type="checkbox" name="inquiryEnabled" defaultChecked={sections.inquiry.enabled} className="h-4 w-4" />
+            <span>
+              <span className="block font-medium">启用询盘 CTA</span>
+              <span className="text-xs text-muted-foreground">购物车关闭时会更突出显示；购物车开启时作为轻量联系入口。</span>
+            </span>
+          </label>
+          <label className="space-y-2 text-sm">
+            <span className="font-medium">CTA Title</span>
+            <input name="inquiryTitle" defaultValue={sections.inquiry.title} className="h-10 w-full rounded-md border bg-background px-3" />
+          </label>
+          <label className="space-y-2 text-sm">
+            <span className="font-medium">Button Text</span>
+            <input name="inquiryButtonText" defaultValue={sections.inquiry.buttonText} className="h-10 w-full rounded-md border bg-background px-3" />
+          </label>
+          <label className="space-y-2 text-sm md:col-span-2">
+            <span className="font-medium">CTA Description</span>
+            <textarea name="inquiryDescription" defaultValue={sections.inquiry.description} rows={3} className="w-full rounded-md border bg-background px-3 py-2" />
+          </label>
+          <label className="space-y-2 text-sm md:col-span-2">
+            <span className="font-medium">Button Link</span>
+            <input name="inquiryButtonLink" defaultValue={sections.inquiry.buttonLink} className="h-10 w-full rounded-md border bg-background px-3" placeholder="/contact-us" />
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" name="inquiryShowContactButton" defaultChecked={sections.inquiry.showContactButton} className="h-4 w-4" />
+            显示 Contact Us 按钮
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" name="inquiryShowWhatsAppButton" defaultChecked={sections.inquiry.showWhatsAppButton} className="h-4 w-4" />
+            预留 WhatsApp 按钮开关
+          </label>
+        </div>
+      </details>
+    </section>
+  );
+}
+
 function escapeAttribute(value: string) {
   return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 }
@@ -300,6 +432,9 @@ function MediaDeleteRow({
   previewUrl,
   altText = "",
   caption = "",
+  titleText = "",
+  description = "",
+  recommendedFileName = "",
   isPrimary = false,
   imageCount = 0,
   imageIndex = 0,
@@ -312,6 +447,9 @@ function MediaDeleteRow({
   previewUrl?: string;
   altText?: string;
   caption?: string;
+  titleText?: string;
+  description?: string;
+  recommendedFileName?: string;
   isPrimary?: boolean;
   imageCount?: number;
   imageIndex?: number;
@@ -346,6 +484,15 @@ function MediaDeleteRow({
             <code className="block break-all rounded bg-background px-2 py-1 text-xs text-muted-foreground">
               {previewUrl}
             </code>
+          ) : null}
+          {kind === "image" ? (
+            <dl className="grid gap-x-3 gap-y-1 text-xs text-muted-foreground sm:grid-cols-[150px_minmax(0,1fr)]">
+              <dt>Recommended File Name</dt><dd className="break-words">{recommendedFileName || "未填写"}</dd>
+              <dt>Alternative Text (ALT)</dt><dd className="break-words">{altText || "未填写"}</dd>
+              <dt>Title</dt><dd className="break-words">{titleText || "未填写"}</dd>
+              <dt>Caption</dt><dd className="break-words">{caption || "未填写"}</dd>
+              <dt>Description</dt><dd className="break-words">{description || "未填写"}</dd>
+            </dl>
           ) : null}
         </div>
       </div>

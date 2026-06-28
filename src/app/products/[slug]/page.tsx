@@ -29,9 +29,9 @@ export async function generateMetadata({
   return buildPageMetadata({
     locale: "zh",
     path: `/products/${product.slug}`,
-    title: product.title || "產品",
-    description: truncateSeoDescription(product.shortDescription || product.description || defaults.description),
-    image: product.imageUrl
+    title: product.seoTitle || product.title || "產品",
+    description: truncateSeoDescription(product.seoDescription || product.shortDescription || product.description || defaults.description),
+    image: product.seoOgImage || product.imageUrl
   });
 }
 
