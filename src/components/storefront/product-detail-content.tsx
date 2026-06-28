@@ -64,6 +64,7 @@ export async function ProductDetailContent({
   const isBackorder = product.inventoryStatus === "backorder";
   const detailSections = visibleProductDetailSections(product.detailSections);
   const inquiryHref = localizedInquiryHref(detailSections.inquiry.buttonLink, locale, product.slug);
+  const showInquiryCta = !cartSettings.enabled && detailSections.inquiry.enabled && Boolean(detailSections.inquiry.buttonText);
   const structuredDataMode =
     googleSettings.productStructuredData.mode === "auto"
       ? cartSettings.enabled
@@ -214,22 +215,14 @@ export async function ProductDetailContent({
                   {productsT("backorderNotice")}
                 </p>
               ) : null}
-              <InquiryCta
-                title={detailSections.inquiry.title}
-                description={detailSections.inquiry.description}
-                buttonText={detailSections.inquiry.buttonText}
-                href={inquiryHref}
-                visible={detailSections.inquiry.enabled && Boolean(detailSections.inquiry.buttonText)}
-                compact
-              />
             </div>
           ) : (
             <InquiryCta
-              title={detailSections.inquiry.enabled ? detailSections.inquiry.title : productsT("buyingUnavailable")}
-              description={detailSections.inquiry.enabled ? detailSections.inquiry.description : productsT("contactForMore")}
-              buttonText={detailSections.inquiry.enabled ? detailSections.inquiry.buttonText : "Contact Us"}
+              title={detailSections.inquiry.title}
+              description={detailSections.inquiry.description}
+              buttonText={detailSections.inquiry.buttonText}
               href={inquiryHref}
-              visible
+              visible={showInquiryCta}
             />
           )}
         </div>
@@ -295,14 +288,6 @@ export async function ProductDetailContent({
           </div>
         </section>
       ) : null}
-
-      <InquiryCta
-        title={detailSections.inquiry.title}
-        description={detailSections.inquiry.description}
-        buttonText={detailSections.inquiry.buttonText}
-        href={inquiryHref}
-        visible={cartSettings.enabled && detailSections.inquiry.enabled && Boolean(detailSections.inquiry.buttonText)}
-      />
 
       {product.media.length ? (
         <section className="space-y-2 rounded-md border bg-muted/30 p-4">
