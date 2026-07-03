@@ -11,6 +11,8 @@ import {
 import { getPublishedPolicySitemapPages } from "@/lib/content/policies";
 import { absoluteUrl } from "@/lib/seo/metadata";
 import { getSeoSettings } from "@/lib/seo/seo-settings";
+import { getUrlLifecycleSettings } from "@/lib/seo/url-lifecycle-settings";
+import { normalizeLifecyclePath } from "@/lib/seo/url-lifecycle-types";
 import { getAboutLocalizedPaths, getAboutPageSettings } from "@/lib/settings/about-settings";
 
 export const dynamic = "force-dynamic";
@@ -108,12 +110,35 @@ function blogPostEntries(post: {
   });
 }
 
+function filterLifecycleSourcePaths(entries: MetadataRoute.Sitemap, sourcePaths: Set<string>) {
+  if (!sourcePaths.size) {
+    return entries;
+  }
+
+  return entries.filter((item) => {
+    try {
+      return !sourcePaths.has(normalizeLifecyclePath(new URL(item.url).pathname));
+    } catch {
+      return !sourcePaths.has(normalizeLifecyclePath(item.url));
+    }
+  });
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [settings, aboutSettings] = await Promise.all([getSeoSettings(), getAboutPageSettings()]);
+  const [settings, aboutSettings, lifecycleSettings] = await Promise.all([
+    getSeoSettings(),
+    getAboutPageSettings(),
+    getUrlLifecycleSettings()
+  ]);
   const siteUrl = settings.siteUrl;
+  const lifecycleSourcePaths = new Set(
+    lifecycleSettings.rules
+      .filter((rule) => rule.enabled)
+      .map((rule) => rule.sourcePath)
+  );
   const baseEntries: MetadataRoute.Sitemap = [];
   if (!settings.sitemap.enabled) {
-    return localizedEntries("/", siteUrl, { changeFrequency: "daily", priority: 1 });
+    return filterLifecycleSourcePaths(localizedEntries("/", siteUrl, { changeFrequency: "daily", priority: 1 }), lifecycleSourcePaths);
   }
   if (settings.sitemap.includeHome) baseEntries.push(...localizedEntries("/", siteUrl, { changeFrequency: "daily", priority: 1 }));
   if (settings.sitemap.includeProducts) baseEntries.push(...localizedEntries("/products", siteUrl, { changeFrequency: "daily", priority: 0.9 }));
@@ -184,7 +209,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       })
     ]);
 
-    return [
+    return filterLifecycleSourcePaths([
       ...baseEntries,
       ...(settings.sitemap.includeProductDetails ? products.flatMap((product) =>
         localizedEntries(`/products/${product.slug}`, siteUrl, {
@@ -195,8 +220,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ) : []),
       ...(settings.sitemap.includeBlogPosts ? posts.flatMap((post) => blogPostEntries(post, siteUrl)) : []),
       ...(settings.sitemap.includeBlog ? blogCategories.flatMap((category) => blogCategoryEntries(category, siteUrl)) : [])
-    ];
+    ], lifecycleSourcePaths);
   } catch {
-    return baseEntries;
+    return filterLifecycleSourcePaths(baseEntries, lifecycleSourcePaths);
   }
 }

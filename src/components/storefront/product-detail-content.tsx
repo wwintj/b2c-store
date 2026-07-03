@@ -14,6 +14,7 @@ import { getActiveProductBySlug, getRelatedActiveProducts } from "@/lib/catalog"
 import { sanitizeHtml } from "@/lib/html-sanitize";
 import { prisma } from "@/lib/prisma";
 import { buildBreadcrumbJsonLd, buildProductJsonLd } from "@/lib/seo/json-ld";
+import { handleUrlLifecycleMiss } from "@/lib/seo/url-lifecycle-navigation";
 import { getSeoSiteDefaults } from "@/lib/seo/metadata";
 import { visibleProductDetailSections } from "@/lib/product-detail-sections";
 import { getCartSettings } from "@/lib/settings/cart-settings";
@@ -40,6 +41,7 @@ export async function ProductDetailContent({
   ]);
 
   if (!product) {
+    await handleUrlLifecycleMiss(localePathFor(`/products/${slug}`, locale));
     notFound();
   }
   const [approvedReviews, relatedProducts] = await Promise.all([prisma.productReview.findMany({

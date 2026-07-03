@@ -32,6 +32,7 @@ import {
   buildLocalBusinessJsonLd,
   buildOrganizationJsonLd
 } from "@/lib/seo/json-ld";
+import { handleUrlLifecycleMiss } from "@/lib/seo/url-lifecycle-navigation";
 import { getSeoSiteDefaults } from "@/lib/seo/metadata";
 import { buildMapUrls, getAboutMapSettings, getAboutPageSettings, getAboutSlug, getLocalizedAboutPageSettings } from "@/lib/settings/about-settings";
 import { getContactSettings } from "@/lib/settings/contact-settings";
@@ -429,6 +430,7 @@ export async function BlogPostContent({
   ]);
 
   if (!post) {
+    await handleUrlLifecycleMiss(localePathFor(`/blog/${slug}`, locale));
     notFound();
   }
 

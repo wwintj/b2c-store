@@ -18,6 +18,9 @@ export default async function AdminSeoSettingsPage() {
         <Link href="/admin/seo/check" className="rounded-md border px-4 py-2 text-sm hover:bg-muted">
           SEO 檢查
         </Link>
+        <Link href="/admin/seo/url-lifecycle" className="rounded-md border px-4 py-2 text-sm hover:bg-muted">
+          URL Lifecycle
+        </Link>
       </div>
       <div className="space-y-8">
         <SeoSettingsForm settings={settings} />
