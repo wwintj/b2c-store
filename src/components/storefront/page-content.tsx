@@ -287,7 +287,7 @@ function BlogTableOfContents({
   className?: string;
 }) {
   if (!headings.length) return null;
-  return <nav aria-label={label} className={`rounded-md border bg-muted/25 p-4 sm:p-5 ${className}`}><h2 className="font-semibold">{label}</h2><ol className="mt-3 space-y-2 text-sm">{headings.map((heading) => <li key={heading.id} className={heading.level === 3 ? "break-words ps-5 text-muted-foreground" : "break-words font-medium"}><a href={`#${heading.id}`} className="hover:text-primary hover:underline">{heading.text}</a></li>)}</ol></nav>;
+  return <nav aria-label={label} className={`rounded-2xl border bg-background p-4 shadow-sm ${className}`}><h2 className="text-sm font-semibold text-foreground">{label}</h2><div className="mt-3 border-t" /><ol className="mt-3 space-y-1 text-sm">{headings.map((heading) => <li key={heading.id}><a href={`#${heading.id}`} className={heading.level === 3 ? "block rounded-md px-2 py-1.5 ps-5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" : "block rounded-md px-2 py-1.5 font-medium text-foreground transition-colors hover:bg-muted hover:text-primary"}>{heading.text}</a></li>)}</ol></nav>;
 }
 
 export function BlogPostGrid({
@@ -489,7 +489,7 @@ export async function BlogPostContent({
             </div>
             {post.excerpt ? <p className="text-lg leading-8 text-muted-foreground">{post.excerpt}</p> : null}
             {blogSettings.display.showTags && post.tags.length ? <div className="flex flex-wrap gap-2">{post.tags.map((tag) => <Link key={tag.id} href={localePathFor(`/blog/tag/${tag.slug}`, locale)} className="max-w-full break-words rounded-full border bg-muted/40 px-3 py-1 text-sm text-muted-foreground hover:border-primary/40 hover:text-primary">{tag.name}</Link>)}</div> : null}
-            {shareEnabled ? <BlogShareButtons title={post.title} url={postUrl} platforms={blogSettings.share.platforms} shareLabel={t("share")} copiedLabel={t("copied")} className="lg:hidden" /> : null}
+            {shareEnabled ? <section className="rounded-2xl border bg-background p-4 shadow-sm lg:hidden"><h2 className="text-sm font-semibold text-foreground">{t("share")}</h2><BlogShareButtons title={post.title} url={postUrl} platforms={blogSettings.share.platforms} shareLabel={t("share")} copiedLabel={t("copied")} showLabel={false} className="mt-3" /></section> : null}
           </header>
           {post.coverImageUrl || blogSettings.defaults.defaultCoverImage ? (
             <img src={post.coverImageCoverUrl || post.coverImageUrl || blogSettings.defaults.defaultCoverImage} srcSet={post.coverImageSrcSet} sizes="(min-width: 768px) 768px, 100vw" alt={post.title} className="mt-8 max-h-[420px] w-full rounded-md border bg-muted object-cover" />
@@ -497,7 +497,7 @@ export async function BlogPostContent({
           <BlogTableOfContents headings={tableOfContents} label={t("tableOfContents")} className="mt-8 lg:hidden" />
           <MarkdownRenderer content={post.content} className="mt-8 text-base leading-8 text-foreground" />
         </div>
-        {sidebarEnabled ? <aside className="hidden lg:block"><div className="sticky top-24 max-h-[calc(100vh-7rem)] space-y-4 overflow-y-auto rounded-md border bg-card p-4">{shareEnabled ? <BlogShareButtons title={post.title} url={postUrl} platforms={blogSettings.share.platforms} shareLabel={t("share")} copiedLabel={t("copied")} /> : null}<BlogTableOfContents headings={tableOfContents} label={t("tableOfContents")} /></div></aside> : null}
+        {sidebarEnabled ? <aside className="hidden lg:block"><div className="sticky top-24 max-h-[calc(100vh-7rem)] space-y-4 overflow-y-auto">{shareEnabled ? <section className="rounded-2xl border bg-background p-4 shadow-sm"><h2 className="text-sm font-semibold text-foreground">{t("share")}</h2><BlogShareButtons title={post.title} url={postUrl} platforms={blogSettings.share.platforms} shareLabel={t("share")} copiedLabel={t("copied")} showLabel={false} className="mt-3 gap-1.5" /></section> : null}<BlogTableOfContents headings={tableOfContents} label={t("tableOfContents")} /></div></aside> : null}
         </div>
         {emailSubscriptionSettings.enabled && emailSubscriptionSettings.showOnBlogPost ? <div className="mt-12"><EmailSubscriptionForm locale={locale} source="blog_post" sourcePath={localePathFor(`/blog/${post.slug}`, locale)} sourcePostId={post.id} copy={getLocalizedSubscriptionCopy(emailSubscriptionSettings, locale, "blogPost")} variant="blogPost" /></div> : null}
         {relatedPosts.length ? <section className="mt-14 space-y-5"><h2 className="text-2xl font-semibold">{t("relatedPosts")}</h2><BlogPostGrid posts={relatedPosts} locale={locale} settings={blogSettings} emptyLabel="" readMoreLabel={t("readMore")} readingTimeLabel={(minutes) => t("readingTime", { minutes })} /></section> : null}

@@ -52,6 +52,7 @@ export function BlogShareButtons({
   platforms,
   shareLabel = "Share",
   copiedLabel = "Copied",
+  showLabel = true,
   className = ""
 }: {
   title: string;
@@ -59,6 +60,7 @@ export function BlogShareButtons({
   platforms: BlogSettings["share"]["platforms"];
   shareLabel?: string;
   copiedLabel?: string;
+  showLabel?: boolean;
   className?: string;
 }) {
   const [copied, setCopied] = useState(false);
@@ -89,7 +91,7 @@ export function BlogShareButtons({
 
   return (
     <div className={`flex flex-wrap items-center gap-2 ${className}`} aria-label={shareLabel}>
-      <span className="me-1 text-sm font-medium text-muted-foreground">{shareLabel}</span>
+      {showLabel ? <span className="me-1 text-sm font-medium text-muted-foreground">{shareLabel}</span> : null}
       {enabledPlatforms.map((platform) => {
         const color = platformColors[platform];
         const label = platform === "copyLink" && copied ? copiedLabel : platformLabels[platform];
