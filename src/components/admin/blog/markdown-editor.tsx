@@ -54,6 +54,14 @@ function safeUrl(value: string, image = false) {
   return null;
 }
 
+function restoreTextareaSelection(textarea: HTMLTextAreaElement | null, start: number, end: number, scrollTop: number) {
+  requestAnimationFrame(() => {
+    textarea?.focus({ preventScroll: true });
+    textarea?.setSelectionRange(start, end);
+    if (textarea) textarea.scrollTop = scrollTop;
+  });
+}
+
 export function MarkdownEditor({ name, value, onChange, onFocus, placeholder, allowLegacyHtmlPreview = false }: MarkdownEditorProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [mode, setMode] = useState<"edit" | "preview">("edit");
@@ -65,37 +73,31 @@ export function MarkdownEditor({ name, value, onChange, onFocus, placeholder, al
     const textarea = textareaRef.current;
     const start = textarea?.selectionStart ?? value.length;
     const end = textarea?.selectionEnd ?? value.length;
+    const scrollTop = textarea?.scrollTop ?? 0;
     const selected = value.slice(start, end) || placeholder;
     const nextValue = `${value.slice(0, start)}${prefix}${selected}${suffix}${value.slice(end)}`;
     onChange(nextValue);
-    requestAnimationFrame(() => {
-      textarea?.focus();
-      textarea?.setSelectionRange(start + prefix.length, start + prefix.length + selected.length);
-    });
+    restoreTextareaSelection(textarea, start + prefix.length, start + prefix.length + selected.length, scrollTop);
   }
 
   function prefixLines(prefix: string, placeholder: string) {
     const textarea = textareaRef.current;
     const start = textarea?.selectionStart ?? value.length;
     const end = textarea?.selectionEnd ?? value.length;
+    const scrollTop = textarea?.scrollTop ?? 0;
     const selected = value.slice(start, end) || placeholder;
     const replacement = selected.split("\n").map((line) => `${prefix}${line}`).join("\n");
     onChange(`${value.slice(0, start)}${replacement}${value.slice(end)}`);
-    requestAnimationFrame(() => {
-      textarea?.focus();
-      textarea?.setSelectionRange(start, start + replacement.length);
-    });
+    restoreTextareaSelection(textarea, start, start + replacement.length, scrollTop);
   }
 
   function insertTemplate(template: string) {
     const textarea = textareaRef.current;
     const start = textarea?.selectionStart ?? value.length;
     const end = textarea?.selectionEnd ?? value.length;
+    const scrollTop = textarea?.scrollTop ?? 0;
     onChange(`${value.slice(0, start)}${template}${value.slice(end)}`);
-    requestAnimationFrame(() => {
-      textarea?.focus();
-      textarea?.setSelectionRange(start + template.length, start + template.length);
-    });
+    restoreTextareaSelection(textarea, start + template.length, start + template.length, scrollTop);
   }
 
   function runAction(action: ToolbarAction) {
@@ -148,7 +150,7 @@ export function MarkdownEditor({ name, value, onChange, onFocus, placeholder, al
   return <div className="overflow-hidden rounded-md border bg-background">
     <div className="flex flex-col gap-2 border-b bg-muted/30 p-2 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex flex-wrap gap-1">
-        {toolbarItems.map((item) => <button key={item.action} type="button" title={item.title} aria-label={item.title} onClick={() => runAction(item.action)} className="h-8 rounded border bg-background px-2 text-xs font-medium hover:bg-muted disabled:opacity-50" disabled={mode === "preview"}>{item.label}</button>)}
+        {toolbarItems.map((item) => <button key={item.action} type="button" title={item.title} aria-label={item.title} onMouseDown={(event) => event.preventDefault()} onClick={() => runAction(item.action)} className="h-8 rounded border bg-background px-2 text-xs font-medium hover:bg-muted disabled:opacity-50" disabled={mode === "preview"}>{item.label}</button>)}
       </div>
       <div className="flex shrink-0 rounded-md border bg-background p-0.5">
         <button type="button" onClick={() => setMode("edit")} className={mode === "edit" ? "rounded px-3 py-1.5 text-xs font-medium bg-primary text-primary-foreground" : "rounded px-3 py-1.5 text-xs text-muted-foreground"}>編輯</button>

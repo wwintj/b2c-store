@@ -7,6 +7,7 @@ import { StorefrontShell } from "@/components/storefront-shell";
 import { AboutPageTemplate } from "@/components/storefront/about-page-template";
 import { EmailSubscriptionForm } from "@/components/email-subscription-form";
 import { ContactForm } from "@/components/contact/contact-form";
+import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { JsonLd } from "@/components/seo/json-ld";
 import { Button } from "@/components/ui/button";
 import { localePathFor } from "@/i18n/locale-detection";
@@ -18,8 +19,7 @@ import {
   getRelatedPublishedBlogPosts,
   getBlogTagArchive,
   getPublishedBlogPostBySlug,
-  getPublishedBlogPosts,
-  renderBlogContentBlocks
+  getPublishedBlogPosts
 } from "@/lib/blog";
 import { getContentStats } from "@/lib/blog-editor";
 import { getBlogSettings } from "@/lib/blog-settings";
@@ -412,7 +412,6 @@ export async function BlogPostContent({
     notFound();
   }
 
-  const contentBlocks = renderBlogContentBlocks(post.content, t("imageAlt"));
   const tableOfContents = blogSettings.display.showTableOfContents
     ? extractBlogTableOfContents(post.content)
     : [];
@@ -468,21 +467,7 @@ export async function BlogPostContent({
             {blogSettings.display.showTags && post.tags.length ? <div className="flex flex-wrap gap-2">{post.tags.map((tag) => <Link key={tag.id} href={localePathFor(`/blog/tag/${tag.slug}`, locale)} className="max-w-full break-words rounded-full border bg-muted/40 px-3 py-1 text-sm text-muted-foreground hover:border-primary/40 hover:text-primary">{tag.name}</Link>)}</div> : null}
           </header>
           {tableOfContents.length ? <nav aria-label={t("tableOfContents")} className="mt-8 rounded-md border bg-muted/25 p-4 sm:p-5"><h2 className="font-semibold">{t("tableOfContents")}</h2><ol className="mt-3 space-y-2 text-sm">{tableOfContents.map((heading) => <li key={heading.id} className={heading.level === 3 ? "break-words ps-5 text-muted-foreground" : "break-words font-medium"}><a href={`#${heading.id}`} className="hover:text-primary hover:underline">{heading.text}</a></li>)}</ol></nav> : null}
-          <div className="mt-8 space-y-6 break-words text-base leading-8 text-foreground [overflow-wrap:anywhere]">
-            {contentBlocks.map((block, index) =>
-              block.type === "image" ? (
-                <img key={`${block.src}-${index}`} src={block.src} alt={block.alt} className="w-full rounded-md border bg-muted object-contain" />
-              ) : block.type === "heading" ? (
-                block.level === 2
-                  ? <h2 id={block.id} key={`${block.id}-${index}`} className="scroll-mt-24 pt-3 text-2xl font-semibold">{block.text}</h2>
-                  : <h3 id={block.id} key={`${block.id}-${index}`} className="scroll-mt-24 pt-2 text-xl font-semibold">{block.text}</h3>
-              ) : block.type === "list" ? (
-                <ul key={`list-${index}`} className="list-disc space-y-2 ps-6">{block.items.map((item, itemIndex) => <li key={`${item}-${itemIndex}`}>{item}</li>)}</ul>
-              ) : (
-                <p key={`${block.text}-${index}`} className="whitespace-pre-line">{block.text}</p>
-              )
-            )}
-          </div>
+          <MarkdownRenderer content={post.content} className="mt-8 text-base leading-8 text-foreground" />
         </div>
         {emailSubscriptionSettings.enabled && emailSubscriptionSettings.showOnBlogPost ? <div className="mt-12"><EmailSubscriptionForm locale={locale} source="blog_post" sourcePath={localePathFor(`/blog/${post.slug}`, locale)} sourcePostId={post.id} copy={getLocalizedSubscriptionCopy(emailSubscriptionSettings, locale, "blogPost")} variant="blogPost" /></div> : null}
         {relatedPosts.length ? <section className="mt-14 space-y-5"><h2 className="text-2xl font-semibold">{t("relatedPosts")}</h2><BlogPostGrid posts={relatedPosts} locale={locale} settings={blogSettings} emptyLabel="" readMoreLabel={t("readMore")} readingTimeLabel={(minutes) => t("readingTime", { minutes })} /></section> : null}

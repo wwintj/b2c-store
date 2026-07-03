@@ -1,6 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { Fragment, type ReactNode } from "react";
+import { CodeBlockWithCopy } from "@/components/blog/code-block-with-copy";
 import { sanitizeHtml } from "@/lib/html-sanitize";
 
 function safeUrl(value: string, image = false) {
@@ -56,6 +57,19 @@ function isTableDivider(line: string) {
   return cells.length > 0 && cells.every((cell) => /^:?-{3,}:?$/.test(cell));
 }
 
+function cleanHeadingText(value: string) {
+  return value.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[*_~`#]/g, "").trim();
+}
+
+function createHeadingId(value: string, fallback: string) {
+  return value
+    .normalize("NFKC")
+    .toLocaleLowerCase()
+    .replace(/[^\p{L}\p{N}\s-]/gu, "")
+    .trim()
+    .replace(/[\s_-]+/g, "-") || fallback;
+}
+
 export function MarkdownRenderer({ content, className = "", allowLegacyHtml = false }: { content: string; className?: string; allowLegacyHtml?: boolean }) {
   if (!content.trim()) return null;
   if (allowLegacyHtml && /<\/?[a-z][^>]*>/i.test(content)) {
@@ -64,6 +78,7 @@ export function MarkdownRenderer({ content, className = "", allowLegacyHtml = fa
 
   const lines = content.replace(/\r\n/g, "\n").split("\n");
   const blocks: ReactNode[] = [];
+  const headingCounts = new Map<string, number>();
   let index = 0;
 
   while (index < lines.length) {
@@ -75,13 +90,18 @@ export function MarkdownRenderer({ content, className = "", allowLegacyHtml = fa
       index += 1;
       while (index < lines.length && !lines[index].trim().startsWith("```")) { code.push(lines[index]); index += 1; }
       if (index < lines.length) index += 1;
-      blocks.push(<pre key={`code-${index}`} className="overflow-x-auto rounded-lg bg-slate-950 p-4 text-sm leading-6 text-slate-100"><code data-language={language || undefined}>{code.join("\n")}</code></pre>);
+      blocks.push(<CodeBlockWithCopy key={`code-${index}`} code={code.join("\n")} language={language || undefined} />);
       continue;
     }
     const heading = line.match(/^(#{2,4})\s+(.+)$/);
     if (heading) {
       const children = renderInline(heading[2]);
-      blocks.push(heading[1].length === 2 ? <h2 key={`h-${index}`} className="pt-3 text-2xl font-semibold leading-tight text-foreground">{children}</h2> : heading[1].length === 3 ? <h3 key={`h-${index}`} className="pt-2 text-xl font-semibold text-foreground">{children}</h3> : <h4 key={`h-${index}`} className="pt-1 text-lg font-semibold text-foreground">{children}</h4>);
+      const cleanText = cleanHeadingText(heading[2]);
+      const baseId = createHeadingId(cleanText, `heading-${headingCounts.size + 1}`);
+      const count = (headingCounts.get(baseId) ?? 0) + 1;
+      const headingId = count === 1 ? baseId : `${baseId}-${count}`;
+      headingCounts.set(baseId, count);
+      blocks.push(heading[1].length === 2 ? <h2 id={headingId} key={`h-${index}`} className="scroll-mt-24 pt-3 text-2xl font-semibold leading-tight text-foreground">{children}</h2> : heading[1].length === 3 ? <h3 id={headingId} key={`h-${index}`} className="scroll-mt-24 pt-2 text-xl font-semibold text-foreground">{children}</h3> : <h4 id={headingId} key={`h-${index}`} className="scroll-mt-24 pt-1 text-lg font-semibold text-foreground">{children}</h4>);
       index += 1;
       continue;
     }
