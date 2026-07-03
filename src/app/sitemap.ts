@@ -71,6 +71,43 @@ function blogCategoryEntries(category: {
   }));
 }
 
+function blogPostEntries(post: {
+  slug: string;
+  updatedAt: Date;
+  publishedAt: Date | null;
+  translations: Array<{ locale: string; slug: string; updatedAt: Date }>;
+}, siteUrl: string): MetadataRoute.Sitemap {
+  const supportedLocales = getSupportedLocales();
+  const translations = post.translations.filter((translation) => supportedLocales.includes(translation.locale as Locale));
+  const fallbackTranslation =
+    translations.find((translation) => translation.locale === getDefaultLocale()) ||
+    translations.find((translation) => translation.locale === "en") ||
+    translations.find((translation) => translation.locale === "zh") ||
+    translations[0];
+  const pathFor = (locale: Locale) => {
+    const translation =
+      translations.find((item) => item.locale === locale) ||
+      fallbackTranslation;
+    return `/blog/${translation?.slug || post.slug}`;
+  };
+  const languages = Object.fromEntries(supportedLocales.map((locale) => [
+    locale,
+    absoluteUrl(buildLocalizedPath(pathFor(locale as Locale), locale as Locale), siteUrl)
+  ]).filter((item): item is [string, string] => Boolean(item[1])));
+  languages["x-default"] = absoluteUrl(buildLocalizedPath(pathFor(getDefaultLocale()), getDefaultLocale()), siteUrl) || siteUrl;
+
+  return supportedLocales.map((locale) => {
+    const translation = translations.find((item) => item.locale === locale) || fallbackTranslation;
+    return {
+      url: absoluteUrl(buildLocalizedPath(pathFor(locale as Locale), locale as Locale), siteUrl) || siteUrl,
+      lastModified: translation?.updatedAt || post.updatedAt || post.publishedAt || undefined,
+      changeFrequency: "monthly" as const,
+      priority: 0.7,
+      alternates: { languages }
+    };
+  });
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [settings, aboutSettings] = await Promise.all([getSeoSettings(), getAboutPageSettings()]);
   const siteUrl = settings.siteUrl;
@@ -156,20 +193,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           priority: 0.8
         })
       ) : []),
-      ...(settings.sitemap.includeBlogPosts ? posts.flatMap((post) =>
-        getSupportedLocales().map((locale) => {
-          const translation =
-            post.translations.find((item) => item.locale === locale) ||
-            post.translations.find((item) => item.locale === "en") ||
-            post.translations.find((item) => item.locale === "zh") ||
-            post.translations[0];
-          return entry(buildLocalizedPath(`/blog/${translation?.slug || post.slug}`, locale as Locale), siteUrl, {
-            lastModified: translation?.updatedAt || post.updatedAt || post.publishedAt || undefined,
-            changeFrequency: "monthly",
-            priority: 0.7
-          });
-        })
-      ) : []),
+      ...(settings.sitemap.includeBlogPosts ? posts.flatMap((post) => blogPostEntries(post, siteUrl)) : []),
       ...(settings.sitemap.includeBlog ? blogCategories.flatMap((category) => blogCategoryEntries(category, siteUrl)) : [])
     ];
   } catch {

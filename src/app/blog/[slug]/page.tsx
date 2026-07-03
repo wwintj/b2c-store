@@ -1,8 +1,6 @@
 import { unstable_noStore as noStore } from "next/cache";
 import { BlogPostContent } from "@/components/storefront/page-content";
-import { getPublishedBlogPostBySlug } from "@/lib/blog";
-import { getBlogSettings } from "@/lib/blog-settings";
-import { buildPageMetadata, getSeoSiteDefaults, truncateSeoDescription } from "@/lib/seo/metadata";
+import { buildBlogPostMetadata } from "@/lib/blog-post-seo";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -15,32 +13,7 @@ export async function generateMetadata({
   noStore();
 
   const { slug } = await params;
-  const [post, defaults, blogSettings] = await Promise.all([
-    getPublishedBlogPostBySlug(slug, "zh"),
-    getSeoSiteDefaults(),
-    getBlogSettings()
-  ]);
-
-  if (!post) {
-    return buildPageMetadata({
-      locale: "zh",
-      path: `/blog/${slug}`,
-      title: "部落格",
-      description: defaults.description
-    });
-  }
-
-  return buildPageMetadata({
-    locale: "zh",
-    path: `/blog/${post.slug}`,
-    title: post.seoTitle || post.title,
-    description: truncateSeoDescription(post.seoDescription || post.excerpt || post.content || defaults.description),
-    image: post.ogImageUrl || post.coverImageUrl || blogSettings.defaults.defaultCoverImage,
-    keywords: post.focusKeyword ? [post.focusKeyword] : undefined,
-    openGraphTitle: post.ogTitle || undefined,
-    openGraphDescription: post.ogDescription || undefined,
-    type: "article"
-  });
+  return buildBlogPostMetadata({ slug, locale: "zh", fallbackTitle: "部落格" });
 }
 
 export default async function BlogPostPage({

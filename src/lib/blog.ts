@@ -191,6 +191,11 @@ function resolvePost(post: {
     ogImageUrl: pickTranslationField(post.translations, locale, "ogImageUrl"),
     categoryName: category?.name || null,
     categorySlug: category?.slug || null,
+    localizedSlugs: Object.fromEntries(
+      post.translations
+        .filter((item) => routing.locales.includes(item.locale as Locale))
+        .map((item) => [item.locale, item.slug])
+    ) as Partial<Record<Locale, string>>,
     tags,
     publishedAt: post.publishedAt,
     createdAt: post.createdAt,

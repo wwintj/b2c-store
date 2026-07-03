@@ -59,10 +59,16 @@ type ProductReviewJsonLdInput = {
 type BlogPostJsonLdInput = {
   slug: string;
   title: string;
+  seoTitle?: string | null;
+  seoDescription?: string | null;
+  metaDescription?: string | null;
   excerpt?: string | null;
   content?: string | null;
   coverImageUrl?: string | null;
+  ogImageUrl?: string | null;
+  tags?: Array<{ name: string } | string>;
   publishedAt?: Date | null;
+  createdAt?: Date | null;
   updatedAt?: Date | null;
 };
 
@@ -293,34 +299,59 @@ export function buildArticleJsonLd({
   locale = "zh",
   siteName,
   siteUrl,
-  logoUrl
+  logoUrl,
+  authorName,
+  defaultImageUrl
 }: {
   post: BlogPostJsonLdInput;
   locale?: Locale;
   siteName: string;
   siteUrl: string;
   logoUrl?: string | null;
+  authorName?: string | null;
+  defaultImageUrl?: string | null;
 }) {
+  const headline = (post.seoTitle || post.title || "").trim();
+  if (!headline) {
+    return undefined;
+  }
+
+  const description = truncateSeoDescription(
+    post.seoDescription || post.metaDescription || post.excerpt || post.content || headline
+  );
+  const imageUrls = [post.ogImageUrl, post.coverImageUrl, defaultImageUrl, logoUrl]
+    .map((imageUrl) => absoluteUrl(imageUrl, siteUrl))
+    .filter((imageUrl): imageUrl is string => Boolean(imageUrl));
+  const keywords = Array.from(new Set(
+    (post.tags || [])
+      .map((tag) => (typeof tag === "string" ? tag : tag.name))
+      .map((tag) => tag.trim())
+      .filter(Boolean)
+  ));
+  const datePublished = post.publishedAt || post.createdAt;
+  const publisherLogo = absoluteUrl(logoUrl, siteUrl);
+
   return cleanJsonLd({
     "@context": "https://schema.org",
     "@type": "BlogPosting",
-    headline: post.title,
-    description: truncateSeoDescription(post.excerpt || post.content || post.title),
-    image: absoluteUrl(post.coverImageUrl, siteUrl),
+    headline,
+    description,
+    image: imageUrls.length ? imageUrls : undefined,
+    keywords,
     url: getCanonicalUrl(`/blog/${post.slug}`, locale, siteUrl),
-    datePublished: post.publishedAt,
-    dateModified: post.updatedAt || post.publishedAt,
+    datePublished,
+    dateModified: post.updatedAt || datePublished,
     author: {
-      "@type": "Organization",
-      name: siteName
+      "@type": "Person",
+      name: authorName || siteName
     },
     publisher: {
       "@type": "Organization",
       name: siteName,
-      logo: absoluteUrl(logoUrl, siteUrl)
+      logo: publisherLogo
         ? {
             "@type": "ImageObject",
-            url: absoluteUrl(logoUrl, siteUrl)
+            url: publisherLogo
           }
         : undefined
     },
