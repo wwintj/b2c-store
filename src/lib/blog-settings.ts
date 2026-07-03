@@ -47,6 +47,7 @@ export function normalizeBlogSettings(value: unknown): BlogSettings {
   const listing = record(source.listing);
   const defaults = record(source.defaults);
   const display = record(source.display);
+  const intro = record(display.intro);
   const share = record(source.share);
   const sharePlatforms = record(share.platforms);
   const relatedPosts = record(source.relatedPosts);
@@ -78,6 +79,11 @@ export function normalizeBlogSettings(value: unknown): BlogSettings {
     },
     display: {
       showIntro: boolean(display.showIntro, defaultBlogSettings.display.showIntro),
+      intro: {
+        title: text(intro.title) || defaultBlogSettings.display.intro.title,
+        subtitle: text(intro.subtitle) || defaultBlogSettings.display.intro.subtitle,
+        description: text(intro.description)
+      },
       showTableOfContents: boolean(display.showTableOfContents, defaultBlogSettings.display.showTableOfContents),
       showReadingTime,
       showTags
@@ -103,6 +109,11 @@ export function normalizeBlogSettings(value: unknown): BlogSettings {
     },
     featuredPosts: {
       enabled: boolean(featuredPosts.enabled, defaultBlogSettings.featuredPosts.enabled),
+      title: text(featuredPosts.title) || defaultBlogSettings.featuredPosts.title,
+      maxItems: Number.isInteger(Number(featuredPosts.maxItems))
+        ? Math.min(12, Math.max(1, Number(featuredPosts.maxItems)))
+        : defaultBlogSettings.featuredPosts.maxItems,
+      excludeFromLatest: boolean(featuredPosts.excludeFromLatest, defaultBlogSettings.featuredPosts.excludeFromLatest),
       postIds: stringArray(featuredPosts.postIds)
     },
     editing: {

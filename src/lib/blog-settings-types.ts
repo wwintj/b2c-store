@@ -27,6 +27,11 @@ export type BlogSettings = {
   };
   display: {
     showIntro: boolean;
+    intro: {
+      title: string;
+      subtitle: string;
+      description: string;
+    };
     showTableOfContents: boolean;
     showReadingTime: boolean;
     showTags: boolean;
@@ -50,6 +55,9 @@ export type BlogSettings = {
   };
   featuredPosts: {
     enabled: boolean;
+    title: string;
+    maxItems: number;
+    excludeFromLatest: boolean;
     postIds: string[];
   };
   editing: {
@@ -94,7 +102,7 @@ export const defaultBlogSettings: BlogSettings = {
     showExcerpt: true,
     showCoverImage: true,
     showPublishedAt: true,
-    showReadingTime: true,
+    showReadingTime: false,
     showTags: true
   },
   defaults: {
@@ -104,8 +112,13 @@ export const defaultBlogSettings: BlogSettings = {
   },
   display: {
     showIntro: false,
+    intro: {
+      title: "Blog",
+      subtitle: "Latest Articles",
+      description: ""
+    },
     showTableOfContents: true,
-    showReadingTime: true,
+    showReadingTime: false,
     showTags: true
   },
   share: {
@@ -127,6 +140,9 @@ export const defaultBlogSettings: BlogSettings = {
   },
   featuredPosts: {
     enabled: true,
+    title: "Featured Posts",
+    maxItems: 3,
+    excludeFromLatest: true,
     postIds: []
   },
   editing: {

@@ -277,6 +277,19 @@ function absoluteSiteUrl(siteUrl: string, path: string) {
   return `${base}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
+function BlogTableOfContents({
+  headings,
+  label,
+  className = ""
+}: {
+  headings: Array<{ id: string; text: string; level: number }>;
+  label: string;
+  className?: string;
+}) {
+  if (!headings.length) return null;
+  return <nav aria-label={label} className={`rounded-md border bg-muted/25 p-4 sm:p-5 ${className}`}><h2 className="font-semibold">{label}</h2><ol className="mt-3 space-y-2 text-sm">{headings.map((heading) => <li key={heading.id} className={heading.level === 3 ? "break-words ps-5 text-muted-foreground" : "break-words font-medium"}><a href={`#${heading.id}`} className="hover:text-primary hover:underline">{heading.text}</a></li>)}</ol></nav>;
+}
+
 export function BlogPostGrid({
   posts,
   locale,
@@ -342,22 +355,25 @@ export async function BlogContent({ locale = "zh" }: { locale?: Locale }) {
     })
   ];
   const featuredPosts = blogSettings.featuredPosts.enabled
-    ? blogSettings.featuredPosts.postIds.map((id) => posts.find((post) => post.id === id)).filter((post): post is StorefrontBlogPost => Boolean(post))
+    ? blogSettings.featuredPosts.postIds.map((id) => posts.find((post) => post.id === id)).filter((post): post is StorefrontBlogPost => Boolean(post)).slice(0, blogSettings.featuredPosts.maxItems)
     : [];
   const featuredIds = new Set(featuredPosts.map((post) => post.id));
-  const regularPosts = posts.filter((post) => !featuredIds.has(post.id));
+  const regularPosts = blogSettings.featuredPosts.excludeFromLatest ? posts.filter((post) => !featuredIds.has(post.id)) : posts;
+  const introTitle = blogSettings.display.intro.title || t("title");
+  const introSubtitle = blogSettings.display.intro.subtitle || t("latestPosts");
+  const introDescription = blogSettings.display.intro.description;
+  const featuredTitle = blogSettings.featuredPosts.title || t("featuredPosts");
 
   return (
     <StorefrontShell locale={locale}>
       <JsonLd data={jsonLd} />
       <section className="min-h-[calc(100vh-13rem)] space-y-8 py-12">
         <section className="max-w-3xl">
-          <h1 className="break-words text-3xl font-semibold sm:text-4xl">{t("title")}</h1>
-          {blogSettings.display.showIntro ? <p className="mt-3 text-muted-foreground">{t("description")}</p> : null}
+          {blogSettings.display.showIntro ? <div className="space-y-3"><p className="text-sm uppercase tracking-wide text-muted-foreground">{introSubtitle}</p><h1 className="break-words text-3xl font-semibold sm:text-4xl">{introTitle}</h1>{introDescription ? <p className="text-muted-foreground">{introDescription}</p> : null}</div> : <h1 className="break-words text-3xl font-semibold sm:text-4xl">{t("title")}</h1>}
         </section>
 
-        {featuredPosts.length ? <section className="space-y-5"><h2 className="text-2xl font-semibold">{t("featuredPosts")}</h2><BlogPostGrid posts={featuredPosts} locale={locale} settings={blogSettings} emptyLabel="" readMoreLabel={t("readMore")} readingTimeLabel={(minutes) => t("readingTime", { minutes })} /></section> : null}
-        {regularPosts.length || !featuredPosts.length ? <section className="space-y-5">{featuredPosts.length ? <h2 className="text-2xl font-semibold">{t("latestPosts")}</h2> : null}<BlogPostGrid posts={regularPosts.length || featuredPosts.length ? regularPosts : posts} locale={locale} settings={blogSettings} emptyLabel={t("empty")} readMoreLabel={t("readMore")} readingTimeLabel={(minutes) => t("readingTime", { minutes })} /></section> : null}
+        {featuredPosts.length ? <section className="space-y-5"><h2 className="text-2xl font-semibold">{featuredTitle}</h2><BlogPostGrid posts={featuredPosts} locale={locale} settings={blogSettings} emptyLabel="" readMoreLabel={t("readMore")} readingTimeLabel={(minutes) => t("readingTime", { minutes })} /></section> : null}
+        {regularPosts.length || !featuredPosts.length ? <section className="space-y-5">{featuredPosts.length ? <h2 className="text-2xl font-semibold">{t("latestPosts")}</h2> : null}<BlogPostGrid posts={regularPosts} locale={locale} settings={blogSettings} emptyLabel={t("empty")} readMoreLabel={t("readMore")} readingTimeLabel={(minutes) => t("readingTime", { minutes })} /></section> : null}
       </section>
     </StorefrontShell>
   );
@@ -421,6 +437,8 @@ export async function BlogPostContent({
     : [];
   const postPath = localePathFor(`/blog/${post.slug}`, locale);
   const postUrl = absoluteSiteUrl(seoDefaults.siteUrl, postPath);
+  const shareEnabled = blogSettings.share.enabled && Object.values(blogSettings.share.platforms).some(Boolean);
+  const sidebarEnabled = shareEnabled || tableOfContents.length > 0;
   const relatedPosts = blogSettings.relatedPosts.enabled
     ? await getRelatedPublishedBlogPosts({
         postId: post.id,
@@ -455,6 +473,7 @@ export async function BlogPostContent({
     <StorefrontShell locale={locale}>
       <JsonLd data={jsonLd} />
       <article className="min-h-[calc(100vh-13rem)] py-12">
+        <div className={sidebarEnabled ? "grid gap-10 lg:grid-cols-[minmax(0,1fr)_280px]" : ""}>
         <div className="min-w-0 max-w-3xl">
           <Button asChild variant="outline" size="sm">
             <Link href={localePathFor("/blog", locale)}>
@@ -470,13 +489,15 @@ export async function BlogPostContent({
             </div>
             {post.excerpt ? <p className="text-lg leading-8 text-muted-foreground">{post.excerpt}</p> : null}
             {blogSettings.display.showTags && post.tags.length ? <div className="flex flex-wrap gap-2">{post.tags.map((tag) => <Link key={tag.id} href={localePathFor(`/blog/tag/${tag.slug}`, locale)} className="max-w-full break-words rounded-full border bg-muted/40 px-3 py-1 text-sm text-muted-foreground hover:border-primary/40 hover:text-primary">{tag.name}</Link>)}</div> : null}
-            {blogSettings.share.enabled ? <BlogShareButtons title={post.title} url={postUrl} platforms={blogSettings.share.platforms} shareLabel={t("share")} copiedLabel={t("copied")} /> : null}
+            {shareEnabled ? <BlogShareButtons title={post.title} url={postUrl} platforms={blogSettings.share.platforms} shareLabel={t("share")} copiedLabel={t("copied")} className="lg:hidden" /> : null}
           </header>
           {post.coverImageUrl || blogSettings.defaults.defaultCoverImage ? (
             <img src={post.coverImageCoverUrl || post.coverImageUrl || blogSettings.defaults.defaultCoverImage} srcSet={post.coverImageSrcSet} sizes="(min-width: 768px) 768px, 100vw" alt={post.title} className="mt-8 max-h-[420px] w-full rounded-md border bg-muted object-cover" />
           ) : null}
-          {tableOfContents.length ? <nav aria-label={t("tableOfContents")} className="mt-8 rounded-md border bg-muted/25 p-4 sm:p-5"><h2 className="font-semibold">{t("tableOfContents")}</h2><ol className="mt-3 space-y-2 text-sm">{tableOfContents.map((heading) => <li key={heading.id} className={heading.level === 3 ? "break-words ps-5 text-muted-foreground" : "break-words font-medium"}><a href={`#${heading.id}`} className="hover:text-primary hover:underline">{heading.text}</a></li>)}</ol></nav> : null}
+          <BlogTableOfContents headings={tableOfContents} label={t("tableOfContents")} className="mt-8 lg:hidden" />
           <MarkdownRenderer content={post.content} className="mt-8 text-base leading-8 text-foreground" />
+        </div>
+        {sidebarEnabled ? <aside className="hidden lg:block"><div className="sticky top-24 max-h-[calc(100vh-7rem)] space-y-4 overflow-y-auto rounded-md border bg-card p-4">{shareEnabled ? <BlogShareButtons title={post.title} url={postUrl} platforms={blogSettings.share.platforms} shareLabel={t("share")} copiedLabel={t("copied")} /> : null}<BlogTableOfContents headings={tableOfContents} label={t("tableOfContents")} /></div></aside> : null}
         </div>
         {emailSubscriptionSettings.enabled && emailSubscriptionSettings.showOnBlogPost ? <div className="mt-12"><EmailSubscriptionForm locale={locale} source="blog_post" sourcePath={localePathFor(`/blog/${post.slug}`, locale)} sourcePostId={post.id} copy={getLocalizedSubscriptionCopy(emailSubscriptionSettings, locale, "blogPost")} variant="blogPost" /></div> : null}
         {relatedPosts.length ? <section className="mt-14 space-y-5"><h2 className="text-2xl font-semibold">{t("relatedPosts")}</h2><BlogPostGrid posts={relatedPosts} locale={locale} settings={blogSettings} emptyLabel="" readMoreLabel={t("readMore")} readingTimeLabel={(minutes) => t("readingTime", { minutes })} /></section> : null}

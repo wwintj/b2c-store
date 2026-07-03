@@ -25,6 +25,10 @@ export async function updateBlogSettings(formData: FormData) {
   if (!Number.isInteger(requestedRelatedPostsCount) || requestedRelatedPostsCount < 1 || requestedRelatedPostsCount > 12) {
     return { ok: false as const, message: "相关文章数量必须介于 1–12。" };
   }
+  const requestedFeaturedMaxItems = Number.parseInt(text(formData, "featuredPostsMaxItems"), 10);
+  if (!Number.isInteger(requestedFeaturedMaxItems) || requestedFeaturedMaxItems < 1 || requestedFeaturedMaxItems > 12) {
+    return { ok: false as const, message: "精选文章数量必须介于 1–12。" };
+  }
   const showReadingTime = checked(formData, "showReadingTime");
   const showTags = checked(formData, "showTags");
 
@@ -52,6 +56,11 @@ export async function updateBlogSettings(formData: FormData) {
     },
     display: {
       showIntro: checked(formData, "showIntro"),
+      intro: {
+        title: text(formData, "introTitle") || defaultBlogSettings.display.intro.title,
+        subtitle: text(formData, "introSubtitle") || defaultBlogSettings.display.intro.subtitle,
+        description: text(formData, "introDescription")
+      },
       showTableOfContents: checked(formData, "showTableOfContents"),
       showReadingTime,
       showTags
@@ -75,6 +84,9 @@ export async function updateBlogSettings(formData: FormData) {
     },
     featuredPosts: {
       enabled: checked(formData, "featuredPostsEnabled"),
+      title: text(formData, "featuredPostsTitle") || defaultBlogSettings.featuredPosts.title,
+      maxItems: requestedFeaturedMaxItems,
+      excludeFromLatest: checked(formData, "featuredPostsExcludeFromLatest"),
       postIds: Array.from(new Set(formData.getAll("featuredPostIds").map((value) => String(value).trim()).filter(Boolean))).slice(0, 12)
     },
     editing: {

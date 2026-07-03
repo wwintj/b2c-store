@@ -51,13 +51,15 @@ export function BlogShareButtons({
   url,
   platforms,
   shareLabel = "Share",
-  copiedLabel = "Copied"
+  copiedLabel = "Copied",
+  className = ""
 }: {
   title: string;
   url: string;
   platforms: BlogSettings["share"]["platforms"];
   shareLabel?: string;
   copiedLabel?: string;
+  className?: string;
 }) {
   const [copied, setCopied] = useState(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -86,7 +88,7 @@ export function BlogShareButtons({
   if (!enabledPlatforms.length) return null;
 
   return (
-    <div className="flex flex-wrap items-center gap-2" aria-label={shareLabel}>
+    <div className={`flex flex-wrap items-center gap-2 ${className}`} aria-label={shareLabel}>
       <span className="me-1 text-sm font-medium text-muted-foreground">{shareLabel}</span>
       {enabledPlatforms.map((platform) => {
         const color = platformColors[platform];
