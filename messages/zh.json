@@ -663,6 +663,8 @@
     "readingTime": "预计阅读 {minutes} 分钟",
     "tableOfContents": "文章目录",
     "relatedPosts": "相关文章",
+    "share": "分享",
+    "copied": "已复制",
     "featuredPosts": "精选文章",
     "latestPosts": "最新文章",
     "categoryLabel": "分类",

@@ -663,6 +663,8 @@
     "readingTime": "{minutes} min read",
     "tableOfContents": "Table of contents",
     "relatedPosts": "Related posts",
+    "share": "Share",
+    "copied": "Copied",
     "featuredPosts": "Featured posts",
     "latestPosts": "Latest posts",
     "categoryLabel": "Category",

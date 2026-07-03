@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { StorefrontShell } from "@/components/storefront-shell";
 import { AboutPageTemplate } from "@/components/storefront/about-page-template";
+import { BlogShareButtons } from "@/components/blog/blog-share-buttons";
 import { EmailSubscriptionForm } from "@/components/email-subscription-form";
 import { ContactForm } from "@/components/contact/contact-form";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
@@ -271,6 +272,11 @@ export async function ContactUsContent({ locale = "zh" }: { locale?: Locale }) {
 
 export type StorefrontBlogPost = Awaited<ReturnType<typeof getPublishedBlogPosts>>[number];
 
+function absoluteSiteUrl(siteUrl: string, path: string) {
+  const base = siteUrl.replace(/\/+$/, "");
+  return `${base}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
 export function BlogPostGrid({
   posts,
   locale,
@@ -292,16 +298,17 @@ export function BlogPostGrid({
     {posts.map((post) => {
       const postHref = localePathFor(`/blog/${post.slug}`, locale);
       const coverImage = post.coverImageCardUrl || post.coverImageUrl || settings.defaults.defaultCoverImage;
-      return <article key={post.id} className="flex h-full flex-col overflow-hidden rounded-md border bg-card">
-        {settings.listing.showCoverImage && coverImage ? <Link href={postHref}><img src={coverImage} srcSet={post.coverImageSrcSet} sizes="(min-width: 1280px) 33vw, (min-width: 768px) 50vw, 100vw" loading="lazy" decoding="async" alt={post.title} className="h-48 w-full bg-muted object-cover" /></Link> : null}
+      return <article key={post.id} className="flex h-full flex-col overflow-hidden rounded-lg border bg-card transition-colors hover:border-primary/30 hover:shadow-sm">
+        {settings.listing.showCoverImage && coverImage ? <Link href={postHref} className="block overflow-hidden bg-muted"><img src={coverImage} srcSet={post.coverImageSrcSet} sizes="(min-width: 1280px) 33vw, (min-width: 768px) 50vw, 100vw" loading="lazy" decoding="async" alt={post.title} className="aspect-video w-full object-cover transition-transform duration-300 hover:scale-[1.02]" /></Link> : null}
         <div className="flex flex-1 flex-col p-5">
-          {settings.listing.showPublishedAt ? <p className="text-xs text-muted-foreground">{formatBlogDate(post.publishedAt, locale)}</p> : null}
-          {settings.listing.showReadingTime ? <p className="mt-1 text-xs text-muted-foreground">{readingTimeLabel(getContentStats(post.content, locale).minutes)}</p> : null}
-          {post.categoryName && post.categorySlug ? <Link href={localePathFor(`/blog/category/${post.categorySlug}`, locale)} className="mt-2 text-xs font-medium uppercase tracking-wide text-primary hover:underline">{post.categoryName}</Link> : null}
-          {settings.listing.showTags && post.tags.length ? <div className="mt-2 flex flex-wrap gap-1">{post.tags.slice(0, 3).map((tag) => <Link key={tag.id} href={localePathFor(`/blog/tag/${tag.slug}`, locale)} className="max-w-full break-words rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground hover:bg-primary/10 hover:text-primary">{tag.name}</Link>)}</div> : null}
-          <h2 className="mt-2 break-words text-xl font-semibold"><Link href={postHref} className="transition-colors hover:text-primary">{post.title}</Link></h2>
-          {settings.listing.showExcerpt && post.excerpt ? <p className="mt-3 line-clamp-3 text-sm leading-6 text-muted-foreground">{post.excerpt}</p> : null}
-          <div className="mt-auto pt-5"><Button asChild size="sm" variant="outline"><Link href={postHref}>{readMoreLabel}</Link></Button></div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            {post.categoryName && post.categorySlug ? <Link href={localePathFor(`/blog/category/${post.categorySlug}`, locale)} className="font-medium uppercase tracking-wide text-primary hover:underline">{post.categoryName}</Link> : null}
+            {settings.listing.showPublishedAt ? <span>{formatBlogDate(post.publishedAt, locale)}</span> : null}
+            {settings.listing.showReadingTime ? <span>{readingTimeLabel(getContentStats(post.content, locale).minutes)}</span> : null}
+          </div>
+          <h2 className="mt-3 break-words text-xl font-semibold leading-snug"><Link href={postHref} className="transition-colors hover:text-primary">{post.title}</Link></h2>
+          {settings.listing.showExcerpt && post.excerpt ? <p className="mt-3 line-clamp-2 text-sm leading-6 text-muted-foreground">{post.excerpt}</p> : null}
+          <div className="mt-auto pt-5"><Link href={postHref} className="inline-flex text-sm font-medium text-primary hover:underline">{readMoreLabel} <span aria-hidden="true" className="ms-1">→</span></Link></div>
         </div>
       </article>;
     })}
@@ -344,12 +351,9 @@ export async function BlogContent({ locale = "zh" }: { locale?: Locale }) {
     <StorefrontShell locale={locale}>
       <JsonLd data={jsonLd} />
       <section className="min-h-[calc(100vh-13rem)] space-y-8 py-12">
-        <section className="max-w-3xl space-y-3">
-          <p className="text-sm uppercase tracking-wide text-muted-foreground">
-            {t("title")}
-          </p>
-          <h1 className="break-words text-3xl font-semibold sm:text-4xl">{t("heading")}</h1>
-          <p className="text-muted-foreground">{t("description")}</p>
+        <section className="max-w-3xl">
+          <h1 className="break-words text-3xl font-semibold sm:text-4xl">{t("title")}</h1>
+          {blogSettings.display.showIntro ? <p className="mt-3 text-muted-foreground">{t("description")}</p> : null}
         </section>
 
         {featuredPosts.length ? <section className="space-y-5"><h2 className="text-2xl font-semibold">{t("featuredPosts")}</h2><BlogPostGrid posts={featuredPosts} locale={locale} settings={blogSettings} emptyLabel="" readMoreLabel={t("readMore")} readingTimeLabel={(minutes) => t("readingTime", { minutes })} /></section> : null}
@@ -415,6 +419,8 @@ export async function BlogPostContent({
   const tableOfContents = blogSettings.display.showTableOfContents
     ? extractBlogTableOfContents(post.content)
     : [];
+  const postPath = localePathFor(`/blog/${post.slug}`, locale);
+  const postUrl = absoluteSiteUrl(seoDefaults.siteUrl, postPath);
   const relatedPosts = blogSettings.relatedPosts.enabled
     ? await getRelatedPublishedBlogPosts({
         postId: post.id,
@@ -455,17 +461,20 @@ export async function BlogPostContent({
               {t("back")}
             </Link>
           </Button>
-          {post.coverImageUrl || blogSettings.defaults.defaultCoverImage ? (
-            <img src={post.coverImageCoverUrl || post.coverImageUrl || blogSettings.defaults.defaultCoverImage} srcSet={post.coverImageSrcSet} sizes="(min-width: 768px) 768px, 100vw" alt={post.title} className="mt-6 max-h-[420px] w-full rounded-md border bg-muted object-cover" />
-          ) : null}
-          <header className="mt-8 space-y-4">
-            <p className="text-sm text-muted-foreground">{formatBlogDate(post.publishedAt, locale)}</p>
-            {blogSettings.display.showReadingTime ? <p className="text-sm text-muted-foreground">{t("readingTime", { minutes: getContentStats(post.content, locale).minutes })}</p> : null}
-            {post.categoryName && post.categorySlug ? <Link href={localePathFor(`/blog/category/${post.categorySlug}`, locale)} className="text-sm font-medium text-primary hover:underline">{post.categoryName}</Link> : null}
-            <h1 className="break-words text-3xl font-semibold leading-tight sm:text-4xl">{post.title}</h1>
+          <header className="mt-8 space-y-5">
+            <h1 className="break-words text-3xl font-semibold leading-tight sm:text-5xl">{post.title}</h1>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
+              {post.categoryName && post.categorySlug ? <Link href={localePathFor(`/blog/category/${post.categorySlug}`, locale)} className="font-medium text-primary hover:underline">{post.categoryName}</Link> : null}
+              <span>{formatBlogDate(post.publishedAt, locale)}</span>
+              {blogSettings.display.showReadingTime ? <span>{t("readingTime", { minutes: getContentStats(post.content, locale).minutes })}</span> : null}
+            </div>
             {post.excerpt ? <p className="text-lg leading-8 text-muted-foreground">{post.excerpt}</p> : null}
             {blogSettings.display.showTags && post.tags.length ? <div className="flex flex-wrap gap-2">{post.tags.map((tag) => <Link key={tag.id} href={localePathFor(`/blog/tag/${tag.slug}`, locale)} className="max-w-full break-words rounded-full border bg-muted/40 px-3 py-1 text-sm text-muted-foreground hover:border-primary/40 hover:text-primary">{tag.name}</Link>)}</div> : null}
+            {blogSettings.share.enabled ? <BlogShareButtons title={post.title} url={postUrl} platforms={blogSettings.share.platforms} shareLabel={t("share")} copiedLabel={t("copied")} /> : null}
           </header>
+          {post.coverImageUrl || blogSettings.defaults.defaultCoverImage ? (
+            <img src={post.coverImageCoverUrl || post.coverImageUrl || blogSettings.defaults.defaultCoverImage} srcSet={post.coverImageSrcSet} sizes="(min-width: 768px) 768px, 100vw" alt={post.title} className="mt-8 max-h-[420px] w-full rounded-md border bg-muted object-cover" />
+          ) : null}
           {tableOfContents.length ? <nav aria-label={t("tableOfContents")} className="mt-8 rounded-md border bg-muted/25 p-4 sm:p-5"><h2 className="font-semibold">{t("tableOfContents")}</h2><ol className="mt-3 space-y-2 text-sm">{tableOfContents.map((heading) => <li key={heading.id} className={heading.level === 3 ? "break-words ps-5 text-muted-foreground" : "break-words font-medium"}><a href={`#${heading.id}`} className="hover:text-primary hover:underline">{heading.text}</a></li>)}</ol></nav> : null}
           <MarkdownRenderer content={post.content} className="mt-8 text-base leading-8 text-foreground" />
         </div>

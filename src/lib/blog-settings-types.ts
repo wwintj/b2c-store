@@ -26,9 +26,21 @@ export type BlogSettings = {
     defaultPostStatus: "draft";
   };
   display: {
+    showIntro: boolean;
     showTableOfContents: boolean;
     showReadingTime: boolean;
     showTags: boolean;
+  };
+  share: {
+    enabled: boolean;
+    platforms: {
+      facebook: boolean;
+      x: boolean;
+      linkedin: boolean;
+      whatsapp: boolean;
+      telegram: boolean;
+      copyLink: boolean;
+    };
   };
   relatedPosts: {
     enabled: boolean;
@@ -91,9 +103,21 @@ export const defaultBlogSettings: BlogSettings = {
     defaultPostStatus: "draft"
   },
   display: {
-    showTableOfContents: false,
+    showIntro: false,
+    showTableOfContents: true,
     showReadingTime: true,
     showTags: true
+  },
+  share: {
+    enabled: true,
+    platforms: {
+      facebook: true,
+      x: true,
+      linkedin: true,
+      whatsapp: false,
+      telegram: false,
+      copyLink: true
+    }
   },
   relatedPosts: {
     enabled: true,

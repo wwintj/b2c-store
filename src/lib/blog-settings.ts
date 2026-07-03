@@ -47,6 +47,8 @@ export function normalizeBlogSettings(value: unknown): BlogSettings {
   const listing = record(source.listing);
   const defaults = record(source.defaults);
   const display = record(source.display);
+  const share = record(source.share);
+  const sharePlatforms = record(share.platforms);
   const relatedPosts = record(source.relatedPosts);
   const featuredPosts = record(source.featuredPosts);
   const editing = record(source.editing);
@@ -75,9 +77,21 @@ export function normalizeBlogSettings(value: unknown): BlogSettings {
       defaultPostStatus: "draft"
     },
     display: {
+      showIntro: boolean(display.showIntro, defaultBlogSettings.display.showIntro),
       showTableOfContents: boolean(display.showTableOfContents, defaultBlogSettings.display.showTableOfContents),
       showReadingTime,
       showTags
+    },
+    share: {
+      enabled: boolean(share.enabled, defaultBlogSettings.share.enabled),
+      platforms: {
+        facebook: boolean(sharePlatforms.facebook, defaultBlogSettings.share.platforms.facebook),
+        x: boolean(sharePlatforms.x, defaultBlogSettings.share.platforms.x),
+        linkedin: boolean(sharePlatforms.linkedin, defaultBlogSettings.share.platforms.linkedin),
+        whatsapp: boolean(sharePlatforms.whatsapp, defaultBlogSettings.share.platforms.whatsapp),
+        telegram: boolean(sharePlatforms.telegram, defaultBlogSettings.share.platforms.telegram),
+        copyLink: boolean(sharePlatforms.copyLink, defaultBlogSettings.share.platforms.copyLink)
+      }
     },
     relatedPosts: {
       enabled: boolean(relatedPosts.enabled, defaultBlogSettings.relatedPosts.enabled),

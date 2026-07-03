@@ -51,9 +51,21 @@ export async function updateBlogSettings(formData: FormData) {
       defaultPostStatus: defaultBlogSettings.defaults.defaultPostStatus
     },
     display: {
+      showIntro: checked(formData, "showIntro"),
       showTableOfContents: checked(formData, "showTableOfContents"),
       showReadingTime,
       showTags
+    },
+    share: {
+      enabled: checked(formData, "shareEnabled"),
+      platforms: {
+        facebook: checked(formData, "shareFacebook"),
+        x: checked(formData, "shareX"),
+        linkedin: checked(formData, "shareLinkedin"),
+        whatsapp: checked(formData, "shareWhatsapp"),
+        telegram: checked(formData, "shareTelegram"),
+        copyLink: checked(formData, "shareCopyLink")
+      }
     },
     relatedPosts: {
       enabled: checked(formData, "relatedPostsEnabled"),
@@ -86,6 +98,7 @@ export async function updateBlogSettings(formData: FormData) {
         completedSeoLocales: routing.locales.filter((locale) => settings.seo[locale].title && settings.seo[locale].metaDescription),
         listing: settings.listing,
         display: settings.display,
+        share: settings.share,
         relatedPosts: settings.relatedPosts,
         featuredPosts: settings.featuredPosts,
         editing: settings.editing
