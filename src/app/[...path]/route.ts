@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { getIndexNowKeyForPath } from "@/lib/seo/search-engine-submission-settings";
 import { findEnabledUrlLifecycleRule } from "@/lib/seo/url-lifecycle-settings";
 import { normalizeLifecyclePath } from "@/lib/seo/url-lifecycle-types";
 
@@ -17,6 +18,17 @@ function noIndexResponse(status: 404 | 410, statusText: string) {
 
 async function handleLifecycleRequest(request: NextRequest, path: string[]) {
   const pathname = normalizeLifecyclePath(`/${path.join("/")}`);
+  const indexNowKey = await getIndexNowKeyForPath(pathname);
+  if (indexNowKey) {
+    return new Response(indexNowKey, {
+      status: 200,
+      headers: {
+        "content-type": "text/plain; charset=utf-8",
+        "cache-control": "public, max-age=300"
+      }
+    });
+  }
+
   const rule = await findEnabledUrlLifecycleRule(pathname);
 
   if (!rule) {

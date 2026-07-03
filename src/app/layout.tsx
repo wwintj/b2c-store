@@ -2,17 +2,29 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { GoogleAnalytics } from "@/components/google-analytics";
 import { getSeoSiteDefaults, getSiteUrl } from "@/lib/seo/metadata";
+import { getSearchEngineSubmissionSettings } from "@/lib/seo/search-engine-submission-settings";
 import { getGoogleIntegrationsSettings } from "@/lib/settings/google-integrations-settings";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const [settings, seoDefaults, googleSettings] = await Promise.all([
+  const [settings, seoDefaults, googleSettings, searchEngineSettings] = await Promise.all([
     getSiteSettings(),
     getSeoSiteDefaults(),
-    getGoogleIntegrationsSettings()
+    getGoogleIntegrationsSettings(),
+    getSearchEngineSubmissionSettings()
   ]);
   const faviconUrl = settings.headerBranding.faviconUrl;
   const googleVerification = googleSettings.searchConsole.verificationCode;
+  const verificationOther: Record<string, string> = {};
+  if (searchEngineSettings.verification.bing) {
+    verificationOther["msvalidate.01"] = searchEngineSettings.verification.bing;
+  }
+  if (searchEngineSettings.verification.yandex) {
+    verificationOther["yandex-verification"] = searchEngineSettings.verification.yandex;
+  }
+  if (searchEngineSettings.verification.baidu) {
+    verificationOther["baidu-site-verification"] = searchEngineSettings.verification.baidu;
+  }
 
   return {
     metadataBase: new URL(getSiteUrl()),
@@ -29,7 +41,12 @@ export async function generateMetadata(): Promise<Metadata> {
     twitter: {
       card: "summary_large_image"
     },
-    verification: googleVerification ? { google: googleVerification } : undefined
+    verification: googleVerification || Object.keys(verificationOther).length
+      ? {
+          google: googleVerification || undefined,
+          other: Object.keys(verificationOther).length ? verificationOther : undefined
+        }
+      : undefined
   };
 }
 
