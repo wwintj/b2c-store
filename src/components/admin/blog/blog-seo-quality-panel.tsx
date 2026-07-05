@@ -5,6 +5,7 @@ import { routing, type Locale } from "@/i18n/routing";
 import {
   BlogAiSeoFixPanel,
   type BlogAiSeoFixApplyPayload,
+  type BlogAiSeoFixApplyResult,
   type BlogAiSeoFixLocaleValue
 } from "@/components/admin/blog/blog-ai-seo-fix-panel";
 import {
@@ -53,7 +54,7 @@ export function BlogSeoQualityPanel({
   postId?: string;
   localeValues: Record<Locale, Omit<BlogSeoQualityInput, "locale"> & Pick<BlogAiSeoFixLocaleValue, "ogTitle" | "ogDescription">>;
   defaultLocale: Locale;
-  onApplyAiSeoFix?: (locale: Locale, payload: BlogAiSeoFixApplyPayload) => void;
+  onApplyAiSeoFix?: (locale: Locale, payload: BlogAiSeoFixApplyPayload) => BlogAiSeoFixApplyResult;
 }) {
   const [selectedLocale, setSelectedLocale] = useState<Locale>(defaultLocale);
   const results = useMemo(() => Object.fromEntries(routing.locales.map((locale) => [

@@ -11,12 +11,24 @@ import { BlogTagSelector } from "@/components/admin/blog/blog-tag-selector";
 import { MarkdownEditor } from "@/components/admin/blog/markdown-editor";
 import { BlogAiLocalizationPanel, type BlogAiLocaleValue } from "@/components/admin/blog/blog-ai-localization-panel";
 import { BlogSeoQualityPanel } from "@/components/admin/blog/blog-seo-quality-panel";
-import type { BlogAiSeoFixApplyPayload } from "@/components/admin/blog/blog-ai-seo-fix-panel";
+import type { BlogAiSeoFixApplyPayload, BlogAiSeoFixApplyResult } from "@/components/admin/blog/blog-ai-seo-fix-panel";
 import { buildSeoChecklist, extractBlogHeadings, getContentStats } from "@/lib/blog-editor";
 import { getBlogEditorFallbackOrder, getBlogEditorLocaleOrder, normalizeBlogEditorLocale } from "@/lib/blog-settings-types";
 import type { BlogLocalizationDraft } from "@/lib/ai/deepseek-blog-localization";
 
 const localeLabels: Record<Locale, string> = { zh: "中文", en: "English", es: "Español", fr: "Français", ru: "Русский", ar: "العربية" };
+const aiSeoFixFieldLabels: Record<string, string> = {
+  title: "Title",
+  slug: "Slug",
+  excerpt: "Excerpt",
+  seoTitle: "SEO Title",
+  focusKeyword: "Focus Keyword",
+  metaDescription: "Meta Description",
+  ogTitle: "OG Title",
+  ogDescription: "OG Description",
+  tags: "Tags",
+  content: "Image Alt Text"
+};
 
 type TranslationValue = {
   locale: string; title: string; slug: string; excerpt: string | null; content: string;
@@ -148,40 +160,81 @@ export function BlogPostForm({ post, categories, tags, defaultCoverImage = "", d
     }));
     if (secondaryLocales.includes(locale)) setActiveLocale(locale);
   }
-  function applyAiSeoFix(locale: Locale, payload: BlogAiSeoFixApplyPayload) {
+  function applyAiSeoFix(locale: Locale, payload: BlogAiSeoFixApplyPayload): BlogAiSeoFixApplyResult {
     const updates = payload.fieldUpdates;
-    setProgress((current) => ({
-      ...current,
-      [locale]: {
-        ...current[locale],
-        title: updates.title ?? current[locale].title,
-        slug: updates.slug ?? current[locale].slug,
-        excerpt: updates.excerpt ?? current[locale].excerpt,
-        content: payload.content ?? current[locale].content
+    const appliedFields: string[] = [];
+    const skippedFields: string[] = [];
+    const currentProgress = progress[locale];
+    const nextProgress = { ...currentProgress };
+    (["title", "slug", "excerpt"] as const).forEach((field) => {
+      const value = updates[field]?.trim();
+      if (!value) return;
+      if (value === currentProgress[field]) {
+        skippedFields.push(`${aiSeoFixFieldLabels[field]}（无变化）`);
+        return;
       }
-    }));
-    setSeoValues((current) => ({
-      ...current,
-      [locale]: {
-        ...current[locale],
-        seoTitle: updates.seoTitle ?? current[locale].seoTitle,
-        focusKeyword: updates.focusKeyword ?? current[locale].focusKeyword,
-        metaDescription: updates.metaDescription ?? current[locale].metaDescription,
-        ogTitle: updates.ogTitle ?? current[locale].ogTitle,
-        ogDescription: updates.ogDescription ?? current[locale].ogDescription
+      nextProgress[field] = value;
+      appliedFields.push(aiSeoFixFieldLabels[field]);
+    });
+    if (payload.content && payload.content !== currentProgress.content) {
+      nextProgress.content = payload.content;
+      appliedFields.push(aiSeoFixFieldLabels.content);
+    } else if (payload.content) {
+      skippedFields.push(`${aiSeoFixFieldLabels.content}（无变化）`);
+    }
+    if (JSON.stringify(nextProgress) !== JSON.stringify(currentProgress)) {
+      setProgress((current) => ({ ...current, [locale]: nextProgress }));
+    }
+
+    const currentSeo = seoValues[locale];
+    const nextSeo = { ...currentSeo };
+    (["seoTitle", "focusKeyword", "metaDescription", "ogTitle", "ogDescription"] as const).forEach((field) => {
+      const value = updates[field]?.trim();
+      if (!value) return;
+      if (value === currentSeo[field]) {
+        skippedFields.push(`${aiSeoFixFieldLabels[field]}（无变化）`);
+        return;
       }
-    }));
+      nextSeo[field] = value;
+      appliedFields.push(aiSeoFixFieldLabels[field]);
+    });
+    if (JSON.stringify(nextSeo) !== JSON.stringify(currentSeo)) {
+      setSeoValues((current) => ({ ...current, [locale]: nextSeo }));
+    }
     if (updates.tags?.length) {
-      const existingTagIds = new Set(selectedTagIds);
-      const matchedTagIds = updates.tags.flatMap((name) => {
-        const matched = tags.find((tag) => tag.name.toLocaleLowerCase() === name.toLocaleLowerCase());
+      const normalizedExistingNames = new Set(selectedTagNames.map((name) => name.trim().toLocaleLowerCase()).filter(Boolean));
+      const normalizedSeenNames = new Set(normalizedExistingNames);
+      const cleanedAiTagNames = updates.tags.map((name) => name.trim()).filter(Boolean).filter((name) => {
+        const key = name.toLocaleLowerCase();
+        if (normalizedSeenNames.has(key)) return false;
+        normalizedSeenNames.add(key);
+        return true;
+      });
+      const matchedTagIds = cleanedAiTagNames.flatMap((name) => {
+        const matched = tags.find((tag) => tag.name.trim().toLocaleLowerCase() === name.toLocaleLowerCase());
         return matched ? [matched.id] : [];
       });
-      const nextIds = Array.from(new Set([...existingTagIds, ...matchedTagIds]));
-      setSelectedTagIds(nextIds);
-      setSelectedTagNames(tags.filter((tag) => nextIds.includes(tag.id)).map((tag) => tag.name));
+      const nextIds = Array.from(new Set([...selectedTagIds, ...matchedTagIds])).slice(0, 10);
+      const nextNames = tags.filter((tag) => nextIds.includes(tag.id)).map((tag) => tag.name);
+      const currentKey = selectedTagNames.map((name) => name.toLocaleLowerCase()).sort().join("|");
+      const nextKey = nextNames.map((name) => name.toLocaleLowerCase()).sort().join("|");
+      if (matchedTagIds.length && nextKey !== currentKey) {
+        setSelectedTagIds(nextIds);
+        setSelectedTagNames(nextNames);
+        appliedFields.push(aiSeoFixFieldLabels.tags);
+      }
+      const unmatchedNames = cleanedAiTagNames.filter((name) => !tags.some((tag) => tag.name.trim().toLocaleLowerCase() === name.toLocaleLowerCase()));
+      if (unmatchedNames.length) {
+        skippedFields.push(`Tags 需先创建：${unmatchedNames.join("、")}`);
+      } else if (!matchedTagIds.length) {
+        skippedFields.push("Tags（无变化）");
+      }
     }
     if (secondaryLocales.includes(locale)) setActiveLocale(locale);
+    return {
+      appliedFields: Array.from(new Set(appliedFields)),
+      skippedFields: Array.from(new Set(skippedFields))
+    };
   }
   function uploadCover(file: File | undefined) { if (!file) return; const data = new FormData(); data.set("image", file); setUploadMessage(""); startUpload(async () => { const result = await uploadBlogImage(data); if (result.ok && result.url) setCoverImageUrl(result.url); setUploadMessage(result.message); }); }
 

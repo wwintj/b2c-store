@@ -30,6 +30,11 @@ export type BlogAiSeoFixApplyPayload = {
   content?: string;
 };
 
+export type BlogAiSeoFixApplyResult = {
+  appliedFields: string[];
+  skippedFields: string[];
+};
+
 const fieldLabels: Record<keyof BlogAiSeoFixFieldUpdates, string> = {
   title: "Title",
   slug: "Slug",
@@ -82,12 +87,13 @@ export function BlogAiSeoFixPanel({
   locale: Locale;
   value: BlogAiSeoFixLocaleValue;
   qualityResult: BlogSeoQualityResult;
-  onApply: (locale: Locale, payload: BlogAiSeoFixApplyPayload) => void;
+  onApply: (locale: Locale, payload: BlogAiSeoFixApplyPayload) => BlogAiSeoFixApplyResult;
 }) {
   const [preview, setPreview] = useState<BlogAiSeoFixResult | null>(null);
   const [selectedFields, setSelectedFields] = useState<Set<keyof BlogAiSeoFixFieldUpdates>>(new Set());
   const [selectedImageUrls, setSelectedImageUrls] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
+  const [lastApplyResult, setLastApplyResult] = useState<BlogAiSeoFixApplyResult | null>(null);
   const [pending, startTransition] = useTransition();
   const fieldEntries = useMemo(() => preview ? Object.entries(preview.fieldUpdates).filter(([, fieldValue]) => {
     if (Array.isArray(fieldValue)) return fieldValue.length > 0;
@@ -103,6 +109,7 @@ export function BlogAiSeoFixPanel({
   function askAiForFixes() {
     setMessage(null);
     setPreview(null);
+    setLastApplyResult(null);
 
     if (!value.title.trim() && !value.content.trim()) {
       setMessage({ type: "error", text: "当前语言标题和正文为空，无法生成 AI SEO 修复建议。" });
@@ -177,8 +184,20 @@ export function BlogAiSeoFixPanel({
       return;
     }
 
-    onApply(locale, { fieldUpdates, content });
-    setMessage({ type: "success", text: "AI SEO 修复建议已应用到当前表单。请点击「保存文章」后才会真正保存。" });
+    const result = onApply(locale, { fieldUpdates, content });
+    setLastApplyResult(result);
+    if (result.appliedFields.length) {
+      setMessage({
+        type: "success",
+        text: `AI SEO 修复建议已应用到当前表单。已更新：${result.appliedFields.join("、")}。请点击「保存文章」后才会真正保存。`
+      });
+      return;
+    }
+
+    setMessage({
+      type: "error",
+      text: "没有应用任何修复项。请至少选择一个字段，或者当前字段已经与 AI 建议内容一致。"
+    });
   }
 
   return (
@@ -214,6 +233,21 @@ export function BlogAiSeoFixPanel({
 
       {preview ? (
         <div className="space-y-4 border-t pt-4">
+          {lastApplyResult ? (
+            <div className={lastApplyResult.appliedFields.length ? "rounded-md border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800" : "rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"}>
+              <p className="font-semibold">Last applied result</p>
+              {lastApplyResult.appliedFields.length ? (
+                <p className="mt-1">已更新：{lastApplyResult.appliedFields.join("、")}。</p>
+              ) : (
+                <p className="mt-1">没有实际变更。</p>
+              )}
+              {lastApplyResult.skippedFields.length ? (
+                <p className="mt-1">未应用：{lastApplyResult.skippedFields.join("、")}。</p>
+              ) : null}
+              <p className="mt-1 font-medium">这些修改只是应用到当前表单。请点击「保存文章」后才会真正保存。</p>
+            </div>
+          ) : null}
+
           <div className="rounded-md border bg-muted/30 p-3 text-sm">
             <p className="font-medium">AI Fix Preview</p>
             <p className="mt-1 text-muted-foreground">{preview.summary}</p>
