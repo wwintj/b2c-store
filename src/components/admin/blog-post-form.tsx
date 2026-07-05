@@ -87,6 +87,7 @@ export function BlogPostForm({ post, categories, tags, defaultCoverImage = "", d
   const aiLocaleValues = useMemo(() => Object.fromEntries(routing.locales.map((locale) => [locale, {
     ...progress[locale],
     seoTitle: seoValues[locale].seoTitle,
+    focusKeyword: seoValues[locale].focusKeyword,
     metaDescription: seoValues[locale].metaDescription,
     ogTitle: seoValues[locale].ogTitle,
     ogDescription: seoValues[locale].ogDescription,
@@ -111,6 +112,7 @@ export function BlogPostForm({ post, categories, tags, defaultCoverImage = "", d
       [locale]: {
         ...current[locale],
         seoTitle: draft.seoTitle,
+        focusKeyword: draft.focusKeyword,
         metaDescription: draft.metaDescription,
         ogTitle: draft.ogTitle,
         ogDescription: draft.ogDescription

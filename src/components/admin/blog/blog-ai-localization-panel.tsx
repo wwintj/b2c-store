@@ -21,6 +21,7 @@ export type BlogAiLocaleValue = {
   excerpt: string;
   content: string;
   seoTitle: string;
+  focusKeyword: string;
   metaDescription: string;
   ogTitle: string;
   ogDescription: string;
@@ -39,6 +40,7 @@ function hasTargetContent(value: BlogAiLocaleValue | undefined) {
     value.excerpt.trim() ||
     value.content.trim() ||
     value.seoTitle.trim() ||
+    value.focusKeyword.trim() ||
     value.metaDescription.trim() ||
     value.ogTitle.trim() ||
     value.ogDescription.trim()
@@ -71,7 +73,7 @@ export function BlogAiLocalizationPanel({
   const targetHasContent = hasTargetContent(target);
   const sourceTags = useMemo(() => (source.tags || []).join(", "), [source.tags]);
 
-  function generate() {
+  function generate({ applyAfterGenerate = false } = {}) {
     setMessage(null);
     setPreview(null);
 
@@ -85,8 +87,8 @@ export function BlogAiLocalizationPanel({
       return;
     }
 
-    if (targetHasContent && !overwriteExisting) {
-      setMessage({ type: "error", text: "目标语言已有内容。请先勾选允许覆盖，再生成或应用草稿。" });
+    if (applyAfterGenerate && targetHasContent && !overwriteExisting) {
+      setMessage({ type: "error", text: "目标语言已经有内容。如需覆盖，请先勾选允许覆盖。" });
       return;
     }
 
@@ -101,6 +103,7 @@ export function BlogAiLocalizationPanel({
     formData.set("sourceExcerpt", source.excerpt);
     formData.set("sourceContent", source.content);
     formData.set("sourceSeoTitle", source.seoTitle);
+    formData.set("sourceFocusKeyword", source.focusKeyword);
     formData.set("sourceMetaDescription", source.metaDescription);
     formData.set("sourceOgTitle", source.ogTitle);
     formData.set("sourceOgDescription", source.ogDescription);
@@ -114,6 +117,12 @@ export function BlogAiLocalizationPanel({
       }
 
       setPreview(result.draft);
+      if (applyAfterGenerate) {
+        onApply(targetLocale, result.draft);
+        setMessage({ type: "success", text: "AI 生成内容已应用到目标语言字段。请点击「保存文章」后才会真正保存。" });
+        return;
+      }
+
       setMessage({ type: "success", text: "AI 草稿已生成，请预览后再应用。" });
     });
   }
@@ -121,12 +130,12 @@ export function BlogAiLocalizationPanel({
   function applyDraft() {
     if (!preview) return;
     if (targetHasContent && !overwriteExisting) {
-      setMessage({ type: "error", text: "目标语言已有内容。请勾选允许覆盖后再应用。" });
+      setMessage({ type: "error", text: "目标语言已经有内容。如需覆盖，请先勾选允许覆盖。" });
       return;
     }
 
     onApply(targetLocale, preview);
-    setMessage({ type: "success", text: "已填入目标语言字段。请点击原有「保存文章」按钮保存。" });
+    setMessage({ type: "success", text: "AI 生成内容已应用到目标语言字段。请点击「保存文章」后才会真正保存。" });
   }
 
   return (
@@ -185,9 +194,14 @@ export function BlogAiLocalizationPanel({
         </p>
       ) : null}
 
-      <Button type="button" onClick={generate} disabled={pending}>
-        {pending ? "Generating..." : "Generate localized draft"}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" onClick={() => generate()} disabled={pending}>
+          {pending ? "Generating..." : "Generate localized draft"}
+        </Button>
+        <Button type="button" variant="outline" onClick={() => generate({ applyAfterGenerate: true })} disabled={pending}>
+          {pending ? "Generating..." : "Generate & Apply"}
+        </Button>
+      </div>
 
       {preview ? (
         <div className="space-y-4 border-t pt-4">
@@ -196,6 +210,7 @@ export function BlogAiLocalizationPanel({
             <PreviewItem label="Slug" value={preview.slug} mono />
             <PreviewItem label="Excerpt" value={preview.excerpt} />
             <PreviewItem label="SEO Title" value={preview.seoTitle} />
+            <PreviewItem label="Focus Keyword" value={preview.focusKeyword} />
             <PreviewItem label="Meta Description" value={preview.metaDescription} />
             <PreviewItem label="OG Title" value={preview.ogTitle} />
             <PreviewItem label="OG Description" value={preview.ogDescription} />

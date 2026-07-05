@@ -52,6 +52,7 @@ export async function generateBlogLocalizationDraft(formData: FormData) {
       excerpt: readString(formData.get("sourceExcerpt")),
       content: readString(formData.get("sourceContent")),
       seoTitle: readString(formData.get("sourceSeoTitle")),
+      focusKeyword: readString(formData.get("sourceFocusKeyword")),
       metaDescription: readString(formData.get("sourceMetaDescription")),
       ogTitle: readString(formData.get("sourceOgTitle")),
       ogDescription: readString(formData.get("sourceOgDescription")),

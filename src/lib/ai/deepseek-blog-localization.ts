@@ -11,6 +11,7 @@ export type BlogLocalizationInput = {
     excerpt: string;
     content: string;
     seoTitle: string;
+    focusKeyword: string;
     metaDescription: string;
     ogTitle: string;
     ogDescription: string;
@@ -27,6 +28,7 @@ export type BlogLocalizationDraft = {
   excerpt: string;
   content: string;
   seoTitle: string;
+  focusKeyword: string;
   metaDescription: string;
   ogTitle: string;
   ogDescription: string;
@@ -101,6 +103,35 @@ function markdownQualityWarnings(source: string, target: string): MarkdownQualit
   return warnings;
 }
 
+function focusKeywordWarnings(value: string, usedFallback: boolean): MarkdownQualityWarning[] {
+  const text = value.trim();
+  const warnings: MarkdownQualityWarning[] = [];
+
+  if (usedFallback || !text) {
+    warnings.push({
+      code: "missing_focus_keyword",
+      message: "AI output did not include a focus keyword. A fallback was used; please review it before applying."
+    });
+    return warnings;
+  }
+
+  if (Array.from(text).length > 80) {
+    warnings.push({
+      code: "long_focus_keyword",
+      message: "AI output focus keyword looks long. Please keep it concise and natural."
+    });
+  }
+
+  if ((text.match(/[,，、;]/g)?.length ?? 0) >= 3) {
+    warnings.push({
+      code: "keyword_stuffing_focus_keyword",
+      message: "AI output focus keyword may look like keyword stuffing. Please review before applying."
+    });
+  }
+
+  return warnings;
+}
+
 function safeString(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
 }
@@ -117,7 +148,7 @@ function extractJson(text: string) {
   return match?.[0] || "";
 }
 
-function normalizeDraft(raw: unknown, input: BlogLocalizationInput): BlogLocalizationDraft {
+function normalizeDraft(raw: unknown, input: BlogLocalizationInput) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     throw new Error("AI returned an invalid JSON object.");
   }
@@ -126,6 +157,9 @@ function normalizeDraft(raw: unknown, input: BlogLocalizationInput): BlogLocaliz
   const locale = safeString(record.locale);
   const title = safeString(record.title);
   const content = safeString(record.content);
+  const tags = safeTags(record.tags);
+  const rawFocusKeyword = safeString(record.focusKeyword);
+  const focusKeyword = rawFocusKeyword || tags[0] || title.split(/\s+/).slice(0, 4).join(" ");
   const slug = normalizeBlogSlug(safeString(record.slug)) || normalizeBlogSlug(title);
 
   if (locale !== input.targetLocale) {
@@ -141,16 +175,20 @@ function normalizeDraft(raw: unknown, input: BlogLocalizationInput): BlogLocaliz
   }
 
   return {
-    locale: input.targetLocale,
-    title,
-    slug,
-    excerpt: safeString(record.excerpt),
-    content,
-    seoTitle: safeString(record.seoTitle),
-    metaDescription: safeString(record.metaDescription),
-    ogTitle: safeString(record.ogTitle),
-    ogDescription: safeString(record.ogDescription),
-    tags: safeTags(record.tags)
+    draft: {
+      locale: input.targetLocale,
+      title,
+      slug,
+      excerpt: safeString(record.excerpt),
+      content,
+      seoTitle: safeString(record.seoTitle),
+      focusKeyword,
+      metaDescription: safeString(record.metaDescription),
+      ogTitle: safeString(record.ogTitle),
+      ogDescription: safeString(record.ogDescription),
+      tags
+    },
+    focusKeywordFallback: !rawFocusKeyword
   };
 }
 
@@ -173,6 +211,7 @@ Required JSON schema:
   "excerpt": "",
   "content": "",
   "seoTitle": "",
+  "focusKeyword": "",
   "metaDescription": "",
   "ogTitle": "",
   "ogDescription": "",
@@ -191,6 +230,13 @@ Rules:
 - Localize title, excerpt, SEO title, meta description, OG fields, and tags naturally.
 - Avoid keyword stuffing.
 - seoTitle should be concise and search-friendly.
+- Generate one localized primary focus keyword for SEO.
+- The focus keyword should be highly relevant to the article topic.
+- Keep the focus keyword natural for native readers and aligned with the title, SEO title, meta description, slug, and opening paragraph.
+- Do not mechanically copy the full title as the focus keyword.
+- English focus keyword: 2-6 words when possible.
+- Chinese focus keyword: concise phrase, usually 2-10 Chinese characters when possible.
+- Spanish, French, Russian, and Arabic focus keyword: natural local search phrase.
 - metaDescription should be concise and natural.
 - tags should contain 5-8 localized items when possible.
 - slug must be lowercase, hyphen-separated, ASCII when possible, with no slash, question mark, hash, or ampersand.
@@ -269,10 +315,14 @@ export async function generateDeepSeekBlogLocalization(
       throw new Error("DeepSeek did not return valid JSON.");
     }
 
-    const draft = normalizeDraft(parsed, input);
+    const normalized = normalizeDraft(parsed, input);
+    const draft = normalized.draft;
     return {
       ...draft,
-      warnings: markdownQualityWarnings(input.source.content, draft.content)
+      warnings: [
+        ...markdownQualityWarnings(input.source.content, draft.content),
+        ...focusKeywordWarnings(draft.focusKeyword, normalized.focusKeywordFallback)
+      ]
     };
   } catch (error) {
     if (error instanceof Error && error.name === "AbortError") {
