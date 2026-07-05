@@ -11,11 +11,13 @@ export function BlogTagSelector({
   tags,
   selectedTagIds = [],
   defaultEditorLocale = "zh",
+  onSelectedTagIdsChange,
   onSelectedTagNamesChange
 }: {
   tags: TagOption[];
   selectedTagIds?: string[];
   defaultEditorLocale?: Locale;
+  onSelectedTagIdsChange?: (ids: string[]) => void;
   onSelectedTagNamesChange?: (names: string[]) => void;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -48,8 +50,20 @@ export function BlogTagSelector({
     onSelectedTagNamesChange?.(selectedOptions.map((tag) => tag.name));
   }, [onSelectedTagNamesChange, selectedOptions]);
 
+  useEffect(() => {
+    setSelectedIds(Array.from(new Set(selectedTagIds)));
+  }, [selectedTagIds]);
+
+  function updateSelectedIds(updater: (current: string[]) => string[]) {
+    setSelectedIds((current) => {
+      const next = updater(current);
+      onSelectedTagIdsChange?.(next);
+      return next;
+    });
+  }
+
   function selectTag(tag: TagOption) {
-    setSelectedIds((current) => current.includes(tag.id) ? current : [...current, tag.id]);
+    updateSelectedIds((current) => current.includes(tag.id) ? current : [...current, tag.id]);
     setQuery("");
     setOpen(false);
   }
@@ -65,7 +79,7 @@ export function BlogTagSelector({
         return;
       }
       setOptions((current) => current.some((tag) => tag.id === result.tag.id) ? current : [...current, result.tag]);
-      setSelectedIds((current) => current.includes(result.tag.id) ? current : [...current, result.tag.id]);
+      updateSelectedIds((current) => current.includes(result.tag.id) ? current : [...current, result.tag.id]);
       setQuery("");
       setOpen(false);
       setFeedback({ type: "success", message: result.message });
@@ -80,7 +94,7 @@ export function BlogTagSelector({
           {selectedOptions.map((tag) => (
             <span key={tag.id} className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1.5 text-sm text-primary">
               {tag.name}
-              <button type="button" onClick={() => setSelectedIds((current) => current.filter((id) => id !== tag.id))} className="rounded-full px-1 hover:bg-primary/10" aria-label={`移除標籤 ${tag.name}`}>×</button>
+              <button type="button" onClick={() => updateSelectedIds((current) => current.filter((id) => id !== tag.id))} className="rounded-full px-1 hover:bg-primary/10" aria-label={`移除標籤 ${tag.name}`}>×</button>
             </span>
           ))}
           {hiddenSelectedIds.length ? <span className="rounded-full bg-muted px-3 py-1.5 text-xs text-muted-foreground">另有 {hiddenSelectedIds.length} 個已隱藏標籤</span> : null}

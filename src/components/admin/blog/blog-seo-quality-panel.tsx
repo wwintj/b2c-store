@@ -3,6 +3,11 @@
 import { useMemo, useState } from "react";
 import { routing, type Locale } from "@/i18n/routing";
 import {
+  BlogAiSeoFixPanel,
+  type BlogAiSeoFixApplyPayload,
+  type BlogAiSeoFixLocaleValue
+} from "@/components/admin/blog/blog-ai-seo-fix-panel";
+import {
   analyzeBlogSeoQuality,
   type BlogSeoQualityInput,
   type BlogSeoQualityResult,
@@ -40,11 +45,15 @@ const severityClasses = {
 };
 
 export function BlogSeoQualityPanel({
+  postId,
   localeValues,
-  defaultLocale
+  defaultLocale,
+  onApplyAiSeoFix
 }: {
-  localeValues: Record<Locale, Omit<BlogSeoQualityInput, "locale">>;
+  postId?: string;
+  localeValues: Record<Locale, Omit<BlogSeoQualityInput, "locale"> & Pick<BlogAiSeoFixLocaleValue, "ogTitle" | "ogDescription">>;
   defaultLocale: Locale;
+  onApplyAiSeoFix?: (locale: Locale, payload: BlogAiSeoFixApplyPayload) => void;
 }) {
   const [selectedLocale, setSelectedLocale] = useState<Locale>(defaultLocale);
   const results = useMemo(() => Object.fromEntries(routing.locales.map((locale) => [
@@ -109,6 +118,16 @@ export function BlogSeoQualityPanel({
         <IssueList title="Warnings" empty="目前没有明显 warning。" issues={criticalIssues} />
         <IssueList title="Suggestions" empty="暂无额外建议。" issues={suggestions} suggestionsOnly />
       </div>
+
+      {onApplyAiSeoFix ? (
+        <BlogAiSeoFixPanel
+          postId={postId}
+          locale={selectedLocale}
+          value={localeValues[selectedLocale]}
+          qualityResult={current}
+          onApply={onApplyAiSeoFix}
+        />
+      ) : null}
     </section>
   );
 }
