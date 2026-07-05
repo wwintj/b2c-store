@@ -6,6 +6,7 @@ import {
   BlogAiSeoFixPanel,
   type BlogAiSeoFixApplyPayload,
   type BlogAiSeoFixApplyResult,
+  type BlogAiSeoFixTagOption,
   type BlogAiSeoFixLocaleValue
 } from "@/components/admin/blog/blog-ai-seo-fix-panel";
 import {
@@ -49,12 +50,14 @@ export function BlogSeoQualityPanel({
   postId,
   localeValues,
   defaultLocale,
-  onApplyAiSeoFix
+  onApplyAiSeoFix,
+  onApplyCreatedAiSeoFixTags
 }: {
   postId?: string;
   localeValues: Record<Locale, Omit<BlogSeoQualityInput, "locale"> & Pick<BlogAiSeoFixLocaleValue, "ogTitle" | "ogDescription">>;
   defaultLocale: Locale;
   onApplyAiSeoFix?: (locale: Locale, payload: BlogAiSeoFixApplyPayload) => BlogAiSeoFixApplyResult;
+  onApplyCreatedAiSeoFixTags?: (tags: BlogAiSeoFixTagOption[]) => BlogAiSeoFixApplyResult;
 }) {
   const [selectedLocale, setSelectedLocale] = useState<Locale>(defaultLocale);
   const results = useMemo(() => Object.fromEntries(routing.locales.map((locale) => [
@@ -127,6 +130,7 @@ export function BlogSeoQualityPanel({
           value={localeValues[selectedLocale]}
           qualityResult={current}
           onApply={onApplyAiSeoFix}
+          onApplyCreatedTags={onApplyCreatedAiSeoFixTags || (() => ({ appliedFields: [], skippedFields: ["Tag 创建结果无法应用到当前表单。"] }))}
         />
       ) : null}
     </section>

@@ -1,13 +1,17 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { routing, type Locale } from "@/i18n/routing";
 import { writeAuditLog } from "@/lib/admin/audit-log";
 import { requireSuperAdmin } from "@/lib/auth/guards";
+import { normalizeBlogSlug } from "@/lib/blog";
 import {
   generateDeepSeekBlogSeoFix,
   type BlogAiSeoFixInput,
   type BlogAiSeoFixIssue
 } from "@/lib/ai/deepseek-blog-seo-fix";
+import { normalizeBlogEditorLocale } from "@/lib/blog-settings-types";
+import { prisma } from "@/lib/prisma";
 import { getAiLocalizationSettings } from "@/lib/settings/ai-localization-settings";
 
 function readString(value: FormDataEntryValue | null) {
@@ -20,6 +24,25 @@ function readLocale(value: string): Locale | null {
 
 function readTags(value: string) {
   return value.split(",").map((item) => item.trim()).filter(Boolean).slice(0, 12);
+}
+
+function normalizeTagNames(value: string) {
+  const parsed = (() => {
+    try {
+      const data = JSON.parse(value);
+      return Array.isArray(data) ? data.map((item) => String(item ?? "")) : [];
+    } catch {
+      return value.split(",");
+    }
+  })();
+  const seen = new Set<string>();
+  return parsed.map((item) => item.trim().replace(/\s+/g, " ")).filter((item) => {
+    if (!item || item.length > 40) return false;
+    const key = item.toLocaleLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).slice(0, 10);
 }
 
 function readNumber(value: string) {
@@ -108,5 +131,73 @@ export async function generateBlogSeoFixPreview(formData: FormData) {
       ok: false,
       error: error instanceof Error ? error.message : "AI SEO 修复建议生成失败，请稍后再试。"
     };
+  }
+}
+
+export async function createBlogSeoFixTags(formData: FormData) {
+  await requireSuperAdmin("/admin/blog/posts");
+
+  const locale = normalizeBlogEditorLocale(readString(formData.get("locale")) || "zh");
+  const names = normalizeTagNames(readString(formData.get("tagNames")));
+  if (!names.length) {
+    return { ok: false as const, error: "请选择至少一个需要创建的 tag。" };
+  }
+
+  try {
+    const tags: Array<{ id: string; name: string }> = [];
+    const skipped: string[] = [];
+
+    for (const name of names) {
+      const existing = await prisma.blogTagTranslation.findFirst({
+        where: { locale, name },
+        include: { tag: true }
+      });
+
+      if (existing) {
+        if (existing.tag.status === "active") {
+          tags.push({ id: existing.tag.id, name: existing.name });
+        } else {
+          skipped.push(`${name}（同名 tag 已隐藏）`);
+        }
+        continue;
+      }
+
+      const baseSlug = normalizeBlogSlug(name) || "tag";
+      let slug = baseSlug;
+      let suffix = 2;
+      while (await prisma.blogTagTranslation.findUnique({ where: { locale_slug: { locale, slug } }, select: { id: true } })) {
+        slug = `${baseSlug}-${suffix}`;
+        suffix += 1;
+      }
+
+      const tag = await prisma.blogTag.create({
+        data: {
+          status: "active",
+          sortOrder: await prisma.blogTag.count(),
+          translations: { create: { locale, name, slug } }
+        }
+      });
+      tags.push({ id: tag.id, name });
+      await writeAuditLog({
+        action: "create_blog_ai_seo_fix_tag",
+        entityType: "blog_tag",
+        entityId: tag.id,
+        entityLabel: name,
+        after: { locale, slug, status: "active" }
+      });
+    }
+
+    revalidatePath("/admin/blog/posts");
+    revalidatePath("/admin/blog/tags");
+    revalidatePath("/blog");
+
+    return {
+      ok: true as const,
+      tags,
+      skipped,
+      message: tags.length ? "缺失的 Tags 已创建并应用到当前表单。请点击「保存文章」后，才会关联到这篇文章。" : "没有创建新的 tag。"
+    };
+  } catch {
+    return { ok: false as const, error: "创建 tag 失败，请稍后再试。" };
   }
 }

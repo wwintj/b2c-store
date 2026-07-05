@@ -51,6 +51,10 @@ export function BlogTagSelector({
   }, [onSelectedTagNamesChange, selectedOptions]);
 
   useEffect(() => {
+    setOptions(tags);
+  }, [tags]);
+
+  useEffect(() => {
     setSelectedIds(Array.from(new Set(selectedTagIds)));
   }, [selectedTagIds]);
 

@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import type { ReactNode } from "react";
 import type { Locale } from "@/i18n/routing";
-import { generateBlogSeoFixPreview } from "@/lib/admin/blog-ai-seo-fix-actions";
+import { createBlogSeoFixTags, generateBlogSeoFixPreview } from "@/lib/admin/blog-ai-seo-fix-actions";
 import type {
   BlogAiSeoFixFieldUpdates,
   BlogAiSeoFixImageAltSuggestion,
@@ -33,6 +33,14 @@ export type BlogAiSeoFixApplyPayload = {
 export type BlogAiSeoFixApplyResult = {
   appliedFields: string[];
   skippedFields: string[];
+  missingTags?: string[];
+  createdTags?: string[];
+  notAppliedTags?: string[];
+};
+
+export type BlogAiSeoFixTagOption = {
+  id: string;
+  name: string;
 };
 
 const fieldLabels: Record<keyof BlogAiSeoFixFieldUpdates, string> = {
@@ -81,20 +89,25 @@ export function BlogAiSeoFixPanel({
   locale,
   value,
   qualityResult,
-  onApply
+  onApply,
+  onApplyCreatedTags
 }: {
   postId?: string;
   locale: Locale;
   value: BlogAiSeoFixLocaleValue;
   qualityResult: BlogSeoQualityResult;
   onApply: (locale: Locale, payload: BlogAiSeoFixApplyPayload) => BlogAiSeoFixApplyResult;
+  onApplyCreatedTags: (tags: BlogAiSeoFixTagOption[]) => BlogAiSeoFixApplyResult;
 }) {
+  const resultRef = useRef<HTMLDivElement>(null);
   const [preview, setPreview] = useState<BlogAiSeoFixResult | null>(null);
   const [selectedFields, setSelectedFields] = useState<Set<keyof BlogAiSeoFixFieldUpdates>>(new Set());
   const [selectedImageUrls, setSelectedImageUrls] = useState<Set<string>>(new Set());
+  const [selectedMissingTags, setSelectedMissingTags] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
   const [lastApplyResult, setLastApplyResult] = useState<BlogAiSeoFixApplyResult | null>(null);
   const [pending, startTransition] = useTransition();
+  const [creatingTags, startCreatingTags] = useTransition();
   const fieldEntries = useMemo(() => preview ? Object.entries(preview.fieldUpdates).filter(([, fieldValue]) => {
     if (Array.isArray(fieldValue)) return fieldValue.length > 0;
     return Boolean(fieldValue);
@@ -104,12 +117,21 @@ export function BlogAiSeoFixPanel({
     if (!preview) return;
     setSelectedFields(new Set(fieldEntries.filter(([field]) => defaultSelectedFields.has(field)).map(([field]) => field)));
     setSelectedImageUrls(new Set());
+    setSelectedMissingTags(new Set());
   }, [fieldEntries, preview]);
+
+  useEffect(() => {
+    if (!lastApplyResult) return;
+    window.setTimeout(() => {
+      resultRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 50);
+  }, [lastApplyResult]);
 
   function askAiForFixes() {
     setMessage(null);
     setPreview(null);
     setLastApplyResult(null);
+    setSelectedMissingTags(new Set());
 
     if (!value.title.trim() && !value.content.trim()) {
       setMessage({ type: "error", text: "当前语言标题和正文为空，无法生成 AI SEO 修复建议。" });
@@ -186,6 +208,7 @@ export function BlogAiSeoFixPanel({
 
     const result = onApply(locale, { fieldUpdates, content });
     setLastApplyResult(result);
+    setSelectedMissingTags(new Set(result.missingTags || []));
     if (result.appliedFields.length) {
       setMessage({
         type: "success",
@@ -197,6 +220,52 @@ export function BlogAiSeoFixPanel({
     setMessage({
       type: "error",
       text: "没有应用任何修复项。请至少选择一个字段，或者当前字段已经与 AI 建议内容一致。"
+    });
+  }
+
+  function toggleMissingTag(name: string) {
+    setSelectedMissingTags((current) => {
+      const next = new Set(current);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
+    });
+  }
+
+  function createSelectedTagsAndApply() {
+    const names = Array.from(selectedMissingTags);
+    if (!names.length) {
+      setMessage({ type: "error", text: "请至少选择一个需要创建的 tag。" });
+      return;
+    }
+
+    const formData = new FormData();
+    formData.set("locale", locale);
+    formData.set("tagNames", JSON.stringify(names));
+
+    startCreatingTags(async () => {
+      const result = await createBlogSeoFixTags(formData);
+      if (!result.ok) {
+        setMessage({ type: "error", text: result.error || "创建 tag 失败，请稍后再试。" });
+        return;
+      }
+
+      const applyResult = onApplyCreatedTags(result.tags);
+      const skipped = [...applyResult.skippedFields, ...(result.skipped || [])];
+      const finalResult = {
+        ...applyResult,
+        skippedFields: skipped,
+        createdTags: result.tags.map((tag) => tag.name),
+        notAppliedTags: result.skipped || []
+      };
+      setLastApplyResult(finalResult);
+      setSelectedMissingTags(new Set());
+      setMessage({
+        type: result.tags.length ? "success" : "error",
+        text: result.tags.length
+          ? "缺失的 Tags 已创建并应用到当前表单。请点击「保存文章」后，才会关联到这篇文章。"
+          : "没有创建新的 tag。"
+      });
     });
   }
 
@@ -234,7 +303,7 @@ export function BlogAiSeoFixPanel({
       {preview ? (
         <div className="space-y-4 border-t pt-4">
           {lastApplyResult ? (
-            <div className={lastApplyResult.appliedFields.length ? "rounded-md border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800" : "rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"}>
+            <div ref={resultRef} className={lastApplyResult.appliedFields.length || lastApplyResult.createdTags?.length ? "rounded-md border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800 shadow-sm ring-2 ring-emerald-200/70" : "rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 shadow-sm ring-2 ring-amber-200/70"}>
               <p className="font-semibold">Last applied result</p>
               {lastApplyResult.appliedFields.length ? (
                 <p className="mt-1">已更新：{lastApplyResult.appliedFields.join("、")}。</p>
@@ -243,6 +312,28 @@ export function BlogAiSeoFixPanel({
               )}
               {lastApplyResult.skippedFields.length ? (
                 <p className="mt-1">未应用：{lastApplyResult.skippedFields.join("、")}。</p>
+              ) : null}
+              {lastApplyResult.missingTags?.length ? (
+                <div className="mt-3 rounded-md border border-amber-300 bg-white/60 p-3 text-amber-950">
+                  <p className="font-medium">Missing tags（{lastApplyResult.missingTags.length}）</p>
+                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                    {lastApplyResult.missingTags.map((name) => (
+                      <label key={name} className="flex items-center gap-2 rounded border bg-white/60 px-2 py-1.5">
+                        <input type="checkbox" checked={selectedMissingTags.has(name)} onChange={() => toggleMissingTag(name)} />
+                        <span>{name}</span>
+                      </label>
+                    ))}
+                  </div>
+                  <Button type="button" size="sm" className="mt-3" onClick={createSelectedTagsAndApply} disabled={creatingTags || !selectedMissingTags.size}>
+                    {creatingTags ? "Creating tags..." : "Create selected tags and apply"}
+                  </Button>
+                </div>
+              ) : null}
+              {lastApplyResult.createdTags?.length ? (
+                <p className="mt-1">已创建并应用 Tags：{lastApplyResult.createdTags.join("、")}。</p>
+              ) : null}
+              {lastApplyResult.notAppliedTags?.length ? (
+                <p className="mt-1">未创建/未应用 Tags：{lastApplyResult.notAppliedTags.join("、")}。</p>
               ) : null}
               <p className="mt-1 font-medium">这些修改只是应用到当前表单。请点击「保存文章」后才会真正保存。</p>
             </div>
