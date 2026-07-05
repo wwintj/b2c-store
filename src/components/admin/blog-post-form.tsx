@@ -9,8 +9,10 @@ import { saveBlogPost, uploadBlogImage } from "@/lib/admin/blog-actions";
 import { Button } from "@/components/ui/button";
 import { BlogTagSelector } from "@/components/admin/blog/blog-tag-selector";
 import { MarkdownEditor } from "@/components/admin/blog/markdown-editor";
+import { BlogAiLocalizationPanel, type BlogAiLocaleValue } from "@/components/admin/blog/blog-ai-localization-panel";
 import { buildSeoChecklist, extractBlogHeadings, getContentStats } from "@/lib/blog-editor";
 import { getBlogEditorFallbackOrder, getBlogEditorLocaleOrder, normalizeBlogEditorLocale } from "@/lib/blog-settings-types";
+import type { BlogLocalizationDraft } from "@/lib/ai/deepseek-blog-localization";
 
 const localeLabels: Record<Locale, string> = { zh: "中文", en: "English", es: "Español", fr: "Français", ru: "Русский", ar: "العربية" };
 
@@ -37,12 +39,21 @@ function SubmitButton() {
   return <Button type="submit" disabled={pending} className="w-full">{pending ? "儲存中..." : "儲存文章"}</Button>;
 }
 
-function ContentFields({ locale, value, onProgress, primary = false }: { locale: Locale; value: { title: string; slug: string; excerpt: string; content: string }; onProgress: (locale: Locale, field: "title" | "slug" | "content", value: string) => void; primary?: boolean }) {
-  return <section className="space-y-4 rounded-md border bg-card p-5"><div><h2 className="text-lg font-semibold">{primary ? `主语言文章内容 · ${localeLabels[locale]}` : `${localeLabels[locale]} 文章内容`}</h2><p className="mt-1 text-sm text-muted-foreground">標題、摘要與 Markdown 正文。</p></div><label className="space-y-2 text-sm"><span className="font-medium">標題</span><input name={`title_${locale}`} value={value.title} onChange={(event) => onProgress(locale, "title", event.target.value)} className="h-11 w-full rounded-md border bg-background px-3 text-lg" /></label><label className="space-y-2 text-sm"><span className="font-medium">Slug</span><input name={`slug_${locale}`} value={value.slug} onChange={(event) => onProgress(locale, "slug", event.target.value)} placeholder="lowercase-slug" className="h-10 w-full rounded-md border bg-background px-3 font-mono" /></label><label className="space-y-2 text-sm"><span className="font-medium">摘要</span><textarea name={`excerpt_${locale}`} defaultValue={value?.excerpt || ""} rows={3} className="w-full rounded-md border bg-background px-3 py-2" /></label><div className="space-y-2 text-sm"><span className="font-medium">正文</span><MarkdownEditor name={`content_${locale}`} value={value.content} onChange={(content) => onProgress(locale, "content", content)} /><span className="block text-xs text-muted-foreground">支援標題、列表、引用、連結、圖片、行內代碼與代碼塊；正文仍以 Markdown 原文儲存。</span></div></section>;
+function ContentFields({ locale, value, onProgress, primary = false }: { locale: Locale; value: { title: string; slug: string; excerpt: string; content: string }; onProgress: (locale: Locale, field: "title" | "slug" | "excerpt" | "content", value: string) => void; primary?: boolean }) {
+  return <section className="space-y-4 rounded-md border bg-card p-5"><div><h2 className="text-lg font-semibold">{primary ? `主语言文章内容 · ${localeLabels[locale]}` : `${localeLabels[locale]} 文章内容`}</h2><p className="mt-1 text-sm text-muted-foreground">標題、摘要與 Markdown 正文。</p></div><label className="space-y-2 text-sm"><span className="font-medium">標題</span><input name={`title_${locale}`} value={value.title} onChange={(event) => onProgress(locale, "title", event.target.value)} className="h-11 w-full rounded-md border bg-background px-3 text-lg" /></label><label className="space-y-2 text-sm"><span className="font-medium">Slug</span><input name={`slug_${locale}`} value={value.slug} onChange={(event) => onProgress(locale, "slug", event.target.value)} placeholder="lowercase-slug" className="h-10 w-full rounded-md border bg-background px-3 font-mono" /></label><label className="space-y-2 text-sm"><span className="font-medium">摘要</span><textarea name={`excerpt_${locale}`} value={value.excerpt} onChange={(event) => onProgress(locale, "excerpt", event.target.value)} rows={3} className="w-full rounded-md border bg-background px-3 py-2" /></label><div className="space-y-2 text-sm"><span className="font-medium">正文</span><MarkdownEditor name={`content_${locale}`} value={value.content} onChange={(content) => onProgress(locale, "content", content)} /><span className="block text-xs text-muted-foreground">支援標題、列表、引用、連結、圖片、行內代碼與代碼塊；正文仍以 Markdown 原文儲存。</span></div></section>;
 }
 
-function SeoFields({ locale, value, onSeoProgress }: { locale: Locale; value?: TranslationValue; onSeoProgress?: (field: "seoTitle" | "focusKeyword" | "metaDescription", value: string) => void }) {
-  return <section className="space-y-4 rounded-md border bg-card p-5"><div><h2 className="text-lg font-semibold">SEO 設置</h2><p className="mt-1 text-sm text-muted-foreground">SEO 缺失仅作提示，不阻止保存或发布。</p></div><div className="grid gap-4 md:grid-cols-2"><label className="space-y-2 text-sm"><span className="font-medium">SEO Title</span><input name={`seoTitle_${locale}`} defaultValue={value?.seoTitle || ""} onChange={(event) => onSeoProgress?.("seoTitle", event.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label><label className="space-y-2 text-sm"><span className="font-medium">Focus Keyword</span><input name={`focusKeyword_${locale}`} defaultValue={value?.focusKeyword || ""} onChange={(event) => onSeoProgress?.("focusKeyword", event.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label><label className="space-y-2 text-sm md:col-span-2"><span className="font-medium">Meta Description</span><textarea name={`metaDescription_${locale}`} defaultValue={value?.metaDescription || ""} onChange={(event) => onSeoProgress?.("metaDescription", event.target.value)} rows={3} className="w-full rounded-md border bg-background px-3 py-2" /><span className="block text-xs text-muted-foreground">建議 120–160 字符。</span></label><label className="space-y-2 text-sm"><span className="font-medium">OG Title</span><input name={`ogTitle_${locale}`} defaultValue={value?.ogTitle || ""} className="h-10 w-full rounded-md border bg-background px-3" /></label><label className="space-y-2 text-sm"><span className="font-medium">OG Image URL</span><input name={`ogImageUrl_${locale}`} defaultValue={value?.ogImageUrl || ""} className="h-10 w-full rounded-md border bg-background px-3" /></label><label className="space-y-2 text-sm md:col-span-2"><span className="font-medium">OG Description</span><textarea name={`ogDescription_${locale}`} defaultValue={value?.ogDescription || ""} rows={3} className="w-full rounded-md border bg-background px-3 py-2" /></label></div></section>;
+type SeoFieldValue = {
+  seoTitle: string;
+  focusKeyword: string;
+  metaDescription: string;
+  ogTitle: string;
+  ogDescription: string;
+  ogImageUrl: string;
+};
+
+function SeoFields({ locale, value, onSeoProgress }: { locale: Locale; value: SeoFieldValue; onSeoProgress: (locale: Locale, field: keyof SeoFieldValue, value: string) => void }) {
+  return <section className="space-y-4 rounded-md border bg-card p-5"><div><h2 className="text-lg font-semibold">SEO 設置</h2><p className="mt-1 text-sm text-muted-foreground">SEO 缺失仅作提示，不阻止保存或发布。</p></div><div className="grid gap-4 md:grid-cols-2"><label className="space-y-2 text-sm"><span className="font-medium">SEO Title</span><input name={`seoTitle_${locale}`} value={value.seoTitle} onChange={(event) => onSeoProgress(locale, "seoTitle", event.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label><label className="space-y-2 text-sm"><span className="font-medium">Focus Keyword</span><input name={`focusKeyword_${locale}`} value={value.focusKeyword} onChange={(event) => onSeoProgress(locale, "focusKeyword", event.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label><label className="space-y-2 text-sm md:col-span-2"><span className="font-medium">Meta Description</span><textarea name={`metaDescription_${locale}`} value={value.metaDescription} onChange={(event) => onSeoProgress(locale, "metaDescription", event.target.value)} rows={3} className="w-full rounded-md border bg-background px-3 py-2" /><span className="block text-xs text-muted-foreground">建議 120–160 字符。</span></label><label className="space-y-2 text-sm"><span className="font-medium">OG Title</span><input name={`ogTitle_${locale}`} value={value.ogTitle} onChange={(event) => onSeoProgress(locale, "ogTitle", event.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label><label className="space-y-2 text-sm"><span className="font-medium">OG Image URL</span><input name={`ogImageUrl_${locale}`} value={value.ogImageUrl} onChange={(event) => onSeoProgress(locale, "ogImageUrl", event.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label><label className="space-y-2 text-sm md:col-span-2"><span className="font-medium">OG Description</span><textarea name={`ogDescription_${locale}`} value={value.ogDescription} onChange={(event) => onSeoProgress(locale, "ogDescription", event.target.value)} rows={3} className="w-full rounded-md border bg-background px-3 py-2" /></label></div></section>;
 }
 
 export function BlogPostForm({ post, categories, tags, defaultCoverImage = "", defaultEditorLocale = "zh" }: { post?: BlogPostFormValue; categories: Array<{ id: string; name: string }>; tags: Array<{ id: string; name: string }>; defaultCoverImage?: string; defaultEditorLocale?: Locale }) {
@@ -56,22 +67,65 @@ export function BlogPostForm({ post, categories, tags, defaultCoverImage = "", d
   const [uploading, startUpload] = useTransition();
   const [uploadMessage, setUploadMessage] = useState("");
   const [progress, setProgress] = useState<Record<Locale, { title: string; slug: string; excerpt: string; content: string }>>(() => Object.fromEntries(routing.locales.map((locale) => [locale, { title: values.get(locale)?.title || "", slug: values.get(locale)?.slug || "", excerpt: values.get(locale)?.excerpt || "", content: values.get(locale)?.content || "" }])) as Record<Locale, { title: string; slug: string; excerpt: string; content: string }>);
-  const primary = values.get(primaryLocale);
-  const [seoProgress, setSeoProgress] = useState({ seoTitle: primary?.seoTitle || "", focusKeyword: primary?.focusKeyword || "", metaDescription: primary?.metaDescription || "" });
+  const [seoValues, setSeoValues] = useState<Record<Locale, SeoFieldValue>>(() => Object.fromEntries(routing.locales.map((locale) => {
+    const value = values.get(locale);
+    return [locale, {
+      seoTitle: value?.seoTitle || "",
+      focusKeyword: value?.focusKeyword || "",
+      metaDescription: value?.metaDescription || "",
+      ogTitle: value?.ogTitle || "",
+      ogDescription: value?.ogDescription || "",
+      ogImageUrl: value?.ogImageUrl || ""
+    }];
+  })) as Record<Locale, SeoFieldValue>);
   const completed = localeOrder.filter((locale) => progress[locale]?.title && progress[locale]?.content);
   const previewSlug = getBlogEditorFallbackOrder(primaryLocale).map((locale) => progress[locale].slug).find(Boolean) || post?.translations?.[0]?.slug;
   const contentStats = getContentStats(progress[primaryLocale].content, primaryLocale);
   const headings = extractBlogHeadings(progress[primaryLocale].content);
-  const seoChecklist = buildSeoChecklist({ ...progress[primaryLocale], ...seoProgress });
+  const seoChecklist = buildSeoChecklist({ ...progress[primaryLocale], ...seoValues[primaryLocale] });
+  const selectedTagNames = tags.filter((tag) => post?.tags?.some((item) => item.tagId === tag.id)).map((tag) => tag.name);
+  const aiLocaleValues = useMemo(() => Object.fromEntries(routing.locales.map((locale) => [locale, {
+    ...progress[locale],
+    seoTitle: seoValues[locale].seoTitle,
+    metaDescription: seoValues[locale].metaDescription,
+    ogTitle: seoValues[locale].ogTitle,
+    ogDescription: seoValues[locale].ogDescription,
+    tags: selectedTagNames
+  }])) as Record<Locale, BlogAiLocaleValue>, [progress, seoValues, selectedTagNames]);
 
-  function updateProgress(locale: Locale, field: "title" | "slug" | "content", value: string) { setProgress((current) => ({ ...current, [locale]: { ...current[locale], [field]: value } })); }
+  function updateProgress(locale: Locale, field: "title" | "slug" | "excerpt" | "content", value: string) { setProgress((current) => ({ ...current, [locale]: { ...current[locale], [field]: value } })); }
+  function updateSeoProgress(locale: Locale, field: keyof SeoFieldValue, value: string) { setSeoValues((current) => ({ ...current, [locale]: { ...current[locale], [field]: value } })); }
+  function applyAiDraft(locale: Locale, draft: BlogLocalizationDraft) {
+    setProgress((current) => ({
+      ...current,
+      [locale]: {
+        ...current[locale],
+        title: draft.title,
+        slug: draft.slug,
+        excerpt: draft.excerpt,
+        content: draft.content
+      }
+    }));
+    setSeoValues((current) => ({
+      ...current,
+      [locale]: {
+        ...current[locale],
+        seoTitle: draft.seoTitle,
+        metaDescription: draft.metaDescription,
+        ogTitle: draft.ogTitle,
+        ogDescription: draft.ogDescription
+      }
+    }));
+    if (secondaryLocales.includes(locale)) setActiveLocale(locale);
+  }
   function uploadCover(file: File | undefined) { if (!file) return; const data = new FormData(); data.set("image", file); setUploadMessage(""); startUpload(async () => { const result = await uploadBlogImage(data); if (result.ok && result.url) setCoverImageUrl(result.url); setUploadMessage(result.message); }); }
 
   return <form action={saveBlogPost} className="grid gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(300px,3fr)] xl:items-start">{post?.id ? <input type="hidden" name="id" value={post.id} /> : null}
     <div className="min-w-0 space-y-6">
       <ContentFields locale={primaryLocale} value={progress[primaryLocale]} onProgress={updateProgress} primary />
-      <SeoFields locale={primaryLocale} value={primary} onSeoProgress={(field, value) => setSeoProgress((current) => ({ ...current, [field]: value }))} />
-      <details className="rounded-md border bg-card"><summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-lg font-semibold"><span>多語言內容</span><span className="text-sm font-normal text-muted-foreground">{completed.length}/6 已完成</span></summary><div className="border-t p-4"><div className="mb-5 flex gap-1 overflow-x-auto pb-1">{secondaryLocales.map((locale) => <button key={locale} type="button" onClick={() => setActiveLocale(locale)} className={activeLocale === locale ? "whitespace-nowrap rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground" : "whitespace-nowrap rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted"}>{localeLabels[locale]} {completed.includes(locale) ? "✓" : "-"}</button>)}</div>{secondaryLocales.map((locale) => <div key={locale} className={activeLocale === locale ? "space-y-6" : "hidden"}><ContentFields locale={locale} value={progress[locale]} onProgress={updateProgress} /><SeoFields locale={locale} value={values.get(locale)} /></div>)}</div></details>
+      <SeoFields locale={primaryLocale} value={seoValues[primaryLocale]} onSeoProgress={updateSeoProgress} />
+      <BlogAiLocalizationPanel postId={post?.id} defaultSourceLocale={primaryLocale} defaultTargetLocale={secondaryLocales[0] || primaryLocale} localeValues={aiLocaleValues} onApply={applyAiDraft} />
+      <details className="rounded-md border bg-card"><summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-lg font-semibold"><span>多語言內容</span><span className="text-sm font-normal text-muted-foreground">{completed.length}/6 已完成</span></summary><div className="border-t p-4"><div className="mb-5 flex gap-1 overflow-x-auto pb-1">{secondaryLocales.map((locale) => <button key={locale} type="button" onClick={() => setActiveLocale(locale)} className={activeLocale === locale ? "whitespace-nowrap rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground" : "whitespace-nowrap rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted"}>{localeLabels[locale]} {completed.includes(locale) ? "✓" : "-"}</button>)}</div>{secondaryLocales.map((locale) => <div key={locale} className={activeLocale === locale ? "space-y-6" : "hidden"}><ContentFields locale={locale} value={progress[locale]} onProgress={updateProgress} /><SeoFields locale={locale} value={seoValues[locale]} onSeoProgress={updateSeoProgress} /></div>)}</div></details>
     </div>
     <aside className="min-w-0 space-y-5 xl:sticky xl:top-6">
       <section className="space-y-4 rounded-md border bg-card p-5"><h2 className="text-lg font-semibold">發布設置</h2><label className="space-y-2 text-sm"><span className="font-medium">狀態</span><select name="status" value={status} onChange={(event) => setStatus(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3"><option value="draft">草稿</option><option value="published">已發布</option></select></label><label className="space-y-2 text-sm"><span className="font-medium">分類</span><select name="categoryId" defaultValue={post?.categoryId || ""} className="h-10 w-full rounded-md border bg-background px-3"><option value="">未分類</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label><label className="space-y-2 text-sm"><span className="font-medium">發布時間</span><input type="datetime-local" name="publishedAt" defaultValue={datetimeLocalValue(post?.publishedAt)} className="h-10 w-full rounded-md border bg-background px-3" /></label><label className="space-y-2 text-sm"><span className="font-medium">排序</span><input type="number" name="sortOrder" defaultValue={post?.sortOrder ?? 0} className="h-10 w-full rounded-md border bg-background px-3" /></label></section>
