@@ -10,11 +10,13 @@ type TagOption = { id: string; name: string };
 export function BlogTagSelector({
   tags,
   selectedTagIds = [],
-  defaultEditorLocale = "zh"
+  defaultEditorLocale = "zh",
+  onSelectedTagNamesChange
 }: {
   tags: TagOption[];
   selectedTagIds?: string[];
   defaultEditorLocale?: Locale;
+  onSelectedTagNamesChange?: (names: string[]) => void;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [options, setOptions] = useState(tags);
@@ -23,7 +25,10 @@ export function BlogTagSelector({
   const [open, setOpen] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [creating, startCreating] = useTransition();
-  const selectedOptions = options.filter((tag) => selectedIds.includes(tag.id));
+  const selectedOptions = useMemo(
+    () => options.filter((tag) => selectedIds.includes(tag.id)),
+    [options, selectedIds]
+  );
   const hiddenSelectedIds = selectedIds.filter((id) => !options.some((tag) => tag.id === id));
   const matches = useMemo(() => {
     const keyword = query.trim().toLocaleLowerCase();
@@ -38,6 +43,10 @@ export function BlogTagSelector({
     document.addEventListener("mousedown", closeOnOutsideClick);
     return () => document.removeEventListener("mousedown", closeOnOutsideClick);
   }, []);
+
+  useEffect(() => {
+    onSelectedTagNamesChange?.(selectedOptions.map((tag) => tag.name));
+  }, [onSelectedTagNamesChange, selectedOptions]);
 
   function selectTag(tag: TagOption) {
     setSelectedIds((current) => current.includes(tag.id) ? current : [...current, tag.id]);

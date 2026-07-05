@@ -2,7 +2,7 @@
 /* eslint-disable @next/next/no-img-element */
 
 import Link from "next/link";
-import { useMemo, useState, useTransition } from "react";
+import { useCallback, useMemo, useState, useTransition } from "react";
 import { useFormStatus } from "react-dom";
 import { routing, type Locale } from "@/i18n/routing";
 import { saveBlogPost, uploadBlogImage } from "@/lib/admin/blog-actions";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { BlogTagSelector } from "@/components/admin/blog/blog-tag-selector";
 import { MarkdownEditor } from "@/components/admin/blog/markdown-editor";
 import { BlogAiLocalizationPanel, type BlogAiLocaleValue } from "@/components/admin/blog/blog-ai-localization-panel";
+import { BlogSeoQualityPanel } from "@/components/admin/blog/blog-seo-quality-panel";
 import { buildSeoChecklist, extractBlogHeadings, getContentStats } from "@/lib/blog-editor";
 import { getBlogEditorFallbackOrder, getBlogEditorLocaleOrder, normalizeBlogEditorLocale } from "@/lib/blog-settings-types";
 import type { BlogLocalizationDraft } from "@/lib/ai/deepseek-blog-localization";
@@ -64,6 +65,7 @@ export function BlogPostForm({ post, categories, tags, defaultCoverImage = "", d
   const [activeLocale, setActiveLocale] = useState<Locale>(secondaryLocales[0]);
   const [status, setStatus] = useState(post?.status || "draft");
   const [coverImageUrl, setCoverImageUrl] = useState(post?.coverImageUrl || defaultCoverImage);
+  const [selectedTagNames, setSelectedTagNames] = useState(() => tags.filter((tag) => post?.tags?.some((item) => item.tagId === tag.id)).map((tag) => tag.name));
   const [uploading, startUpload] = useTransition();
   const [uploadMessage, setUploadMessage] = useState("");
   const [progress, setProgress] = useState<Record<Locale, { title: string; slug: string; excerpt: string; content: string }>>(() => Object.fromEntries(routing.locales.map((locale) => [locale, { title: values.get(locale)?.title || "", slug: values.get(locale)?.slug || "", excerpt: values.get(locale)?.excerpt || "", content: values.get(locale)?.content || "" }])) as Record<Locale, { title: string; slug: string; excerpt: string; content: string }>);
@@ -83,7 +85,6 @@ export function BlogPostForm({ post, categories, tags, defaultCoverImage = "", d
   const contentStats = getContentStats(progress[primaryLocale].content, primaryLocale);
   const headings = extractBlogHeadings(progress[primaryLocale].content);
   const seoChecklist = buildSeoChecklist({ ...progress[primaryLocale], ...seoValues[primaryLocale] });
-  const selectedTagNames = tags.filter((tag) => post?.tags?.some((item) => item.tagId === tag.id)).map((tag) => tag.name);
   const aiLocaleValues = useMemo(() => Object.fromEntries(routing.locales.map((locale) => [locale, {
     ...progress[locale],
     seoTitle: seoValues[locale].seoTitle,
@@ -93,6 +94,26 @@ export function BlogPostForm({ post, categories, tags, defaultCoverImage = "", d
     ogDescription: seoValues[locale].ogDescription,
     tags: selectedTagNames
   }])) as Record<Locale, BlogAiLocaleValue>, [progress, seoValues, selectedTagNames]);
+  const seoQualityValues = useMemo(() => Object.fromEntries(routing.locales.map((locale) => [locale, {
+    title: progress[locale].title,
+    slug: progress[locale].slug,
+    excerpt: progress[locale].excerpt,
+    content: progress[locale].content,
+    seoTitle: seoValues[locale].seoTitle,
+    focusKeyword: seoValues[locale].focusKeyword,
+    metaDescription: seoValues[locale].metaDescription,
+    tags: selectedTagNames
+  }])) as Record<Locale, {
+    title: string;
+    slug: string;
+    excerpt: string;
+    content: string;
+    seoTitle: string;
+    focusKeyword: string;
+    metaDescription: string;
+    tags: string[];
+  }>, [progress, seoValues, selectedTagNames]);
+  const handleSelectedTagNamesChange = useCallback((names: string[]) => setSelectedTagNames(names), []);
 
   function updateProgress(locale: Locale, field: "title" | "slug" | "excerpt" | "content", value: string) { setProgress((current) => ({ ...current, [locale]: { ...current[locale], [field]: value } })); }
   function updateSeoProgress(locale: Locale, field: keyof SeoFieldValue, value: string) { setSeoValues((current) => ({ ...current, [locale]: { ...current[locale], [field]: value } })); }
@@ -127,11 +148,12 @@ export function BlogPostForm({ post, categories, tags, defaultCoverImage = "", d
       <ContentFields locale={primaryLocale} value={progress[primaryLocale]} onProgress={updateProgress} primary />
       <SeoFields locale={primaryLocale} value={seoValues[primaryLocale]} onSeoProgress={updateSeoProgress} />
       <BlogAiLocalizationPanel postId={post?.id} defaultSourceLocale={primaryLocale} defaultTargetLocale={secondaryLocales[0] || primaryLocale} localeValues={aiLocaleValues} onApply={applyAiDraft} />
+      <BlogSeoQualityPanel localeValues={seoQualityValues} defaultLocale={primaryLocale} />
       <details className="rounded-md border bg-card"><summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-lg font-semibold"><span>多語言內容</span><span className="text-sm font-normal text-muted-foreground">{completed.length}/6 已完成</span></summary><div className="border-t p-4"><div className="mb-5 flex gap-1 overflow-x-auto pb-1">{secondaryLocales.map((locale) => <button key={locale} type="button" onClick={() => setActiveLocale(locale)} className={activeLocale === locale ? "whitespace-nowrap rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground" : "whitespace-nowrap rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted"}>{localeLabels[locale]} {completed.includes(locale) ? "✓" : "-"}</button>)}</div>{secondaryLocales.map((locale) => <div key={locale} className={activeLocale === locale ? "space-y-6" : "hidden"}><ContentFields locale={locale} value={progress[locale]} onProgress={updateProgress} /><SeoFields locale={locale} value={seoValues[locale]} onSeoProgress={updateSeoProgress} /></div>)}</div></details>
     </div>
     <aside className="min-w-0 space-y-5 xl:sticky xl:top-6">
       <section className="space-y-4 rounded-md border bg-card p-5"><h2 className="text-lg font-semibold">發布設置</h2><label className="space-y-2 text-sm"><span className="font-medium">狀態</span><select name="status" value={status} onChange={(event) => setStatus(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3"><option value="draft">草稿</option><option value="published">已發布</option></select></label><label className="space-y-2 text-sm"><span className="font-medium">分類</span><select name="categoryId" defaultValue={post?.categoryId || ""} className="h-10 w-full rounded-md border bg-background px-3"><option value="">未分類</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label><label className="space-y-2 text-sm"><span className="font-medium">發布時間</span><input type="datetime-local" name="publishedAt" defaultValue={datetimeLocalValue(post?.publishedAt)} className="h-10 w-full rounded-md border bg-background px-3" /></label><label className="space-y-2 text-sm"><span className="font-medium">排序</span><input type="number" name="sortOrder" defaultValue={post?.sortOrder ?? 0} className="h-10 w-full rounded-md border bg-background px-3" /></label></section>
-      <section className="space-y-3 rounded-md border bg-card p-5"><div><h2 className="font-semibold">標籤</h2><p className="mt-1 text-xs text-muted-foreground">搜尋現有標籤，或直接建立並選取新標籤。</p></div><BlogTagSelector tags={tags} selectedTagIds={post?.tags?.map((item) => item.tagId) || []} defaultEditorLocale={primaryLocale} /></section>
+      <section className="space-y-3 rounded-md border bg-card p-5"><div><h2 className="font-semibold">標籤</h2><p className="mt-1 text-xs text-muted-foreground">搜尋現有標籤，或直接建立並選取新標籤。</p></div><BlogTagSelector tags={tags} selectedTagIds={post?.tags?.map((item) => item.tagId) || []} defaultEditorLocale={primaryLocale} onSelectedTagNamesChange={handleSelectedTagNamesChange} /></section>
       <section className="space-y-3 rounded-md border bg-card p-5"><h2 className="font-semibold">封面圖</h2><input name="coverImageUrl" value={coverImageUrl} onChange={(event) => setCoverImageUrl(event.target.value)} placeholder="封面圖 URL" className="h-10 w-full rounded-md border bg-background px-3" /><input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" disabled={uploading} onChange={(event) => uploadCover(event.target.files?.[0])} className="block w-full text-sm" />{uploadMessage ? <p className="rounded-md border bg-muted/30 px-3 py-2 text-sm">{uploadMessage}</p> : null}{coverImageUrl ? <img src={coverImageUrl} alt="文章封面預覽" className="h-36 w-full rounded-md border object-cover" /> : null}</section>
       <section className="space-y-3 rounded-md border bg-card p-5"><h2 className="font-semibold">內容狀態</h2><p className="text-sm">多語言完成度：<strong>{completed.length}/6</strong></p><div className="flex flex-wrap gap-2 text-xs">{localeOrder.map((locale) => <span key={locale} className={completed.includes(locale) ? "rounded-full bg-emerald-100 px-2 py-1 text-emerald-700" : "rounded-full bg-muted px-2 py-1 text-muted-foreground"}>{locale} {completed.includes(locale) ? "✓" : "-"}</span>)}</div><dl className="grid grid-cols-2 gap-3 border-t pt-3 text-sm"><div><dt className="text-muted-foreground">{contentStats.countLabel}（{localeLabels[primaryLocale]}）</dt><dd className="mt-1 text-lg font-semibold">{contentStats.count}</dd></div><div><dt className="text-muted-foreground">預計閱讀時間</dt><dd className="mt-1 text-lg font-semibold">{contentStats.minutes} 分鐘</dd></div></dl></section>
       <details className="rounded-md border bg-card p-5" open><summary className="cursor-pointer font-semibold">文章目錄</summary><div className="mt-3 border-t pt-3">{headings.length ? <ol className="space-y-2 text-sm">{headings.map((heading, index) => <li key={`${heading.level}-${index}`} className={heading.level === 3 ? "ps-5 text-muted-foreground" : "font-medium"}>{heading.text}</li>)}</ol> : <p className="text-sm text-muted-foreground">暫無目錄</p>}</div></details>
