@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { AdminMenuCounts } from "@/lib/admin/admin-menu-counts";
 
 export type AdminNavItem = {
@@ -17,7 +17,8 @@ export type AdminNavSection = {
   items: AdminNavItem[];
 };
 
-const openGroupsStorageKey = "adminSidebarOpenGroups";
+const openGroupsStorageKey = "adminSidebarExpandedGroups";
+const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 function AdminMenuBadge({ count }: { count: number }) {
   if (count <= 0) {
@@ -73,6 +74,12 @@ function parseStoredGroups(value: string | null, validGroupIds: Set<string>) {
   }
 }
 
+function sameGroups(a: string[], b: string[]) {
+  if (a.length !== b.length) return false;
+  const next = new Set(b);
+  return a.every((item) => next.has(item));
+}
+
 export function AdminSidebarNav({
   sections,
   counts
@@ -89,20 +96,24 @@ export function AdminSidebarNav({
       .map((section) => section.id),
     [activeItemHref, sections]
   );
-  const [openGroupIds, setOpenGroupIds] = useState<string[]>([]);
-  const [isReady, setIsReady] = useState(false);
+  const [openGroupIds, setOpenGroupIds] = useState<string[]>(activeGroupIds);
 
-  useEffect(() => {
-    const storedGroups = parseStoredGroups(window.sessionStorage.getItem(openGroupsStorageKey), validGroupIds);
-    const nextGroups = new Set(storedGroups ?? activeGroupIds);
-    activeGroupIds.forEach((groupId) => nextGroups.add(groupId));
-    const next = Array.from(nextGroups);
-    setOpenGroupIds(next);
-    window.sessionStorage.setItem(openGroupsStorageKey, JSON.stringify(next));
-    setIsReady(true);
+  useIsoLayoutEffect(() => {
+    const storedGroups = parseStoredGroups(window.localStorage.getItem(openGroupsStorageKey), validGroupIds);
+    setOpenGroupIds((current) => {
+      const nextGroups = new Set(storedGroups ?? current);
+      activeGroupIds.forEach((groupId) => nextGroups.add(groupId));
+      const next = Array.from(nextGroups);
+      window.localStorage.setItem(openGroupsStorageKey, JSON.stringify(next));
+      return sameGroups(current, next) ? current : next;
+    });
   }, [activeGroupIds, validGroupIds]);
 
-  const openGroups = new Set(isReady ? openGroupIds : activeGroupIds);
+  const openGroups = useMemo(() => {
+    const nextGroups = new Set(openGroupIds);
+    activeGroupIds.forEach((groupId) => nextGroups.add(groupId));
+    return nextGroups;
+  }, [activeGroupIds, openGroupIds]);
 
   const toggleGroup = (groupId: string) => {
     setOpenGroupIds((current) => {
@@ -113,8 +124,9 @@ export function AdminSidebarNav({
         nextGroups.add(groupId);
       }
 
+      activeGroupIds.forEach((activeGroupId) => nextGroups.add(activeGroupId));
       const next = Array.from(nextGroups);
-      window.sessionStorage.setItem(openGroupsStorageKey, JSON.stringify(next));
+      window.localStorage.setItem(openGroupsStorageKey, JSON.stringify(next));
       return next;
     });
   };
