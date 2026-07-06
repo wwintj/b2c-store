@@ -9,7 +9,7 @@ import { saveBlogPost, uploadBlogImage } from "@/lib/admin/blog-actions";
 import { Button } from "@/components/ui/button";
 import { BlogTagSelector } from "@/components/admin/blog/blog-tag-selector";
 import { MarkdownEditor } from "@/components/admin/blog/markdown-editor";
-import { BlogAiLocalizationPanel, type BlogAiLocaleValue } from "@/components/admin/blog/blog-ai-localization-panel";
+import { BlogAiLocalizationPanel, type BlogAiLocalizationApplyResult, type BlogAiLocaleValue } from "@/components/admin/blog/blog-ai-localization-panel";
 import { BlogSeoQualityPanel } from "@/components/admin/blog/blog-seo-quality-panel";
 import type { BlogAiSeoFixApplyPayload, BlogAiSeoFixApplyResult, BlogAiSeoFixTagOption } from "@/components/admin/blog/blog-ai-seo-fix-panel";
 import { buildSeoChecklist, extractBlogHeadings, getContentStats } from "@/lib/blog-editor";
@@ -151,7 +151,7 @@ export function BlogPostForm({ post, categories, tags, defaultCoverImage = "", d
 
   function updateProgress(locale: Locale, field: "title" | "slug" | "excerpt" | "content", value: string) { setProgress((current) => ({ ...current, [locale]: { ...current[locale], [field]: value } })); }
   function updateSeoProgress(locale: Locale, field: keyof SeoFieldValue, value: string) { setSeoValues((current) => ({ ...current, [locale]: { ...current[locale], [field]: value } })); }
-  function applyAiDraft(locale: Locale, draft: BlogLocalizationDraft) {
+  function applyAiDraft(locale: Locale, draft: BlogLocalizationDraft): BlogAiLocalizationApplyResult {
     setProgress((current) => ({
       ...current,
       [locale]: {
@@ -173,7 +173,22 @@ export function BlogPostForm({ post, categories, tags, defaultCoverImage = "", d
         ogDescription: draft.ogDescription
       }
     }));
+    const existingTagMap = new Map(availableTags.map((tag) => [tag.name.trim().toLocaleLowerCase(), tag]));
+    const draftTagNames = Array.from(new Set(draft.tags.map((tag) => tag.trim()).filter(Boolean)));
+    const matchedTags = draftTagNames.flatMap((name) => {
+      const tag = existingTagMap.get(name.toLocaleLowerCase());
+      return tag ? [tag] : [];
+    });
+    const missingTagNames = draftTagNames.filter((name) => !existingTagMap.has(name.toLocaleLowerCase()));
+    if (matchedTags.length) {
+      setSelectedTagIds((current) => Array.from(new Set([...current, ...matchedTags.map((tag) => tag.id)])));
+      setSelectedTagNames((current) => Array.from(new Set([...current, ...matchedTags.map((tag) => tag.name)])));
+    }
     if (secondaryLocales.includes(locale)) setActiveLocale(locale);
+    return {
+      appliedTagNames: matchedTags.map((tag) => tag.name),
+      missingTagNames
+    };
   }
   function applyAiSeoFix(locale: Locale, payload: BlogAiSeoFixApplyPayload): BlogAiSeoFixApplyResult {
     const updates = payload.fieldUpdates;
