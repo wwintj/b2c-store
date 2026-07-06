@@ -124,10 +124,9 @@ export function BlogTagSelector({
           className="h-10 w-full rounded-md border bg-background px-3"
           disabled={creating}
         />
-        {open ? (
+        {open && trimmedQuery ? (
           <div className="absolute inset-x-0 top-full z-30 mt-1 max-h-64 overflow-y-auto rounded-md border bg-popover p-1 shadow-lg">
             {matches.map((tag) => <button key={tag.id} type="button" onClick={() => selectTag(tag)} className="flex w-full items-center justify-between rounded px-3 py-2 text-left text-sm hover:bg-muted"><span>{tag.name}</span><span className="text-xs text-emerald-700">active</span></button>)}
-            {!trimmedQuery ? <p className="px-3 py-2 text-sm text-muted-foreground">输入关键词搜索标签</p> : null}
             {trimmedQuery && matches.length === 1 ? <p className="px-3 py-2 text-xs text-muted-foreground">按 Enter 选择该标签</p> : null}
             {trimmedQuery && !exactMatch ? <Button type="button" variant="ghost" onClick={createTag} disabled={creating} className="w-full justify-start">{creating ? "创建中..." : `没有找到匹配标签，按 Enter 创建：${trimmedQuery}`}</Button> : null}
             {trimmedQuery && exactMatch && !matches.length ? <p className="px-3 py-2 text-sm text-muted-foreground">没有更多符合的标签</p> : null}
