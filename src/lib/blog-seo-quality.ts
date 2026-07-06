@@ -17,6 +17,9 @@ export type BlogSeoQualityInput = {
   seoTitle: string;
   focusKeyword: string;
   metaDescription: string;
+  ogImageUrl?: string;
+  coverImageUrl?: string;
+  defaultOgImage?: string;
   tags: string[];
 };
 
@@ -33,6 +36,8 @@ export type BlogSeoQualityResult = {
     hasSeoTitle: boolean;
     hasFocusKeyword: boolean;
     hasMetaDescription: boolean;
+    hasEffectiveOgImage: boolean;
+    effectiveOgImageSource: "manual" | "cover" | "site_default" | "none";
     hasTags: boolean;
     h2Count: number;
     h3Count: number;
@@ -104,6 +109,16 @@ export function analyzeBlogSeoQuality(input: BlogSeoQualityInput): BlogSeoQualit
   const seoTitle = input.seoTitle.trim();
   const focusKeyword = input.focusKeyword.trim();
   const metaDescription = input.metaDescription.trim();
+  const manualOgImage = input.ogImageUrl?.trim() || "";
+  const coverImage = input.coverImageUrl?.trim() || "";
+  const defaultOgImage = input.defaultOgImage?.trim() || "";
+  const effectiveOgImageSource: BlogSeoQualityResult["summary"]["effectiveOgImageSource"] = manualOgImage
+    ? "manual"
+    : coverImage
+      ? "cover"
+      : defaultOgImage
+        ? "site_default"
+        : "none";
   const plainContent = stripMarkdown(content);
   const opening = plainContent.slice(0, 200);
   const h1Count = (content.match(/^#\s+.+$/gm) ?? []).length;
@@ -141,6 +156,14 @@ export function analyzeBlogSeoQuality(input: BlogSeoQualityInput): BlogSeoQualit
 
   if (metaDescription) score += 10;
   else addIssue(issues, { key: "missing_meta_description", severity: "warning", message: "Missing meta description.", suggestion: "Add a natural meta description for search snippets." });
+
+  if (effectiveOgImageSource === "cover") {
+    addIssue(issues, { key: "og_image_cover_fallback", severity: "info", message: "Using cover image as OG image fallback.", suggestion: "You can leave OG Image URL empty when the cover image is suitable for sharing." });
+  } else if (effectiveOgImageSource === "site_default") {
+    addIssue(issues, { key: "og_image_site_default_fallback", severity: "info", message: "Using site default OG image fallback.", suggestion: "Add a cover image or custom OG image for a more specific social preview." });
+  } else if (effectiveOgImageSource === "none") {
+    addIssue(issues, { key: "missing_og_image", severity: "warning", message: "No OG image fallback found.", suggestion: "Upload a cover image, set a custom OG Image URL, or configure a site default OG image." });
+  }
 
   if (input.tags.length) score += 5;
   else addIssue(issues, { key: "missing_tags", severity: "info", message: "No tags selected.", suggestion: "Add relevant tags to improve navigation and archive discovery." });
@@ -206,6 +229,8 @@ export function analyzeBlogSeoQuality(input: BlogSeoQualityInput): BlogSeoQualit
       hasSeoTitle: Boolean(seoTitle),
       hasFocusKeyword: Boolean(focusKeyword),
       hasMetaDescription: Boolean(metaDescription),
+      hasEffectiveOgImage: effectiveOgImageSource !== "none",
+      effectiveOgImageSource,
       hasTags: input.tags.length > 0,
       h2Count,
       h3Count,

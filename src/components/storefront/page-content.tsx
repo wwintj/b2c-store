@@ -460,7 +460,7 @@ export async function BlogPostContent({
       siteUrl: seoDefaults.siteUrl,
       logoUrl: seoDefaults.defaultOgImage,
       authorName: blogSettings.defaults.defaultAuthorName || seoDefaults.siteName,
-      defaultImageUrl: blogSettings.defaults.defaultCoverImage || seoDefaults.defaultOgImage
+      defaultImageUrl: seoDefaults.defaultOgImage
     }),
     buildBreadcrumbJsonLd({
       locale,

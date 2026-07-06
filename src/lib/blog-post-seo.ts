@@ -33,7 +33,7 @@ export function getBlogPostSeoFields(
   const description = truncateSeoDescription(
     post.seoDescription || post.metaDescription || post.excerpt || post.content || defaults.description
   );
-  const image = post.ogImageUrl || post.coverImageUrl || blogSettings.defaults.defaultCoverImage || defaults.defaultOgImage;
+  const image = post.ogImageUrl || post.coverImageUrl || defaults.defaultOgImage;
   const keywords = uniqueKeywords([post.focusKeyword, ...post.tags.map((tag) => tag.name)]);
 
   return {

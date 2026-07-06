@@ -46,6 +46,13 @@ const severityClasses = {
   error: "border-red-200 bg-red-50 text-red-800"
 };
 
+const ogImageSourceLabels: Record<BlogSeoQualityResult["summary"]["effectiveOgImageSource"], string> = {
+  manual: "Custom URL",
+  cover: "Cover fallback",
+  site_default: "Site default",
+  none: "Missing"
+};
+
 export function BlogSeoQualityPanel({
   postId,
   localeValues,
@@ -110,6 +117,7 @@ export function BlogSeoQualityPanel({
         <Metric label="SEO Title" value={current.summary.hasSeoTitle ? "Yes" : "Missing"} ok={current.summary.hasSeoTitle} />
         <Metric label="Focus Keyword" value={current.summary.hasFocusKeyword ? "Yes" : "Missing"} ok={current.summary.hasFocusKeyword} />
         <Metric label="Meta Description" value={current.summary.hasMetaDescription ? "Yes" : "Missing"} ok={current.summary.hasMetaDescription} />
+        <Metric label="OG Image" value={ogImageSourceLabels[current.summary.effectiveOgImageSource]} ok={current.summary.hasEffectiveOgImage} />
         <Metric label="Tags" value={current.summary.hasTags ? "Yes" : "Missing"} ok={current.summary.hasTags} />
         <Metric label="Headings" value={`H2 ${current.summary.h2Count} / H3 ${current.summary.h3Count}`} ok={current.summary.h2Count > 0} />
         <Metric label="Images" value={`${current.summary.imageCount} images`} ok={current.summary.imagesMissingAlt === 0} />
