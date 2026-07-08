@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireSuperAdmin } from "@/lib/auth/guards";
 import { writeAuditLog } from "@/lib/admin/audit-log";
 import { getSeoSettings } from "@/lib/seo/seo-settings";
+import { submitUrlsToIndexNow } from "@/lib/seo/indexnow";
 import {
   getSearchEngineSubmissionSettings,
   isValidIndexNowKey,
@@ -63,10 +64,6 @@ function normalizeSubmissionPath(input: string, siteOrigin: string) {
   }
 
   return normalizeLifecyclePath(raw);
-}
-
-function safeMessage(value: string) {
-  return value.replace(/\s+/g, " ").trim().slice(0, 500);
 }
 
 function revalidateSearchEngineSubmission() {
@@ -168,70 +165,34 @@ export async function submitIndexNowUrlAction(formData: FormData): Promise<Actio
   }
 
   const absoluteUrl = `${site.origin}${path}`;
-  const keyLocation = `${site.origin}/${settings.indexNow.key}.txt`;
-  const submittedAt = new Date().toISOString();
-
-  try {
-    const response = await fetch("https://api.indexnow.org/indexnow", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        host: site.host,
-        key: settings.indexNow.key,
-        keyLocation,
-        urlList: [absoluteUrl]
-      })
-    });
-    const responseText = safeMessage(await response.text().catch(() => ""));
-    const success = response.ok;
-    const message = responseText || (success ? "IndexNow accepted the URL." : response.statusText || "IndexNow submission failed.");
-    const nextSettings: SearchEngineSubmissionSettings = {
-      ...settings,
-      indexNow: {
-        ...settings.indexNow,
-        lastSubmittedAt: submittedAt,
-        lastSubmission: {
-          submittedAt,
-          urls: [absoluteUrl],
-          success,
-          status: response.status,
-          message
-        }
-      }
-    };
-
-    await saveSearchEngineSubmissionSettings(nextSettings);
-    revalidateSearchEngineSubmission();
-    await writeAuditLog({
-      action: "submit_indexnow_url",
-      entityType: "settings",
-      entityId: searchEngineSubmissionSettingKey,
-      entityLabel: absoluteUrl,
-      after: {
+  const result = await submitUrlsToIndexNow({ urls: [absoluteUrl], settings, siteUrl: site.origin });
+  const success = result.status === "submitted";
+  await saveSearchEngineSubmissionSettings({
+    ...settings,
+    indexNow: {
+      ...settings.indexNow,
+      lastSubmittedAt: result.submittedAt,
+      lastSubmission: {
+        submittedAt: result.submittedAt,
+        urls: result.submittedUrls.length ? result.submittedUrls : [absoluteUrl],
         success,
-        status: response.status,
-        url: absoluteUrl
+        status: result.httpStatus ?? 0,
+        message: result.message || result.error || (success ? "IndexNow accepted the URL." : "IndexNow submission failed.")
       }
-    });
+    }
+  });
+  revalidateSearchEngineSubmission();
+  await writeAuditLog({
+    action: "submit_indexnow_url",
+    entityType: "settings",
+    entityId: searchEngineSubmissionSettingKey,
+    entityLabel: absoluteUrl,
+    after: {
+      success,
+      status: result.httpStatus ?? 0,
+      url: absoluteUrl
+    }
+  });
 
-    return success ? { ok: true } : { ok: false, error: "submission_failed" };
-  } catch (error) {
-    const message = error instanceof Error ? safeMessage(error.message) : "Network request failed.";
-    await saveSearchEngineSubmissionSettings({
-      ...settings,
-      indexNow: {
-        ...settings.indexNow,
-        lastSubmittedAt: submittedAt,
-        lastSubmission: {
-          submittedAt,
-          urls: [absoluteUrl],
-          success: false,
-          status: 0,
-          message
-        }
-      }
-    });
-    revalidateSearchEngineSubmission();
-    return { ok: false, error: "network_error" };
-  }
+  return success ? { ok: true } : { ok: false, error: result.status === "failed" ? "submission_failed" : result.reason || "submission_failed" };
 }

@@ -6,14 +6,56 @@ import { prisma } from "@/lib/prisma";
 import { getBlogSettings } from "@/lib/blog-settings";
 import { getSeoSiteDefaults } from "@/lib/seo/metadata";
 
-export default async function EditBlogPostPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string; error?: string }> }) {
+function indexNowMessage(query: {
+  ixn?: string;
+  ixnCount?: string;
+  ixnSkipped?: string;
+  ixnReason?: string;
+  ixnError?: string;
+}) {
+  const skipped = query.ixnSkipped ? `；跳过语言：${query.ixnSkipped}` : "";
+  if (query.ixn === "submitted") {
+    return {
+      className: "border-sky-300 bg-sky-50 text-sky-800",
+      text: `IndexNow 已提交 ${query.ixnCount || "0"} 个 URL${skipped}。`
+    };
+  }
+
+  if (query.ixn === "failed") {
+    return {
+      className: "border-amber-300 bg-amber-50 text-amber-900",
+      text: `文章已保存，但 IndexNow 提交失败：${query.ixnError || "请稍后到 Search Engines 页面手动重试"}${skipped}。`
+    };
+  }
+
+  if (query.ixn === "skipped") {
+    const reasonLabels: Record<string, string> = {
+      not_published: "文章不是 published 状态",
+      indexnow_disabled: "IndexNow 未启用",
+      missing_indexnow_key: "IndexNow key 未配置",
+      no_urls: "没有可提交的已发布多语言 URL",
+      invalid_site_url: "Site URL 无效",
+      no_same_origin_urls: "没有符合当前站点域名的 URL"
+    };
+    return {
+      className: "border-slate-300 bg-slate-50 text-slate-700",
+      text: `IndexNow 未提交：${reasonLabels[query.ixnReason || ""] || "已跳过"}${skipped}。`
+    };
+  }
+
+  return null;
+}
+
+export default async function EditBlogPostPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string; error?: string; ixn?: string; ixnCount?: string; ixnSkipped?: string; ixnReason?: string; ixnError?: string }> }) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const settings = await getBlogSettings();
   const editorLocale = settings.editing.defaultEditorLocale;
   const [post, categories, tags, seoDefaults] = await Promise.all([prisma.blogPost.findUnique({ where: { id }, include: { translations: true, tags: true } }), getBlogCategories(editorLocale), getBlogTags(editorLocale, true), getSeoSiteDefaults()]);
   if (!post) notFound();
+  const indexNow = indexNowMessage(query);
   return <AdminShell title="編輯博客文章" description="管理發布狀態、多語言正文與 SEO。" callbackUrl={`/admin/blog/posts/${id}/edit`}>
     {query.saved ? <div className="mb-5 rounded-md border border-emerald-300 bg-emerald-50 p-3 text-sm font-medium text-emerald-800">文章已成功儲存。</div> : null}
+    {indexNow ? <div className={`mb-5 rounded-md border p-3 text-sm font-medium ${indexNow.className}`}>{indexNow.text}</div> : null}
     {query.error ? <div className="mb-5 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{query.error === "slug_exists" ? "同一語言的 slug 已存在。" : "請至少完整填寫一種語言的標題、slug 和正文。"}</div> : null}
     <BlogPostForm post={post} initialDirty={Boolean(query.error)} initialSaveStatus={query.saved ? "saved" : query.error ? "error" : "idle"} defaultEditorLocale={editorLocale} defaultOgImage={seoDefaults.defaultOgImage} categories={categories.map((item) => ({ id: item.id, name: item.translation?.name || "未命名" }))} tags={tags.map((item) => ({ id: item.id, name: item.translation?.name || "未命名" }))} />
   </AdminShell>;

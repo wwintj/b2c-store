@@ -13,8 +13,15 @@ import {
   isBlogTagStatus,
   normalizeBlogSlug
 } from "@/lib/blog";
+import { collectPublishedBlogPostUrlsForIndexNow } from "@/lib/blog-url";
 import { prisma } from "@/lib/prisma";
 import { normalizeBlogEditorLocale } from "@/lib/blog-settings-types";
+import { submitUrlsToIndexNow, type IndexNowSubmitResult } from "@/lib/seo/indexnow";
+import { getSeoSettings } from "@/lib/seo/seo-settings";
+import {
+  getSearchEngineSubmissionSettings,
+  saveSearchEngineSubmissionSettings
+} from "@/lib/seo/search-engine-submission-settings";
 import { saveUploadedFile } from "@/lib/uploads/file-storage";
 import { generateImageVariants } from "@/lib/media-image-variants";
 import { saveMediaImageManifestEntry } from "@/lib/media-image-manifest";
@@ -40,6 +47,75 @@ function int(value: FormDataEntryValue | null) {
 
 function postEditPath(id?: string) {
   return id ? `/admin/blog/posts/${id}/edit` : "/admin/blog/posts/new";
+}
+
+function safeQueryMessage(value: string | undefined) {
+  return (value || "").replace(/\s+/g, " ").trim().slice(0, 180);
+}
+
+function appendIndexNowRedirectParams(
+  path: string,
+  status: string,
+  result: IndexNowSubmitResult,
+  skippedLanguages: string[] = []
+) {
+  const params = new URLSearchParams();
+  params.set("saved", status);
+  params.set("ixn", result.status);
+  if (result.submittedCount) params.set("ixnCount", String(result.submittedCount));
+  if (skippedLanguages.length) params.set("ixnSkipped", skippedLanguages.join(","));
+  if (result.reason) params.set("ixnReason", result.reason);
+  if (result.error) params.set("ixnError", safeQueryMessage(result.error));
+  return `${path}?${params.toString()}`;
+}
+
+async function submitPublishedBlogPostUrlsToIndexNow(status: string, translations: ReturnType<typeof readPostTranslations>) {
+  if (status !== "published") {
+    return {
+      result: {
+        status: "skipped",
+        submittedAt: new Date().toISOString(),
+        submittedUrls: [],
+        submittedCount: 0,
+        reason: "not_published"
+      } satisfies IndexNowSubmitResult,
+      skippedLanguages: []
+    };
+  }
+
+  const [seoSettings, indexNowSettings] = await Promise.all([
+    getSeoSettings(),
+    getSearchEngineSubmissionSettings()
+  ]);
+  const { urls, skippedLanguages } = collectPublishedBlogPostUrlsForIndexNow(translations, seoSettings.siteUrl);
+  const result = await submitUrlsToIndexNow({
+    urls,
+    settings: indexNowSettings,
+    siteUrl: seoSettings.siteUrl
+  });
+
+  if (result.status === "submitted" || result.status === "failed") {
+    try {
+      await saveSearchEngineSubmissionSettings({
+        ...indexNowSettings,
+        indexNow: {
+          ...indexNowSettings.indexNow,
+          lastSubmittedAt: result.submittedAt,
+          lastSubmission: {
+            submittedAt: result.submittedAt,
+            urls: result.submittedUrls,
+            success: result.status === "submitted",
+            status: result.httpStatus ?? 0,
+            message: result.message || result.error || (result.status === "submitted" ? "IndexNow accepted the URLs." : "IndexNow submission failed.")
+          }
+        }
+      });
+    } catch (error) {
+      console.error("Failed to persist Blog IndexNow submission result", error instanceof Error ? error.message : error);
+    }
+  }
+
+  return { result, skippedLanguages };
 }
 
 function readPostTranslations(formData: FormData) {
@@ -131,7 +207,8 @@ export async function saveBlogPost(formData: FormData) {
     });
     revalidatePath("/admin/blog/posts");
     revalidatePath("/blog");
-    redirect(`/admin/blog/posts/${saved.id}/edit?saved=${status}`);
+    const indexNow = await submitPublishedBlogPostUrlsToIndexNow(status, translations);
+    redirect(appendIndexNowRedirectParams(`/admin/blog/posts/${saved.id}/edit`, status, indexNow.result, indexNow.skippedLanguages));
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       redirectWithError(path, "slug_exists");
