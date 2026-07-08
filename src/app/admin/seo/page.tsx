@@ -24,6 +24,9 @@ export default async function AdminSeoSettingsPage() {
         <Link href="/admin/seo/search-engines" className="rounded-md border px-4 py-2 text-sm hover:bg-muted">
           Search Engines
         </Link>
+        <Link href="/admin/seo/cookie-consent" className="rounded-md border px-4 py-2 text-sm hover:bg-muted">
+          Cookie Consent
+        </Link>
       </div>
       <div className="space-y-8">
         <SeoSettingsForm settings={settings} />

@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { GoogleAnalytics } from "@/components/google-analytics";
+import { CookieConsentProvider } from "@/components/storefront/cookie-consent-provider";
 import { getSeoSiteDefaults, getSiteUrl } from "@/lib/seo/metadata";
 import { getSearchEngineSubmissionSettings } from "@/lib/seo/search-engine-submission-settings";
+import { getCookieConsentSettings } from "@/lib/settings/cookie-consent-settings";
 import { getGoogleIntegrationsSettings } from "@/lib/settings/google-integrations-settings";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 
@@ -55,16 +57,22 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const googleSettings = await getGoogleIntegrationsSettings();
+  const [googleSettings, cookieConsentSettings] = await Promise.all([
+    getGoogleIntegrationsSettings(),
+    getCookieConsentSettings()
+  ]);
 
   return (
     <html lang="en">
       <body>
         {children}
+        <CookieConsentProvider settings={cookieConsentSettings} />
         <GoogleAnalytics
           enabled={googleSettings.analytics.enabled}
           measurementId={googleSettings.analytics.measurementId}
           trackAdminVisits={googleSettings.analytics.trackAdminVisits}
+          cookieConsentEnabled={cookieConsentSettings.enabled}
+          cookieConsentVersion={cookieConsentSettings.version}
         />
       </body>
     </html>

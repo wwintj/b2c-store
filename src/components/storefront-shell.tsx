@@ -13,6 +13,7 @@ import { SiteToastProvider } from "@/components/site-toast";
 import { SiteContainer } from "@/components/site-container";
 import { StorefrontBrand } from "@/components/storefront-brand";
 import { getSocialMediaLinks, SocialMediaIcon } from "@/components/social-media-links";
+import { CookiePreferencesLink } from "@/components/storefront/cookie-preferences-link";
 import { Button } from "@/components/ui/button";
 import { getCartItemCount } from "@/lib/cart";
 import { getActiveTopCategories } from "@/lib/catalog";
@@ -23,6 +24,7 @@ import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
 import { getCartSettings } from "@/lib/settings/cart-settings";
 import { getContactSettings } from "@/lib/settings/contact-settings";
+import { getCookieConsentSettings } from "@/lib/settings/cookie-consent-settings";
 import { getEmailSubscriptionSettings, getLocalizedSubscriptionCopy } from "@/lib/settings/email-subscription-settings";
 import { buildStorefrontNavigation } from "@/lib/storefront-navigation";
 import {
@@ -56,6 +58,18 @@ function localizedFooterText(text: FooterLocalizedText, locale: Locale) {
 
 function localizedBrandingText(text: FooterLocalizedText, locale: Locale, fallback: string) {
   return text[locale] || text.en || text.zh || fallback;
+}
+
+function cookiePreferencesLabel(locale: Locale) {
+  const labels: Record<Locale, string> = {
+    zh: "Cookie 偏好",
+    en: "Cookie preferences",
+    es: "Preferencias de cookies",
+    fr: "Préférences de cookies",
+    ru: "Настройки cookie",
+    ar: "تفضيلات ملفات الارتباط"
+  };
+  return labels[locale];
 }
 
 function footerHrefFor(href: string, locale: Locale) {
@@ -122,7 +136,7 @@ export async function StorefrontShell({
   children: React.ReactNode;
   locale?: Locale;
 }) {
-  const [settings, cartSettings, contactSettings, emailSubscriptionSettings, session, footerCategories, footerPolicyLinks, currencySettings, aboutPageSettings] = await Promise.all([
+  const [settings, cartSettings, contactSettings, emailSubscriptionSettings, session, footerCategories, footerPolicyLinks, currencySettings, aboutPageSettings, cookieConsentSettings] = await Promise.all([
     getSiteSettings(),
     getCartSettings(),
     getContactSettings(),
@@ -131,7 +145,8 @@ export async function StorefrontShell({
     getActiveTopCategories(locale, 12),
     getFooterPolicyLinks(locale),
     getCurrencySettings(),
-    getAboutPageSettings()
+    getAboutPageSettings(),
+    getCookieConsentSettings()
   ]);
   const currentCurrency = await getCurrentCurrency(currencySettings);
   const [messages, navT, headerT, cartT, commonT, regionT] = await Promise.all([
@@ -452,8 +467,9 @@ export async function StorefrontShell({
             ) : null}
           </SiteContainer>
           <div className="border-t py-4">
-            <SiteContainer as="p" className="text-xs text-muted-foreground">
-              {footer.copyright}
+            <SiteContainer className="flex flex-col gap-2 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+              <p>{footer.copyright}</p>
+              {cookieConsentSettings.enabled ? <CookiePreferencesLink label={cookiePreferencesLabel(locale)} /> : null}
             </SiteContainer>
           </div>
         </footer>

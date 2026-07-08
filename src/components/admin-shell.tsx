@@ -109,6 +109,7 @@ const adminNav: AdminNavSection[] = [
     items: [
       { href: "/admin/marketing/email-subscription", label: "郵件訂閱" },
       { href: "/admin/seo", label: "SEO 設置" },
+      { href: "/admin/seo/cookie-consent", label: "Cookie Consent" },
       { href: "/admin/seo/ai-localization", label: "AI Localization" },
       { href: "/admin/seo/search-engines", label: "搜索引擎提交" },
       { href: "/admin/seo/url-lifecycle", label: "URL Lifecycle" },
