@@ -218,7 +218,7 @@ export async function submitContactMessage(formData: FormData) {
       adminUrl: contactAdminUrl
     });
 
-    await notifyAdmin("new_contact_message", {
+    const adminNotificationResult = await notifyAdmin("new_contact_message", {
       subject: adminEmail.subject,
       text: [
         "📩 收到新留言",
@@ -239,6 +239,13 @@ export async function submitContactMessage(formData: FormData) {
         .join("\n"),
       html: adminEmail.html
     });
+    const failedAdminNotifications = adminNotificationResult.results.filter((result) => result.status === "failed");
+    if (failedAdminNotifications.length) {
+      console.error(
+        "Contact admin notification failed",
+        failedAdminNotifications.map((result) => `${result.channel}:${result.error || "failed"}`).join(", ")
+      );
+    }
 
     const autoReplyEmail = contactAutoReplyEmail({
       siteName: "B2C Store",

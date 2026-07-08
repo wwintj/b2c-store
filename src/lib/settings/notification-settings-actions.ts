@@ -134,6 +134,32 @@ function emailProviderSettings(
   };
 }
 
+function testNotificationText(channel: "telegram" | "smtp" | "gmail") {
+  const now = new Date().toISOString();
+  const channelLabel = channel === "telegram" ? "Telegram" : channel === "smtp" ? "SMTP" : "Gmail API";
+  return [
+    "B2C Store 测试通知",
+    "",
+    `这是一条来自网站通知设置的 ${channelLabel} 测试消息。`,
+    `发送时间：${now}`
+  ].join("\n");
+}
+
+const testEmailSubject = "B2C Store test notification";
+
+function escapeHtml(value: string) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+}
+
+function testEmailHtml(message: string) {
+  return `<div style="font-family:Arial,sans-serif;line-height:1.6"><p>${escapeHtml(message).replace(/\n/g, "<br />")}</p><p>If you received this message, your notification channel is working.</p></div>`;
+}
+
 export async function saveTelegramNotificationSettings(formData: FormData) {
   await requireSuperAdmin("/admin/notifications/telegram");
 
@@ -258,7 +284,7 @@ export async function sendTelegramTestNotification(formData: FormData) {
   await requireSuperAdmin("/admin/notifications/telegram");
 
   const settings = await getNotificationSettings();
-  const message = readString(formData.get("testMessage")) || "desinged by T";
+  const message = readString(formData.get("testMessage")) || testNotificationText("telegram");
 
   if (!settings.telegramBotToken || !settings.telegramChatId) {
     return { ok: false, error: telegramTestErrorMessage("missing_config") };
@@ -294,12 +320,12 @@ export async function sendSmtpTestNotification(formData: FormData) {
     return { ok: false, error: "測試收件郵箱格式不正確。" };
   }
 
-  const message = readString(formData.get("testMessage")) || "desinged by T";
+  const message = readString(formData.get("testMessage")) || testNotificationText("smtp");
   const result = await sendConfiguredEmail(emailProviderSettings(settings, "smtp"), {
     to: recipients,
-    subject: "SMTP test email",
+    subject: testEmailSubject,
     text: message,
-    html: `<p>${message}</p>`
+    html: testEmailHtml(message)
   });
 
   return result.ok
@@ -328,12 +354,12 @@ export async function sendGmailTestNotification(formData: FormData) {
     return { ok: false, error: "測試收件郵箱格式不正確。" };
   }
 
-  const message = readString(formData.get("testMessage")) || "desinged by T";
+  const message = readString(formData.get("testMessage")) || testNotificationText("gmail");
   const result = await sendConfiguredEmail(emailProviderSettings(settings, "gmail_api"), {
     to: recipients,
-    subject: "Gmail API test email",
+    subject: testEmailSubject,
     text: message,
-    html: `<p>${message}</p>`
+    html: testEmailHtml(message)
   });
 
   return result.ok

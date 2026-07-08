@@ -727,13 +727,13 @@
     "submit": "提交留言",
     "submitting": "提交中...",
     "submitError": "提交失败，请稍后再试。",
-    "successTitle": "提交成功",
+    "successTitle": "发送成功",
     "confirm": "确定",
     "required": "请填写姓名、电子邮件、电话号码与留言内容。",
     "invalidEmail": "请输入有效的电子邮件地址。",
     "invalidChinaPhone": "请输入有效的中国手机号（11位）或座机号（10-12位）。",
     "submitFailed": "提交失败，请稍后再试，或直接使用页面上的联系方式联系我们。",
-    "successDefault": "您的留言已提交，我们会尽快联系您。"
+    "successDefault": "感谢你的留言，我们已经收到你的消息，会尽快与你联系。"
   },
   "faq": {
     "title": "常见问题",

@@ -245,8 +245,15 @@ export function TelegramNotificationForm({
           });
         }}
       >
+        <p className="rounded-md border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+          測試按鈕會使用目前已保存的 Telegram 配置，不會保存本頁未提交的修改。
+        </p>
         <Field label="測試消息內容">
-          <textarea name="testMessage" defaultValue="desinged by T" className={textareaClass()} />
+          <textarea
+            name="testMessage"
+            defaultValue={`B2C Store 测试通知\n\n这是一条来自网站通知设置的 Telegram 测试消息。`}
+            className={textareaClass()}
+          />
         </Field>
         <Button type="submit" variant="outline" disabled={feedback.testing}>
           {feedback.testing ? "發送中..." : "發送 Telegram 測試通知"}
@@ -376,11 +383,18 @@ export function SmtpNotificationForm({ settings }: { settings: PublicNotificatio
           });
         }}
       >
+        <p className="rounded-md border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+          測試按鈕會使用目前已保存的 SMTP 配置，不會保存本頁未提交的修改。
+        </p>
         <Field label="測試收件郵箱" hint="留空則使用已保存的管理員通知郵箱。">
           <input name="testEmail" defaultValue={settings.adminNotificationEmail} className={inputClass()} />
         </Field>
         <Field label="測試郵件內容">
-          <textarea name="testMessage" defaultValue="desinged by T" className={textareaClass()} />
+          <textarea
+            name="testMessage"
+            defaultValue={`B2C Store 测试通知\n\n这是一条来自网站通知设置的 SMTP 测试邮件。\n如果你收到这封邮件，说明该通知渠道工作正常。`}
+            className={textareaClass()}
+          />
         </Field>
         <Button type="submit" variant="outline" disabled={feedback.testing}>
           {feedback.testing ? "發送中..." : "發送 SMTP 測試郵件"}
@@ -503,11 +517,18 @@ export function GmailNotificationForm({ settings }: { settings: PublicNotificati
           });
         }}
       >
+        <p className="rounded-md border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+          測試按鈕會使用目前已保存的 Gmail API 配置，不會保存本頁未提交的修改。
+        </p>
         <Field label="測試收件郵箱" hint="留空則使用已保存的管理員通知郵箱。">
           <input name="testEmail" defaultValue={settings.adminNotificationEmail} className={inputClass()} />
         </Field>
         <Field label="測試郵件內容">
-          <textarea name="testMessage" defaultValue="desinged by T" className={textareaClass()} />
+          <textarea
+            name="testMessage"
+            defaultValue={`B2C Store 测试通知\n\n这是一条来自网站通知设置的 Gmail API 测试邮件。\n如果你收到这封邮件，说明该通知渠道工作正常。`}
+            className={textareaClass()}
+          />
         </Field>
         <Button type="submit" variant="outline" disabled={feedback.testing}>
           {feedback.testing ? "發送中..." : "發送 Gmail API 測試郵件"}

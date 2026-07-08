@@ -20,6 +20,18 @@ type NotifyPayload = {
   html?: string;
 };
 
+export type NotificationChannelResult = {
+  channel: "telegram" | "smtp" | "gmail";
+  status: "sent" | "skipped" | "failed";
+  message?: string;
+  error?: string;
+};
+
+export type AdminNotificationResult = {
+  attempted: boolean;
+  results: NotificationChannelResult[];
+};
+
 const eventSettingKey: Record<NotifyEvent, keyof NotificationSettings> = {
   new_order: "notifyNewOrder",
   new_contact_message: "notifyNewContactMessage",
@@ -253,48 +265,87 @@ async function maybeSendAdminEmail(
   event: NotifyEvent,
   payload: NotifyPayload,
   settings: NotificationSettings
-) {
+): Promise<NotificationChannelResult> {
   const recipients = parseEmailList(settings.adminNotificationEmail);
+  const channel = settings.emailProvider === "gmail_api" ? "gmail" : "smtp";
 
   if (!settings.emailEnabled || !settings[emailEventSettingKey[event]] || !recipients.length) {
-    return;
+    return {
+      channel,
+      status: "skipped",
+      message: !settings.emailEnabled
+        ? "email_disabled"
+        : !settings[emailEventSettingKey[event]]
+          ? "event_disabled"
+          : "missing_recipients"
+    };
   }
 
-  try {
-    await sendConfiguredEmail(settings, {
-      to: recipients,
-      subject: payload.subject,
-      text: payload.text,
-      html: payload.html
-    });
-  } catch (error) {
-    console.error("Admin email notification failed", error);
+  const result = await sendConfiguredEmail(settings, {
+    to: recipients,
+    subject: payload.subject,
+    text: payload.text,
+    html: payload.html
+  });
+
+  if (!result.ok) {
+    console.error("Admin email notification failed", result.error);
+    return { channel, status: "failed", error: result.error || "email_failed" };
   }
+
+  return { channel, status: "sent" };
 }
 
-export async function notifyAdmin(event: NotifyEvent, payload: NotifyPayload) {
+export async function notifyAdmin(event: NotifyEvent, payload: NotifyPayload): Promise<AdminNotificationResult> {
   try {
     const settings = await getNotificationSettings();
     if (!settings[eventSettingKey[event]]) {
-      return;
+      return {
+        attempted: false,
+        results: [
+          { channel: "telegram", status: "skipped", message: "event_disabled" },
+          {
+            channel: settings.emailProvider === "gmail_api" ? "gmail" : "smtp",
+            status: "skipped",
+            message: "event_disabled"
+          }
+        ]
+      };
     }
 
-    await Promise.allSettled([
+    const results = await Promise.all([
       maybeSendAdminEmail(event, payload, settings),
       settings.telegramEnabled
         ? sendTelegramMessage({
             botToken: settings.telegramBotToken,
             chatId: settings.telegramChatId,
             message: payload.text
-          }).then((result) => {
+          }).then((result): NotificationChannelResult => {
             if (!result.ok) {
               console.error("Telegram notification failed", result.error);
+              return { channel: "telegram", status: "failed", error: result.error || "telegram_failed" };
             }
+            return { channel: "telegram", status: "sent" };
           })
-        : Promise.resolve()
+        : Promise.resolve({ channel: "telegram", status: "skipped", message: "telegram_disabled" } satisfies NotificationChannelResult)
     ]);
+
+    return {
+      attempted: results.some((result) => result.status !== "skipped"),
+      results
+    };
   } catch (error) {
     console.error("Admin notification failed", error);
+    return {
+      attempted: true,
+      results: [
+        {
+          channel: "telegram",
+          status: "failed",
+          error: error instanceof Error ? error.message : "notification_failed"
+        }
+      ]
+    };
   }
 }
 
