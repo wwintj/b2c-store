@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { AdminToast } from "@/components/admin/admin-toast";
+import { useAdminUnsavedChanges } from "@/components/admin/unsaved-changes-provider";
 import { routing, type Locale } from "@/i18n/routing";
 import { saveLegalPagesSettings } from "@/lib/settings/legal-pages-settings-actions";
 import type { LegalPageSettingsEntry, LegalPagesSettings } from "@/lib/settings/legal-pages-settings";
@@ -111,7 +112,9 @@ export function LegalPagesSettingsForm({ settings }: { settings: LegalPagesSetti
   const [status, setStatus] = useState<Status>("idle");
   const [message, setMessage] = useState("");
   const [pending, startTransition] = useTransition();
+  const { hasUnsavedChanges, setHasUnsavedChanges } = useAdminUnsavedChanges();
   const updateEntry = (id: "privacyPolicy" | "cookiePolicy", field: "titles" | "content", locale: Locale, value: string) => {
+    setHasUnsavedChanges(true);
     setFormSettings((current) => ({
       ...current,
       [id]: {
@@ -139,6 +142,7 @@ export function LegalPagesSettingsForm({ settings }: { settings: LegalPagesSetti
 
       <form
         className="space-y-6"
+        onChange={() => setHasUnsavedChanges(true)}
         onSubmit={(event) => {
           event.preventDefault();
           const formData = new FormData(event.currentTarget);
@@ -150,6 +154,7 @@ export function LegalPagesSettingsForm({ settings }: { settings: LegalPagesSetti
               setStatus("error");
               return;
             }
+            setHasUnsavedChanges(false);
             setStatus("success");
           });
         }}
@@ -205,6 +210,7 @@ export function LegalPagesSettingsForm({ settings }: { settings: LegalPagesSetti
         >
           {pending ? "保存中..." : "Save Legal Pages"}
         </button>
+        {hasUnsavedChanges ? <p className="text-sm text-amber-700">当前有未保存修改。</p> : null}
       </form>
     </div>
   );

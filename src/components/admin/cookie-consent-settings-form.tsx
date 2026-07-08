@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { AdminToast } from "@/components/admin/admin-toast";
+import { useAdminUnsavedChanges } from "@/components/admin/unsaved-changes-provider";
 import { saveCookieConsentSettings } from "@/lib/settings/cookie-consent-settings-actions";
 import type { CookieConsentSettings } from "@/lib/settings/cookie-consent-settings";
 
@@ -44,6 +45,7 @@ export function CookieConsentSettingsForm({ settings }: { settings: CookieConsen
   const [status, setStatus] = useState<Status>("idle");
   const [message, setMessage] = useState("");
   const [pending, startTransition] = useTransition();
+  const { hasUnsavedChanges, setHasUnsavedChanges } = useAdminUnsavedChanges();
 
   return (
     <div className="space-y-6">
@@ -60,6 +62,7 @@ export function CookieConsentSettingsForm({ settings }: { settings: CookieConsen
 
       <form
         className="space-y-6"
+        onChange={() => setHasUnsavedChanges(true)}
         onSubmit={(event) => {
           event.preventDefault();
           const formData = new FormData(event.currentTarget);
@@ -71,6 +74,7 @@ export function CookieConsentSettingsForm({ settings }: { settings: CookieConsen
               setStatus("error");
               return;
             }
+            setHasUnsavedChanges(false);
             setStatus("success");
           });
         }}
@@ -151,6 +155,7 @@ export function CookieConsentSettingsForm({ settings }: { settings: CookieConsen
         >
           {pending ? "保存中..." : "保存 Cookie Consent 设置"}
         </button>
+        {hasUnsavedChanges ? <p className="text-sm text-amber-700">当前有未保存修改。</p> : null}
       </form>
     </div>
   );

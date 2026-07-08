@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AdminSidebarNav, type AdminNavSection } from "@/components/admin-sidebar-nav";
 import { AdminSidebarScroll } from "@/components/admin-sidebar-scroll";
 import { LogoutButton } from "@/components/admin/logout-button";
+import { AdminUnsavedChangesProvider } from "@/components/admin/unsaved-changes-provider";
 import { getAdminMenuCounts } from "@/lib/admin/admin-menu-counts";
 import { requireSuperAdmin } from "@/lib/auth/guards";
 import { getSiteSettings } from "@/lib/settings/site-settings";
@@ -150,6 +151,7 @@ export async function AdminShell({
   const displayName = session?.user?.name || session?.user?.email || "管理員";
 
   return (
+    <AdminUnsavedChangesProvider>
     <div className="min-h-screen bg-background">
       <aside className="fixed inset-y-0 left-0 hidden w-56 flex-col border-r bg-card p-4 md:flex">
         <Link href="/" className="mb-6 block shrink-0 text-lg font-semibold hover:text-primary">
@@ -173,5 +175,6 @@ export async function AdminShell({
         {children}
       </main>
     </div>
+    </AdminUnsavedChangesProvider>
   );
 }
