@@ -311,10 +311,10 @@ export function CookieConsentProvider({
               ) : null}
             </div>
             <PolicyLinks settings={settings} labels={t} />
-            <div className="mt-6 flex flex-wrap justify-end gap-2">
-              <button type="button" onClick={() => persist({ analytics: false, marketing: false })} className="h-10 rounded-md border px-4 text-sm font-medium hover:bg-muted">{t.reject}</button>
-              <button type="button" onClick={() => persist({ analytics: true, marketing: true })} className="h-10 rounded-md border px-4 text-sm font-medium hover:bg-muted">{t.acceptAll}</button>
-              <button type="button" onClick={() => persist({ analytics, marketing })} className="h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">{t.save}</button>
+            <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:flex-nowrap sm:items-center sm:justify-end">
+              <button type="button" onClick={() => persist({ analytics: false, marketing: false })} className="min-h-10 whitespace-nowrap rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted">{t.reject}</button>
+              <button type="button" onClick={() => persist({ analytics, marketing })} className="min-h-10 whitespace-nowrap rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">{t.save}</button>
+              <button type="button" onClick={() => persist({ analytics: true, marketing: true })} className="min-h-10 whitespace-nowrap rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted">{t.acceptAll}</button>
             </div>
           </section>
         </div>
