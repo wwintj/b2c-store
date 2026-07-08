@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { AdminToast } from "@/components/admin/admin-toast";
 import { useAdminUnsavedChanges } from "@/components/admin/unsaved-changes-provider";
+import { UnsavedStatusIndicator } from "@/components/admin/unsaved-status-indicator";
 import { routing, type Locale } from "@/i18n/routing";
 import { saveLegalPagesSettings } from "@/lib/settings/legal-pages-settings-actions";
 import type { LegalPageSettingsEntry, LegalPagesSettings } from "@/lib/settings/legal-pages-settings";
@@ -210,7 +211,7 @@ export function LegalPagesSettingsForm({ settings }: { settings: LegalPagesSetti
         >
           {pending ? "保存中..." : "Save Legal Pages"}
         </button>
-        {hasUnsavedChanges ? <p className="text-sm text-amber-700">当前有未保存修改。</p> : null}
+        <UnsavedStatusIndicator isDirty={hasUnsavedChanges} isSaving={pending} saveStatus={status === "success" ? "saved" : status === "error" ? "error" : "idle"} />
       </form>
     </div>
   );

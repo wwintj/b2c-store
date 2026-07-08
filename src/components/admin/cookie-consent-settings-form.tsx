@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { AdminToast } from "@/components/admin/admin-toast";
 import { useAdminUnsavedChanges } from "@/components/admin/unsaved-changes-provider";
+import { UnsavedStatusIndicator } from "@/components/admin/unsaved-status-indicator";
 import { saveCookieConsentSettings } from "@/lib/settings/cookie-consent-settings-actions";
 import type { CookieConsentSettings } from "@/lib/settings/cookie-consent-settings";
 
@@ -155,7 +156,7 @@ export function CookieConsentSettingsForm({ settings }: { settings: CookieConsen
         >
           {pending ? "保存中..." : "保存 Cookie Consent 设置"}
         </button>
-        {hasUnsavedChanges ? <p className="text-sm text-amber-700">当前有未保存修改。</p> : null}
+        <UnsavedStatusIndicator isDirty={hasUnsavedChanges} isSaving={pending} saveStatus={status === "success" ? "saved" : status === "error" ? "error" : "idle"} />
       </form>
     </div>
   );
