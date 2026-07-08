@@ -2,11 +2,29 @@ import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { GoogleIntegrationsSettingsForm } from "@/components/admin/google-integrations-settings-form";
 import { SeoSettingsForm } from "@/components/admin/seo-settings-form";
+import { SeoReadinessDashboard } from "@/components/admin/seo-readiness-dashboard";
+import { buildSeoReadinessDashboard } from "@/lib/admin/seo-readiness";
 import { getSeoSettings } from "@/lib/seo/seo-settings";
+import { getSearchEngineSubmissionSettings } from "@/lib/seo/search-engine-submission-settings";
+import { getCookieConsentSettings } from "@/lib/settings/cookie-consent-settings";
 import { getGoogleIntegrationsSettings } from "@/lib/settings/google-integrations-settings";
+import { getLegalPagesSettings } from "@/lib/settings/legal-pages-settings";
 
 export default async function AdminSeoSettingsPage() {
-  const [settings, googleSettings] = await Promise.all([getSeoSettings(), getGoogleIntegrationsSettings()]);
+  const [settings, googleSettings, cookieSettings, legalSettings, searchSettings] = await Promise.all([
+    getSeoSettings(),
+    getGoogleIntegrationsSettings(),
+    getCookieConsentSettings(),
+    getLegalPagesSettings(),
+    getSearchEngineSubmissionSettings()
+  ]);
+  const readinessDashboard = buildSeoReadinessDashboard({
+    seo: settings,
+    google: googleSettings,
+    cookie: cookieSettings,
+    legal: legalSettings,
+    search: searchSettings
+  });
 
   return (
     <AdminShell
@@ -29,8 +47,13 @@ export default async function AdminSeoSettingsPage() {
         </Link>
       </div>
       <div className="space-y-8">
-        <SeoSettingsForm settings={settings} />
-        <GoogleIntegrationsSettingsForm settings={googleSettings} />
+        <SeoReadinessDashboard dashboard={readinessDashboard} />
+        <div id="seo-settings" className="scroll-mt-6">
+          <SeoSettingsForm settings={settings} />
+        </div>
+        <div id="google-integrations" className="scroll-mt-6">
+          <GoogleIntegrationsSettingsForm settings={googleSettings} />
+        </div>
       </div>
     </AdminShell>
   );
