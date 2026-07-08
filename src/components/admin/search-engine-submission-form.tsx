@@ -2,6 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { AdminToast } from "@/components/admin/admin-toast";
+import { useAdminUnsavedChanges } from "@/components/admin/unsaved-changes-provider";
+import { UnsavedStatusIndicator } from "@/components/admin/unsaved-status-indicator";
 import {
   generateIndexNowKeyAction,
   saveSearchEngineSubmissionSettingsAction,
@@ -13,6 +15,8 @@ type Feedback = {
   type: "success" | "error";
   message: string;
 };
+
+type SaveStatus = "idle" | "success" | "error";
 
 const inputClass = "h-10 w-full rounded-md border bg-background px-3 text-sm";
 const textareaClass = "min-h-24 w-full rounded-md border bg-background px-3 py-2 text-sm";
@@ -43,10 +47,19 @@ export function SearchEngineSubmissionForm({
   siteUrl: string;
 }) {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const [indexNowKey, setIndexNowKey] = useState(settings.indexNow.key);
-  const [pending, startTransition] = useTransition();
+  const [savePending, startSaving] = useTransition();
+  const [keyPending, startGeneratingKey] = useTransition();
+  const [submitPending, startSubmittingUrl] = useTransition();
+  const { hasUnsavedChanges, setHasUnsavedChanges } = useAdminUnsavedChanges();
   const keyFileUrl = indexNowKey ? `${siteUrl}/${indexNowKey}.txt` : "";
   const lastSubmission = settings.indexNow.lastSubmission;
+
+  function markDirty() {
+    setSaveStatus("idle");
+    setHasUnsavedChanges(true);
+  }
 
   return (
     <div className="space-y-6">
@@ -54,15 +67,24 @@ export function SearchEngineSubmissionForm({
 
       <form
         className="space-y-6"
+        onChange={markDirty}
         onSubmit={(event) => {
           event.preventDefault();
           const formData = new FormData(event.currentTarget);
           setFeedback(null);
-          startTransition(async () => {
+          setSaveStatus("idle");
+          startSaving(async () => {
             const result = await saveSearchEngineSubmissionSettingsAction(formData);
-            setFeedback(result.ok
-              ? { type: "success", message: "Search Engine Submission 設置已保存。" }
-              : { type: "error", message: messageFor(result.error) });
+            if (!result.ok) {
+              setHasUnsavedChanges(true);
+              setSaveStatus("error");
+              setFeedback({ type: "error", message: messageFor(result.error) });
+              return;
+            }
+
+            setHasUnsavedChanges(false);
+            setSaveStatus("success");
+            setFeedback({ type: "success", message: "Search Engine Submission 設置已保存。" });
           });
         }}
       >
@@ -130,7 +152,10 @@ export function SearchEngineSubmissionForm({
               <input
                 name="indexNowKey"
                 value={indexNowKey}
-                onChange={(event) => setIndexNowKey(event.target.value)}
+                onChange={(event) => {
+                  setIndexNowKey(event.target.value);
+                  markDirty();
+                }}
                 className={inputClass}
                 placeholder="點擊 Generate Key 自動生成"
               />
@@ -140,13 +165,15 @@ export function SearchEngineSubmissionForm({
             </label>
             <button
               type="button"
-              disabled={pending}
+              disabled={keyPending}
               onClick={() => {
                 setFeedback(null);
-                startTransition(async () => {
+                setSaveStatus("idle");
+                startGeneratingKey(async () => {
                   const result = await generateIndexNowKeyAction();
                   if (result.key) {
                     setIndexNowKey(result.key);
+                    markDirty();
                   }
                   setFeedback(result.ok
                     ? { type: "success", message: "IndexNow key 已生成。" }
@@ -174,11 +201,16 @@ export function SearchEngineSubmissionForm({
 
         <button
           type="submit"
-          disabled={pending}
+          disabled={savePending}
           className="inline-flex h-10 items-center rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {pending ? "保存中..." : "保存 Search Engine 設置"}
+          {savePending ? "保存中..." : "保存 Search Engine 設置"}
         </button>
+        <UnsavedStatusIndicator
+          isDirty={hasUnsavedChanges}
+          isSaving={savePending}
+          saveStatus={saveStatus === "success" ? "saved" : saveStatus === "error" ? "error" : "idle"}
+        />
       </form>
 
       <section className="space-y-4 rounded-xl border bg-card p-5">
@@ -194,7 +226,8 @@ export function SearchEngineSubmissionForm({
             event.preventDefault();
             const formData = new FormData(event.currentTarget);
             setFeedback(null);
-            startTransition(async () => {
+            setSaveStatus("idle");
+            startSubmittingUrl(async () => {
               const result = await submitIndexNowUrlAction(formData);
               setFeedback(result.ok
                 ? { type: "success", message: "IndexNow URL 已提交。" }
@@ -210,10 +243,10 @@ export function SearchEngineSubmissionForm({
           />
           <button
             type="submit"
-            disabled={pending}
+            disabled={submitPending}
             className="inline-flex h-10 items-center rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {pending ? "提交中..." : "提交到 IndexNow"}
+            {submitPending ? "提交中..." : "提交到 IndexNow"}
           </button>
         </form>
       </section>

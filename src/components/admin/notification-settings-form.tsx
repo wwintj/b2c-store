@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useTransition } from "react";
 import { AdminToast } from "@/components/admin/admin-toast";
+import { useAdminUnsavedChanges } from "@/components/admin/unsaved-changes-provider";
+import { UnsavedStatusIndicator } from "@/components/admin/unsaved-status-indicator";
 import { Button } from "@/components/ui/button";
 import {
   saveGmailNotificationSettings,
@@ -17,6 +19,7 @@ import {
 import type { PublicNotificationSettings } from "@/lib/settings/notification-settings";
 
 type Status = "idle" | "success" | "error" | "test-success" | "test-error";
+type SaveStatus = "idle" | "success" | "error";
 
 const notificationTabs = [
   { href: "/admin/notifications/telegram", label: "Telegram 通知" },
@@ -161,26 +164,43 @@ export function TelegramNotificationForm({
   settings: PublicNotificationSettings;
   maskedToken: string;
 }) {
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
+  const { hasUnsavedChanges, setHasUnsavedChanges } = useAdminUnsavedChanges();
   const feedback = useAdminFeedback({
     successMessage: "Telegram 設置已保存。",
     testSuccessMessage: "Telegram 測試通知發送成功。"
   });
+  const markDirty = () => {
+    setSaveStatus("idle");
+    setHasUnsavedChanges(true);
+  };
 
   return (
     <div className="space-y-6">
       {feedback.toast}
       <form
         className="space-y-4 rounded-md border bg-card p-4"
+        onChange={markDirty}
         onSubmit={(event) => {
           event.preventDefault();
           feedback.setStatus("idle");
+          setSaveStatus("idle");
           const formData = new FormData(event.currentTarget);
           feedback.startTransition(async () => {
             try {
               const result = await saveTelegramNotificationSettings(formData);
-              if (!result.ok) feedback.setMessage(formErrorMessage(result.error));
+              if (!result.ok) {
+                feedback.setMessage(formErrorMessage(result.error));
+                setHasUnsavedChanges(true);
+                setSaveStatus("error");
+              } else {
+                setHasUnsavedChanges(false);
+                setSaveStatus("success");
+              }
               feedback.setStatus(result.ok ? "success" : "error");
             } catch {
+              setHasUnsavedChanges(true);
+              setSaveStatus("error");
               feedback.setStatus("error");
             }
           });
@@ -223,9 +243,16 @@ export function TelegramNotificationForm({
             className={inputClass()}
           />
         </Field>
-        <Button type="submit" disabled={feedback.pending}>
-          {feedback.pending ? "保存中..." : "保存 Telegram 設置"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <UnsavedStatusIndicator
+            isDirty={hasUnsavedChanges}
+            isSaving={feedback.pending}
+            saveStatus={saveStatus === "success" ? "saved" : saveStatus === "error" ? "error" : "idle"}
+          />
+          <Button type="submit" disabled={feedback.pending}>
+            {feedback.pending ? "保存中..." : "保存 Telegram 設置"}
+          </Button>
+        </div>
       </form>
 
       <form
@@ -233,6 +260,7 @@ export function TelegramNotificationForm({
         onSubmit={(event) => {
           event.preventDefault();
           feedback.setStatus("idle");
+          setSaveStatus("idle");
           const formData = new FormData(event.currentTarget);
           feedback.startTesting(async () => {
             try {
@@ -264,26 +292,43 @@ export function TelegramNotificationForm({
 }
 
 export function SmtpNotificationForm({ settings }: { settings: PublicNotificationSettings }) {
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
+  const { hasUnsavedChanges, setHasUnsavedChanges } = useAdminUnsavedChanges();
   const feedback = useAdminFeedback({
     successMessage: "SMTP 設置已保存。",
     testSuccessMessage: "SMTP 測試郵件發送成功。"
   });
+  const markDirty = () => {
+    setSaveStatus("idle");
+    setHasUnsavedChanges(true);
+  };
 
   return (
     <div className="space-y-6">
       {feedback.toast}
       <form
         className="space-y-4 rounded-md border bg-card p-4"
+        onChange={markDirty}
         onSubmit={(event) => {
           event.preventDefault();
           feedback.setStatus("idle");
+          setSaveStatus("idle");
           const formData = new FormData(event.currentTarget);
           feedback.startTransition(async () => {
             try {
               const result = await saveSmtpNotificationSettings(formData);
-              if (!result.ok) feedback.setMessage(formErrorMessage(result.error));
+              if (!result.ok) {
+                feedback.setMessage(formErrorMessage(result.error));
+                setHasUnsavedChanges(true);
+                setSaveStatus("error");
+              } else {
+                setHasUnsavedChanges(false);
+                setSaveStatus("success");
+              }
               feedback.setStatus(result.ok ? "success" : "error");
             } catch {
+              setHasUnsavedChanges(true);
+              setSaveStatus("error");
               feedback.setStatus("error");
             }
           });
@@ -361,9 +406,16 @@ export function SmtpNotificationForm({ settings }: { settings: PublicNotificatio
             defaultChecked={false}
           />
         </div>
-        <Button type="submit" disabled={feedback.pending}>
-          {feedback.pending ? "保存中..." : "保存 SMTP 設置"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <UnsavedStatusIndicator
+            isDirty={hasUnsavedChanges}
+            isSaving={feedback.pending}
+            saveStatus={saveStatus === "success" ? "saved" : saveStatus === "error" ? "error" : "idle"}
+          />
+          <Button type="submit" disabled={feedback.pending}>
+            {feedback.pending ? "保存中..." : "保存 SMTP 設置"}
+          </Button>
+        </div>
       </form>
 
       <form
@@ -371,6 +423,7 @@ export function SmtpNotificationForm({ settings }: { settings: PublicNotificatio
         onSubmit={(event) => {
           event.preventDefault();
           feedback.setStatus("idle");
+          setSaveStatus("idle");
           const formData = new FormData(event.currentTarget);
           feedback.startTesting(async () => {
             try {
@@ -405,26 +458,43 @@ export function SmtpNotificationForm({ settings }: { settings: PublicNotificatio
 }
 
 export function GmailNotificationForm({ settings }: { settings: PublicNotificationSettings }) {
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
+  const { hasUnsavedChanges, setHasUnsavedChanges } = useAdminUnsavedChanges();
   const feedback = useAdminFeedback({
     successMessage: "Gmail API 設置已保存。",
     testSuccessMessage: "Gmail API 測試郵件發送成功。"
   });
+  const markDirty = () => {
+    setSaveStatus("idle");
+    setHasUnsavedChanges(true);
+  };
 
   return (
     <div className="space-y-6">
       {feedback.toast}
       <form
         className="space-y-4 rounded-md border bg-card p-4"
+        onChange={markDirty}
         onSubmit={(event) => {
           event.preventDefault();
           feedback.setStatus("idle");
+          setSaveStatus("idle");
           const formData = new FormData(event.currentTarget);
           feedback.startTransition(async () => {
             try {
               const result = await saveGmailNotificationSettings(formData);
-              if (!result.ok) feedback.setMessage(formErrorMessage(result.error));
+              if (!result.ok) {
+                feedback.setMessage(formErrorMessage(result.error));
+                setHasUnsavedChanges(true);
+                setSaveStatus("error");
+              } else {
+                setHasUnsavedChanges(false);
+                setSaveStatus("success");
+              }
               feedback.setStatus(result.ok ? "success" : "error");
             } catch {
+              setHasUnsavedChanges(true);
+              setSaveStatus("error");
               feedback.setStatus("error");
             }
           });
@@ -495,9 +565,16 @@ export function GmailNotificationForm({ settings }: { settings: PublicNotificati
             defaultChecked={false}
           />
         </div>
-        <Button type="submit" disabled={feedback.pending}>
-          {feedback.pending ? "保存中..." : "保存 Gmail API 設置"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <UnsavedStatusIndicator
+            isDirty={hasUnsavedChanges}
+            isSaving={feedback.pending}
+            saveStatus={saveStatus === "success" ? "saved" : saveStatus === "error" ? "error" : "idle"}
+          />
+          <Button type="submit" disabled={feedback.pending}>
+            {feedback.pending ? "保存中..." : "保存 Gmail API 設置"}
+          </Button>
+        </div>
       </form>
 
       <form
@@ -505,6 +582,7 @@ export function GmailNotificationForm({ settings }: { settings: PublicNotificati
         onSubmit={(event) => {
           event.preventDefault();
           feedback.setStatus("idle");
+          setSaveStatus("idle");
           const formData = new FormData(event.currentTarget);
           feedback.startTesting(async () => {
             try {
