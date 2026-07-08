@@ -112,7 +112,7 @@ export default async function AdminTicketCenterPage({
           </label>
           <label className="space-y-2 text-sm">
             <span className="font-medium">搜尋工單</span>
-            <input name="q" defaultValue={messageData.query} placeholder="按姓名、郵箱、主題或內容搜尋" className="h-10 w-full rounded-md border bg-background px-3" />
+            <input name="q" defaultValue={messageData.query} placeholder="按姓名、郵箱、電話、公司、主題或內容搜尋" className="h-10 w-full rounded-md border bg-background px-3" />
           </label>
           <div className="flex items-end gap-2">
             <Button type="submit">套用</Button>

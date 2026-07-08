@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { Trash2 } from "lucide-react";
+import { Copy, ExternalLink, Mail, MessageCircle, Phone, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
+import { AdminToast } from "@/components/admin/admin-toast";
 import { Button } from "@/components/ui/button";
 import { bulkUpdateContactMessages, deleteContactMessage } from "@/lib/contact-actions";
 import {
@@ -34,6 +35,12 @@ type ContactTableMessage = {
   replies: { id: string }[];
 };
 
+type ToastState = {
+  id: number;
+  type: "success" | "error";
+  message: string;
+} | null;
+
 function formatDateTime(value: Date) {
   const parts = new Intl.DateTimeFormat("zh-TW", {
     year: "numeric",
@@ -49,6 +56,30 @@ function formatDateTime(value: Date) {
   return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}:${get("second")}`;
 }
 
+function displayValue(value: string | null | undefined) {
+  return value?.trim() || "—";
+}
+
+function normalizeWhatsAppPhone(value: string) {
+  const digits = value.replace(/[^\d]/g, "");
+  return digits.length >= 7 && digits.length <= 15 ? digits : "";
+}
+
+function buildFullMessage(message: ContactTableMessage) {
+  const phone = contactMessagePhone(message);
+  return [
+    `姓名：${displayValue(message.name)}`,
+    `邮箱：${displayValue(message.email)}`,
+    `电话：${displayValue(phone)}`,
+    `公司：${displayValue(message.companyName)}`,
+    `主题：${displayValue(message.subject)}`,
+    `提交时间：${formatDateTime(message.createdAt)}`,
+    "",
+    "留言：",
+    message.message
+  ].join("\n");
+}
+
 export function ContactMessagesTable({
   messages
 }: {
@@ -56,7 +87,8 @@ export function ContactMessagesTable({
 }) {
   const router = useRouter();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [actionStatus, setActionStatus] = useState<"idle" | "error">("idle");
+  const [toast, setToast] = useState<ToastState>(null);
+  const [detailsMessage, setDetailsMessage] = useState<ContactTableMessage | null>(null);
   const [pending, startTransition] = useTransition();
   const allSelected = useMemo(
     () => messages.length > 0 && selectedIds.length === messages.length,
@@ -74,14 +106,15 @@ export function ContactMessagesTable({
   }
 
   function runBulkAction(action: "read" | "in_progress" | "resolved" | "archived" | "delete") {
-    setActionStatus("idle");
-
     if (!selectedIds.length) {
-      setActionStatus("error");
+      showToast("error", "請先選擇至少一條留言。");
       return;
     }
 
-    if (action === "delete" && !window.confirm(`確定刪除已選的 ${selectedIds.length} 條留言嗎？`)) {
+    if (
+      action === "delete" &&
+      !window.confirm(`確認刪除選中的 ${selectedIds.length} 條留言？\n刪除後不可恢復。`)
+    ) {
       return;
     }
 
@@ -95,20 +128,21 @@ export function ContactMessagesTable({
       try {
         const result = await bulkUpdateContactMessages(formData);
         if (!result.ok) {
-          setActionStatus("error");
+          showToast("error", result.message || "操作失敗，請稍後再試。");
           return;
         }
 
         setSelectedIds([]);
+        showToast("success", action === "delete" ? "已刪除選中的留言。" : "批量操作已完成。");
         router.refresh();
       } catch {
-        setActionStatus("error");
+        showToast("error", "操作失敗，請稍後再試。");
       }
     });
   }
 
   function runSingleDelete(id: string) {
-    if (!window.confirm("確定刪除這條留言嗎？")) {
+    if (!window.confirm("確認刪除這條留言？\n刪除後不可恢復。")) {
       return;
     }
 
@@ -119,24 +153,47 @@ export function ContactMessagesTable({
       try {
         const result = await deleteContactMessage(formData);
         if (!result.ok) {
-          setActionStatus("error");
+          showToast("error", "刪除失敗，請稍後再試。");
           return;
         }
 
         setSelectedIds((current) => current.filter((item) => item !== id));
+        showToast("success", "留言已刪除。");
         router.refresh();
       } catch {
-        setActionStatus("error");
+        showToast("error", "刪除失敗，請稍後再試。");
       }
     });
   }
 
+  function showToast(type: "success" | "error", message: string) {
+    setToast({
+      id: Date.now(),
+      type,
+      message
+    });
+  }
+
+  async function copyText(text: string, successMessage: string) {
+    try {
+      if (!navigator.clipboard) {
+        throw new Error("Clipboard unavailable");
+      }
+      await navigator.clipboard.writeText(text);
+      showToast("success", successMessage);
+    } catch {
+      showToast("error", "複製失敗，請手動選取內容後複製。");
+    }
+  }
+
   if (messages.length === 0) {
-    return <p className="rounded-md border p-5 text-sm text-muted-foreground">暫無符合條件的留言。</p>;
+    return <p className="rounded-md border p-5 text-sm text-muted-foreground">暫無聯絡留言，或沒有找到符合條件的留言。</p>;
   }
 
   return (
     <div className="space-y-4">
+      {toast ? <AdminToast key={toast.id} type={toast.type} message={toast.message} /> : null}
+
       <div className="flex flex-col gap-3 rounded-md border bg-card p-4 md:flex-row md:items-center md:justify-between">
         <div className="text-sm text-muted-foreground">
           已選擇 {selectedIds.length} 條
@@ -160,14 +217,8 @@ export function ContactMessagesTable({
         </div>
       </div>
 
-      {actionStatus === "error" ? (
-        <div className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          操作失敗，請稍後再試，或先確認是否已選擇留言。
-        </div>
-      ) : null}
-
       <div className="overflow-x-auto rounded-md border">
-        <table className="w-full min-w-[1320px] text-left text-sm">
+        <table className="w-full min-w-[1280px] text-left text-sm">
           <thead className="bg-muted/40">
             <tr>
               <th className="px-3 py-2 font-medium">
@@ -179,84 +230,220 @@ export function ContactMessagesTable({
                   className="h-4 w-4"
                 />
               </th>
-              <th className="px-3 py-2 font-medium">提交時間</th>
-              <th className="px-3 py-2 font-medium">姓名 / 公司</th>
-              <th className="px-3 py-2 font-medium">郵箱</th>
-              <th className="px-3 py-2 font-medium">電話</th>
+              <th className="px-3 py-2 font-medium">客戶</th>
+              <th className="px-3 py-2 font-medium">聯絡方式</th>
               <th className="px-3 py-2 font-medium">主題</th>
               <th className="px-3 py-2 font-medium">來源</th>
               <th className="px-3 py-2 font-medium">分類</th>
               <th className="px-3 py-2 font-medium">優先級</th>
               <th className="px-3 py-2 font-medium">狀態</th>
               <th className="px-3 py-2 font-medium">內容摘要</th>
-              <th className="px-3 py-2 font-medium">操作</th>
+              <th className="px-3 py-2 font-medium">快捷操作</th>
+              <th className="px-3 py-2 font-medium">管理</th>
             </tr>
           </thead>
           <tbody>
-            {messages.map((message) => (
-              <tr key={message.id} className={message.status === "new" || message.replies.length ? "border-t bg-amber-50/50 align-top" : "border-t align-top"}>
-                <td className="px-3 py-3">
-                  <input
-                    type="checkbox"
-                    checked={selectedIds.includes(message.id)}
-                    onChange={() => toggleSelection(message.id)}
-                    aria-label={`選擇留言 ${message.name}`}
-                    className="h-4 w-4"
-                  />
-                </td>
-                <td className="px-3 py-3 text-muted-foreground">{formatDateTime(message.createdAt)}</td>
-                <td className="px-3 py-3">
-                  <p className="font-medium">{message.name}</p>
-                  {message.companyName ? (
-                    <p className="text-xs text-muted-foreground">{message.companyName}</p>
-                  ) : null}
-                </td>
-                <td className="px-3 py-3">{message.email}</td>
-                <td className="px-3 py-3">{contactMessagePhone(message) || "—"}</td>
-                <td className="px-3 py-3">{message.subject || "—"}</td>
-                <td className="px-3 py-3">
-                  <div className="flex items-center gap-2 whitespace-nowrap">
-                    <span className={message.userId ? "rounded-full bg-blue-100 px-2 py-1 text-xs font-medium text-blue-700" : "rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700"}>
-                      {message.userId ? "客戶工單" : "訪客留言"}
-                    </span>
-                    {message.status === "new" || message.replies.length ? (
-                      <span className="rounded-full bg-red-600 px-2 py-1 text-xs font-medium text-white">未讀</span>
-                    ) : null}
-                  </div>
-                </td>
-                <td className="px-3 py-3">
-                  {contactCategoryLabels[normalizeContactCategory(message.category)]}
-                </td>
-                <td className="px-3 py-3">
-                  {contactPriorityLabels[normalizeContactPriority(message.priority)]}
-                </td>
-                <td className="px-3 py-3">
-                  {contactStatusLabels[message.status as keyof typeof contactStatusLabels] || message.status}
-                </td>
-                <td className="max-w-xs px-3 py-3 text-muted-foreground">
-                  <p className="line-clamp-2">{message.message}</p>
-                </td>
-                <td className="px-3 py-3">
-                  <div className="flex gap-2">
-                    <Button asChild size="sm" variant="outline">
-                      <Link href={`/admin/customers/tickets/${message.id}`}>查看詳情</Link>
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => runSingleDelete(message.id)}
-                      aria-label="刪除此留言"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </td>
-              </tr>
-            ))}
+            {messages.map((message) => {
+              const phone = contactMessagePhone(message);
+              const whatsappPhone = phone ? normalizeWhatsAppPhone(phone) : "";
+              const fullMessage = buildFullMessage(message);
+
+              return (
+                <tr key={message.id} className={message.status === "new" || message.replies.length ? "border-t bg-amber-50/50 align-top" : "border-t align-top"}>
+                  <td className="px-3 py-3">
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.includes(message.id)}
+                      onChange={() => toggleSelection(message.id)}
+                      aria-label={`選擇留言 ${message.name}`}
+                      className="h-4 w-4"
+                    />
+                  </td>
+                  <td className="px-3 py-3">
+                    <p className="font-medium">{message.name}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">公司：{displayValue(message.companyName)}</p>
+                    <p className="mt-1 whitespace-nowrap text-xs text-muted-foreground">
+                      {formatDateTime(message.createdAt)}
+                    </p>
+                  </td>
+                  <td className="max-w-[260px] px-3 py-3">
+                    <p className="break-all text-sm">{message.email}</p>
+                    <p className="mt-1 break-all text-xs text-muted-foreground">電話：{displayValue(phone)}</p>
+                  </td>
+                  <td className="max-w-[180px] px-3 py-3">
+                    <p className="line-clamp-2">{displayValue(message.subject)}</p>
+                  </td>
+                  <td className="px-3 py-3">
+                    <div className="flex flex-col gap-2 whitespace-nowrap">
+                      <span className={message.userId ? "w-fit rounded-full bg-blue-100 px-2 py-1 text-xs font-medium text-blue-700" : "w-fit rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700"}>
+                        {message.userId ? "客戶工單" : "訪客留言"}
+                      </span>
+                      {message.status === "new" || message.replies.length ? (
+                        <span className="w-fit rounded-full bg-red-600 px-2 py-1 text-xs font-medium text-white">未讀</span>
+                      ) : null}
+                    </div>
+                  </td>
+                  <td className="px-3 py-3">
+                    {contactCategoryLabels[normalizeContactCategory(message.category)]}
+                  </td>
+                  <td className="px-3 py-3">
+                    {contactPriorityLabels[normalizeContactPriority(message.priority)]}
+                  </td>
+                  <td className="px-3 py-3">
+                    {contactStatusLabels[message.status as keyof typeof contactStatusLabels] || message.status}
+                  </td>
+                  <td className="max-w-sm px-3 py-3 text-muted-foreground">
+                    <p className="line-clamp-3 whitespace-pre-wrap leading-5">{message.message}</p>
+                  </td>
+                  <td className="px-3 py-3">
+                    <div className="flex max-w-[240px] flex-wrap gap-2">
+                      <Button type="button" size="sm" variant="outline" onClick={() => copyText(message.email, "郵箱已複製。")}>
+                        <Copy className="mr-1 h-3.5 w-3.5" />
+                        郵箱
+                      </Button>
+                      {phone ? (
+                        <Button type="button" size="sm" variant="outline" onClick={() => copyText(phone, "電話已複製。")}>
+                          <Copy className="mr-1 h-3.5 w-3.5" />
+                          電話
+                        </Button>
+                      ) : null}
+                      <Button type="button" size="sm" variant="outline" onClick={() => copyText(fullMessage, "完整留言已複製。")}>
+                        <Copy className="mr-1 h-3.5 w-3.5" />
+                        留言
+                      </Button>
+                      <Button asChild size="sm" variant="ghost">
+                        <a href={`mailto:${message.email}`}>
+                          <Mail className="mr-1 h-3.5 w-3.5" />
+                          發郵件
+                        </a>
+                      </Button>
+                      {phone ? (
+                        <Button asChild size="sm" variant="ghost">
+                          <a href={`tel:${phone}`}>
+                            <Phone className="mr-1 h-3.5 w-3.5" />
+                            撥打
+                          </a>
+                        </Button>
+                      ) : null}
+                      {whatsappPhone ? (
+                        <Button asChild size="sm" variant="ghost">
+                          <a href={`https://wa.me/${whatsappPhone}`} target="_blank" rel="noopener noreferrer">
+                            <MessageCircle className="mr-1 h-3.5 w-3.5" />
+                            WhatsApp
+                          </a>
+                        </Button>
+                      ) : null}
+                    </div>
+                  </td>
+                  <td className="px-3 py-3">
+                    <div className="flex flex-col gap-2">
+                      <Button type="button" size="sm" variant="outline" onClick={() => setDetailsMessage(message)}>
+                        完整留言
+                      </Button>
+                      <Button asChild size="sm" variant="outline">
+                        <Link href={`/admin/customers/tickets/${message.id}`}>
+                          <ExternalLink className="mr-1 h-3.5 w-3.5" />
+                          工單詳情
+                        </Link>
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        disabled={pending}
+                        onClick={() => runSingleDelete(message.id)}
+                        aria-label="刪除此留言"
+                        className="justify-start text-destructive hover:text-destructive"
+                      >
+                        <Trash2 className="mr-1 h-4 w-4" />
+                        刪除
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
+
+      {detailsMessage ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="contact-message-details-title">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border bg-background shadow-xl">
+            <div className="flex items-start justify-between gap-4 border-b p-5">
+              <div>
+                <h2 id="contact-message-details-title" className="text-lg font-semibold">完整留言詳情</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {detailsMessage.name} · {formatDateTime(detailsMessage.createdAt)}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                onClick={() => setDetailsMessage(null)}
+                aria-label="關閉完整留言詳情"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="space-y-5 p-5">
+              <div className="grid gap-3 text-sm md:grid-cols-2">
+                <DetailItem label="姓名" value={detailsMessage.name} />
+                <DetailItem label="公司" value={detailsMessage.companyName} />
+                <DetailItem label="郵箱" value={detailsMessage.email} />
+                <DetailItem label="電話" value={contactMessagePhone(detailsMessage)} />
+                <DetailItem label="主題" value={detailsMessage.subject} />
+                <DetailItem label="提交時間" value={formatDateTime(detailsMessage.createdAt)} />
+                <DetailItem label="分類" value={contactCategoryLabels[normalizeContactCategory(detailsMessage.category)]} />
+                <DetailItem label="優先級" value={contactPriorityLabels[normalizeContactPriority(detailsMessage.priority)]} />
+              </div>
+              <div>
+                <p className="text-sm font-medium">留言內容</p>
+                <p className="mt-2 whitespace-pre-wrap rounded-md bg-muted/30 p-4 text-sm leading-6 text-muted-foreground">
+                  {detailsMessage.message}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" size="sm" variant="outline" onClick={() => copyText(detailsMessage.email, "郵箱已複製。")}>
+                  複製郵箱
+                </Button>
+                {contactMessagePhone(detailsMessage) ? (
+                  <Button type="button" size="sm" variant="outline" onClick={() => copyText(contactMessagePhone(detailsMessage), "電話已複製。")}>
+                    複製電話
+                  </Button>
+                ) : null}
+                <Button type="button" size="sm" variant="outline" onClick={() => copyText(buildFullMessage(detailsMessage), "完整留言已複製。")}>
+                  複製完整留言
+                </Button>
+                <Button asChild size="sm" variant="ghost">
+                  <a href={`mailto:${detailsMessage.email}`}>發郵件</a>
+                </Button>
+                {contactMessagePhone(detailsMessage) ? (
+                  <Button asChild size="sm" variant="ghost">
+                    <a href={`tel:${contactMessagePhone(detailsMessage)}`}>撥打電話</a>
+                  </Button>
+                ) : null}
+                {normalizeWhatsAppPhone(contactMessagePhone(detailsMessage)) ? (
+                  <Button asChild size="sm" variant="ghost">
+                    <a href={`https://wa.me/${normalizeWhatsAppPhone(contactMessagePhone(detailsMessage))}`} target="_blank" rel="noopener noreferrer">
+                      WhatsApp
+                    </a>
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function DetailItem({ label, value }: { label: string; value?: string | null }) {
+  return (
+    <div className="rounded-md border bg-card p-3">
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
+      <p className="mt-1 break-words text-sm">{displayValue(value)}</p>
     </div>
   );
 }
