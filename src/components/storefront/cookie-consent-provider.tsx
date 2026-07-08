@@ -49,7 +49,7 @@ const copy: Record<Locale, {
     description: "We use necessary cookies to make this site work. With your consent, we also use analytics cookies to understand site usage and improve our content.",
     acceptAll: "Accept all",
     reject: "Reject non-essential",
-    manage: "Manage preferences",
+    manage: "Cookie preferences",
     save: "Save preferences",
     close: "Close",
     preferencesTitle: "Cookie preferences",
@@ -68,7 +68,7 @@ const copy: Record<Locale, {
     description: "我们会使用必要 Cookie 保证网站正常运行。经你同意后，我们也会使用分析 Cookie 来了解网站访问情况并改进内容。",
     acceptAll: "接受全部",
     reject: "拒绝非必要 Cookie",
-    manage: "管理偏好",
+    manage: "Cookie 偏好设置",
     save: "保存偏好",
     close: "关闭",
     preferencesTitle: "Cookie 偏好设置",
@@ -87,7 +87,7 @@ const copy: Record<Locale, {
     description: "Usamos cookies necesarias para que el sitio funcione. Con tu consentimiento, también usamos cookies de analítica para entender el uso del sitio y mejorar el contenido.",
     acceptAll: "Aceptar todo",
     reject: "Rechazar no esenciales",
-    manage: "Gestionar preferencias",
+    manage: "Preferencias de cookies",
     save: "Guardar preferencias",
     close: "Cerrar",
     preferencesTitle: "Preferencias de cookies",
@@ -106,7 +106,7 @@ const copy: Record<Locale, {
     description: "Nous utilisons des cookies nécessaires au fonctionnement du site. Avec votre accord, nous utilisons aussi des cookies d’analyse pour améliorer le contenu.",
     acceptAll: "Tout accepter",
     reject: "Refuser les non essentiels",
-    manage: "Gérer les préférences",
+    manage: "Préférences des cookies",
     save: "Enregistrer les préférences",
     close: "Fermer",
     preferencesTitle: "Préférences de cookies",
@@ -125,7 +125,7 @@ const copy: Record<Locale, {
     description: "Мы используем необходимые cookie для работы сайта. С вашего согласия мы также используем аналитические cookie для улучшения контента.",
     acceptAll: "Принять все",
     reject: "Отклонить необязательные",
-    manage: "Настроить",
+    manage: "Настройки cookies",
     save: "Сохранить настройки",
     close: "Закрыть",
     preferencesTitle: "Настройки cookie",
@@ -144,7 +144,7 @@ const copy: Record<Locale, {
     description: "نستخدم ملفات تعريف ارتباط ضرورية لتشغيل الموقع. وبموافقتك، نستخدم ملفات التحليلات لفهم الاستخدام وتحسين المحتوى.",
     acceptAll: "قبول الكل",
     reject: "رفض غير الضرورية",
-    manage: "إدارة التفضيلات",
+    manage: "تفضيلات ملفات تعريف الارتباط",
     save: "حفظ التفضيلات",
     close: "إغلاق",
     preferencesTitle: "تفضيلات ملفات الارتباط",
@@ -268,12 +268,20 @@ export function CookieConsentProvider({
             <div>
               <h2 className="text-base font-semibold">{t.title}</h2>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">{t.description}</p>
+              {settings.showManageButton ? (
+                <button
+                  type="button"
+                  onClick={() => setShowPreferences(true)}
+                  className="mt-3 inline-flex text-sm font-medium text-primary underline underline-offset-4 hover:text-primary/80"
+                >
+                  {t.manage}
+                </button>
+              ) : null}
               <PolicyLinks settings={settings} labels={t} />
             </div>
-            <div className="flex flex-wrap gap-2 lg:justify-end">
-              {settings.showManageButton ? <button type="button" onClick={() => setShowPreferences(true)} className="h-10 rounded-md border px-4 text-sm font-medium hover:bg-muted">{t.manage}</button> : null}
-              {settings.showRejectButton ? <button type="button" onClick={() => persist({ analytics: false, marketing: false })} className="h-10 rounded-md border px-4 text-sm font-medium hover:bg-muted">{t.reject}</button> : null}
-              <button type="button" onClick={() => persist({ analytics: true, marketing: true })} className="h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">{t.acceptAll}</button>
+            <div className="grid gap-2 sm:grid-cols-2 lg:min-w-80">
+              {settings.showRejectButton ? <button type="button" onClick={() => persist({ analytics: false, marketing: false })} className="min-h-11 rounded-md border px-4 py-2 text-sm font-medium hover:bg-muted">{t.reject}</button> : null}
+              <button type="button" onClick={() => persist({ analytics: true, marketing: true })} className="min-h-11 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">{t.acceptAll}</button>
             </div>
           </div>
         </div>
