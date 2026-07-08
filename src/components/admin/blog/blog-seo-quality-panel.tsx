@@ -57,21 +57,27 @@ export function BlogSeoQualityPanel({
   postId,
   localeValues,
   defaultLocale,
+  selectedLocale,
+  onSelectedLocaleChange,
   onApplyAiSeoFix,
   onApplyCreatedAiSeoFixTags
 }: {
   postId?: string;
   localeValues: Record<Locale, Omit<BlogSeoQualityInput, "locale"> & Pick<BlogAiSeoFixLocaleValue, "ogTitle" | "ogDescription">>;
   defaultLocale: Locale;
+  selectedLocale?: Locale;
+  onSelectedLocaleChange?: (locale: Locale) => void;
   onApplyAiSeoFix?: (locale: Locale, payload: BlogAiSeoFixApplyPayload) => BlogAiSeoFixApplyResult;
   onApplyCreatedAiSeoFixTags?: (tags: BlogAiSeoFixTagOption[]) => BlogAiSeoFixApplyResult;
 }) {
-  const [selectedLocale, setSelectedLocale] = useState<Locale>(defaultLocale);
+  const [internalSelectedLocale, setInternalSelectedLocale] = useState<Locale>(defaultLocale);
+  const currentLocale = selectedLocale ?? internalSelectedLocale;
+  const setCurrentLocale = onSelectedLocaleChange ?? setInternalSelectedLocale;
   const results = useMemo(() => Object.fromEntries(routing.locales.map((locale) => [
     locale,
     analyzeBlogSeoQuality({ locale, ...localeValues[locale] })
   ])) as Record<Locale, BlogSeoQualityResult>, [localeValues]);
-  const current = results[selectedLocale];
+  const current = results[currentLocale];
   const criticalIssues = current.issues.filter((issue) => issue.severity === "error" || issue.severity === "warning");
   const suggestions = current.issues.filter((issue) => issue.suggestion);
 
@@ -93,12 +99,12 @@ export function BlogSeoQualityPanel({
       <div className="flex flex-wrap gap-2">
         {routing.locales.map((locale) => {
           const result = results[locale];
-          const active = selectedLocale === locale;
+          const active = currentLocale === locale;
           return (
             <button
               key={locale}
               type="button"
-              onClick={() => setSelectedLocale(locale)}
+              onClick={() => setCurrentLocale(locale)}
               className={[
                 "rounded-full border px-3 py-1.5 text-xs font-medium transition",
                 active ? statusClasses[result.status] : "bg-background text-muted-foreground hover:bg-muted"
@@ -134,8 +140,8 @@ export function BlogSeoQualityPanel({
       {onApplyAiSeoFix ? (
         <BlogAiSeoFixPanel
           postId={postId}
-          locale={selectedLocale}
-          value={localeValues[selectedLocale]}
+          locale={currentLocale}
+          value={localeValues[currentLocale]}
           qualityResult={current}
           onApply={onApplyAiSeoFix}
           onApplyCreatedTags={onApplyCreatedAiSeoFixTags || (() => ({ appliedFields: [], skippedFields: ["Tag 创建结果无法应用到当前表单。"] }))}

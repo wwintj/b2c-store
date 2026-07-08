@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { BlogTagSelector } from "@/components/admin/blog/blog-tag-selector";
 import { MarkdownEditor } from "@/components/admin/blog/markdown-editor";
 import { BlogAiLocalizationPanel, type BlogAiLocalizationApplyResult, type BlogAiLocaleValue } from "@/components/admin/blog/blog-ai-localization-panel";
+import { BlogMultilingualStatusOverview } from "@/components/admin/blog/blog-multilingual-status-overview";
 import { BlogSeoQualityPanel } from "@/components/admin/blog/blog-seo-quality-panel";
 import { useAdminUnsavedChanges } from "@/components/admin/unsaved-changes-provider";
 import { UnsavedStatusIndicator } from "@/components/admin/unsaved-status-indicator";
@@ -85,7 +86,8 @@ export function BlogPostForm({ post, categories, tags, defaultCoverImage = "", d
   const localeOrder = getBlogEditorLocaleOrder(primaryLocale);
   const secondaryLocales = localeOrder.slice(1);
   const values = useMemo(() => new Map(post?.translations?.map((item) => [item.locale, item])), [post?.translations]);
-  const [activeLocale, setActiveLocale] = useState<Locale>(secondaryLocales[0]);
+  const [activeLocale, setActiveLocale] = useState<Locale>(primaryLocale);
+  const [multilingualOpen, setMultilingualOpen] = useState(false);
   const [status, setStatus] = useState(post?.status || "draft");
   const [coverImageUrl, setCoverImageUrl] = useState(post?.coverImageUrl || defaultCoverImage);
   const [availableTags, setAvailableTags] = useState(tags);
@@ -161,6 +163,10 @@ export function BlogPostForm({ post, categories, tags, defaultCoverImage = "", d
 
   function updateProgress(locale: Locale, field: "title" | "slug" | "excerpt" | "content", value: string) { markDirty(); setProgress((current) => ({ ...current, [locale]: { ...current[locale], [field]: value } })); }
   function updateSeoProgress(locale: Locale, field: keyof SeoFieldValue, value: string) { markDirty(); setSeoValues((current) => ({ ...current, [locale]: { ...current[locale], [field]: value } })); }
+  function selectLocale(locale: Locale) {
+    setActiveLocale(locale);
+    setMultilingualOpen(secondaryLocales.includes(locale));
+  }
   function applyAiDraft(locale: Locale, draft: BlogLocalizationDraft): BlogAiLocalizationApplyResult {
     markDirty();
     setProgress((current) => ({
@@ -195,7 +201,7 @@ export function BlogPostForm({ post, categories, tags, defaultCoverImage = "", d
       setSelectedTagIds((current) => Array.from(new Set([...current, ...matchedTags.map((tag) => tag.id)])));
       setSelectedTagNames((current) => Array.from(new Set([...current, ...matchedTags.map((tag) => tag.name)])));
     }
-    if (secondaryLocales.includes(locale)) setActiveLocale(locale);
+    if (secondaryLocales.includes(locale)) selectLocale(locale);
     return {
       appliedTagNames: matchedTags.map((tag) => tag.name),
       missingTagNames
@@ -272,7 +278,7 @@ export function BlogPostForm({ post, categories, tags, defaultCoverImage = "", d
         skippedFields.push("Tags（无变化）");
       }
     }
-    if (secondaryLocales.includes(locale)) setActiveLocale(locale);
+    if (secondaryLocales.includes(locale)) selectLocale(locale);
     return {
       appliedFields: Array.from(new Set(appliedFields)),
       skippedFields: Array.from(new Set(skippedFields)),
@@ -321,11 +327,12 @@ export function BlogPostForm({ post, categories, tags, defaultCoverImage = "", d
 
   return <form action={saveBlogPost} onChange={markDirty} onSubmit={() => { setIsSaving(true); setHasUnsavedChanges(false); }} className="grid gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(300px,3fr)] xl:items-start">{post?.id ? <input type="hidden" name="id" value={post.id} /> : null}
     <div className="min-w-0 space-y-6">
+      <BlogMultilingualStatusOverview value={seoQualityValues} activeLocale={activeLocale} onLocaleSelect={selectLocale} />
       <ContentFields locale={primaryLocale} value={progress[primaryLocale]} onProgress={updateProgress} primary />
       <SeoFields locale={primaryLocale} value={seoValues[primaryLocale]} coverImageUrl={coverImageUrl} defaultOgImage={defaultOgImage} onSeoProgress={updateSeoProgress} />
       <BlogAiLocalizationPanel postId={post?.id} defaultSourceLocale={primaryLocale} defaultTargetLocale={secondaryLocales[0] || primaryLocale} localeValues={aiLocaleValues} onApply={applyAiDraft} />
-      <BlogSeoQualityPanel postId={post?.id} localeValues={seoQualityValues} defaultLocale={primaryLocale} onApplyAiSeoFix={applyAiSeoFix} onApplyCreatedAiSeoFixTags={applyCreatedAiSeoFixTags} />
-      <details className="rounded-md border bg-card"><summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-lg font-semibold"><span>多語言內容</span><span className="text-sm font-normal text-muted-foreground">{completed.length}/6 已完成</span></summary><div className="border-t p-4"><div className="mb-5 flex gap-1 overflow-x-auto pb-1">{secondaryLocales.map((locale) => <button key={locale} type="button" onClick={() => setActiveLocale(locale)} className={activeLocale === locale ? "whitespace-nowrap rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground" : "whitespace-nowrap rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted"}>{localeLabels[locale]} {completed.includes(locale) ? "✓" : "-"}</button>)}</div>{secondaryLocales.map((locale) => <div key={locale} className={activeLocale === locale ? "space-y-6" : "hidden"}><ContentFields locale={locale} value={progress[locale]} onProgress={updateProgress} /><SeoFields locale={locale} value={seoValues[locale]} coverImageUrl={coverImageUrl} defaultOgImage={defaultOgImage} onSeoProgress={updateSeoProgress} /></div>)}</div></details>
+      <BlogSeoQualityPanel postId={post?.id} localeValues={seoQualityValues} defaultLocale={primaryLocale} selectedLocale={activeLocale} onSelectedLocaleChange={selectLocale} onApplyAiSeoFix={applyAiSeoFix} onApplyCreatedAiSeoFixTags={applyCreatedAiSeoFixTags} />
+      <details className="rounded-md border bg-card" open={multilingualOpen} onToggle={(event) => setMultilingualOpen(event.currentTarget.open)}><summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-lg font-semibold"><span>多語言內容</span><span className="text-sm font-normal text-muted-foreground">{completed.length}/6 已完成</span></summary><div className="border-t p-4"><div className="mb-5 flex gap-1 overflow-x-auto pb-1">{secondaryLocales.map((locale) => <button key={locale} type="button" onClick={() => selectLocale(locale)} className={activeLocale === locale ? "whitespace-nowrap rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground" : "whitespace-nowrap rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted"}>{localeLabels[locale]} {completed.includes(locale) ? "✓" : "-"}</button>)}</div>{secondaryLocales.map((locale) => <div key={locale} className={activeLocale === locale ? "space-y-6" : "hidden"}><ContentFields locale={locale} value={progress[locale]} onProgress={updateProgress} /><SeoFields locale={locale} value={seoValues[locale]} coverImageUrl={coverImageUrl} defaultOgImage={defaultOgImage} onSeoProgress={updateSeoProgress} /></div>)}</div></details>
     </div>
     <aside className="min-w-0 space-y-5 xl:sticky xl:top-6">
       <section className="space-y-4 rounded-md border bg-card p-5"><h2 className="text-lg font-semibold">發布設置</h2><UnsavedStatusIndicator isDirty={hasUnsavedChanges} isSaving={isSaving} saveStatus={saveStatus} /><label className="space-y-2 text-sm"><span className="font-medium">狀態</span><select name="status" value={status} onChange={(event) => setStatus(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3"><option value="draft">草稿</option><option value="published">已發布</option></select></label><label className="space-y-2 text-sm"><span className="font-medium">分類</span><select name="categoryId" defaultValue={post?.categoryId || ""} className="h-10 w-full rounded-md border bg-background px-3"><option value="">未分類</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label><label className="space-y-2 text-sm"><span className="font-medium">發布時間</span><input type="datetime-local" name="publishedAt" defaultValue={datetimeLocalValue(post?.publishedAt)} className="h-10 w-full rounded-md border bg-background px-3" /></label><label className="space-y-2 text-sm"><span className="font-medium">排序</span><input type="number" name="sortOrder" defaultValue={post?.sortOrder ?? 0} className="h-10 w-full rounded-md border bg-background px-3" /></label></section>
