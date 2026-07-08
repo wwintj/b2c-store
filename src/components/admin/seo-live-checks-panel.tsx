@@ -1,0 +1,149 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { Button } from "@/components/ui/button";
+import { runSeoReadinessLiveChecks } from "@/lib/admin/seo-live-checks-actions";
+import type { SeoLiveCheckItem, SeoLiveCheckStatus, SeoLiveChecksResult } from "@/lib/admin/seo-live-checks";
+
+const statusLabels: Record<SeoLiveCheckStatus, string> = {
+  passed: "Passed",
+  warning: "Warning",
+  failed: "Failed",
+  skipped: "Skipped"
+};
+
+const statusClasses: Record<SeoLiveCheckStatus, string> = {
+  passed: "border-emerald-300 bg-emerald-50 text-emerald-800",
+  warning: "border-amber-300 bg-amber-50 text-amber-900",
+  failed: "border-red-300 bg-red-50 text-red-800",
+  skipped: "border-slate-300 bg-slate-50 text-slate-700"
+};
+
+function formatCheckedAt(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString("zh-Hant", { hour12: false });
+}
+
+function ResultSummary({ result }: { result: SeoLiveChecksResult }) {
+  return (
+    <div className="rounded-lg border bg-background p-4 text-sm">
+      <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+        <p className="font-medium">
+          Live Checks: {result.passed} passed / {result.warnings} warnings / {result.failed} failed / {result.skipped} skipped
+        </p>
+        <p className="text-muted-foreground">
+          {formatCheckedAt(result.checkedAt)}
+        </p>
+      </div>
+      {result.siteUrl ? (
+        <p className="mt-2 break-all text-xs text-muted-foreground">Site URL: {result.siteUrl}</p>
+      ) : null}
+    </div>
+  );
+}
+
+function ResultItem({ item }: { item: SeoLiveCheckItem }) {
+  return (
+    <li className="rounded-lg border bg-background p-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <h3 className="font-semibold">{item.label}</h3>
+          {item.url ? <p className="mt-1 break-all text-xs text-muted-foreground">{item.url}</p> : null}
+        </div>
+        <span className={`inline-flex w-fit shrink-0 items-center rounded-full border px-2.5 py-1 text-xs font-semibold ${statusClasses[item.status]}`}>
+          {statusLabels[item.status]}
+        </span>
+      </div>
+      <dl className="mt-3 grid gap-2 text-sm md:grid-cols-2">
+        {typeof item.httpStatus === "number" ? (
+          <div>
+            <dt className="text-xs font-medium text-muted-foreground">HTTP status</dt>
+            <dd>{item.httpStatus}</dd>
+          </div>
+        ) : null}
+        {typeof item.durationMs === "number" ? (
+          <div>
+            <dt className="text-xs font-medium text-muted-foreground">Duration</dt>
+            <dd>{item.durationMs} ms</dd>
+          </div>
+        ) : null}
+        {item.details ? (
+          <div className="md:col-span-2">
+            <dt className="text-xs font-medium text-muted-foreground">Details</dt>
+            <dd className="mt-1 leading-6">{item.details}</dd>
+          </div>
+        ) : null}
+        {item.suggestion ? (
+          <div className="md:col-span-2">
+            <dt className="text-xs font-medium text-muted-foreground">Suggestion</dt>
+            <dd className="mt-1 leading-6 text-muted-foreground">{item.suggestion}</dd>
+          </div>
+        ) : null}
+      </dl>
+    </li>
+  );
+}
+
+export function SeoLiveChecksPanel() {
+  const [result, setResult] = useState<SeoLiveChecksResult | null>(null);
+  const [error, setError] = useState("");
+  const [pending, startTransition] = useTransition();
+
+  return (
+    <section className="space-y-5 rounded-xl border bg-card p-5">
+      <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+        <div>
+          <h2 className="text-xl font-semibold">真实访问验证</h2>
+          <p className="mt-1 max-w-3xl text-sm leading-6 text-muted-foreground">
+            对当前公开站点运行真实访问验证，检查 sitemap、robots、IndexNow key file、法律页面、搜索引擎验证 meta、canonical 和 hreflang 是否真实有效。
+          </p>
+        </div>
+        <Button
+          type="button"
+          disabled={pending}
+          onClick={() => {
+            setError("");
+            startTransition(async () => {
+              try {
+                const data = await runSeoReadinessLiveChecks();
+                setResult(data);
+              } catch {
+                setError("真实访问验证运行失败，请稍后再试。");
+              }
+            });
+          }}
+        >
+          {pending ? "运行中..." : "运行真实访问验证"}
+        </Button>
+      </div>
+
+      <p className="rounded-md border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+        此检查只在点击按钮后运行，不保存检测历史，不自动修复配置，也不会提交 IndexNow。
+      </p>
+
+      {error ? (
+        <div className="rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">
+          {error}
+        </div>
+      ) : null}
+
+      {pending ? (
+        <div className="rounded-lg border bg-background p-5 text-sm text-muted-foreground">
+          正在访问公开 URL 并检查首页 HTML，请稍候...
+        </div>
+      ) : null}
+
+      {result ? (
+        <div className="space-y-4">
+          <ResultSummary result={result} />
+          <ul className="grid gap-3 xl:grid-cols-2">
+            {result.items.map((item) => (
+              <ResultItem key={item.id} item={item} />
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </section>
+  );
+}

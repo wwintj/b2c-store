@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { GoogleIntegrationsSettingsForm } from "@/components/admin/google-integrations-settings-form";
 import { SeoSettingsForm } from "@/components/admin/seo-settings-form";
+import { SeoLiveChecksPanel } from "@/components/admin/seo-live-checks-panel";
 import { SeoReadinessDashboard } from "@/components/admin/seo-readiness-dashboard";
 import { buildSeoReadinessDashboard } from "@/lib/admin/seo-readiness";
 import { getSeoSettings } from "@/lib/seo/seo-settings";
@@ -48,6 +49,7 @@ export default async function AdminSeoSettingsPage() {
       </div>
       <div className="space-y-8">
         <SeoReadinessDashboard dashboard={readinessDashboard} />
+        <SeoLiveChecksPanel />
         <div id="seo-settings" className="scroll-mt-6">
           <SeoSettingsForm settings={settings} />
         </div>
