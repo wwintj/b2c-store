@@ -1,10 +1,10 @@
-import { PolicyPageContent } from "@/components/storefront/policy-page-content";
-import { buildPolicyPageMetadata } from "@/lib/content/policy-metadata";
+import { LegalPageContent } from "@/components/storefront/legal-page-content";
+import { buildLegalPageMetadata } from "@/lib/settings/legal-pages-metadata";
 
 export function generateMetadata() {
-  return buildPolicyPageMetadata("privacy-policy", "zh");
+  return buildLegalPageMetadata("privacyPolicy", "zh");
 }
 
 export default function PrivacyPolicyPage() {
-  return <PolicyPageContent pageKey="privacy-policy" locale="zh" />;
+  return <LegalPageContent pageKey="privacyPolicy" locale="zh" />;
 }

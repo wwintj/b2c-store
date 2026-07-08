@@ -21,6 +21,11 @@ const settingsCards = [
     href: "/admin/settings/footer",
     title: "Footer 页脚",
     description: "管理前台 Footer 栏目、栏目顺序、多语言链接和显示内容。"
+  },
+  {
+    href: "/admin/settings/legal-pages",
+    title: "Legal Pages",
+    description: "管理 Privacy Policy 与 Cookie Policy 的启用状态和多语言 Markdown 内容。"
   }
 ];
 

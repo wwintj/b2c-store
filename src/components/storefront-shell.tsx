@@ -26,6 +26,7 @@ import { getCartSettings } from "@/lib/settings/cart-settings";
 import { getContactSettings } from "@/lib/settings/contact-settings";
 import { getCookieConsentSettings } from "@/lib/settings/cookie-consent-settings";
 import { getEmailSubscriptionSettings, getLocalizedSubscriptionCopy } from "@/lib/settings/email-subscription-settings";
+import { getLegalPageTitle, getLegalPagesSettings, localizedLegalPagePath } from "@/lib/settings/legal-pages-settings";
 import { buildStorefrontNavigation } from "@/lib/storefront-navigation";
 import {
   getSiteSettings,
@@ -70,6 +71,27 @@ function cookiePreferencesLabel(locale: Locale) {
     ar: "تفضيلات ملفات الارتباط"
   };
   return labels[locale];
+}
+
+function legalFooterLabels(locale: Locale) {
+  return {
+    privacy: {
+      zh: "隐私政策",
+      en: "Privacy Policy",
+      es: "Política de privacidad",
+      fr: "Politique de confidentialité",
+      ru: "Политика конфиденциальности",
+      ar: "سياسة الخصوصية"
+    }[locale],
+    cookie: {
+      zh: "Cookie 政策",
+      en: "Cookie Policy",
+      es: "Política de cookies",
+      fr: "Politique relative aux cookies",
+      ru: "Политика cookies",
+      ar: "سياسة ملفات تعريف الارتباط"
+    }[locale]
+  };
 }
 
 function footerHrefFor(href: string, locale: Locale) {
@@ -136,7 +158,7 @@ export async function StorefrontShell({
   children: React.ReactNode;
   locale?: Locale;
 }) {
-  const [settings, cartSettings, contactSettings, emailSubscriptionSettings, session, footerCategories, footerPolicyLinks, currencySettings, aboutPageSettings, cookieConsentSettings] = await Promise.all([
+  const [settings, cartSettings, contactSettings, emailSubscriptionSettings, session, footerCategories, footerPolicyLinks, currencySettings, aboutPageSettings, cookieConsentSettings, legalPagesSettings] = await Promise.all([
     getSiteSettings(),
     getCartSettings(),
     getContactSettings(),
@@ -146,7 +168,8 @@ export async function StorefrontShell({
     getFooterPolicyLinks(locale),
     getCurrencySettings(),
     getAboutPageSettings(),
-    getCookieConsentSettings()
+    getCookieConsentSettings(),
+    getLegalPagesSettings()
   ]);
   const currentCurrency = await getCurrentCurrency(currencySettings);
   const [messages, navT, headerT, cartT, commonT, regionT] = await Promise.all([
@@ -162,6 +185,15 @@ export async function StorefrontShell({
     ariaLabel: regionT("ariaLabel")
   };
   const footer = settings.footerSettings;
+  const legalLabels = legalFooterLabels(locale);
+  const legalFooterLinks = [
+    legalPagesSettings.enabled && legalPagesSettings.privacyPolicy.enabled
+      ? { href: localizedLegalPagePath("privacyPolicy", locale), label: getLegalPageTitle(legalPagesSettings, "privacyPolicy", locale) || legalLabels.privacy }
+      : null,
+    legalPagesSettings.enabled && legalPagesSettings.cookiePolicy.enabled
+      ? { href: localizedLegalPagePath("cookiePolicy", locale), label: getLegalPageTitle(legalPagesSettings, "cookiePolicy", locale) || legalLabels.cookie }
+      : null
+  ].filter((link): link is { href: string; label: string } => Boolean(link));
   const socialMediaLinks = getSocialMediaLinks(footer.socialLinks);
   const headerBranding = settings.headerBranding;
   const logoAlt = localizedBrandingText(headerBranding.logoAlt, locale, settings.frontendSiteName);
@@ -469,7 +501,16 @@ export async function StorefrontShell({
           <div className="border-t py-4">
             <SiteContainer className="flex flex-col gap-2 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
               <p>{footer.copyright}</p>
-              {cookieConsentSettings.enabled ? <CookiePreferencesLink label={cookiePreferencesLabel(locale)} /> : null}
+              {legalFooterLinks.length || cookieConsentSettings.enabled ? (
+                <nav className="flex flex-wrap gap-x-4 gap-y-2">
+                  {legalFooterLinks.map((link) => (
+                    <Link key={link.href} href={link.href} className="hover:text-foreground">
+                      {link.label}
+                    </Link>
+                  ))}
+                  {cookieConsentSettings.enabled ? <CookiePreferencesLink label={cookiePreferencesLabel(locale)} /> : null}
+                </nav>
+              ) : null}
             </SiteContainer>
           </div>
         </footer>

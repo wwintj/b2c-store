@@ -18,6 +18,11 @@ export type StoredCookieConsent = {
   savedAt: string;
 };
 
+type LegalPolicyUrls = {
+  privacyPolicy?: Partial<Record<Locale, string>>;
+  cookiePolicy?: Partial<Record<Locale, string>>;
+};
+
 type CookieConsentContextValue = {
   consent: StoredCookieConsent | null;
   openPreferences: () => void;
@@ -197,13 +202,20 @@ export function useCookieConsent() {
 }
 
 export function CookieConsentProvider({
-  settings
+  settings,
+  legalPolicyUrls
 }: {
   settings: CookieConsentSettings;
+  legalPolicyUrls?: LegalPolicyUrls;
 }) {
   const pathname = usePathname();
   const locale = localeFromPath(pathname);
   const t = copy[locale];
+  const policySettings = {
+    ...settings,
+    privacyPolicyUrl: settings.privacyPolicyUrl || legalPolicyUrls?.privacyPolicy?.[locale] || "",
+    cookiePolicyUrl: settings.cookiePolicyUrl || legalPolicyUrls?.cookiePolicy?.[locale] || ""
+  };
   const isAdminPath = pathname === "/admin" || Boolean(pathname?.startsWith("/admin/"));
   const [mounted, setMounted] = useState(false);
   const [consent, setConsent] = useState<StoredCookieConsent | null>(null);
@@ -277,7 +289,7 @@ export function CookieConsentProvider({
                   {t.manage}
                 </button>
               ) : null}
-              <PolicyLinks settings={settings} labels={t} />
+              <PolicyLinks settings={policySettings} labels={t} />
             </div>
             <div className="grid gap-2 sm:grid-cols-2 lg:min-w-80">
               {settings.showRejectButton ? <button type="button" onClick={() => persist({ analytics: false, marketing: false })} className="min-h-11 rounded-md border px-4 py-2 text-sm font-medium hover:bg-muted">{t.reject}</button> : null}
@@ -310,7 +322,7 @@ export function CookieConsentProvider({
                 </CookieCategory>
               ) : null}
             </div>
-            <PolicyLinks settings={settings} labels={t} />
+            <PolicyLinks settings={policySettings} labels={t} />
             <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:flex-nowrap sm:items-center sm:justify-end">
               <button type="button" onClick={() => persist({ analytics: false, marketing: false })} className="min-h-10 whitespace-nowrap rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted">{t.reject}</button>
               <button type="button" onClick={() => persist({ analytics, marketing })} className="min-h-10 whitespace-nowrap rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">{t.save}</button>

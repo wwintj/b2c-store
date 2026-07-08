@@ -100,7 +100,8 @@ const adminNav: AdminNavSection[] = [
       { href: "/admin/settings/currency", label: "货币与汇率" },
       { href: "/admin/settings/home", label: "首頁設定" },
       { href: "/admin/settings/header", label: "Header 導航" },
-      { href: "/admin/settings/footer", label: "Footer 頁腳" }
+      { href: "/admin/settings/footer", label: "Footer 頁腳" },
+      { href: "/admin/settings/legal-pages", label: "Legal Pages" }
     ]
   },
   {

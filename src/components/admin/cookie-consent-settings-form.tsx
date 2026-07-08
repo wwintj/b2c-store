@@ -112,6 +112,9 @@ export function CookieConsentSettingsForm({ settings }: { settings: CookieConsen
               <input name="cookiePolicyUrl" defaultValue={settings.cookiePolicyUrl} className={inputClass} placeholder="/privacy-policy 或 https://example.com/cookies" />
             </label>
           </div>
+          <p className="text-xs text-muted-foreground">
+            Privacy Policy URL 和 Cookie Policy URL 可以留空，系统会自动使用内置 Legal Pages 页面；手动填写 URL 时优先使用手动 URL。
+          </p>
         </section>
 
         <section className="space-y-4 rounded-xl border bg-card p-5">
