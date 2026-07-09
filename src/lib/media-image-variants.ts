@@ -47,6 +47,14 @@ function extensionFormat(url: string) {
   return path.extname(url).slice(1).toLowerCase() || "unknown";
 }
 
+function eligibleVariantEntries(originalWidth: number) {
+  const entries = Object.entries(imageVariantWidths) as Array<[ImageVariantName, number]>;
+  const eligible = entries.filter(([, width]) => width <= originalWidth);
+  if (eligible.length) return eligible;
+  const smallest = entries[0];
+  return smallest ? [[smallest[0], Math.max(1, originalWidth)]] as Array<[ImageVariantName, number]> : [];
+}
+
 export async function generateImageVariants(url: string): Promise<ImageOptimization | null> {
   const source = publicImagePath(url);
   if (!source || !["jpg", "jpeg", "png", "webp"].includes(extensionFormat(source.cleanUrl))) return null;
@@ -60,25 +68,32 @@ export async function generateImageVariants(url: string): Promise<ImageOptimizat
   const fileBase = path.basename(source.cleanUrl, path.extname(source.cleanUrl));
   const publicDir = `${path.posix.dirname(source.cleanUrl)}/variants`;
   const variants: Partial<Record<ImageVariantName, ImageVariant>> = {};
+  const eligibleVariants = eligibleVariantEntries(metadata.width);
 
-  for (const [name, width] of Object.entries(imageVariantWidths) as Array<[ImageVariantName, number]>) {
-    // Keep one optimized copy for small sources, but do not create duplicate enlarged variants.
-    if (width > metadata.width && Object.keys(variants).length > 0) continue;
-    const fileName = `${fileBase}-${width}.webp`;
+  for (const [name, width] of eligibleVariants) {
+    const fileName = `${fileBase}-${width}w.webp`;
     const outputPath = assertSafeUploadPath(variantDir, path.join(variantDir, fileName));
     await rm(outputPath, { force: true });
-    const output = await sharp(source.absolutePath)
-      .rotate()
-      .resize({ width, withoutEnlargement: true })
-      .webp({ quality: 80 })
-      .toFile(outputPath);
-    variants[name] = {
-      url: `${publicDir}/${fileName}`,
-      width: output.width,
-      height: output.height,
-      sizeBytes: output.size,
-      format: "webp"
-    };
+    try {
+      const output = await sharp(source.absolutePath)
+        .rotate()
+        .resize({ width, withoutEnlargement: true })
+        .webp({ quality: 80 })
+        .toFile(outputPath);
+      variants[name] = {
+        url: `${publicDir}/${fileName}`,
+        width: output.width,
+        height: output.height,
+        sizeBytes: output.size,
+        format: "webp"
+      };
+    } catch (error) {
+      console.warn(`Failed to generate ${width}w image variant`, error);
+    }
+  }
+
+  if (!Object.keys(variants).length) {
+    throw new Error("image_variant_generation_failed");
   }
 
   return {

@@ -1,6 +1,8 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { AdminShell } from "@/components/admin-shell";
+import { MediaSeoAuditRefreshButton } from "@/components/admin/media-seo-audit-refresh-button";
 import { Button } from "@/components/ui/button";
 import { getMediaSeoAuditData, type MediaSeoAuditFilter } from "@/lib/admin/media-seo-audit";
 import type { MediaSeoIssueSeverity, MediaSeoIssueType, MediaSeoStatus } from "@/lib/media-seo-quality";
@@ -84,6 +86,52 @@ function pageWindow(page: number, totalPages: number) {
   return Array.from({ length: end - start + 1 }, (_, index) => start + index);
 }
 
+function summaryCardClass(active: boolean, disabled = false) {
+  return [
+    "block rounded-md border bg-card p-4 text-left transition",
+    active ? "border-primary bg-primary/5 ring-1 ring-primary/30" : "",
+    disabled ? "cursor-not-allowed opacity-60" : "hover:border-primary hover:bg-muted/30"
+  ].filter(Boolean).join(" ");
+}
+
+function SummaryFilterCard({
+  issue,
+  selectedIssue,
+  count,
+  label,
+  value,
+  valueClassName,
+  children
+}: {
+  issue: MediaSeoAuditFilter;
+  selectedIssue: MediaSeoAuditFilter;
+  count: number;
+  label: string;
+  value: ReactNode;
+  valueClassName?: string;
+  children?: ReactNode;
+}) {
+  const active = selectedIssue === issue;
+  const disabled = count <= 0 && issue !== "all";
+  const content = (
+    <>
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className={`mt-2 text-2xl font-semibold ${valueClassName ?? ""}`}>{value}</p>
+      {children}
+    </>
+  );
+
+  return disabled ? (
+    <div className={summaryCardClass(active, true)} aria-disabled="true">
+      {content}
+    </div>
+  ) : (
+    <Link href={buildAuditHref(issue)} className={summaryCardClass(active)}>
+      {content}
+    </Link>
+  );
+}
+
 export default async function AdminMediaSeoAuditPage({
   searchParams
 }: {
@@ -107,6 +155,7 @@ export default async function AdminMediaSeoAuditPage({
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <MediaSeoAuditRefreshButton />
             <Button asChild variant="outline">
               <Link href="/admin/media">返回媒体库</Link>
             </Button>
@@ -117,22 +166,13 @@ export default async function AdminMediaSeoAuditPage({
         </div>
 
         <section className="grid gap-3 md:grid-cols-4">
-          <div className="rounded-md border bg-card p-4">
-            <p className="text-xs text-muted-foreground">图片总数</p>
-            <p className="mt-2 text-2xl font-semibold">{data.summary.totalImages}</p>
-          </div>
+          <SummaryFilterCard issue="all" selectedIssue={data.selectedIssue} count={data.summary.totalImages} label="图片总数" value={data.summary.totalImages} />
           <div className="rounded-md border bg-card p-4">
             <p className="text-xs text-muted-foreground">平均分</p>
             <p className="mt-2 text-2xl font-semibold">{data.summary.averageScore}</p>
           </div>
-          <div className="rounded-md border bg-card p-4">
-            <p className="text-xs text-muted-foreground">Needs Attention</p>
-            <p className="mt-2 text-2xl font-semibold text-amber-700">{data.summary.statusCounts.needs_attention}</p>
-          </div>
-          <div className="rounded-md border bg-card p-4">
-            <p className="text-xs text-muted-foreground">Poor</p>
-            <p className="mt-2 text-2xl font-semibold text-red-700">{data.summary.statusCounts.poor}</p>
-          </div>
+          <SummaryFilterCard issue="poor" selectedIssue={data.selectedIssue} count={data.summary.statusCounts.poor} label="Poor" value={data.summary.statusCounts.poor} valueClassName="text-red-700" />
+          <SummaryFilterCard issue="good" selectedIssue={data.selectedIssue} count={data.summary.statusCounts.good} label="Good" value={data.summary.statusCounts.good} valueClassName="text-emerald-700" />
         </section>
 
         <section className="grid gap-3 md:grid-cols-4 xl:grid-cols-7">
@@ -140,22 +180,13 @@ export default async function AdminMediaSeoAuditPage({
             <p className="text-xs text-muted-foreground">已优化交付</p>
             <p className="mt-2 text-2xl font-semibold text-emerald-700">{data.summary.responsiveCounts.optimized}</p>
           </div>
-          <div className="rounded-md border bg-card p-4">
-            <p className="text-xs text-muted-foreground">缺少优化图</p>
-            <p className="mt-2 text-2xl font-semibold text-red-700">{data.summary.responsiveCounts.missing}</p>
-          </div>
-          <div className="rounded-md border bg-card p-4">
-            <p className="text-xs text-muted-foreground">优化图不完整</p>
-            <p className="mt-2 text-2xl font-semibold text-amber-700">{data.summary.responsiveCounts.incomplete}</p>
-          </div>
+          <SummaryFilterCard issue="missing-optimized-variants" selectedIssue={data.selectedIssue} count={data.summary.responsiveCounts.missing} label="缺少优化图" value={data.summary.responsiveCounts.missing} valueClassName="text-red-700" />
+          <SummaryFilterCard issue="incomplete-responsive-variants" selectedIssue={data.selectedIssue} count={data.summary.responsiveCounts.incomplete} label="优化图不完整" value={data.summary.responsiveCounts.incomplete} valueClassName="text-amber-700" />
           <div className="rounded-md border bg-card p-4">
             <p className="text-xs text-muted-foreground">全部 WebP</p>
             <p className="mt-2 text-2xl font-semibold">{data.summary.responsiveCounts.allWebp}</p>
           </div>
-          <div className="rounded-md border bg-card p-4">
-            <p className="text-xs text-muted-foreground">优化图过大</p>
-            <p className="mt-2 text-2xl font-semibold text-amber-700">{data.summary.responsiveCounts.largeOptimizedVariant}</p>
-          </div>
+          <SummaryFilterCard issue="large-optimized-variant" selectedIssue={data.selectedIssue} count={data.summary.responsiveCounts.largeOptimizedVariant} label="优化图过大" value={data.summary.responsiveCounts.largeOptimizedVariant} valueClassName="text-amber-700" />
           <div className="rounded-md border bg-card p-4">
             <p className="text-xs text-muted-foreground">平均 Variant 数</p>
             <p className="mt-2 text-2xl font-semibold">{data.summary.responsiveCounts.averageVariantCount}</p>
@@ -166,11 +197,23 @@ export default async function AdminMediaSeoAuditPage({
           </div>
         </section>
 
+        <section className="grid gap-3 md:grid-cols-4 xl:grid-cols-6">
+          <SummaryFilterCard issue="missing-alt" selectedIssue={data.selectedIssue} count={data.summary.issueCounts["missing-alt"]} label="缺少 ALT" value={data.summary.issueCounts["missing-alt"]} valueClassName="text-red-700" />
+          <SummaryFilterCard issue="missing-title" selectedIssue={data.selectedIssue} count={data.summary.issueCounts["missing-title"]} label="缺少标题" value={data.summary.issueCounts["missing-title"]} valueClassName="text-amber-700" />
+          <SummaryFilterCard issue="missing-caption" selectedIssue={data.selectedIssue} count={data.summary.issueCounts["missing-caption"]} label="缺少 Caption" value={data.summary.issueCounts["missing-caption"]} valueClassName="text-amber-700" />
+          <SummaryFilterCard issue="missing-description" selectedIssue={data.selectedIssue} count={data.summary.issueCounts["missing-description"]} label="缺少描述" value={data.summary.issueCounts["missing-description"]} valueClassName="text-amber-700" />
+          <SummaryFilterCard issue="bad-file-name" selectedIssue={data.selectedIssue} count={data.summary.issueCounts["bad-file-name"]} label="文件名不友好" value={data.summary.issueCounts["bad-file-name"]} valueClassName="text-amber-700" />
+          <SummaryFilterCard issue="large-file" selectedIssue={data.selectedIssue} count={data.summary.issueCounts["large-file"]} label="原图过大" value={data.summary.issueCounts["large-file"]} valueClassName="text-amber-700" />
+        </section>
+
         <section className="rounded-md border bg-card p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="font-semibold">问题筛选</h2>
               <p className="mt-1 text-sm text-muted-foreground">筛选只影响列表；顶部统计基于全部图片元数据。</p>
+              <p className="mt-1 text-sm text-primary">
+                当前筛选：{issueFilters.find((filter) => filter.value === data.selectedIssue)?.label ?? "全部"}
+              </p>
             </div>
             <p className="text-sm text-muted-foreground">
               匹配 {data.totalMatching} 张，当前第 {data.page} / {data.totalPages} 页

@@ -141,6 +141,16 @@ function withAudit(item: Omit<MediaSeoAuditItem, "audit">): MediaSeoAuditItem {
 }
 
 function responsiveInput(optimization: ImageOptimization | null) {
+  const configuredWidths = Object.values(imageVariantWidths);
+  const expectedWidths = optimization?.original.width
+    ? configuredWidths.filter((width) => width <= optimization.original.width)
+    : configuredWidths;
+  const normalizedExpectedWidths = expectedWidths.length
+    ? expectedWidths
+    : optimization?.original.width
+      ? [Math.max(1, optimization.original.width)]
+      : configuredWidths;
+
   return optimization
     ? {
         original: optimization.original,
@@ -154,11 +164,11 @@ function responsiveInput(optimization: ImageOptimization | null) {
             format: variant.format,
             mimeType: "image/webp"
           }] : []),
-        expectedWidths: Object.values(imageVariantWidths)
+        expectedWidths: normalizedExpectedWidths
       }
     : {
         variants: [],
-        expectedWidths: Object.values(imageVariantWidths)
+        expectedWidths: normalizedExpectedWidths
       };
 }
 

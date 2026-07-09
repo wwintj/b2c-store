@@ -229,7 +229,8 @@ function auditResponsiveDelivery(input: ResponsiveImageAuditInput | null | undef
     };
   }
 
-  if (variants.length < 2 || missingWidths.length > 0) {
+  const needsMultipleVariants = expectedWidths.length >= 2;
+  if ((needsMultipleVariants && variants.length < 2) || missingWidths.length > 0) {
     addIssue(issues, {
       type: "incomplete-responsive-variants",
       severity: "warning",
@@ -241,14 +242,16 @@ function auditResponsiveDelivery(input: ResponsiveImageAuditInput | null | undef
     suggestions.push("建议保持移动端小图和桌面端大图尺寸覆盖。");
   }
 
+  const expectsSmallVariant = expectedWidths.some((width) => width <= 480);
+  const expectsLargeVariant = expectedWidths.some((width) => width >= 960);
   const hasSmallVariant = variants.some((variant) => typeof variant.width === "number" && variant.width <= 480);
   const hasLargeVariant = variants.some((variant) => typeof variant.width === "number" && variant.width >= 960);
-  if (!hasSmallVariant || !hasLargeVariant) {
+  if ((expectsSmallVariant && !hasSmallVariant) || (expectsLargeVariant && !hasLargeVariant)) {
     addUniqueIssue(issues, {
       type: "incomplete-responsive-variants",
       severity: "warning",
       label: "尺寸覆盖不足",
-      detail: !hasSmallVariant
+      detail: expectsSmallVariant && !hasSmallVariant
         ? "响应式优化图缺少适合移动端的小尺寸。"
         : "响应式优化图缺少适合桌面端的大尺寸。"
     });
