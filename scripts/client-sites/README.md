@@ -278,10 +278,11 @@ client-sites-update
 ```
 
 The command discovers registered production/client sites through `sitectl.sh list`, shows a
-menu, and lets you update one site or all sites. A single-site update always runs:
+menu, and lets you update one site or all sites. After you confirm in this wrapper, a
+single-site update runs:
 
 ```bash
-scripts/client-sites/sitectl.sh update <site>
+scripts/client-sites/sitectl.sh update <site> --yes
 scripts/client-sites/sitectl.sh audit <site>
 ```
 
@@ -289,6 +290,20 @@ Updating all sites requires typing the full word `yes`. Pressing Enter or choosi
 does nothing. `deploy-with-client-prompt.sh` remains available, but the cleaner routine flow
 is `deploy-b2c-store` first and `client-sites-update` only when client sites should be
 synchronized.
+
+Direct manual production updates keep the stronger typed confirmation:
+
+```bash
+scripts/client-sites/sitectl.sh update coldshrink
+# Production site. Type 'UPDATE coldshrink' to continue:
+```
+
+`--yes` can be used explicitly when another trusted wrapper has already confirmed intent,
+but it should be used carefully:
+
+```bash
+scripts/client-sites/sitectl.sh update coldshrink --yes
+```
 
 ## Update: test first, production second
 

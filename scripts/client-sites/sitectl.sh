@@ -12,7 +12,7 @@ Operate registered B2C client sites through one lifecycle command.
 Usage:
   sitectl.sh status
   sitectl.sh list
-  sitectl.sh update SITE [update-site options]
+  sitectl.sh update SITE [update-site options] [--yes|--confirmed]
   sitectl.sh audit SITE [audit-site options]
   sitectl.sh init-brand SITE [--force] [--dry-run]
   sitectl.sh logs SITE [--lines NUMBER]
@@ -22,6 +22,7 @@ Defaults:
   update runs the safe backup/update flow plus strict brand audit.
   audit is strict for production/client roles and automatically checks other
   registered site domains. No command prints site env values or secrets.
+  update --yes skips the typed production confirmation only when explicitly passed.
 EOF
 }
 
@@ -196,7 +197,20 @@ case "$COMMAND" in
     SITE_ARG="${2:-}"
     validate_registry_site "$SITE_ARG" || fail "Usage: sitectl.sh update SITE [options]"
     shift 2
-    exec "$SCRIPT_DIR/update-site.sh" --site "$SITE_ARG" --audit --strict-brand "$@"
+    UPDATE_ARGS=(--site "$SITE_ARG" --audit --strict-brand)
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --confirmed)
+          UPDATE_ARGS+=(--yes)
+          shift
+          ;;
+        *)
+          UPDATE_ARGS+=("$1")
+          shift
+          ;;
+      esac
+    done
+    exec "$SCRIPT_DIR/update-site.sh" "${UPDATE_ARGS[@]}"
     ;;
   audit)
     SITE_ARG="${2:-}"

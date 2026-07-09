@@ -43,7 +43,7 @@ update_and_audit_site() {
   local site="$1"
 
   echo "Updating client site: $site"
-  if ! "$SITECTL" update "$site"; then
+  if ! "$SITECTL" update "$site" --yes; then
     echo "Error: update failed for client site: $site. Audit was not run." >&2
     return 1
   fi
