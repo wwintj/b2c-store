@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { getBlogSettings } from "@/lib/blog-settings";
 import { getSeoSiteDefaults } from "@/lib/seo/metadata";
 import { getSearchEngineSubmissionSettings } from "@/lib/seo/search-engine-submission-settings";
+import { getSiteLanguageSettings } from "@/lib/settings/site-language-settings";
 
 function indexNowMessage(query: {
   ixn?: string;
@@ -51,13 +52,13 @@ export default async function EditBlogPostPage({ params, searchParams }: { param
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const settings = await getBlogSettings();
   const editorLocale = settings.editing.defaultEditorLocale;
-  const [post, categories, tags, seoDefaults, searchSettings] = await Promise.all([prisma.blogPost.findUnique({ where: { id }, include: { translations: true, tags: true } }), getBlogCategories(editorLocale), getBlogTags(editorLocale, true), getSeoSiteDefaults(), getSearchEngineSubmissionSettings()]);
+  const [post, categories, tags, seoDefaults, searchSettings, languageSettings] = await Promise.all([prisma.blogPost.findUnique({ where: { id }, include: { translations: true, tags: true } }), getBlogCategories(editorLocale), getBlogTags(editorLocale, true), getSeoSiteDefaults(), getSearchEngineSubmissionSettings(), getSiteLanguageSettings()]);
   if (!post) notFound();
   const indexNow = indexNowMessage(query);
   return <AdminShell title="編輯博客文章" description="管理發布狀態、多語言正文與 SEO。" callbackUrl={`/admin/blog/posts/${id}/edit`}>
     {query.saved ? <div className="mb-5 rounded-md border border-emerald-300 bg-emerald-50 p-3 text-sm font-medium text-emerald-800">文章已成功儲存。</div> : null}
     {indexNow ? <div className={`mb-5 rounded-md border p-3 text-sm font-medium ${indexNow.className}`}>{indexNow.text}</div> : null}
     {query.error ? <div className="mb-5 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{query.error === "slug_exists" ? "同一語言的 slug 已存在。" : "請至少完整填寫一種語言的標題、slug 和正文。"}</div> : null}
-    <BlogPostForm post={post} initialDirty={Boolean(query.error)} initialSaveStatus={query.saved ? "saved" : query.error ? "error" : "idle"} defaultEditorLocale={editorLocale} defaultOgImage={seoDefaults.defaultOgImage} indexNow={{ enabled: searchSettings.indexNow.enabled, keyConfigured: Boolean(searchSettings.indexNow.key) }} categories={categories.map((item) => ({ id: item.id, name: item.translation?.name || "未命名" }))} tags={tags.map((item) => ({ id: item.id, name: item.translation?.name || "未命名" }))} />
+    <BlogPostForm post={post} initialDirty={Boolean(query.error)} initialSaveStatus={query.saved ? "saved" : query.error ? "error" : "idle"} defaultEditorLocale={editorLocale} enabledLocales={languageSettings.enabledLocales} defaultOgImage={seoDefaults.defaultOgImage} indexNow={{ enabled: searchSettings.indexNow.enabled, keyConfigured: Boolean(searchSettings.indexNow.key) }} categories={categories.map((item) => ({ id: item.id, name: item.translation?.name || "未命名" }))} tags={tags.map((item) => ({ id: item.id, name: item.translation?.name || "未命名" }))} />
   </AdminShell>;
 }

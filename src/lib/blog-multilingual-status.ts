@@ -8,9 +8,13 @@ export type BlogMultilingualStatusItem = {
   quality: BlogSeoQualityResult;
   scoreLabel: string;
   status: BlogMultilingualStatus;
+  disabled: boolean;
 };
 
-export function getBlogMultilingualStatusItems(value: Record<Locale, Omit<BlogSeoQualityInput, "locale">>) {
+export function getBlogMultilingualStatusItems(
+  value: Record<Locale, Omit<BlogSeoQualityInput, "locale">>,
+  enabledLocales: Locale[] = [...routing.locales]
+) {
   return routing.locales.map((locale) => {
     const input = value[locale];
     const quality = analyzeBlogSeoQuality({ locale, ...input });
@@ -28,7 +32,8 @@ export function getBlogMultilingualStatusItems(value: Record<Locale, Omit<BlogSe
       locale,
       quality,
       scoreLabel: hasBasics ? `${quality.score}` : "-",
-      status
+      status,
+      disabled: !enabledLocales.includes(locale)
     };
   });
 }

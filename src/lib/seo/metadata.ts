@@ -6,6 +6,7 @@ import { buildMetadataAlternates } from "@/lib/seo/alternate-languages";
 import { getSeoSettings } from "@/lib/seo/seo-settings";
 import { getPublicSiteDescription, getPublicSiteName, getPublicSiteUrl } from "@/lib/site-url";
 import { getSiteSettings } from "@/lib/settings/site-settings";
+import { getSiteLanguageSettings } from "@/lib/settings/site-language-settings";
 
 const localeMap: Record<Locale, string> = {
   zh: "zh_CN",
@@ -101,8 +102,8 @@ export async function buildPageMetadata({
   type?: "website" | "article";
   noIndex?: boolean;
 }): Promise<Metadata> {
-  const defaults = await getSeoSiteDefaults();
-  const alternates = buildMetadataAlternates(path, locale, defaults.siteUrl, localizedPaths);
+  const [defaults, languageSettings] = await Promise.all([getSeoSiteDefaults(), getSiteLanguageSettings()]);
+  const alternates = buildMetadataAlternates(path, locale, defaults.siteUrl, localizedPaths, languageSettings);
   const canonical = alternates.canonical;
   const pageTitle = titleWithSite(title || defaults.siteName, defaults.siteName);
   const pageDescription = truncateSeoDescription(description || defaults.description);

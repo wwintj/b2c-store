@@ -8,6 +8,11 @@ const settingsCards = [
     description: "管理站点名称、后台标题、公司信息、联系信息与产品列表基础参数。"
   },
   {
+    href: "/admin/settings/languages",
+    title: "语言设置",
+    description: "选择前台启用语言和默认语言；禁用语言不会删除已有内容。"
+  },
+  {
     href: "/admin/settings/home",
     title: "首页设置",
     description: "管理首页 SEO 标题、关键词、描述和首页专属 metadata。"

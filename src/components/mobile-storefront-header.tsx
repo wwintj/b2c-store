@@ -39,6 +39,7 @@ export function MobileStorefrontHeader({
   loginHref,
   loginLabel,
   enabledCurrencies,
+  enabledLocales,
   defaultCurrency,
   currentCurrency
 }: {
@@ -64,6 +65,7 @@ export function MobileStorefrontHeader({
   loginHref?: string;
   loginLabel: string;
   enabledCurrencies: CurrencyCode[];
+  enabledLocales: Locale[];
   defaultCurrency: CurrencyCode;
   currentCurrency: CurrencyCode;
 }) {
@@ -98,6 +100,7 @@ export function MobileStorefrontHeader({
   }, [menuOpen, searchOpen]);
 
   const links = navigationItems;
+  const showLanguageSelector = enabledLocales.length > 1;
   const isActive = (href: string) => href === homeHref ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
 
   return <div className="relative lg:hidden">
@@ -108,7 +111,7 @@ export function MobileStorefrontHeader({
       <div className="flex shrink-0 items-center gap-1">
         <Button type="button" size="icon" variant="ghost" aria-label={searchLabel} aria-expanded={searchOpen} onClick={() => { setSearchOpen((current) => !current); setMenuOpen(false); }}><Search className="h-5 w-5" /></Button>
         {cartEnabled ? <CartHeaderButton label={cartLabel} /> : null}
-        {showLanguageShortcut ? <RegionPreferenceSelector mode="compact" locale={locale} enabledCurrencies={enabledCurrencies} defaultCurrency={defaultCurrency} currentCurrency={currentCurrency} labels={regionPreferenceLabels} /> : null}
+        {showLanguageShortcut && showLanguageSelector ? <RegionPreferenceSelector mode="compact" locale={locale} enabledCurrencies={enabledCurrencies} enabledLocales={enabledLocales} defaultCurrency={defaultCurrency} currentCurrency={currentCurrency} labels={regionPreferenceLabels} /> : null}
         <Button type="button" size="icon" variant="ghost" aria-label={menuLabel} aria-expanded={menuOpen} onClick={() => { setMenuOpen(true); setSearchOpen(false); }}><Menu className="h-5 w-5" /></Button>
       </div>
     </SiteContainer>
@@ -124,9 +127,9 @@ export function MobileStorefrontHeader({
             <nav className="space-y-1">{links.map((item) => <Link key={item.href} href={item.href} onClick={() => setMenuOpen(false)} className={`block break-words rounded-md px-3 py-3 text-sm ${isActive(item.href) ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"}`}>{item.label}</Link>)}</nav>
           </section>
 
-          <section className="space-y-2 border-t pt-5">
-            <RegionPreferenceSelector mode="panel" locale={locale} enabledCurrencies={enabledCurrencies} defaultCurrency={defaultCurrency} currentCurrency={currentCurrency} labels={regionPreferenceLabels} />
-          </section>
+          {showLanguageSelector ? <section className="space-y-2 border-t pt-5">
+            <RegionPreferenceSelector mode="panel" locale={locale} enabledCurrencies={enabledCurrencies} enabledLocales={enabledLocales} defaultCurrency={defaultCurrency} currentCurrency={currentCurrency} labels={regionPreferenceLabels} />
+          </section> : null}
 
           <section className="space-y-2 border-t pt-5">
             <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{accountSectionLabel}</h2>

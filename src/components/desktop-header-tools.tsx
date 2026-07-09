@@ -15,6 +15,7 @@ export function DesktopHeaderTools({
   regionLabels,
   closeLabel,
   enabledCurrencies,
+  enabledLocales,
   defaultCurrency,
   currentCurrency
 }: {
@@ -24,6 +25,7 @@ export function DesktopHeaderTools({
   regionLabels: RegionPreferenceLabels;
   closeLabel: string;
   enabledCurrencies: CurrencyCode[];
+  enabledLocales: Locale[];
   defaultCurrency: CurrencyCode;
   currentCurrency: CurrencyCode;
 }) {
@@ -61,7 +63,7 @@ export function DesktopHeaderTools({
 
   return <div ref={rootRef} className="relative flex shrink-0 items-center gap-2">
     <Button ref={searchButtonRef} type="button" size="icon" variant="ghost" aria-label={searchLabel} aria-expanded={searchOpen} onClick={() => setSearchOpen((value) => !value)}><Search className="h-4 w-4" /></Button>
-    <RegionPreferenceSelector locale={locale} enabledCurrencies={enabledCurrencies} defaultCurrency={defaultCurrency} currentCurrency={currentCurrency} labels={regionLabels} />
+    <RegionPreferenceSelector locale={locale} enabledCurrencies={enabledCurrencies} enabledLocales={enabledLocales} defaultCurrency={defaultCurrency} currentCurrency={currentCurrency} labels={regionLabels} />
     {searchOpen ? <div role="search" className="absolute end-0 top-full z-[75] mt-3 flex w-[min(440px,calc(100vw-2rem))] items-center gap-2 rounded-lg border bg-background p-3 shadow-xl"><HeaderSearchForm placeholder={searchPlaceholder} locale={locale} className="flex-1" onNavigate={closeSearch} autoFocus /><Button type="button" size="icon" variant="ghost" aria-label={closeLabel} onClick={closeSearch}><X className="h-4 w-4" /></Button></div> : null}
   </div>;
 }

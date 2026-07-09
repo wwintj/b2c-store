@@ -37,6 +37,7 @@ import {
 } from "@/lib/settings/site-settings";
 import { getCurrencySettings, getCurrentCurrency } from "@/lib/settings/currency-settings";
 import { getAboutPageSettings, getAboutSlug } from "@/lib/settings/about-settings";
+import { getSiteLanguageSettings, resolveEnabledLocale } from "@/lib/settings/site-language-settings";
 
 function isExternalHref(href: string) {
   return (
@@ -158,7 +159,7 @@ export async function StorefrontShell({
   children: React.ReactNode;
   locale?: Locale;
 }) {
-  const [settings, cartSettings, contactSettings, emailSubscriptionSettings, session, footerCategories, footerPolicyLinks, currencySettings, aboutPageSettings, cookieConsentSettings, legalPagesSettings] = await Promise.all([
+  const [settings, cartSettings, contactSettings, emailSubscriptionSettings, session, footerCategories, footerPolicyLinks, currencySettings, aboutPageSettings, cookieConsentSettings, legalPagesSettings, languageSettings] = await Promise.all([
     getSiteSettings(),
     getCartSettings(),
     getContactSettings(),
@@ -169,8 +170,10 @@ export async function StorefrontShell({
     getCurrencySettings(),
     getAboutPageSettings(),
     getCookieConsentSettings(),
-    getLegalPagesSettings()
+    getLegalPagesSettings(),
+    getSiteLanguageSettings()
   ]);
+  const displayLocale = resolveEnabledLocale(locale, languageSettings);
   const currentCurrency = await getCurrentCurrency(currencySettings);
   const [messages, navT, headerT, cartT, commonT, regionT] = await Promise.all([
     import(`../../messages/${locale}.json`).then((module) => module.default),
@@ -406,7 +409,7 @@ export async function StorefrontShell({
       <div className="min-h-screen overflow-x-hidden">
         <header className="fixed inset-x-0 top-0 z-50 border-b bg-background/95 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/85">
           <MobileStorefrontHeader
-            locale={locale}
+            locale={displayLocale}
             siteName={settings.frontendSiteName}
             brandLogoUrl={mobileBrandLogo}
             brandAlt={logoAlt}
@@ -428,6 +431,7 @@ export async function StorefrontShell({
             loginHref={!session?.user ? localePathFor("/login", locale) : undefined}
             loginLabel={headerT("login")}
             enabledCurrencies={currencySettings.enabledCurrencies}
+            enabledLocales={languageSettings.enabledLocales}
             defaultCurrency={currencySettings.defaultCurrency}
             currentCurrency={currentCurrency}
           />
@@ -446,7 +450,7 @@ export async function StorefrontShell({
             </div>
 
             <div className="flex min-w-0 shrink-0 items-center justify-end gap-2 justify-self-end">
-              <DesktopHeaderTools locale={locale} searchLabel={commonT("search")} searchPlaceholder={headerT("searchPlaceholder")} regionLabels={regionPreferenceLabels} closeLabel={commonT("close")} enabledCurrencies={currencySettings.enabledCurrencies} defaultCurrency={currencySettings.defaultCurrency} currentCurrency={currentCurrency} />
+              <DesktopHeaderTools locale={displayLocale} searchLabel={commonT("search")} searchPlaceholder={headerT("searchPlaceholder")} regionLabels={regionPreferenceLabels} closeLabel={commonT("close")} enabledCurrencies={currencySettings.enabledCurrencies} enabledLocales={languageSettings.enabledLocales} defaultCurrency={currencySettings.defaultCurrency} currentCurrency={currentCurrency} />
               {cartSettings.enabled ? (
                 <CartHeaderButton label={headerT("cart")} />
               ) : null}

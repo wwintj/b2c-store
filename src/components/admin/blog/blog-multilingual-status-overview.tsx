@@ -29,14 +29,16 @@ const statusClasses: Record<BlogMultilingualStatus, string> = {
 
 export function BlogMultilingualStatusOverview({
   value,
+  enabledLocales,
   activeLocale,
   onLocaleSelect
 }: {
   value: Record<Locale, Omit<BlogSeoQualityInput, "locale">>;
+  enabledLocales?: Locale[];
   activeLocale: Locale;
   onLocaleSelect: (locale: Locale) => void;
 }) {
-  const items = getBlogMultilingualStatusItems(value);
+  const items = getBlogMultilingualStatusItems(value, enabledLocales);
 
   return (
     <section className="space-y-4 rounded-md border bg-card p-5">
@@ -62,10 +64,12 @@ export function BlogMultilingualStatusOverview({
             >
               <span className="min-w-0">
                 <span className="block truncate font-semibold">{localeLabels[item.locale]}</span>
-                <span className="mt-1 block text-xs text-muted-foreground">SEO {item.scoreLabel}</span>
+                <span className="mt-1 block text-xs text-muted-foreground">
+                  {item.disabled ? "Disabled · 前台不显示" : `SEO ${item.scoreLabel}`}
+                </span>
               </span>
-              <span className={`shrink-0 rounded-full border px-2 py-1 text-xs font-semibold ${statusClasses[item.status]}`}>
-                {statusLabels[item.status]}
+              <span className={`shrink-0 rounded-full border px-2 py-1 text-xs font-semibold ${item.disabled ? "border-slate-300 bg-slate-100 text-slate-600" : statusClasses[item.status]}`}>
+                {item.disabled ? "Disabled" : statusLabels[item.status]}
               </span>
             </button>
           );

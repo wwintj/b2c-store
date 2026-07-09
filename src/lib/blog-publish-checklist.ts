@@ -35,6 +35,7 @@ export type BlogPublishChecklistResult = {
 export type BlogPublishChecklistInput = {
   activeLocale: Locale;
   localeValues: Record<Locale, Omit<BlogSeoQualityInput, "locale">>;
+  enabledLocales?: Locale[];
   status: string;
   coverImageUrl: string;
   selectedTagNames: string[];
@@ -66,14 +67,16 @@ function statusLabel(status: BlogSeoQualityStatus) {
 }
 
 export function buildBlogPublishChecklist(input: BlogPublishChecklistInput): BlogPublishChecklistResult {
+  const enabledLocales = input.enabledLocales?.length ? input.enabledLocales : [...routing.locales];
   const active = input.localeValues[input.activeLocale];
   const activeQuality = analyzeBlogSeoQuality({ locale: input.activeLocale, ...active });
-  const multilingualItems = getBlogMultilingualStatusItems(input.localeValues);
+  const multilingualItems = getBlogMultilingualStatusItems(input.localeValues, enabledLocales);
   const activeMultilingual = multilingualItems.find((entry) => entry.locale === input.activeLocale);
-  const missingLanguages = multilingualItems.filter((entry) => entry.locale !== input.activeLocale && entry.status === "missing");
-  const partialLanguages = multilingualItems.filter((entry) => entry.locale !== input.activeLocale && entry.status === "partial");
-  const needsSeoLanguages = multilingualItems.filter((entry) => entry.locale !== input.activeLocale && entry.status === "needs_seo");
-  const completeLanguages = multilingualItems.filter((entry) => entry.status === "complete");
+  const enabledMultilingualItems = multilingualItems.filter((entry) => !entry.disabled);
+  const missingLanguages = enabledMultilingualItems.filter((entry) => entry.locale !== input.activeLocale && entry.status === "missing");
+  const partialLanguages = enabledMultilingualItems.filter((entry) => entry.locale !== input.activeLocale && entry.status === "partial");
+  const needsSeoLanguages = enabledMultilingualItems.filter((entry) => entry.locale !== input.activeLocale && entry.status === "needs_seo");
+  const completeLanguages = enabledMultilingualItems.filter((entry) => entry.status === "complete");
   const imageCount = activeQuality.summary.imageCount;
   const missingAltCount = activeQuality.summary.imagesMissingAlt;
   const hasCover = Boolean(input.coverImageUrl.trim());
@@ -143,18 +146,20 @@ export function buildBlogPublishChecklist(input: BlogPublishChecklistInput): Blo
       id: "languages",
       label: "多语言完整度",
       items: [
-        activeMultilingual?.status === "missing"
+        activeMultilingual?.disabled
+          ? item("active-locale", "当前语言已禁用，前台不会显示。", "skipped", "info")
+          : activeMultilingual?.status === "missing"
           ? item("active-locale", "当前语言尚未完成，发布前请补齐。", "failed", "blocker")
           : activeMultilingual?.status === "partial"
             ? item("active-locale", "当前语言内容或核心 SEO 尚不完整。", "failed", "blocker")
             : activeMultilingual?.status === "needs_seo"
               ? item("active-locale", "当前语言内容完整，但 SEO 仍建议优化。", "warning", "warning")
               : item("active-locale", "当前语言已完成。", "passed", "info"),
-        completeLanguages.length === routing.locales.length
-          ? item("all-locales", "6/6 个语言完整。", "passed", "info")
+        completeLanguages.length === enabledMultilingualItems.length
+          ? item("all-locales", `${completeLanguages.length}/${enabledMultilingualItems.length} 个启用语言完整。`, "passed", "info")
           : item(
               "other-locales",
-              `${completeLanguages.length}/6 个语言完整。`,
+              `${completeLanguages.length}/${enabledMultilingualItems.length} 个启用语言完整。`,
               missingLanguages.length || partialLanguages.length || needsSeoLanguages.length ? "warning" : "passed",
               missingLanguages.length || partialLanguages.length || needsSeoLanguages.length ? "warning" : "info",
               [

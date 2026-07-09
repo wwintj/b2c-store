@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { defaultPathLocale, localePathFor } from "@/i18n/locale-detection";
 import { routing, type Locale } from "@/i18n/routing";
+import type { SiteLanguageSettings } from "@/lib/settings/site-language-settings";
 
 const privatePathPrefixes = [
   "/admin",
@@ -19,6 +20,17 @@ export function getSupportedLocales() {
 
 export function getDefaultLocale() {
   return defaultPathLocale;
+}
+
+function resolveSeoLocales(settings?: Pick<SiteLanguageSettings, "enabledLocales">) {
+  return settings?.enabledLocales?.length ? settings.enabledLocales : getSupportedLocales();
+}
+
+function resolveSeoDefaultLocale(settings?: Pick<SiteLanguageSettings, "defaultLocale" | "enabledLocales">) {
+  if (settings?.defaultLocale && settings.enabledLocales.includes(settings.defaultLocale)) {
+    return settings.defaultLocale;
+  }
+  return settings?.enabledLocales?.[0] ?? getDefaultLocale();
 }
 
 export function normalizeSeoPath(path: string) {
@@ -46,36 +58,51 @@ function absoluteSeoUrl(pathOrUrl: string | undefined, siteUrl: string) {
   return `${siteUrl}${pathOrUrl.startsWith("/") ? pathOrUrl : `/${pathOrUrl}`}`;
 }
 
-export function buildAlternateLanguages(path: string, siteUrl: string, localizedPaths?: Partial<Record<Locale, string>>) {
+export function buildAlternateLanguages(
+  path: string,
+  siteUrl: string,
+  localizedPaths?: Partial<Record<Locale, string>>,
+  languageSettings?: Pick<SiteLanguageSettings, "defaultLocale" | "enabledLocales">
+) {
   const normalizedPath = normalizeSeoPath(path);
   if (!isPublicSeoPath(normalizedPath)) {
     return undefined;
   }
 
+  const enabledLocales = resolveSeoLocales(languageSettings);
+  const defaultLocale = resolveSeoDefaultLocale(languageSettings);
   const languages = Object.fromEntries(
-    getSupportedLocales().map((locale) => [
+    enabledLocales.map((locale) => [
       locale,
       absoluteSeoUrl(buildLocalizedPath(localizedPaths?.[locale] || normalizedPath, locale), siteUrl)
     ])
   ) as Record<string, string>;
 
   languages["x-default"] =
-    absoluteSeoUrl(buildLocalizedPath(localizedPaths?.[getDefaultLocale()] || normalizedPath, getDefaultLocale()), siteUrl) || siteUrl;
+    absoluteSeoUrl(buildLocalizedPath(localizedPaths?.[defaultLocale] || normalizedPath, defaultLocale), siteUrl) || siteUrl;
 
   return languages;
 }
 
-export function buildMetadataAlternates(path: string, currentLocale: Locale, siteUrl: string, localizedPaths?: Partial<Record<Locale, string>>) {
+export function buildMetadataAlternates(
+  path: string,
+  currentLocale: Locale,
+  siteUrl: string,
+  localizedPaths?: Partial<Record<Locale, string>>,
+  languageSettings?: Pick<SiteLanguageSettings, "defaultLocale" | "enabledLocales">
+) {
   const normalizedPath = normalizeSeoPath(path);
+  const defaultLocale = resolveSeoDefaultLocale(languageSettings);
+  const canonicalLocale = languageSettings?.enabledLocales.includes(currentLocale) ? currentLocale : defaultLocale;
 
   return {
-    canonical: absoluteSeoUrl(buildLocalizedPath(localizedPaths?.[currentLocale] || normalizedPath, currentLocale), siteUrl) || siteUrl,
-    languages: buildAlternateLanguages(normalizedPath, siteUrl, localizedPaths)
+    canonical: absoluteSeoUrl(buildLocalizedPath(localizedPaths?.[canonicalLocale] || normalizedPath, canonicalLocale), siteUrl) || siteUrl,
+    languages: buildAlternateLanguages(normalizedPath, siteUrl, localizedPaths, languageSettings)
   };
 }
 
-export function buildSitemapAlternates(path: string, siteUrl: string) {
-  const languages = buildAlternateLanguages(path, siteUrl);
+export function buildSitemapAlternates(path: string, siteUrl: string, languageSettings?: Pick<SiteLanguageSettings, "defaultLocale" | "enabledLocales">) {
+  const languages = buildAlternateLanguages(path, siteUrl, undefined, languageSettings);
   if (!languages) {
     return undefined;
   }
