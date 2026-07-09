@@ -201,6 +201,41 @@ The command prints the latest paths and tails the update/audit output. Check the
 `migrations_started`, and `pm2_restarted`. If migrations started, do not automatically roll
 back the database; inspect the validated backup first.
 
+## Interactive test deploy with optional client update
+
+For frequent small releases, the repository includes a wrapper that deploys the test site
+first and only updates the `coldshrink` client site after an explicit confirmation:
+
+```bash
+cd /opt/b2c-store
+bash scripts/deploy/deploy-with-client-prompt.sh
+```
+
+The wrapper runs `git pull origin main`, prints the current commit, calls the existing
+`deploy-b2c-store` command, and then asks `Update client site coldshrink now? [y/N]:`.
+Pressing Enter or typing `n` skips the client site. Typing `y` or `yes` runs:
+
+```bash
+scripts/client-sites/sitectl.sh update coldshrink
+scripts/client-sites/sitectl.sh audit coldshrink
+```
+
+The default is always No. If `git pull` or `deploy-b2c-store` fails, the wrapper exits
+before asking about the client site. If the client update fails, audit is not run.
+
+Optional VPS shortcut:
+
+```bash
+chmod +x /opt/b2c-store/scripts/deploy/deploy-with-client-prompt.sh
+sudo ln -sf /opt/b2c-store/scripts/deploy/deploy-with-client-prompt.sh /usr/local/bin/deploy-b2c-store-interactive
+```
+
+After that, use:
+
+```bash
+deploy-b2c-store-interactive
+```
+
 ## Update: test first, production second
 
 Always update one site at a time:
