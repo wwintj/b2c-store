@@ -1,7 +1,8 @@
 "use client";
 
-import { routing, type Locale } from "@/i18n/routing";
-import { analyzeBlogSeoQuality, type BlogSeoQualityInput } from "@/lib/blog-seo-quality";
+import type { Locale } from "@/i18n/routing";
+import type { BlogSeoQualityInput } from "@/lib/blog-seo-quality";
+import { getBlogMultilingualStatusItems, type BlogMultilingualStatus } from "@/lib/blog-multilingual-status";
 
 const localeLabels: Record<Locale, string> = {
   zh: "ZH 中文",
@@ -12,16 +13,14 @@ const localeLabels: Record<Locale, string> = {
   ar: "AR العربية"
 };
 
-type OverviewStatus = "missing" | "partial" | "needs_seo" | "complete";
-
-const statusLabels: Record<OverviewStatus, string> = {
+const statusLabels: Record<BlogMultilingualStatus, string> = {
   missing: "Missing",
   partial: "Partial",
   needs_seo: "Needs SEO",
   complete: "Complete"
 };
 
-const statusClasses: Record<OverviewStatus, string> = {
+const statusClasses: Record<BlogMultilingualStatus, string> = {
   missing: "border-slate-300 bg-slate-50 text-slate-600",
   partial: "border-orange-300 bg-orange-50 text-orange-800",
   needs_seo: "border-amber-300 bg-amber-50 text-amber-900",
@@ -37,26 +36,7 @@ export function BlogMultilingualStatusOverview({
   activeLocale: Locale;
   onLocaleSelect: (locale: Locale) => void;
 }) {
-  const items = routing.locales.map((locale) => {
-    const input = value[locale];
-    const quality = analyzeBlogSeoQuality({ locale, ...input });
-    const hasBasics = Boolean(input.title.trim() && input.content.trim());
-    const hasCoreSeo = Boolean(input.slug.trim() && input.seoTitle.trim() && input.focusKeyword.trim() && input.metaDescription.trim());
-    const status: OverviewStatus = !hasBasics
-      ? "missing"
-      : !hasCoreSeo
-        ? "partial"
-        : quality.status === "good"
-          ? "complete"
-          : "needs_seo";
-
-    return {
-      locale,
-      quality,
-      scoreLabel: hasBasics ? `${quality.score}` : "-",
-      status
-    };
-  });
+  const items = getBlogMultilingualStatusItems(value);
 
   return (
     <section className="space-y-4 rounded-md border bg-card p-5">
