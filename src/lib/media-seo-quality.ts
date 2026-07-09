@@ -7,7 +7,12 @@ export type MediaSeoIssueType =
   | "missing-description"
   | "bad-file-name"
   | "large-file"
-  | "format";
+  | "format"
+  | "missing-optimized-variants"
+  | "incomplete-responsive-variants"
+  | "missing-webp-variants"
+  | "large-optimized-variant"
+  | "original-large-but-optimized";
 
 export type MediaSeoIssueSeverity = "failed" | "warning" | "info";
 
@@ -28,6 +33,7 @@ export type MediaSeoQualityInput = {
   description?: string;
   contentType?: string;
   size?: number | null;
+  responsive?: ResponsiveImageAuditInput | null;
 };
 
 export type MediaSeoQualityResult = {
@@ -35,6 +41,41 @@ export type MediaSeoQualityResult = {
   status: MediaSeoStatus;
   issues: MediaSeoIssue[];
   suggestedFileName: string;
+  responsive: ResponsiveImageAudit;
+};
+
+export type ResponsiveImageVariantAudit = {
+  width?: number;
+  height?: number;
+  format?: string;
+  mimeType?: string;
+  sizeBytes?: number;
+  url?: string;
+  label?: string;
+};
+
+export type ResponsiveImageAuditInput = {
+  original?: {
+    width?: number;
+    height?: number;
+    sizeBytes?: number;
+    format?: string;
+  };
+  variants?: ResponsiveImageVariantAudit[];
+  expectedWidths?: number[];
+};
+
+export type ResponsiveImageAudit = {
+  status: "optimized" | "missing" | "incomplete" | "unknown";
+  variants: ResponsiveImageVariantAudit[];
+  variantCount: number;
+  webpVariantCount: number;
+  expectedWidths: number[];
+  missingWidths: number[];
+  largestVariantBytes?: number;
+  totalVariantBytes?: number;
+  issues: MediaSeoIssue[];
+  suggestions: string[];
 };
 
 const oneMb = 1024 * 1024;
@@ -58,6 +99,12 @@ function readText(value: string | undefined) {
 
 function addIssue(issues: MediaSeoIssue[], issue: MediaSeoIssue) {
   issues.push(issue);
+}
+
+function addUniqueIssue(issues: MediaSeoIssue[], issue: MediaSeoIssue) {
+  if (!issues.some((item) => item.type === issue.type && item.label === issue.label)) {
+    issues.push(issue);
+  }
 }
 
 function extensionlessFileName(fileName: string) {
@@ -129,6 +176,130 @@ function statusFromScore(score: number): MediaSeoStatus {
   return "poor";
 }
 
+function variantIsWebp(variant: ResponsiveImageVariantAudit) {
+  const format = variant.format?.toLowerCase();
+  const mimeType = variant.mimeType?.toLowerCase();
+  const url = variant.url?.toLowerCase();
+  return format === "webp" || mimeType === "image/webp" || Boolean(url?.split("?")[0]?.endsWith(".webp"));
+}
+
+function variantSizeThreshold(width?: number) {
+  if (!width) return 1024 * 1024;
+  if (width <= 320) return 150 * 1024;
+  if (width <= 640) return 300 * 1024;
+  if (width <= 1024) return 600 * 1024;
+  return 1024 * 1024;
+}
+
+function auditResponsiveDelivery(input: ResponsiveImageAuditInput | null | undefined): ResponsiveImageAudit {
+  const variants = [...(input?.variants ?? [])]
+    .filter((variant) => typeof variant.url === "string" || typeof variant.width === "number")
+    .sort((left, right) => (left.width ?? Number.MAX_SAFE_INTEGER) - (right.width ?? Number.MAX_SAFE_INTEGER));
+  const expectedWidths = [...(input?.expectedWidths ?? [])].sort((left, right) => left - right);
+  const variantWidths = new Set(variants.flatMap((variant) => typeof variant.width === "number" ? [variant.width] : []));
+  const missingWidths = expectedWidths.filter((width) => !variantWidths.has(width));
+  const webpVariantCount = variants.filter(variantIsWebp).length;
+  const knownSizes = variants.flatMap((variant) =>
+    typeof variant.sizeBytes === "number" && Number.isFinite(variant.sizeBytes) && variant.sizeBytes > 0 ? [variant.sizeBytes] : []
+  );
+  const largestVariantBytes = knownSizes.length ? Math.max(...knownSizes) : undefined;
+  const totalVariantBytes = knownSizes.length ? knownSizes.reduce((sum, value) => sum + value, 0) : undefined;
+  const issues: MediaSeoIssue[] = [];
+  const suggestions: string[] = [];
+
+  if (!variants.length) {
+    addIssue(issues, {
+      type: "missing-optimized-variants",
+      severity: "warning",
+      label: "缺少优化图",
+      detail: "未检测到响应式 WebP 优化图。"
+    });
+    suggestions.push("如果该图片用于前台展示，请重新生成响应式优化图或重新上传。");
+    return {
+      status: input ? "missing" : "unknown",
+      variants,
+      variantCount: 0,
+      webpVariantCount,
+      expectedWidths,
+      missingWidths: expectedWidths,
+      largestVariantBytes,
+      totalVariantBytes,
+      issues,
+      suggestions
+    };
+  }
+
+  if (variants.length < 2 || missingWidths.length > 0) {
+    addIssue(issues, {
+      type: "incomplete-responsive-variants",
+      severity: "warning",
+      label: "优化图不完整",
+      detail: variants.length < 2
+        ? "只检测到 1 个响应式优化图，尺寸覆盖可能不足。"
+        : "部分预期响应式尺寸缺失。"
+    });
+    suggestions.push("建议保持移动端小图和桌面端大图尺寸覆盖。");
+  }
+
+  const hasSmallVariant = variants.some((variant) => typeof variant.width === "number" && variant.width <= 480);
+  const hasLargeVariant = variants.some((variant) => typeof variant.width === "number" && variant.width >= 960);
+  if (!hasSmallVariant || !hasLargeVariant) {
+    addUniqueIssue(issues, {
+      type: "incomplete-responsive-variants",
+      severity: "warning",
+      label: "尺寸覆盖不足",
+      detail: !hasSmallVariant
+        ? "响应式优化图缺少适合移动端的小尺寸。"
+        : "响应式优化图缺少适合桌面端的大尺寸。"
+    });
+  }
+
+  if (webpVariantCount === 0) {
+    addIssue(issues, {
+      type: "missing-webp-variants",
+      severity: "failed",
+      label: "缺少 WebP",
+      detail: "未检测到 WebP 响应式优化图。"
+    });
+  } else if (webpVariantCount < variants.length) {
+    addIssue(issues, {
+      type: "missing-webp-variants",
+      severity: "warning",
+      label: "部分优化图不是 WebP",
+      detail: "部分响应式优化图不是 WebP 格式。"
+    });
+  }
+
+  const largeVariants = variants.filter((variant) =>
+    typeof variant.sizeBytes === "number" && variant.sizeBytes > variantSizeThreshold(variant.width)
+  );
+  if (largeVariants.length || (typeof largestVariantBytes === "number" && largestVariantBytes > 1.5 * oneMb)) {
+    addIssue(issues, {
+      type: "large-optimized-variant",
+      severity: typeof largestVariantBytes === "number" && largestVariantBytes > 1.5 * oneMb ? "failed" : "warning",
+      label: "优化图过大",
+      detail: "一个或多个响应式优化图文件大小仍然偏大。"
+    });
+  }
+
+  return {
+    status: issues.some((issue) => issue.type === "missing-optimized-variants")
+      ? "missing"
+      : issues.some((issue) => issue.type === "incomplete-responsive-variants" || issue.type === "missing-webp-variants")
+        ? "incomplete"
+        : "optimized",
+    variants,
+    variantCount: variants.length,
+    webpVariantCount,
+    expectedWidths,
+    missingWidths,
+    largestVariantBytes,
+    totalVariantBytes,
+    issues,
+    suggestions
+  };
+}
+
 export function auditMediaSeoQuality(input: MediaSeoQualityInput): MediaSeoQualityResult {
   const issues: MediaSeoIssue[] = [];
   let score = 100;
@@ -138,6 +309,8 @@ export function auditMediaSeoQuality(input: MediaSeoQualityInput): MediaSeoQuali
   const description = readText(input.description);
   const seoFileName = readText(input.recommendedFileName) || input.fileName;
   const contentType = readText(input.contentType).toLowerCase();
+  const responsive = auditResponsiveDelivery(input.responsive);
+  const hasOptimizedDelivery = responsive.status === "optimized" && responsive.webpVariantCount >= 2;
 
   if (!alt) {
     score -= 30;
@@ -229,27 +402,47 @@ export function auditMediaSeoQuality(input: MediaSeoQualityInput): MediaSeoQuali
     });
   }
 
+  for (const issue of responsive.issues) {
+    addIssue(issues, issue);
+    if (issue.type === "missing-optimized-variants") score -= 15;
+    if (issue.type === "incomplete-responsive-variants") score -= 8;
+    if (issue.type === "missing-webp-variants") score -= issue.severity === "failed" ? 10 : 8;
+    if (issue.type === "large-optimized-variant") score -= issue.severity === "failed" ? 12 : 8;
+  }
+
   if (typeof input.size === "number" && Number.isFinite(input.size) && input.size > oneMb) {
-    score -= input.size > twoMb ? 20 : 10;
+    score -= hasOptimizedDelivery ? (input.size > twoMb ? 5 : 3) : (input.size > twoMb ? 20 : 10);
+    const largeOriginalIssue: MediaSeoIssue = hasOptimizedDelivery
+      ? {
+          type: "original-large-but-optimized",
+          severity: "info",
+          label: "原图较大但已有优化图",
+          detail: "原图较大，但已检测到响应式 WebP 优化图，前台交付可能已经经过优化。"
+        }
+      : {
+          type: "large-file",
+          severity: input.size > twoMb ? "failed" : "warning",
+          label: input.size > twoMb ? "图片体积过大" : "图片体积偏大",
+          detail: input.size > twoMb ? "图片超过 2MB，建议优先压缩或使用响应式优化图。" : "图片超过 1MB，建议压缩到更适合网页加载的大小。"
+        };
     addIssue(issues, {
-      type: "large-file",
-      severity: input.size > twoMb ? "failed" : "warning",
-      label: input.size > twoMb ? "图片体积过大" : "图片体积偏大",
-      detail: input.size > twoMb ? "图片超过 2MB，建议优先压缩或使用响应式优化图。" : "图片超过 1MB，建议压缩到更适合网页加载的大小。"
+      ...largeOriginalIssue
     });
   }
 
   if (contentType && !recommendedImageTypes.has(contentType) && !acceptableImageTypes.has(contentType)) {
-    score -= 5;
+    score -= hasOptimizedDelivery ? 0 : 5;
     addIssue(issues, {
       type: "format",
-      severity: contentType.includes("png") || contentType.includes("gif") ? "warning" : "info",
-      label: "格式可优化",
-      detail: "WebP / AVIF 更适合网页加载；JPG 可接受，PNG/GIF/BMP/TIFF 建议按用途优化。"
+      severity: hasOptimizedDelivery ? "info" : contentType.includes("png") || contentType.includes("gif") ? "warning" : "info",
+      label: hasOptimizedDelivery ? "原图格式可优化但交付已优化" : "格式可优化",
+      detail: hasOptimizedDelivery
+        ? "原图不是 WebP，但已有 WebP 响应式优化图用于前台交付。"
+        : "WebP / AVIF 更适合网页加载；JPG 可接受，PNG/GIF/BMP/TIFF 建议按用途优化。"
     });
   }
 
-  if (contentType.includes("png") && typeof input.size === "number" && input.size > oneMb) {
+  if (contentType.includes("png") && typeof input.size === "number" && input.size > oneMb && !hasOptimizedDelivery) {
     score -= 5;
     addIssue(issues, {
       type: "format",
@@ -264,6 +457,7 @@ export function auditMediaSeoQuality(input: MediaSeoQualityInput): MediaSeoQuali
     score: finalScore,
     status: statusFromScore(finalScore),
     issues,
-    suggestedFileName: suggestedFileName(input)
+    suggestedFileName: suggestedFileName(input),
+    responsive
   };
 }

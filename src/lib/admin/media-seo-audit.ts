@@ -4,6 +4,7 @@ import { unstable_noStore as noStore } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getLibraryMediaAssets } from "@/lib/admin/media-assets";
 import { getMediaCanonicalKey, type MediaKind, type MediaReference } from "@/lib/admin/media-library";
+import { imageVariantWidths, readImageOptimization, type ImageOptimization } from "@/lib/media-image-variants";
 import {
   auditMediaSeoQuality,
   type MediaSeoIssueType,
@@ -30,6 +31,7 @@ export type MediaSeoAuditItem = {
   description: string;
   contentType: string;
   size: number | null;
+  imageOptimization: ImageOptimization | null;
   productTitle: string;
   createdAt: Date;
   canonicalKey: string;
@@ -64,6 +66,9 @@ const supportedFilters = new Set<MediaSeoAuditFilter>([
   "bad-file-name",
   "large-file",
   "format",
+  "missing-optimized-variants",
+  "incomplete-responsive-variants",
+  "large-optimized-variant",
   "poor",
   "good"
 ]);
@@ -129,9 +134,32 @@ function withAudit(item: Omit<MediaSeoAuditItem, "audit">): MediaSeoAuditItem {
       caption: item.caption,
       description: item.description,
       contentType: item.contentType,
-      size: item.size
+      size: item.size,
+      responsive: responsiveInput(item.imageOptimization)
     })
   };
+}
+
+function responsiveInput(optimization: ImageOptimization | null) {
+  return optimization
+    ? {
+        original: optimization.original,
+        variants: (Object.entries(optimization.variants) as Array<[string, ImageOptimization["variants"][keyof ImageOptimization["variants"]]]>)
+          .flatMap(([label, variant]) => variant ? [{
+            label,
+            url: variant.url,
+            width: variant.width,
+            height: variant.height,
+            sizeBytes: variant.sizeBytes,
+            format: variant.format,
+            mimeType: "image/webp"
+          }] : []),
+        expectedWidths: Object.values(imageVariantWidths)
+      }
+    : {
+        variants: [],
+        expectedWidths: Object.values(imageVariantWidths)
+      };
 }
 
 function mergeAuditItems(items: Array<Omit<MediaSeoAuditItem, "audit">>) {
@@ -155,6 +183,7 @@ function mergeAuditItems(items: Array<Omit<MediaSeoAuditItem, "audit">>) {
       description: current.description || item.description,
       contentType: current.contentType || item.contentType,
       size: current.size ?? item.size,
+      imageOptimization: current.imageOptimization || item.imageOptimization,
       productTitle: referenceSummary(references),
       references
     });
@@ -182,7 +211,12 @@ function summarize(items: MediaSeoAuditItem[]) {
     "missing-description": 0,
     "bad-file-name": 0,
     "large-file": 0,
-    format: 0
+    format: 0,
+    "missing-optimized-variants": 0,
+    "incomplete-responsive-variants": 0,
+    "missing-webp-variants": 0,
+    "large-optimized-variant": 0,
+    "original-large-but-optimized": 0
   };
   const statusCounts: Record<MediaSeoStatus, number> = {
     good: 0,
@@ -204,12 +238,37 @@ function summarize(items: MediaSeoAuditItem[]) {
   const averageScore = items.length
     ? Math.round(items.reduce((sum, item) => sum + item.audit.score, 0) / items.length)
     : 0;
+  const optimizedCount = items.filter((item) => item.audit.responsive.status === "optimized").length;
+  const missingOptimizedCount = items.filter((item) => item.audit.responsive.status === "missing").length;
+  const incompleteOptimizedCount = items.filter((item) => item.audit.responsive.status === "incomplete").length;
+  const allWebpCount = items.filter((item) =>
+    item.audit.responsive.variantCount > 0
+    && item.audit.responsive.webpVariantCount === item.audit.responsive.variantCount
+  ).length;
+  const largeOptimizedVariantCount = items.filter((item) =>
+    item.audit.issues.some((issue) => issue.type === "large-optimized-variant")
+  ).length;
+  const originalLargeButOptimizedCount = items.filter((item) =>
+    item.audit.issues.some((issue) => issue.type === "original-large-but-optimized")
+  ).length;
+  const averageVariantCount = items.length
+    ? Number((items.reduce((sum, item) => sum + item.audit.responsive.variantCount, 0) / items.length).toFixed(1))
+    : 0;
 
   return {
     totalImages: items.length,
     averageScore,
     issueCounts,
-    statusCounts
+    statusCounts,
+    responsiveCounts: {
+      optimized: optimizedCount,
+      missing: missingOptimizedCount,
+      incomplete: incompleteOptimizedCount,
+      allWebp: allWebpCount,
+      largeOptimizedVariant: largeOptimizedVariantCount,
+      originalLargeButOptimized: originalLargeButOptimizedCount,
+      averageVariantCount
+    }
   };
 }
 
@@ -281,6 +340,7 @@ export async function getMediaSeoAuditData({
       description: readString(metadata.description),
       contentType: readString(metadata.mimeType) || "image",
       size: readNumber(metadata.size),
+      imageOptimization: readImageOptimization(metadata),
       productTitle,
       createdAt: image.createdAt,
       canonicalKey: getMediaCanonicalKey(image.url),
@@ -310,6 +370,7 @@ export async function getMediaSeoAuditData({
           description: readString(item.description),
           contentType: item.mimeType || item.contentType || "image",
           size: readNumber(item.size),
+          imageOptimization: readImageOptimization(item),
           productTitle,
           createdAt: product.createdAt,
           canonicalKey: getMediaCanonicalKey(item.url || ""),
@@ -333,6 +394,7 @@ export async function getMediaSeoAuditData({
       description: asset.description,
       contentType: asset.mimeType || "image",
       size: readNumber(asset.size),
+      imageOptimization: asset.imageOptimization,
       productTitle: "独立媒体",
       createdAt: new Date(asset.createdAt),
       canonicalKey: getMediaCanonicalKey(asset.url),

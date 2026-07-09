@@ -14,7 +14,10 @@ const issueFilters: Array<{ value: MediaSeoAuditFilter; label: string; descripti
   { value: "missing-caption", label: "缺少 Caption", description: "图片说明不完整" },
   { value: "missing-description", label: "缺少描述", description: "图片上下文不完整" },
   { value: "bad-file-name", label: "文件名不友好", description: "建议使用语义化文件名" },
-  { value: "large-file", label: "文件过大", description: "可能影响页面加载" }
+  { value: "large-file", label: "文件过大", description: "可能影响页面加载" },
+  { value: "missing-optimized-variants", label: "缺少优化图", description: "没有检测到响应式 WebP 优化图" },
+  { value: "incomplete-responsive-variants", label: "优化图不完整", description: "响应式尺寸覆盖不足" },
+  { value: "large-optimized-variant", label: "优化图过大", description: "优化后的 WebP 文件仍然偏大" }
 ];
 
 const issueLabels: Record<MediaSeoIssueType, string> = {
@@ -24,7 +27,12 @@ const issueLabels: Record<MediaSeoIssueType, string> = {
   "missing-description": "描述",
   "bad-file-name": "文件名",
   "large-file": "大小",
-  format: "格式"
+  format: "格式",
+  "missing-optimized-variants": "缺少优化图",
+  "incomplete-responsive-variants": "优化图不完整",
+  "missing-webp-variants": "缺少 WebP",
+  "large-optimized-variant": "优化图过大",
+  "original-large-but-optimized": "原图大但已优化"
 };
 
 const statusLabels: Record<MediaSeoStatus, string> = {
@@ -60,6 +68,13 @@ function scoreClass(status: MediaSeoStatus) {
 function issueClass(severity: MediaSeoIssueSeverity) {
   if (severity === "failed") return "border-red-200 bg-red-50 text-red-700";
   if (severity === "warning") return "border-amber-200 bg-amber-50 text-amber-700";
+  return "border-slate-200 bg-slate-50 text-slate-600";
+}
+
+function responsiveStatusClass(status: string) {
+  if (status === "optimized") return "border-emerald-200 bg-emerald-50 text-emerald-700";
+  if (status === "missing") return "border-red-200 bg-red-50 text-red-700";
+  if (status === "incomplete") return "border-amber-200 bg-amber-50 text-amber-700";
   return "border-slate-200 bg-slate-50 text-slate-600";
 }
 
@@ -117,6 +132,37 @@ export default async function AdminMediaSeoAuditPage({
           <div className="rounded-md border bg-card p-4">
             <p className="text-xs text-muted-foreground">Poor</p>
             <p className="mt-2 text-2xl font-semibold text-red-700">{data.summary.statusCounts.poor}</p>
+          </div>
+        </section>
+
+        <section className="grid gap-3 md:grid-cols-4 xl:grid-cols-7">
+          <div className="rounded-md border bg-card p-4">
+            <p className="text-xs text-muted-foreground">已优化交付</p>
+            <p className="mt-2 text-2xl font-semibold text-emerald-700">{data.summary.responsiveCounts.optimized}</p>
+          </div>
+          <div className="rounded-md border bg-card p-4">
+            <p className="text-xs text-muted-foreground">缺少优化图</p>
+            <p className="mt-2 text-2xl font-semibold text-red-700">{data.summary.responsiveCounts.missing}</p>
+          </div>
+          <div className="rounded-md border bg-card p-4">
+            <p className="text-xs text-muted-foreground">优化图不完整</p>
+            <p className="mt-2 text-2xl font-semibold text-amber-700">{data.summary.responsiveCounts.incomplete}</p>
+          </div>
+          <div className="rounded-md border bg-card p-4">
+            <p className="text-xs text-muted-foreground">全部 WebP</p>
+            <p className="mt-2 text-2xl font-semibold">{data.summary.responsiveCounts.allWebp}</p>
+          </div>
+          <div className="rounded-md border bg-card p-4">
+            <p className="text-xs text-muted-foreground">优化图过大</p>
+            <p className="mt-2 text-2xl font-semibold text-amber-700">{data.summary.responsiveCounts.largeOptimizedVariant}</p>
+          </div>
+          <div className="rounded-md border bg-card p-4">
+            <p className="text-xs text-muted-foreground">平均 Variant 数</p>
+            <p className="mt-2 text-2xl font-semibold">{data.summary.responsiveCounts.averageVariantCount}</p>
+          </div>
+          <div className="rounded-md border bg-card p-4">
+            <p className="text-xs text-muted-foreground">原图大但已优化</p>
+            <p className="mt-2 text-2xl font-semibold">{data.summary.responsiveCounts.originalLargeButOptimized}</p>
           </div>
         </section>
 
@@ -215,6 +261,53 @@ export default async function AdminMediaSeoAuditPage({
                         </span>
                       )}
                     </div>
+
+                    <section className="rounded-md border bg-muted/20 p-3 text-sm">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-semibold">响应式交付</h3>
+                        <span className={`rounded-full border px-2 py-0.5 text-xs ${responsiveStatusClass(item.audit.responsive.status)}`}>
+                          {item.audit.responsive.status === "optimized"
+                            ? "已优化"
+                            : item.audit.responsive.status === "incomplete"
+                              ? "不完整"
+                              : item.audit.responsive.status === "missing"
+                                ? "缺少优化图"
+                                : "未知"}
+                        </span>
+                      </div>
+                      {item.audit.responsive.variantCount > 0 ? (
+                        <div className="mt-2 space-y-2 text-xs text-muted-foreground">
+                          <p>
+                            {item.audit.responsive.webpVariantCount === item.audit.responsive.variantCount
+                              ? `检测到 ${item.audit.responsive.variantCount} 个 WebP 优化图`
+                              : `检测到 ${item.audit.responsive.variantCount} 个优化图，其中 ${item.audit.responsive.webpVariantCount} 个为 WebP`}
+                          </p>
+                          <p className="break-words">
+                            尺寸：{item.audit.responsive.variants.map((variant) => `${variant.width ?? "?"}w`).join(" · ")}
+                          </p>
+                          {item.audit.responsive.missingWidths.length ? (
+                            <p className="text-amber-700">
+                              缺少：{item.audit.responsive.missingWidths.map((width) => `${width}w`).join(" · ")}
+                            </p>
+                          ) : (
+                            <p className="text-emerald-700">尺寸覆盖完整。</p>
+                          )}
+                          <p>
+                            最大优化图：{typeof item.audit.responsive.largestVariantBytes === "number" ? formatFileSize(item.audit.responsive.largestVariantBytes) : "未知"}
+                          </p>
+                          <p>
+                            Original：{item.contentType || "未知"}，{formatFileSize(item.size)}
+                            <span className="mx-2">/</span>
+                            Delivery：{item.audit.responsive.webpVariantCount ? "WebP optimized" : "未检测到 WebP"}
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="mt-2 space-y-1 text-xs text-muted-foreground">
+                          <p>未检测到 WebP 响应式优化图。</p>
+                          <p>如果该图片用于前台展示，请重新生成响应式优化图或重新上传。</p>
+                        </div>
+                      )}
+                    </section>
                   </div>
 
                   <aside className="space-y-3 rounded-md border bg-muted/20 p-3 text-sm">
