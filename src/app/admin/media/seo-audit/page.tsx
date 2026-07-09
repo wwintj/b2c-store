@@ -273,8 +273,15 @@ export default async function AdminMediaSeoAuditPage({
             {data.items.map((item) => (
               <MediaSeoAuditResultCard
                 key={`${item.kind}-${item.id}`}
+                actions={(
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={`/admin/media/images/${item.id}`}>
+                      详情页
+                    </Link>
+                  </Button>
+                )}
                 summary={(
-                  <div className="grid gap-4 lg:grid-cols-[112px_minmax(0,1fr)_220px]">
+                  <div className="grid gap-4 lg:grid-cols-[112px_minmax(0,1fr)_180px]">
                     <div className="aspect-square overflow-hidden rounded-md border bg-muted/30">
                       <img
                         src={item.url}
@@ -334,11 +341,6 @@ export default async function AdminMediaSeoAuditPage({
                         <p>{item.contentType || "未知"}</p>
                       </div>
                       <p className="line-clamp-2 text-xs text-muted-foreground">关联：{item.productTitle}</p>
-                      <Button asChild size="sm" variant="outline" className="w-full">
-                        <Link href={`/admin/media/images/${item.id}`}>
-                          编辑媒体信息
-                        </Link>
-                      </Button>
                     </aside>
                   </div>
                 )}
