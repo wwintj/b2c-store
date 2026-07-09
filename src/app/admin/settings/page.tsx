@@ -31,6 +31,11 @@ const settingsCards = [
     href: "/admin/settings/legal-pages",
     title: "Legal Pages",
     description: "管理 Privacy Policy 与 Cookie Policy 的启用状态和多语言 Markdown 内容。"
+  },
+  {
+    href: "/admin/settings/launch-checklist",
+    title: "上线检查",
+    description: "只读汇总站点上线前关键配置，快速发现 blocker、warning 和跳过项。"
   }
 ];
 
