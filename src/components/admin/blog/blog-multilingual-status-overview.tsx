@@ -39,6 +39,9 @@ export function BlogMultilingualStatusOverview({
   onLocaleSelect: (locale: Locale) => void;
 }) {
   const items = getBlogMultilingualStatusItems(value, enabledLocales);
+  const enabledItems = items.filter((item) => !item.disabled);
+  const completeCount = enabledItems.filter((item) => item.status === "complete").length;
+  const needsAttentionCount = enabledItems.filter((item) => item.status !== "complete").length;
 
   return (
     <section className="space-y-4 rounded-md border bg-card p-5">
@@ -47,6 +50,10 @@ export function BlogMultilingualStatusOverview({
         <p className="mt-1 text-sm text-muted-foreground">
           基于当前表单内容实时检查，不会自动保存、发布或调用 AI。
         </p>
+      </div>
+
+      <div className="rounded-md border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
+        启用语言：{completeCount}/{enabledItems.length} 完整；{needsAttentionCount} 个需要关注。禁用语言仅保留内容，不计入提醒。
       </div>
 
       <div className="grid gap-2">

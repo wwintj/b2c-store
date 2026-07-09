@@ -58,6 +58,7 @@ export function BlogSeoQualityPanel({
   localeValues,
   defaultLocale,
   selectedLocale,
+  enabledLocales,
   onSelectedLocaleChange,
   onApplyAiSeoFix,
   onApplyCreatedAiSeoFixTags
@@ -66,12 +67,15 @@ export function BlogSeoQualityPanel({
   localeValues: Record<Locale, Omit<BlogSeoQualityInput, "locale"> & Pick<BlogAiSeoFixLocaleValue, "ogTitle" | "ogDescription">>;
   defaultLocale: Locale;
   selectedLocale?: Locale;
+  enabledLocales?: Locale[];
   onSelectedLocaleChange?: (locale: Locale) => void;
   onApplyAiSeoFix?: (locale: Locale, payload: BlogAiSeoFixApplyPayload) => BlogAiSeoFixApplyResult;
   onApplyCreatedAiSeoFixTags?: (tags: BlogAiSeoFixTagOption[]) => BlogAiSeoFixApplyResult;
 }) {
+  const enabledLocaleSet = useMemo(() => new Set(enabledLocales?.length ? enabledLocales : routing.locales), [enabledLocales]);
   const [internalSelectedLocale, setInternalSelectedLocale] = useState<Locale>(defaultLocale);
   const currentLocale = selectedLocale ?? internalSelectedLocale;
+  const currentLocaleDisabled = !enabledLocaleSet.has(currentLocale);
   const setCurrentLocale = onSelectedLocaleChange ?? setInternalSelectedLocale;
   const results = useMemo(() => Object.fromEntries(routing.locales.map((locale) => [
     locale,
@@ -100,6 +104,7 @@ export function BlogSeoQualityPanel({
         {routing.locales.map((locale) => {
           const result = results[locale];
           const active = currentLocale === locale;
+          const localeDisabled = !enabledLocaleSet.has(locale);
           return (
             <button
               key={locale}
@@ -107,14 +112,22 @@ export function BlogSeoQualityPanel({
               onClick={() => setCurrentLocale(locale)}
               className={[
                 "rounded-full border px-3 py-1.5 text-xs font-medium transition",
-                active ? statusClasses[result.status] : "bg-background text-muted-foreground hover:bg-muted"
+                localeDisabled
+                  ? active ? "border-slate-300 bg-slate-100 text-slate-700" : "border-slate-200 bg-background text-slate-500 hover:bg-slate-50"
+                  : active ? statusClasses[result.status] : "bg-background text-muted-foreground hover:bg-muted"
               ].join(" ")}
             >
-              {localeLabels[locale]} · {statusLabels[result.status]} {result.score}
+              {localeLabels[locale]} · {localeDisabled ? "Disabled" : `${statusLabels[result.status]} ${result.score}`}
             </button>
           );
         })}
       </div>
+
+      {currentLocaleDisabled ? (
+        <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          当前语言未启用。SEO Quality 和 AI SEO Fix 仍可用于手动编辑，但优化结果不会在前台显示，也不会进入 sitemap / hreflang，除非重新启用该语言。
+        </p>
+      ) : null}
 
       <div className="grid gap-3 text-sm sm:grid-cols-2">
         <Metric label="Title" value={current.summary.hasTitle ? "Yes" : "Missing"} ok={current.summary.hasTitle} />
@@ -143,6 +156,7 @@ export function BlogSeoQualityPanel({
           locale={currentLocale}
           value={localeValues[currentLocale]}
           qualityResult={current}
+          disabledLocale={currentLocaleDisabled}
           onApply={onApplyAiSeoFix}
           onApplyCreatedTags={onApplyCreatedAiSeoFixTags || (() => ({ appliedFields: [], skippedFields: ["Tag 创建结果无法应用到当前表单。"] }))}
         />

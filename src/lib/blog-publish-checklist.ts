@@ -72,6 +72,7 @@ export function buildBlogPublishChecklist(input: BlogPublishChecklistInput): Blo
   const activeQuality = analyzeBlogSeoQuality({ locale: input.activeLocale, ...active });
   const multilingualItems = getBlogMultilingualStatusItems(input.localeValues, enabledLocales);
   const activeMultilingual = multilingualItems.find((entry) => entry.locale === input.activeLocale);
+  const activeDisabled = Boolean(activeMultilingual?.disabled);
   const enabledMultilingualItems = multilingualItems.filter((entry) => !entry.disabled);
   const missingLanguages = enabledMultilingualItems.filter((entry) => entry.locale !== input.activeLocale && entry.status === "missing");
   const partialLanguages = enabledMultilingualItems.filter((entry) => entry.locale !== input.activeLocale && entry.status === "partial");
@@ -101,7 +102,9 @@ export function buildBlogPublishChecklist(input: BlogPublishChecklistInput): Blo
     {
       id: "content",
       label: "当前语言内容",
-      items: [
+      items: activeDisabled ? [
+        item("disabled-content", "当前语言已禁用，内容完整度不会影响发布前检查。", "skipped", "info")
+      ] : [
         active.title.trim()
           ? item("title", "当前语言标题完整。", "passed", "info")
           : item("title", "当前语言缺少标题。", "failed", "blocker"),
@@ -122,7 +125,9 @@ export function buildBlogPublishChecklist(input: BlogPublishChecklistInput): Blo
     {
       id: "seo",
       label: "SEO 基础字段",
-      items: [
+      items: activeDisabled ? [
+        item("disabled-seo", "当前语言已禁用，SEO 字段不会进入前台、sitemap 或 hreflang。", "skipped", "info")
+      ] : [
         active.seoTitle.trim()
           ? item("seo-title", "SEO Title 已填写。", "passed", "info")
           : item("seo-title", "SEO Title 缺失，建议补充。", "warning", "warning"),

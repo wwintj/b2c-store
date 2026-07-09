@@ -89,6 +89,7 @@ export function BlogAiSeoFixPanel({
   locale,
   value,
   qualityResult,
+  disabledLocale = false,
   onApply,
   onApplyCreatedTags
 }: {
@@ -96,6 +97,7 @@ export function BlogAiSeoFixPanel({
   locale: Locale;
   value: BlogAiSeoFixLocaleValue;
   qualityResult: BlogSeoQualityResult;
+  disabledLocale?: boolean;
   onApply: (locale: Locale, payload: BlogAiSeoFixApplyPayload) => BlogAiSeoFixApplyResult;
   onApplyCreatedTags: (tags: BlogAiSeoFixTagOption[]) => BlogAiSeoFixApplyResult;
 }) {
@@ -286,6 +288,12 @@ export function BlogAiSeoFixPanel({
       {qualityResult.issues.length === 0 ? (
         <p className="rounded-md border bg-muted/30 px-3 py-2 text-sm text-muted-foreground">
           No major SEO issues detected. AI may still suggest refinements.
+        </p>
+      ) : null}
+
+      {disabledLocale ? (
+        <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          当前语言未启用。你仍可手动生成并应用 AI SEO 修复，但保存后不会在前台显示，除非重新启用该语言。
         </p>
       ) : null}
 

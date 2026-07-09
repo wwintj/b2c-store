@@ -82,15 +82,18 @@ export function BlogAiLocalizationPanel({
   postId,
   defaultSourceLocale,
   defaultTargetLocale,
+  enabledLocales,
   localeValues,
   onApply
 }: {
   postId?: string;
   defaultSourceLocale: Locale;
   defaultTargetLocale: Locale;
+  enabledLocales?: Locale[];
   localeValues: Record<Locale, BlogAiLocaleValue>;
   onApply: (locale: Locale, draft: BlogLocalizationDraft) => BlogAiLocalizationApplyResult | void;
 }) {
+  const enabledLocaleSet = useMemo(() => new Set(enabledLocales?.length ? enabledLocales : routing.locales), [enabledLocales]);
   const [sourceLocale, setSourceLocale] = useState<Locale>(defaultSourceLocale);
   const [targetLocale, setTargetLocale] = useState<Locale>(defaultTargetLocale);
   const [generateSeoFields, setGenerateSeoFields] = useState(true);
@@ -106,11 +109,17 @@ export function BlogAiLocalizationPanel({
   const bulkSummaryRef = useRef<HTMLDivElement>(null);
   const source = localeValues[sourceLocale];
   const target = localeValues[targetLocale];
+  const sourceDisabled = !enabledLocaleSet.has(sourceLocale);
+  const targetDisabled = !enabledLocaleSet.has(targetLocale);
   const targetHasContent = hasTargetContent(target);
   const sourceTags = useMemo(() => joinTags(source.tags), [source.tags]);
   const missingTargetLocales = useMemo(
-    () => routing.locales.filter((locale) => locale !== sourceLocale && isMissingTranslation(localeValues[locale])),
-    [localeValues, sourceLocale]
+    () => routing.locales.filter((locale) => enabledLocaleSet.has(locale) && locale !== sourceLocale && isMissingTranslation(localeValues[locale])),
+    [enabledLocaleSet, localeValues, sourceLocale]
+  );
+  const disabledMissingTargetLocales = useMemo(
+    () => routing.locales.filter((locale) => !enabledLocaleSet.has(locale) && locale !== sourceLocale && isMissingTranslation(localeValues[locale])),
+    [enabledLocaleSet, localeValues, sourceLocale]
   );
 
   useEffect(() => {
@@ -225,7 +234,7 @@ export function BlogAiLocalizationPanel({
     if (!targets.length) {
       setBulkSummary({
         applied: [],
-        failed: [{ locale: sourceLocale, message: "请选择至少一个缺失语言。" }],
+        failed: [{ locale: sourceLocale, message: "请选择至少一个缺失的启用语言。" }],
         skipped: []
       });
       return;
@@ -237,6 +246,9 @@ export function BlogAiLocalizationPanel({
       if (locale === sourceLocale) {
         initialStates[locale] = { status: "skipped", message: "源语言" };
         summary.skipped.push({ locale, reason: "源语言" });
+      } else if (!enabledLocaleSet.has(locale)) {
+        initialStates[locale] = { status: "skipped", message: "语言已禁用" };
+        summary.skipped.push({ locale, reason: "语言已禁用" });
       } else if (!isMissingTranslation(localeValues[locale])) {
         initialStates[locale] = { status: "skipped", message: "已有内容" };
         summary.skipped.push({ locale, reason: "已有内容" });
@@ -313,17 +325,27 @@ export function BlogAiLocalizationPanel({
         </p>
       ) : null}
 
+      {sourceDisabled || targetDisabled ? (
+        <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          {sourceDisabled && targetDisabled
+            ? "源语言和目标语言当前都未启用。你仍可手动生成/应用内容，但这些内容不会在前台显示，除非重新启用对应语言。"
+            : sourceDisabled
+              ? "源语言当前未启用。你仍可将其作为手动生成来源，但该语言内容不会在前台显示。"
+              : "目标语言当前未启用。你仍可手动生成/应用内容，但这些内容不会在前台显示，除非重新启用该语言。"}
+        </p>
+      ) : null}
+
       <div className="grid gap-4 md:grid-cols-2">
         <label className="space-y-2 text-sm">
           <span className="font-medium">Source Language</span>
           <select value={sourceLocale} onChange={(event) => setSourceLocale(event.target.value as Locale)} className="h-10 w-full rounded-md border bg-background px-3">
-            {routing.locales.map((locale) => <option key={locale} value={locale}>{localeLabels[locale]}</option>)}
+            {routing.locales.map((locale) => <option key={locale} value={locale}>{localeLabels[locale]}{enabledLocaleSet.has(locale) ? "" : " · Disabled"}</option>)}
           </select>
         </label>
         <label className="space-y-2 text-sm">
           <span className="font-medium">Target Language</span>
           <select value={targetLocale} onChange={(event) => setTargetLocale(event.target.value as Locale)} className="h-10 w-full rounded-md border bg-background px-3">
-            {routing.locales.map((locale) => <option key={locale} value={locale}>{localeLabels[locale]}</option>)}
+            {routing.locales.map((locale) => <option key={locale} value={locale}>{localeLabels[locale]}{enabledLocaleSet.has(locale) ? "" : " · Disabled"}</option>)}
           </select>
         </label>
       </div>
@@ -362,21 +384,22 @@ export function BlogAiLocalizationPanel({
         <div>
           <h3 className="text-base font-semibold">Bulk Localization</h3>
           <p className="mt-1 text-sm text-muted-foreground">
-            自动检测缺失语言，逐个调用 DeepSeek 生成并应用到当前表单。每个目标语言会调用一次 DeepSeek。
+            自动检测缺失的启用语言，逐个调用 DeepSeek 生成并应用到当前表单。每个目标语言会调用一次 DeepSeek。
           </p>
         </div>
 
         <div className="rounded-md border bg-muted/20 p-3 text-xs text-muted-foreground">
-          生成结果只会应用到当前表单，请点击「保存文章」后才会真正保存。默认不会覆盖已有语言版本。
+          生成结果只会应用到当前表单，请点击「保存文章」后才会真正保存。默认不会覆盖已有语言版本，也不会默认生成已禁用语言。
         </div>
 
         <div className="grid gap-2">
           {routing.locales.map((locale) => {
             const isSource = locale === sourceLocale;
             const missing = isMissingTranslation(localeValues[locale]);
+            const localeDisabled = !enabledLocaleSet.has(locale);
             const selected = selectedBulkTargets.includes(locale);
             const state = bulkStates[locale];
-            const disabled = bulkRunning || isSource || !missing;
+            const disabled = bulkRunning || isSource || localeDisabled || !missing;
             return (
               <label key={locale} className={[
                 "flex items-center justify-between gap-3 rounded-md border bg-background p-3 text-sm",
@@ -397,7 +420,7 @@ export function BlogAiLocalizationPanel({
                   <span className="min-w-0">
                     <span className="block font-medium">{localeLabels[locale]}</span>
                     <span className="block text-xs text-muted-foreground">
-                      {isSource ? "Source language" : missing ? "Missing" : "Already has content"}
+                      {isSource ? "Source language" : localeDisabled ? "Disabled · not generated by default" : missing ? "Missing" : "Already has content"}
                     </span>
                   </span>
                 </span>
@@ -410,7 +433,13 @@ export function BlogAiLocalizationPanel({
         </div>
 
         {!missingTargetLocales.length ? (
-          <p className="rounded-md border bg-muted/30 px-3 py-2 text-sm text-muted-foreground">No missing languages to generate.</p>
+          <p className="rounded-md border bg-muted/30 px-3 py-2 text-sm text-muted-foreground">No missing enabled languages to generate.</p>
+        ) : null}
+
+        {disabledMissingTargetLocales.length ? (
+          <p className="rounded-md border bg-muted/30 px-3 py-2 text-sm text-muted-foreground">
+            {disabledMissingTargetLocales.length} 个禁用语言缺内容，但不会默认生成：{disabledMissingTargetLocales.map((locale) => localeLabels[locale]).join("、")}。
+          </p>
         ) : null}
 
         {source.content.length > MAX_BULK_SOURCE_CONTENT_LENGTH ? (
