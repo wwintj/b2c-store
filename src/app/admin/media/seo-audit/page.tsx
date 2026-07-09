@@ -2,6 +2,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AdminShell } from "@/components/admin-shell";
+import { MediaSeoAuditResultCard } from "@/components/admin/media-seo-audit-result-card";
 import { MediaSeoAuditRefreshButton } from "@/components/admin/media-seo-audit-refresh-button";
 import { MediaSeoQuickEditCard } from "@/components/admin/media-seo-quick-edit-card";
 import { Button } from "@/components/ui/button";
@@ -54,10 +55,13 @@ function formatFileSize(size: number | null) {
   return `${(size / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function buildAuditHref(issue: MediaSeoAuditFilter, page = 1) {
+const pageSizeOptions = [10, 20, 50, 100];
+
+function buildAuditHref(issue: MediaSeoAuditFilter, page = 1, pageSize = 20) {
   const params = new URLSearchParams();
   if (issue !== "all") params.set("issue", issue);
   if (page > 1) params.set("page", String(page));
+  params.set("pageSize", String(pageSize));
   const query = params.toString();
   return `/admin/media/seo-audit${query ? `?${query}` : ""}`;
 }
@@ -98,6 +102,7 @@ function summaryCardClass(active: boolean, disabled = false) {
 function SummaryFilterCard({
   issue,
   selectedIssue,
+  pageSize,
   count,
   label,
   value,
@@ -106,6 +111,7 @@ function SummaryFilterCard({
 }: {
   issue: MediaSeoAuditFilter;
   selectedIssue: MediaSeoAuditFilter;
+  pageSize: number;
   count: number;
   label: string;
   value: ReactNode;
@@ -127,7 +133,7 @@ function SummaryFilterCard({
       {content}
     </div>
   ) : (
-    <Link href={buildAuditHref(issue)} className={summaryCardClass(active)}>
+    <Link href={buildAuditHref(issue, 1, pageSize)} className={summaryCardClass(active)}>
       {content}
     </Link>
   );
@@ -136,10 +142,10 @@ function SummaryFilterCard({
 export default async function AdminMediaSeoAuditPage({
   searchParams
 }: {
-  searchParams: Promise<{ issue?: string; page?: string }>;
+  searchParams: Promise<{ issue?: string; page?: string; pageSize?: string }>;
 }) {
-  const { issue, page } = await searchParams;
-  const data = await getMediaSeoAuditData({ issue, page });
+  const { issue, page, pageSize } = await searchParams;
+  const data = await getMediaSeoAuditData({ issue, page, pageSize });
 
   return (
     <AdminShell
@@ -167,13 +173,13 @@ export default async function AdminMediaSeoAuditPage({
         </div>
 
         <section className="grid gap-3 md:grid-cols-4">
-          <SummaryFilterCard issue="all" selectedIssue={data.selectedIssue} count={data.summary.totalImages} label="图片总数" value={data.summary.totalImages} />
+          <SummaryFilterCard pageSize={data.pageSize} issue="all" selectedIssue={data.selectedIssue} count={data.summary.totalImages} label="图片总数" value={data.summary.totalImages} />
           <div className="rounded-md border bg-card p-4">
             <p className="text-xs text-muted-foreground">平均分</p>
             <p className="mt-2 text-2xl font-semibold">{data.summary.averageScore}</p>
           </div>
-          <SummaryFilterCard issue="poor" selectedIssue={data.selectedIssue} count={data.summary.statusCounts.poor} label="Poor" value={data.summary.statusCounts.poor} valueClassName="text-red-700" />
-          <SummaryFilterCard issue="good" selectedIssue={data.selectedIssue} count={data.summary.statusCounts.good} label="Good" value={data.summary.statusCounts.good} valueClassName="text-emerald-700" />
+          <SummaryFilterCard pageSize={data.pageSize} issue="poor" selectedIssue={data.selectedIssue} count={data.summary.statusCounts.poor} label="Poor" value={data.summary.statusCounts.poor} valueClassName="text-red-700" />
+          <SummaryFilterCard pageSize={data.pageSize} issue="good" selectedIssue={data.selectedIssue} count={data.summary.statusCounts.good} label="Good" value={data.summary.statusCounts.good} valueClassName="text-emerald-700" />
         </section>
 
         <section className="grid gap-3 md:grid-cols-4 xl:grid-cols-7">
@@ -181,13 +187,13 @@ export default async function AdminMediaSeoAuditPage({
             <p className="text-xs text-muted-foreground">已优化交付</p>
             <p className="mt-2 text-2xl font-semibold text-emerald-700">{data.summary.responsiveCounts.optimized}</p>
           </div>
-          <SummaryFilterCard issue="missing-optimized-variants" selectedIssue={data.selectedIssue} count={data.summary.responsiveCounts.missing} label="缺少优化图" value={data.summary.responsiveCounts.missing} valueClassName="text-red-700" />
-          <SummaryFilterCard issue="incomplete-responsive-variants" selectedIssue={data.selectedIssue} count={data.summary.responsiveCounts.incomplete} label="优化图不完整" value={data.summary.responsiveCounts.incomplete} valueClassName="text-amber-700" />
+          <SummaryFilterCard pageSize={data.pageSize} issue="missing-optimized-variants" selectedIssue={data.selectedIssue} count={data.summary.responsiveCounts.missing} label="缺少优化图" value={data.summary.responsiveCounts.missing} valueClassName="text-red-700" />
+          <SummaryFilterCard pageSize={data.pageSize} issue="incomplete-responsive-variants" selectedIssue={data.selectedIssue} count={data.summary.responsiveCounts.incomplete} label="优化图不完整" value={data.summary.responsiveCounts.incomplete} valueClassName="text-amber-700" />
           <div className="rounded-md border bg-card p-4">
             <p className="text-xs text-muted-foreground">全部 WebP</p>
             <p className="mt-2 text-2xl font-semibold">{data.summary.responsiveCounts.allWebp}</p>
           </div>
-          <SummaryFilterCard issue="large-optimized-variant" selectedIssue={data.selectedIssue} count={data.summary.responsiveCounts.largeOptimizedVariant} label="优化图过大" value={data.summary.responsiveCounts.largeOptimizedVariant} valueClassName="text-amber-700" />
+          <SummaryFilterCard pageSize={data.pageSize} issue="large-optimized-variant" selectedIssue={data.selectedIssue} count={data.summary.responsiveCounts.largeOptimizedVariant} label="优化图过大" value={data.summary.responsiveCounts.largeOptimizedVariant} valueClassName="text-amber-700" />
           <div className="rounded-md border bg-card p-4">
             <p className="text-xs text-muted-foreground">平均 Variant 数</p>
             <p className="mt-2 text-2xl font-semibold">{data.summary.responsiveCounts.averageVariantCount}</p>
@@ -199,12 +205,12 @@ export default async function AdminMediaSeoAuditPage({
         </section>
 
         <section className="grid gap-3 md:grid-cols-4 xl:grid-cols-6">
-          <SummaryFilterCard issue="missing-alt" selectedIssue={data.selectedIssue} count={data.summary.issueCounts["missing-alt"]} label="缺少 ALT" value={data.summary.issueCounts["missing-alt"]} valueClassName="text-red-700" />
-          <SummaryFilterCard issue="missing-title" selectedIssue={data.selectedIssue} count={data.summary.issueCounts["missing-title"]} label="缺少标题" value={data.summary.issueCounts["missing-title"]} valueClassName="text-amber-700" />
-          <SummaryFilterCard issue="missing-caption" selectedIssue={data.selectedIssue} count={data.summary.issueCounts["missing-caption"]} label="缺少 Caption" value={data.summary.issueCounts["missing-caption"]} valueClassName="text-amber-700" />
-          <SummaryFilterCard issue="missing-description" selectedIssue={data.selectedIssue} count={data.summary.issueCounts["missing-description"]} label="缺少描述" value={data.summary.issueCounts["missing-description"]} valueClassName="text-amber-700" />
-          <SummaryFilterCard issue="bad-file-name" selectedIssue={data.selectedIssue} count={data.summary.issueCounts["bad-file-name"]} label="文件名不友好" value={data.summary.issueCounts["bad-file-name"]} valueClassName="text-amber-700" />
-          <SummaryFilterCard issue="large-file" selectedIssue={data.selectedIssue} count={data.summary.issueCounts["large-file"]} label="原图过大" value={data.summary.issueCounts["large-file"]} valueClassName="text-amber-700" />
+          <SummaryFilterCard pageSize={data.pageSize} issue="missing-alt" selectedIssue={data.selectedIssue} count={data.summary.issueCounts["missing-alt"]} label="缺少 ALT" value={data.summary.issueCounts["missing-alt"]} valueClassName="text-red-700" />
+          <SummaryFilterCard pageSize={data.pageSize} issue="missing-title" selectedIssue={data.selectedIssue} count={data.summary.issueCounts["missing-title"]} label="缺少标题" value={data.summary.issueCounts["missing-title"]} valueClassName="text-amber-700" />
+          <SummaryFilterCard pageSize={data.pageSize} issue="missing-caption" selectedIssue={data.selectedIssue} count={data.summary.issueCounts["missing-caption"]} label="缺少 Caption" value={data.summary.issueCounts["missing-caption"]} valueClassName="text-amber-700" />
+          <SummaryFilterCard pageSize={data.pageSize} issue="missing-description" selectedIssue={data.selectedIssue} count={data.summary.issueCounts["missing-description"]} label="缺少描述" value={data.summary.issueCounts["missing-description"]} valueClassName="text-amber-700" />
+          <SummaryFilterCard pageSize={data.pageSize} issue="bad-file-name" selectedIssue={data.selectedIssue} count={data.summary.issueCounts["bad-file-name"]} label="文件名不友好" value={data.summary.issueCounts["bad-file-name"]} valueClassName="text-amber-700" />
+          <SummaryFilterCard pageSize={data.pageSize} issue="large-file" selectedIssue={data.selectedIssue} count={data.summary.issueCounts["large-file"]} label="原图过大" value={data.summary.issueCounts["large-file"]} valueClassName="text-amber-700" />
         </section>
 
         <section className="rounded-md border bg-card p-4">
@@ -216,9 +222,25 @@ export default async function AdminMediaSeoAuditPage({
                 当前筛选：{issueFilters.find((filter) => filter.value === data.selectedIssue)?.label ?? "全部"}
               </p>
             </div>
-            <p className="text-sm text-muted-foreground">
-              匹配 {data.totalMatching} 张，当前第 {data.page} / {data.totalPages} 页
-            </p>
+            <div className="flex flex-col gap-2 text-sm text-muted-foreground sm:items-end">
+              <p>匹配 {data.totalMatching} 张，当前第 {data.page} / {data.totalPages} 页</p>
+              <form action="/admin/media/seo-audit" className="flex flex-wrap items-center gap-2">
+                {data.selectedIssue !== "all" ? <input type="hidden" name="issue" value={data.selectedIssue} /> : null}
+                <input type="hidden" name="page" value="1" />
+                <label htmlFor="media-seo-page-size" className="text-xs">每页数量</label>
+                <select
+                  id="media-seo-page-size"
+                  name="pageSize"
+                  defaultValue={String(data.pageSize)}
+                  className="h-9 rounded-md border bg-background px-2 text-sm"
+                >
+                  {pageSizeOptions.map((option) => (
+                    <option key={option} value={option}>每页 {option} 条</option>
+                  ))}
+                </select>
+                <Button type="submit" size="sm" variant="outline">套用</Button>
+              </form>
+            </div>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
             {issueFilters.map((filter) => (
@@ -229,7 +251,7 @@ export default async function AdminMediaSeoAuditPage({
                 variant={data.selectedIssue === filter.value ? "default" : "outline"}
                 title={filter.description}
               >
-                <Link href={buildAuditHref(filter.value)}>
+                <Link href={buildAuditHref(filter.value, 1, data.pageSize)}>
                   {filter.label}
                   {filter.value !== "all" && filter.value !== "poor" && filter.value !== "good"
                     ? ` (${data.summary.issueCounts[filter.value]})`
@@ -249,66 +271,82 @@ export default async function AdminMediaSeoAuditPage({
         ) : (
           <div className="space-y-4">
             {data.items.map((item) => (
-              <article key={`${item.kind}-${item.id}`} className="overflow-hidden rounded-md border bg-card">
-                <div className="grid gap-4 p-4 lg:grid-cols-[160px_minmax(0,1fr)_220px]">
-                  <div className="aspect-square overflow-hidden rounded-md border bg-muted/30">
-                    <img
-                      src={item.url}
-                      alt={item.alt || item.displayName || "媒体图片"}
-                      className="h-full w-full object-contain"
-                      loading="lazy"
-                    />
-                  </div>
-
-                  <div className="min-w-0 space-y-3">
-                    <div>
+              <MediaSeoAuditResultCard
+                key={`${item.kind}-${item.id}`}
+                summary={(
+                  <div className="grid gap-4 lg:grid-cols-[112px_minmax(0,1fr)_220px]">
+                    <div className="aspect-square overflow-hidden rounded-md border bg-muted/30">
+                      <img
+                        src={item.url}
+                        alt={item.alt || item.displayName || "媒体图片"}
+                        className="h-full w-full object-contain"
+                        loading="lazy"
+                      />
+                    </div>
+                    <div className="min-w-0 space-y-3">
                       <div className="flex flex-wrap items-center gap-2">
                         <h2 className="break-words text-base font-semibold">{item.displayName}</h2>
                         <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${scoreClass(item.audit.status)}`}>
                           {statusLabels[item.audit.status]} · {item.audit.score}
                         </span>
-                      </div>
-                      <p className="mt-1 break-all text-xs text-muted-foreground">{item.url}</p>
-                    </div>
-
-                    <dl className="grid gap-2 text-sm sm:grid-cols-2">
-                      <div>
-                        <dt className="text-xs text-muted-foreground">ALT</dt>
-                        <dd className="mt-1 line-clamp-2">{item.alt || "未填写"}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-xs text-muted-foreground">标题</dt>
-                        <dd className="mt-1 line-clamp-2">{item.title || "未填写"}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-xs text-muted-foreground">Caption</dt>
-                        <dd className="mt-1 line-clamp-2">{item.caption || "未填写"}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-xs text-muted-foreground">描述</dt>
-                        <dd className="mt-1 line-clamp-2">{item.description || "未填写"}</dd>
-                      </div>
-                    </dl>
-
-                    <div className="flex flex-wrap gap-2">
-                      {item.audit.issues.length ? item.audit.issues.map((issueItem, index) => (
-                        <span
-                          key={`${issueItem.type}-${index}`}
-                          title={issueItem.detail}
-                          className={`rounded-full border px-2 py-1 text-xs ${issueClass(issueItem.severity)}`}
-                        >
-                          {issueItem.label}
+                        <span className={`rounded-full border px-2 py-0.5 text-xs ${responsiveStatusClass(item.audit.responsive.status)}`}>
+                          {item.audit.responsive.status === "optimized"
+                            ? `${item.audit.responsive.variantCount} WebP variants`
+                            : item.audit.responsive.status === "incomplete"
+                              ? "优化图不完整"
+                              : item.audit.responsive.status === "missing"
+                                ? "缺少优化图"
+                                : "响应式状态未知"}
                         </span>
-                      )) : (
-                        <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs text-emerald-700">
-                          暂无明显问题
-                        </span>
-                      )}
+                      </div>
+                      <p className="line-clamp-1 break-all text-xs text-muted-foreground">{item.url}</p>
+                      <div className="grid gap-2 text-xs sm:grid-cols-4">
+                        <span className={item.alt ? "text-emerald-700" : "text-red-700"}>ALT：{item.alt ? "OK" : "missing"}</span>
+                        <span className={item.title ? "text-emerald-700" : "text-amber-700"}>Title：{item.title ? "OK" : "missing"}</span>
+                        <span className={item.caption ? "text-emerald-700" : "text-amber-700"}>Caption：{item.caption ? "OK" : "missing"}</span>
+                        <span className={item.description ? "text-emerald-700" : "text-amber-700"}>Description：{item.description ? "OK" : "missing"}</span>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {item.audit.issues.length ? item.audit.issues.slice(0, 6).map((issueItem, index) => (
+                          <span
+                            key={`${issueItem.type}-${index}`}
+                            title={issueItem.detail}
+                            className={`rounded-full border px-2 py-1 text-xs ${issueClass(issueItem.severity)}`}
+                          >
+                            {issueItem.label}
+                          </span>
+                        )) : (
+                          <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs text-emerald-700">
+                            暂无明显问题
+                          </span>
+                        )}
+                        {item.audit.issues.length > 6 ? (
+                          <span className="rounded-full border px-2 py-1 text-xs text-muted-foreground">
+                            +{item.audit.issues.length - 6}
+                          </span>
+                        ) : null}
+                      </div>
                     </div>
-
-                    <section className="rounded-md border bg-muted/20 p-3 text-sm">
+                    <aside className="space-y-2 rounded-md border bg-muted/20 p-3 text-sm">
+                      <p className="break-all font-medium">{item.fileName}</p>
+                      <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+                        <p>{formatFileSize(item.size)}</p>
+                        <p>{item.contentType || "未知"}</p>
+                      </div>
+                      <p className="line-clamp-2 text-xs text-muted-foreground">关联：{item.productTitle}</p>
+                      <Button asChild size="sm" variant="outline" className="w-full">
+                        <Link href={`/admin/media/images/${item.id}`}>
+                          编辑媒体信息
+                        </Link>
+                      </Button>
+                    </aside>
+                  </div>
+                )}
+                details={(
+                  <div className="space-y-4">
+                    <section className="rounded-md border bg-background p-3 text-sm">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-semibold">响应式交付</h3>
+                        <h3 className="font-semibold">响应式交付详情</h3>
                         <span className={`rounded-full border px-2 py-0.5 text-xs ${responsiveStatusClass(item.audit.responsive.status)}`}>
                           {item.audit.responsive.status === "optimized"
                             ? "已优化"
@@ -352,7 +390,6 @@ export default async function AdminMediaSeoAuditPage({
                         </div>
                       )}
                     </section>
-
                     <MediaSeoQuickEditCard
                       id={item.id}
                       productId={item.productId}
@@ -369,29 +406,8 @@ export default async function AdminMediaSeoAuditPage({
                       showFileNameSeo={item.audit.issues.some((issueItem) => issueItem.type === "bad-file-name")}
                     />
                   </div>
-
-                  <aside className="space-y-3 rounded-md border bg-muted/20 p-3 text-sm">
-                    <div>
-                      <p className="text-xs text-muted-foreground">文件名</p>
-                      <p className="mt-1 break-all font-medium">{item.fileName}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground">建议文件名</p>
-                      <p className="mt-1 break-all">{item.recommendedFileName || item.audit.suggestedFileName}</p>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
-                      <p>大小：{formatFileSize(item.size)}</p>
-                      <p>格式：{item.contentType || "未知"}</p>
-                    </div>
-                    <p className="line-clamp-2 text-xs text-muted-foreground">关联：{item.productTitle}</p>
-                    <Button asChild size="sm" className="w-full">
-                      <Link href={`/admin/media/images/${item.id}`}>
-                        查看 / 编辑媒体
-                      </Link>
-                    </Button>
-                  </aside>
-                </div>
-              </article>
+                )}
+              />
             ))}
           </div>
         )}
@@ -399,7 +415,7 @@ export default async function AdminMediaSeoAuditPage({
         {data.totalPages > 1 ? (
           <nav className="flex flex-wrap items-center justify-center gap-2" aria-label="媒体 SEO 检查分页">
             <Button asChild size="sm" variant="outline" aria-disabled={data.page <= 1}>
-              <Link href={buildAuditHref(data.selectedIssue, Math.max(1, data.page - 1))}>上一页</Link>
+              <Link href={buildAuditHref(data.selectedIssue, Math.max(1, data.page - 1), data.pageSize)}>上一页</Link>
             </Button>
             {pageWindow(data.page, data.totalPages).map((pageNumber) => (
               <Button
@@ -408,13 +424,13 @@ export default async function AdminMediaSeoAuditPage({
                 size="sm"
                 variant={pageNumber === data.page ? "default" : "outline"}
               >
-                <Link href={buildAuditHref(data.selectedIssue, pageNumber)}>
+                <Link href={buildAuditHref(data.selectedIssue, pageNumber, data.pageSize)}>
                   {pageNumber}
                 </Link>
               </Button>
             ))}
             <Button asChild size="sm" variant="outline" aria-disabled={data.page >= data.totalPages}>
-              <Link href={buildAuditHref(data.selectedIssue, Math.min(data.totalPages, data.page + 1))}>下一页</Link>
+              <Link href={buildAuditHref(data.selectedIssue, Math.min(data.totalPages, data.page + 1), data.pageSize)}>下一页</Link>
             </Button>
           </nav>
         ) : null}
@@ -422,10 +438,10 @@ export default async function AdminMediaSeoAuditPage({
         <section className="rounded-md border bg-muted/20 p-4 text-sm text-muted-foreground">
           <h2 className="font-semibold text-foreground">说明</h2>
           <p className="mt-2">
-            本页只做只读 SEO 质检，不会自动改 ALT、标题、Caption、描述、推荐文件名，也不会读取图片二进制内容或调用 AI/OCR。
+            本页支持单张图片手动快速编辑 SEO metadata；不会自动改 ALT、标题、Caption、描述、推荐文件名，也不会读取图片二进制内容或调用 AI/OCR。
           </p>
           <p className="mt-2">
-            分数用于辅助排序：Good 为 80-100，Needs Attention 为 50-79，Poor 为 0-49。请进入媒体详情页手动调整字段后再复查。
+            分数用于辅助排序：Good 为 80-100，Needs Attention 为 50-79，Poor 为 0-49。文件名重命名仍请进入媒体详情页确认后处理。
           </p>
           <p className="mt-2">
             当前可追踪问题类型：{Object.values(issueLabels).join("、")}。

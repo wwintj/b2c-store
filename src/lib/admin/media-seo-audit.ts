@@ -58,7 +58,8 @@ type MediaMetadata = {
   size?: number;
 };
 
-const pageSize = 50;
+const defaultPageSize = 20;
+const supportedPageSizes = new Set([10, 20, 50, 100]);
 const supportedFilters = new Set<MediaSeoAuditFilter>([
   "all",
   "missing-alt",
@@ -289,12 +290,19 @@ function clampPage(value?: string) {
   return Number.isFinite(page) && page > 0 ? page : 1;
 }
 
+function normalizePageSize(value?: string) {
+  const nextPageSize = Number.parseInt(value ?? String(defaultPageSize), 10);
+  return supportedPageSizes.has(nextPageSize) ? nextPageSize : defaultPageSize;
+}
+
 export async function getMediaSeoAuditData({
   issue,
-  page
+  page,
+  pageSize
 }: {
   issue?: string;
   page?: string;
+  pageSize?: string;
 } = {}) {
   noStore();
 
@@ -422,19 +430,20 @@ export async function getMediaSeoAuditData({
   const items = mergeAuditItems([...libraryItems, ...productImageItems, ...productMetadataItems])
     .sort((left, right) => left.audit.score - right.audit.score || right.createdAt.getTime() - left.createdAt.getTime());
   const selectedIssue = normalizeFilter(issue);
+  const selectedPageSize = normalizePageSize(pageSize);
   const summary = summarize(items);
   const filteredItems = items.filter((item) => matchesFilter(item, selectedIssue));
   const selectedPage = clampPage(page);
-  const totalPages = Math.max(1, Math.ceil(filteredItems.length / pageSize));
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / selectedPageSize));
   const currentPage = Math.min(selectedPage, totalPages);
-  const pageStart = (currentPage - 1) * pageSize;
+  const pageStart = (currentPage - 1) * selectedPageSize;
 
   return {
-    items: filteredItems.slice(pageStart, pageStart + pageSize),
+    items: filteredItems.slice(pageStart, pageStart + selectedPageSize),
     summary,
     selectedIssue,
     page: currentPage,
-    pageSize,
+    pageSize: selectedPageSize,
     totalPages,
     totalMatching: filteredItems.length
   };
