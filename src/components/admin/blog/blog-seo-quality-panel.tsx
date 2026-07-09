@@ -116,7 +116,7 @@ export function BlogSeoQualityPanel({
         })}
       </div>
 
-      <div className="grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 text-sm sm:grid-cols-2">
         <Metric label="Title" value={current.summary.hasTitle ? "Yes" : "Missing"} ok={current.summary.hasTitle} />
         <Metric label="Slug" value={current.summary.hasSlug ? "Yes" : "Missing"} ok={current.summary.hasSlug} />
         <Metric label="Content" value={current.summary.hasContent ? "Yes" : "Missing"} ok={current.summary.hasContent} />
@@ -132,7 +132,7 @@ export function BlogSeoQualityPanel({
         <Metric label="External Links" value={`${current.summary.externalLinkCount}`} ok />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4">
         <IssueList title="Warnings" empty="目前没有明显 warning。" issues={criticalIssues} />
         <IssueList title="Suggestions" empty="暂无额外建议。" issues={suggestions} suggestionsOnly />
       </div>

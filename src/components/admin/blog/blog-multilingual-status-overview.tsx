@@ -47,7 +47,7 @@ export function BlogMultilingualStatusOverview({
         </p>
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-2 2xl:grid-cols-3">
+      <div className="grid gap-2">
         {items.map((item) => {
           const active = activeLocale === item.locale;
           return (
