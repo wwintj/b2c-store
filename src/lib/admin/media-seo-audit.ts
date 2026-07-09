@@ -32,7 +32,9 @@ export type MediaSeoAuditItem = {
   contentType: string;
   size: number | null;
   imageOptimization: ImageOptimization | null;
+  productId: string;
   productTitle: string;
+  source: "productImage" | "productMetadata" | "library";
   createdAt: Date;
   canonicalKey: string;
   references: MediaReference[];
@@ -351,7 +353,9 @@ export async function getMediaSeoAuditData({
       contentType: readString(metadata.mimeType) || "image",
       size: readNumber(metadata.size),
       imageOptimization: readImageOptimization(metadata),
+      productId: image.productId,
       productTitle,
+      source: "productImage" as const,
       createdAt: image.createdAt,
       canonicalKey: getMediaCanonicalKey(image.url),
       references: [{ type: "product" as const, label: productTitle, productId: image.productId }]
@@ -381,7 +385,9 @@ export async function getMediaSeoAuditData({
           contentType: item.mimeType || item.contentType || "image",
           size: readNumber(item.size),
           imageOptimization: readImageOptimization(item),
+          productId: product.id,
           productTitle,
+          source: "productMetadata" as const,
           createdAt: product.createdAt,
           canonicalKey: getMediaCanonicalKey(item.url || ""),
           references: [{ type: "product" as const, label: productTitle, productId: product.id }]
@@ -405,7 +411,9 @@ export async function getMediaSeoAuditData({
       contentType: asset.mimeType || "image",
       size: readNumber(asset.size),
       imageOptimization: asset.imageOptimization,
+      productId: "",
       productTitle: "独立媒体",
+      source: "library" as const,
       createdAt: new Date(asset.createdAt),
       canonicalKey: getMediaCanonicalKey(asset.url),
       references: [{ type: "independent" as const, label: "独立媒体" }]

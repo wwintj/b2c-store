@@ -127,6 +127,80 @@ export async function updateMedia(formData: FormData) {
   redirect(`/admin/media/${mediaRouteKind(kind)}/${id}?saved=1`);
 }
 
+export async function updateMediaSeoMetadata(formData: FormData) {
+  const id = text(formData.get("id"));
+  const productId = text(formData.get("productId"));
+  const source = text(formData.get("source"));
+  const alt = text(formData.get("alt")).slice(0, 1000);
+  const title = text(formData.get("title")).slice(0, 1000);
+  const caption = text(formData.get("caption")).slice(0, 5000);
+  const description = text(formData.get("description")).slice(0, 10000);
+
+  await requireSuperAdmin("/admin/media/seo-audit");
+
+  if (!id || !["library", "productImage", "productMetadata"].includes(source)) {
+    return { ok: false, error: "invalid_media" } as const;
+  }
+
+  try {
+    if (source === "library") {
+      const updated = await updateLibraryMediaAsset(id, { alt, title, caption, description });
+      if (!updated) return { ok: false, error: "not_found" } as const;
+      await writeAuditLog({
+        action: "update_media_seo_metadata",
+        entityType: "media",
+        entityId: id,
+        entityLabel: updated.displayName,
+        after: { alt, title, caption, description }
+      });
+    } else if (source === "productImage") {
+      const image = await prisma.productImage.findFirst({ where: { id, productId }, select: { metadata: true, url: true } });
+      if (!image) return { ok: false, error: "not_found" } as const;
+      const metadata = readMetadata(image.metadata);
+      await prisma.productImage.update({
+        where: { id },
+        data: { alt, metadata: { ...metadata, alt, title, caption, description } as Prisma.InputJsonValue }
+      });
+      await writeAuditLog({
+        action: "update_media_seo_metadata",
+        entityType: "product_image",
+        entityId: id,
+        entityLabel: image.url,
+        after: { alt, title, caption, description }
+      });
+    } else {
+      const product = await prisma.product.findUnique({ where: { id: productId }, select: { metadata: true } });
+      if (!product) return { ok: false, error: "not_found" } as const;
+      const metadata = readMetadata(product.metadata);
+      const media = Array.isArray(metadata.media) ? (metadata.media as Array<Record<string, unknown>>) : [];
+      if (!media.some((item) => item.id === id)) return { ok: false, error: "not_found" } as const;
+      await prisma.product.update({
+        where: { id: productId },
+        data: {
+          metadata: {
+            ...metadata,
+            media: media.map((item) => item.id === id ? { ...item, alt, title, caption, description } : item)
+          } as Prisma.InputJsonValue
+        }
+      });
+      await writeAuditLog({
+        action: "update_media_seo_metadata",
+        entityType: "product_media",
+        entityId: id,
+        after: { alt, title, caption, description }
+      });
+    }
+  } catch (error) {
+    console.warn("Media SEO metadata update failed", error);
+    return { ok: false, error: "update_failed" } as const;
+  }
+
+  revalidatePath("/admin/media");
+  revalidatePath("/admin/media/seo-audit");
+  revalidatePath(`/admin/media/images/${id}`);
+  return { ok: true } as const;
+}
+
 export async function deleteMedia(formData: FormData) {
   const kind = text(formData.get("kind"));
   const id = text(formData.get("id"));

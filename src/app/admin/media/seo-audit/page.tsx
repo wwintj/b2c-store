@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { AdminShell } from "@/components/admin-shell";
 import { MediaSeoAuditRefreshButton } from "@/components/admin/media-seo-audit-refresh-button";
+import { MediaSeoQuickEditCard } from "@/components/admin/media-seo-quick-edit-card";
 import { Button } from "@/components/ui/button";
 import { getMediaSeoAuditData, type MediaSeoAuditFilter } from "@/lib/admin/media-seo-audit";
 import type { MediaSeoIssueSeverity, MediaSeoIssueType, MediaSeoStatus } from "@/lib/media-seo-quality";
@@ -351,6 +352,22 @@ export default async function AdminMediaSeoAuditPage({
                         </div>
                       )}
                     </section>
+
+                    <MediaSeoQuickEditCard
+                      id={item.id}
+                      productId={item.productId}
+                      source={item.source}
+                      initialValues={{
+                        alt: item.alt,
+                        title: item.title,
+                        caption: item.caption,
+                        description: item.description
+                      }}
+                      currentFileName={item.fileName}
+                      suggestedFileName={item.recommendedFileName || item.audit.suggestedFileName}
+                      detailHref={`/admin/media/images/${item.id}`}
+                      showFileNameSeo={item.audit.issues.some((issueItem) => issueItem.type === "bad-file-name")}
+                    />
                   </div>
 
                   <aside className="space-y-3 rounded-md border bg-muted/20 p-3 text-sm">
