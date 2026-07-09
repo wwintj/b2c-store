@@ -1,12 +1,23 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-SITECTL="$SCRIPT_DIR/sitectl.sh"
+SOURCE="${BASH_SOURCE[0]}"
+while [[ -L "$SOURCE" ]]; do
+  DIR="$(cd -P "$(dirname "$SOURCE")" >/dev/null 2>&1 && pwd)"
+  SOURCE="$(readlink "$SOURCE")"
+  [[ "$SOURCE" != /* ]] && SOURCE="$DIR/$SOURCE"
+done
+
+SCRIPT_DIR="$(cd -P "$(dirname "$SOURCE")" >/dev/null 2>&1 && pwd)"
+CLIENT_SITES_DIR="$SCRIPT_DIR"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." >/dev/null 2>&1 && pwd)"
+SITECTL="$CLIENT_SITES_DIR/sitectl.sh"
 
 if [[ ! -x "$SITECTL" && ! -f "$SITECTL" ]]; then
-  echo "Error: sitectl.sh not found: $SITECTL" >&2
+  echo "Error: sitectl.sh not found." >&2
+  echo "Expected path: $SITECTL" >&2
+  echo "Resolved script dir: $SCRIPT_DIR" >&2
+  echo "Resolved repo root: $REPO_ROOT" >&2
   exit 1
 fi
 

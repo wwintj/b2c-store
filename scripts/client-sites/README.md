@@ -248,13 +248,27 @@ deploy-b2c-store
 client-sites-update
 ```
 
-Install the client-site update shortcut on the VPS:
+Install the client-site update shortcut on the VPS. A direct symlink is supported; the
+script resolves its real repository path before calling `sitectl.sh`:
 
 ```bash
 cd /opt/b2c-store
 git pull origin main
 chmod +x scripts/client-sites/update-client-sites-interactive.sh
 sudo ln -sf /opt/b2c-store/scripts/client-sites/update-client-sites-interactive.sh /usr/local/bin/client-sites-update
+```
+
+If you prefer an explicit wrapper, use this instead:
+
+```bash
+sudo tee /usr/local/bin/client-sites-update >/dev/null <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd /opt/b2c-store
+exec bash scripts/client-sites/update-client-sites-interactive.sh "$@"
+EOF
+sudo chmod +x /usr/local/bin/client-sites-update
 ```
 
 Then run:
