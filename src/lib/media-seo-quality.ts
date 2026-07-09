@@ -1,0 +1,269 @@
+export type MediaSeoStatus = "good" | "needs_attention" | "poor";
+
+export type MediaSeoIssueType =
+  | "missing-alt"
+  | "missing-title"
+  | "missing-caption"
+  | "missing-description"
+  | "bad-file-name"
+  | "large-file"
+  | "format";
+
+export type MediaSeoIssueSeverity = "failed" | "warning" | "info";
+
+export type MediaSeoIssue = {
+  type: MediaSeoIssueType;
+  severity: MediaSeoIssueSeverity;
+  label: string;
+  detail: string;
+};
+
+export type MediaSeoQualityInput = {
+  fileName: string;
+  displayName?: string;
+  recommendedFileName?: string;
+  alt?: string;
+  title?: string;
+  caption?: string;
+  description?: string;
+  contentType?: string;
+  size?: number | null;
+};
+
+export type MediaSeoQualityResult = {
+  score: number;
+  status: MediaSeoStatus;
+  issues: MediaSeoIssue[];
+  suggestedFileName: string;
+};
+
+const oneMb = 1024 * 1024;
+const twoMb = oneMb * 2;
+const recommendedImageTypes = new Set(["image/avif", "image/webp"]);
+const acceptableImageTypes = new Set(["image/jpeg", "image/jpg"]);
+const noisyNamePatterns = [
+  /^img[_-]?\d+/i,
+  /^dsc[_-]?\d+/i,
+  /^screenshot/i,
+  /^screen shot/i,
+  /^微信图片/i,
+  /^截屏/i,
+  /^未命名/i,
+  /^untitled/i
+];
+
+function readText(value: string | undefined) {
+  return value?.trim() ?? "";
+}
+
+function addIssue(issues: MediaSeoIssue[], issue: MediaSeoIssue) {
+  issues.push(issue);
+}
+
+function extensionlessFileName(fileName: string) {
+  const clean = fileName.split(/[?#]/, 1)[0].trim();
+  const name = clean.split("/").pop() ?? clean;
+  return name.replace(/\.[a-z0-9]+$/i, "");
+}
+
+function isLowercaseKebabCase(value: string) {
+  return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
+}
+
+function hasTooManySpecialChars(value: string) {
+  const matches = value.match(/[^a-z0-9\u4e00-\u9fa5-]/gi);
+  return (matches?.length ?? 0) >= 3;
+}
+
+function looksLikeRandomDigits(value: string) {
+  const digits = value.replace(/\D/g, "");
+  return digits.length >= 8 && digits.length >= Math.max(8, Math.floor(value.length * 0.55));
+}
+
+function isBadFileName(fileName: string) {
+  const baseName = extensionlessFileName(fileName);
+  if (!baseName || baseName.length < 6) return true;
+  if (/\s/.test(baseName)) return true;
+  if (noisyNamePatterns.some((pattern) => pattern.test(baseName))) return true;
+  if (looksLikeRandomDigits(baseName)) return true;
+  if (hasTooManySpecialChars(baseName)) return true;
+  if (!isLowercaseKebabCase(baseName) && /^[\w\s._-]+$/.test(baseName)) return true;
+  return false;
+}
+
+function hasKeywordStuffing(value: string) {
+  const words = value.toLowerCase().split(/[\s,，.。;；:：/|_-]+/).filter(Boolean);
+  if (words.length < 6) return false;
+  const counts = new Map<string, number>();
+  for (const word of words) {
+    if (word.length < 3) continue;
+    counts.set(word, (counts.get(word) ?? 0) + 1);
+  }
+  return Array.from(counts.values()).some((count) => count >= 4);
+}
+
+function slugifySuggestion(value: string) {
+  const normalized = value
+    .normalize("NFKD")
+    .toLowerCase()
+    .replace(/['"]/g, "")
+    .replace(/[^a-z0-9\u4e00-\u9fa5]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .replace(/-{2,}/g, "-");
+  return normalized || "descriptive-image-name";
+}
+
+function suggestedFileName(input: MediaSeoQualityInput) {
+  const extension = (input.fileName.match(/\.([a-z0-9]+)(?:[?#].*)?$/i)?.[1] ?? "webp").toLowerCase();
+  const source = readText(input.recommendedFileName)
+    || readText(input.title)
+    || readText(input.alt)
+    || readText(input.displayName)
+    || extensionlessFileName(input.fileName);
+  return `${slugifySuggestion(source)}.${extension}`;
+}
+
+function statusFromScore(score: number): MediaSeoStatus {
+  if (score >= 80) return "good";
+  if (score >= 50) return "needs_attention";
+  return "poor";
+}
+
+export function auditMediaSeoQuality(input: MediaSeoQualityInput): MediaSeoQualityResult {
+  const issues: MediaSeoIssue[] = [];
+  let score = 100;
+  const alt = readText(input.alt);
+  const title = readText(input.title);
+  const caption = readText(input.caption);
+  const description = readText(input.description);
+  const seoFileName = readText(input.recommendedFileName) || input.fileName;
+  const contentType = readText(input.contentType).toLowerCase();
+
+  if (!alt) {
+    score -= 30;
+    addIssue(issues, {
+      type: "missing-alt",
+      severity: "failed",
+      label: "缺少 ALT",
+      detail: "图片缺少替代文字，会影响可访问性和图片搜索理解。"
+    });
+  } else {
+    if (alt.length < 6 || alt.length > 140) {
+      score -= 10;
+      addIssue(issues, {
+        type: "missing-alt",
+        severity: "warning",
+        label: "ALT 长度不理想",
+        detail: "ALT 建议简洁描述图片内容，避免过短或过长。"
+      });
+    }
+    if (hasKeywordStuffing(alt)) {
+      addIssue(issues, {
+        type: "missing-alt",
+        severity: "warning",
+        label: "ALT 可能堆砌关键词",
+        detail: "ALT 应自然描述图片，不建议重复堆砌同一关键词。"
+      });
+    }
+  }
+
+  if (!title) {
+    score -= 10;
+    addIssue(issues, {
+      type: "missing-title",
+      severity: "warning",
+      label: "缺少标题",
+      detail: "图片标题有助于后台管理和搜索语义整理。"
+    });
+  } else if (title.length > 90) {
+    addIssue(issues, {
+      type: "missing-title",
+      severity: "info",
+      label: "标题偏长",
+      detail: "标题建议控制在 90 个字符以内。"
+    });
+  }
+
+  if (!caption) {
+    score -= 8;
+    addIssue(issues, {
+      type: "missing-caption",
+      severity: "warning",
+      label: "缺少 Caption",
+      detail: "Caption 可在需要时作为图片说明，提升内容上下文。"
+    });
+  }
+
+  if (!description) {
+    score -= 12;
+    addIssue(issues, {
+      type: "missing-description",
+      severity: "warning",
+      label: "缺少描述",
+      detail: "图片描述可以补充用途、场景或产品语义。"
+    });
+  } else if (description.length < 20) {
+    score -= 6;
+    addIssue(issues, {
+      type: "missing-description",
+      severity: "warning",
+      label: "描述偏短",
+      detail: "描述建议至少补充一句完整说明。"
+    });
+  } else if (description.length > 500) {
+    addIssue(issues, {
+      type: "missing-description",
+      severity: "info",
+      label: "描述偏长",
+      detail: "描述建议保持清晰，避免写成完整文章。"
+    });
+  }
+
+  if (isBadFileName(seoFileName)) {
+    score -= 15;
+    addIssue(issues, {
+      type: "bad-file-name",
+      severity: "warning",
+      label: "文件名不够友好",
+      detail: "建议使用有语义的 lowercase-kebab-case 文件名或推荐文件名。"
+    });
+  }
+
+  if (typeof input.size === "number" && Number.isFinite(input.size) && input.size > oneMb) {
+    score -= input.size > twoMb ? 20 : 10;
+    addIssue(issues, {
+      type: "large-file",
+      severity: input.size > twoMb ? "failed" : "warning",
+      label: input.size > twoMb ? "图片体积过大" : "图片体积偏大",
+      detail: input.size > twoMb ? "图片超过 2MB，建议优先压缩或使用响应式优化图。" : "图片超过 1MB，建议压缩到更适合网页加载的大小。"
+    });
+  }
+
+  if (contentType && !recommendedImageTypes.has(contentType) && !acceptableImageTypes.has(contentType)) {
+    score -= 5;
+    addIssue(issues, {
+      type: "format",
+      severity: contentType.includes("png") || contentType.includes("gif") ? "warning" : "info",
+      label: "格式可优化",
+      detail: "WebP / AVIF 更适合网页加载；JPG 可接受，PNG/GIF/BMP/TIFF 建议按用途优化。"
+    });
+  }
+
+  if (contentType.includes("png") && typeof input.size === "number" && input.size > oneMb) {
+    score -= 5;
+    addIssue(issues, {
+      type: "format",
+      severity: "warning",
+      label: "大 PNG 建议优化",
+      detail: "大尺寸 PNG 通常可以转为 WebP 或压缩后再使用。"
+    });
+  }
+
+  const finalScore = Math.max(0, Math.min(100, score));
+  return {
+    score: finalScore,
+    status: statusFromScore(finalScore),
+    issues,
+    suggestedFileName: suggestedFileName(input)
+  };
+}

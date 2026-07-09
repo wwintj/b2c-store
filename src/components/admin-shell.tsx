@@ -57,7 +57,8 @@ const adminNav: AdminNavSection[] = [
     label: "媒體庫",
     items: [
       { href: "/admin/media", label: "全部媒體" },
-      { href: "/admin/media/upload", label: "上傳媒體" }
+      { href: "/admin/media/upload", label: "上傳媒體" },
+      { href: "/admin/media/seo-audit", label: "SEO 檢查" }
     ]
   },
   {
