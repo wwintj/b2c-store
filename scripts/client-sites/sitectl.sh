@@ -11,6 +11,7 @@ Operate registered B2C client sites through one lifecycle command.
 
 Usage:
   sitectl.sh status
+  sitectl.sh list
   sitectl.sh update SITE [update-site options]
   sitectl.sh audit SITE [audit-site options]
   sitectl.sh init-brand SITE [--force] [--dry-run]
@@ -67,6 +68,18 @@ status_command() {
     fi
     printf '%-16s %-11s %-24s %-9s %-20s %-7s %s\n' \
       "$SITE_NAME" "$SITE_ROLE" "${SITE_DOMAIN:--}" "$commit" "$SITE_PM2_NAME" "${SITE_PORT:--}" "$health"
+  done
+}
+
+list_command() {
+  local site seen=$'\n'
+  collect_sites
+  for site in "${DISCOVERED_SITES[@]}"; do
+    [[ "$seen" == *$'\n'"$site"$'\n'* ]] && continue
+    seen="${seen}${site}"$'\n'
+    load_site_registry "$site" >/dev/null 2>&1 || continue
+    [[ "$SITE_ROLE" == "test" ]] && continue
+    printf '%s\n' "$SITE_NAME"
   done
 }
 
@@ -174,6 +187,10 @@ case "$COMMAND" in
   status)
     [[ $# -eq 1 ]] || fail "status does not accept additional arguments."
     status_command
+    ;;
+  list)
+    [[ $# -eq 1 ]] || fail "list does not accept additional arguments."
+    list_command
     ;;
   update)
     SITE_ARG="${2:-}"

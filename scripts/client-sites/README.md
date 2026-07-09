@@ -236,6 +236,46 @@ After that, use:
 deploy-b2c-store-interactive
 ```
 
+## Interactive client site updates
+
+Recommended daily workflow keeps the test site and client sites separate:
+
+```bash
+# Test site only
+deploy-b2c-store
+
+# Client sites only, selected interactively
+client-sites-update
+```
+
+Install the client-site update shortcut on the VPS:
+
+```bash
+cd /opt/b2c-store
+git pull origin main
+chmod +x scripts/client-sites/update-client-sites-interactive.sh
+sudo ln -sf /opt/b2c-store/scripts/client-sites/update-client-sites-interactive.sh /usr/local/bin/client-sites-update
+```
+
+Then run:
+
+```bash
+client-sites-update
+```
+
+The command discovers registered production/client sites through `sitectl.sh list`, shows a
+menu, and lets you update one site or all sites. A single-site update always runs:
+
+```bash
+scripts/client-sites/sitectl.sh update <site>
+scripts/client-sites/sitectl.sh audit <site>
+```
+
+Updating all sites requires typing the full word `yes`. Pressing Enter or choosing Quit
+does nothing. `deploy-with-client-prompt.sh` remains available, but the cleaner routine flow
+is `deploy-b2c-store` first and `client-sites-update` only when client sites should be
+synchronized.
+
 ## Update: test first, production second
 
 Always update one site at a time:
