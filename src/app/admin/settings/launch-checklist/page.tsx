@@ -61,6 +61,22 @@ function getGroupStats(group: LaunchChecklistGroup) {
   };
 }
 
+function getPriorityIssues(groups: LaunchChecklistGroup[]) {
+  const priority = (entry: LaunchChecklistItem) => {
+    if (entry.status === "failed" && entry.severity === "blocker") return 1;
+    if (entry.status === "failed") return 2;
+    if (entry.status === "warning" && entry.severity === "blocker") return 3;
+    if (entry.status === "warning") return 4;
+    return 99;
+  };
+
+  return groups
+    .flatMap((group) => group.items.map((entry) => ({ ...entry, groupLabel: group.label })))
+    .filter((entry) => priority(entry) < 99)
+    .sort((a, b) => priority(a) - priority(b))
+    .slice(0, 5);
+}
+
 function StatusPill({ status }: { status: LaunchChecklistItemStatus }) {
   const copy = statusCopy[status];
 
@@ -73,8 +89,20 @@ function StatusPill({ status }: { status: LaunchChecklistItemStatus }) {
 }
 
 function ChecklistItemRow({ item }: { item: LaunchChecklistItem }) {
+  const shouldShowActionableDetails = item.status !== "passed";
+
   return (
-    <div className="grid gap-3 rounded-lg border bg-background p-4 md:grid-cols-[auto_1fr_auto] md:items-start">
+    <div
+      className={`grid gap-3 rounded-lg border p-4 md:grid-cols-[auto_1fr_auto] md:items-start ${
+        item.status === "failed"
+          ? "border-red-200 bg-red-50/40"
+          : item.status === "warning"
+            ? "border-amber-200 bg-amber-50/40"
+            : item.status === "skipped"
+              ? "bg-slate-50/60"
+              : "bg-background"
+      }`}
+    >
       <StatusPill status={item.status} />
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
@@ -82,9 +110,32 @@ function ChecklistItemRow({ item }: { item: LaunchChecklistItem }) {
           {item.severity === "blocker" ? (
             <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-700">Blocker</span>
           ) : null}
+          {item.sourceLabel ? <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{item.sourceLabel}</span> : null}
         </div>
-        {item.details ? <p className="mt-1 text-sm leading-6 text-muted-foreground">{item.details}</p> : null}
-        {item.suggestion ? <p className="mt-2 text-sm leading-6 text-amber-700">{item.suggestion}</p> : null}
+        {shouldShowActionableDetails ? (
+          <div className="mt-3 space-y-2 text-sm leading-6">
+            {item.details ? (
+              <p className="text-muted-foreground">
+                <span className="font-semibold text-foreground">问题位置：</span>
+                {item.details}
+              </p>
+            ) : null}
+            {item.impact ? (
+              <p className="text-muted-foreground">
+                <span className="font-semibold text-foreground">影响：</span>
+                {item.impact}
+              </p>
+            ) : null}
+            {item.suggestion ? (
+              <p className="text-amber-700">
+                <span className="font-semibold">建议：</span>
+                {item.suggestion}
+              </p>
+            ) : null}
+          </div>
+        ) : item.details ? (
+          <p className="mt-1 text-sm leading-6 text-muted-foreground">{item.details}</p>
+        ) : null}
       </div>
       {item.href ? (
         <Link
@@ -98,9 +149,52 @@ function ChecklistItemRow({ item }: { item: LaunchChecklistItem }) {
   );
 }
 
+function PriorityIssues({ items }: { items: Array<LaunchChecklistItem & { groupLabel: string }> }) {
+  if (!items.length) {
+    return (
+      <section className="rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-800">
+        <h2 className="text-lg font-semibold">建议优先处理</h2>
+        <p className="mt-2 text-sm leading-6">关键上线项已完成。你可以继续复核 skipped 项，或进入各设置页面做人工确认。</p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="rounded-xl border bg-card p-5 shadow-sm">
+      <div>
+        <h2 className="text-lg font-semibold">建议优先处理</h2>
+        <p className="mt-1 text-sm leading-6 text-muted-foreground">以下是当前最值得先处理的上线问题，最多显示 5 项。</p>
+      </div>
+      <div className="mt-4 grid gap-3">
+        {items.map((entry) => (
+          <div key={`${entry.groupLabel}-${entry.id}`} className="flex flex-col gap-3 rounded-lg border bg-background p-4 md:flex-row md:items-start md:justify-between">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusPill status={entry.status} />
+                <h3 className="text-sm font-semibold">{entry.label}</h3>
+                <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{entry.groupLabel}</span>
+              </div>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">{entry.impact || entry.details || entry.suggestion}</p>
+            </div>
+            {entry.href ? (
+              <Link
+                href={entry.href}
+                className="inline-flex h-9 shrink-0 items-center justify-center rounded-md border px-3 text-sm font-medium transition hover:border-primary/50 hover:bg-muted"
+              >
+                {entry.actionLabel ?? "去设置"}
+              </Link>
+            ) : null}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export default async function LaunchChecklistPage() {
   const checklist = await getSiteLaunchChecklist();
   const overall = overallCopy[checklist.overallStatus];
+  const priorityIssues = getPriorityIssues(checklist.groups);
 
   return (
     <AdminShell title="站点上线检查" description="汇总站点上线前关键配置状态。此页面只读，不会修改配置或调用外部服务。">
@@ -136,6 +230,8 @@ export default async function LaunchChecklistPage() {
         <div className="rounded-lg border bg-card p-4 text-sm leading-6 text-muted-foreground">
           说明：上线检查会读取现有站点、SEO、联系方式、法务、商城和通知配置，帮助站长判断是否具备基础上线条件。它不会提交 IndexNow、不会调用 AI，也不会修改任何设置。
         </div>
+
+        <PriorityIssues items={priorityIssues} />
 
         <div className="space-y-5">
           {checklist.groups.map((group) => {

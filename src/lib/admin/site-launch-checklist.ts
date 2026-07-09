@@ -27,9 +27,11 @@ export type LaunchChecklistItem = {
   status: LaunchChecklistItemStatus;
   severity: LaunchChecklistSeverity;
   details?: string;
+  impact?: string;
   suggestion?: string;
   href?: string;
   actionLabel?: string;
+  sourceLabel?: string;
 };
 
 export type LaunchChecklistGroup = {
@@ -63,9 +65,320 @@ function item(
   details?: string,
   suggestion?: string,
   href?: string,
-  actionLabel = "去设置"
+  actionLabel = "去设置",
+  impact?: string,
+  sourceLabel?: string
 ): LaunchChecklistItem {
-  return { id, label, status, severity, details, suggestion, href, actionLabel };
+  return { id, label, status, severity, details, impact, suggestion, href, actionLabel, sourceLabel };
+}
+
+const actionableDefaults: Record<
+  string,
+  {
+    sourceLabel: string;
+    details: string;
+    impact: string;
+    suggestion: string;
+    actionLabel?: string;
+  }
+> = {
+  "site-name": {
+    sourceLabel: "站点配置 / 基础设定",
+    details: "前台站点名称为空。",
+    impact: "站点名称会出现在浏览器标题、品牌区域和部分 SEO fallback 中，缺失会让新站看起来未初始化。",
+    suggestion: "进入基础设定，填写面向客户展示的前台站点名称。",
+    actionLabel: "去基础设定"
+  },
+  "brand-name": {
+    sourceLabel: "站点配置 / 基础设定",
+    details: "Footer 的公司或品牌名称为空。",
+    impact: "页脚缺少品牌归属会降低客户信任，也不利于客户确认站点主体。",
+    suggestion: "填写公司名或品牌名，保持和 Logo、About Us、法务页面一致。",
+    actionLabel: "去基础设定"
+  },
+  logo: {
+    sourceLabel: "站点配置 / Header 导航",
+    details: "桌面端或移动端 Logo 尚未上传。",
+    impact: "页面页头缺少品牌识别，客户第一眼看到的站点专业度会下降。",
+    suggestion: "上传清晰的品牌 Logo，建议同时检查桌面端与移动端显示。",
+    actionLabel: "去 Header 设置"
+  },
+  favicon: {
+    sourceLabel: "站点配置 / Header 导航",
+    details: "浏览器标签页 favicon 尚未设置。",
+    impact: "用户在多个标签页之间切换时不容易识别站点，收藏夹展示也不够专业。",
+    suggestion: "上传方形 favicon，建议使用 32x32 或 512x512 的清晰图标。",
+    actionLabel: "去 Header 设置"
+  },
+  "home-title": {
+    sourceLabel: "站点配置 / 首页设置",
+    details: "首页标题或 Hero 标题为空。",
+    impact: "首页缺少明确标题会影响用户理解站点定位，也会削弱首页 SEO fallback。",
+    suggestion: "填写一句清楚表达品牌、产品或服务定位的首页标题。",
+    actionLabel: "去首页设置"
+  },
+  currency: {
+    sourceLabel: "站点配置 / 货币与汇率",
+    details: "默认货币或启用货币配置不完整。",
+    impact: "前台价格展示和结算可能缺少稳定的默认货币。",
+    suggestion: "检查默认货币、启用货币和汇率设置。",
+    actionLabel: "去货币设置"
+  },
+  "enabled-locales": {
+    sourceLabel: "站点配置 / 语言设置",
+    details: "当前没有任何启用语言。",
+    impact: "前台无法确定应该展示哪套语言内容，可能导致页面路由或语言切换异常。",
+    suggestion: "至少启用一种内置语言，并确认默认语言。",
+    actionLabel: "去语言设置"
+  },
+  "default-locale": {
+    sourceLabel: "站点配置 / 语言设置",
+    details: "默认语言为空。",
+    impact: "默认语言缺失会影响首页跳转、SEO hreflang 和无语言前缀页面的展示。",
+    suggestion: "选择一个启用语言作为默认语言。",
+    actionLabel: "去语言设置"
+  },
+  "default-enabled": {
+    sourceLabel: "站点配置 / 语言设置",
+    details: "默认语言没有包含在启用语言列表中。",
+    impact: "用户进入默认语言页面时可能被重定向到不可用语言或出现 404。",
+    suggestion: "把默认语言加入启用语言，或重新选择一个已启用语言作为默认语言。",
+    actionLabel: "去语言设置"
+  },
+  "valid-locales": {
+    sourceLabel: "站点配置 / 语言设置",
+    details: "启用语言中存在非系统内置 locale。",
+    impact: "非法 locale 可能导致 messages 加载失败、路由异常或 sitemap 输出错误。",
+    suggestion: "重新保存语言设置，只保留系统支持的语言。",
+    actionLabel: "去语言设置"
+  },
+  "seo-title": {
+    sourceLabel: "SEO 设置",
+    details: "首页 SEO title 未填写。",
+    impact: "搜索结果标题可能使用不理想的 fallback，影响点击率和品牌展示。",
+    suggestion: "填写包含品牌名和核心业务关键词的首页 SEO title。",
+    actionLabel: "去 SEO 设置"
+  },
+  "seo-description": {
+    sourceLabel: "SEO 设置",
+    details: "首页 meta description 未填写。",
+    impact: "搜索结果可能无法展示清晰摘要，用户不容易判断页面是否相关。",
+    suggestion: "填写 80-160 字左右的首页描述，说明产品、服务和目标客户。",
+    actionLabel: "去 SEO 设置"
+  },
+  "og-image": {
+    sourceLabel: "SEO 设置",
+    details: "默认 OG image 未配置。",
+    impact: "页面分享到社交平台时可能没有清晰预览图。",
+    suggestion: "上传一张适合社交分享的默认图片，建议横向 1200x630。",
+    actionLabel: "去 SEO 设置"
+  },
+  sitemap: {
+    sourceLabel: "SEO 设置",
+    details: "sitemap.xml 当前未启用。",
+    impact: "搜索引擎更难快速发现站点页面。",
+    suggestion: "开启 sitemap，并上线后确认 /sitemap.xml 可访问。",
+    actionLabel: "去 SEO 设置"
+  },
+  robots: {
+    sourceLabel: "SEO 设置",
+    details: "robots.txt 当前未启用。",
+    impact: "搜索引擎爬虫缺少明确抓取指引。",
+    suggestion: "开启 robots.txt，并确认没有误阻止公开页面。",
+    actionLabel: "去 SEO 设置"
+  },
+  indexnow: {
+    sourceLabel: "SEO / 搜索引擎提交",
+    details: "IndexNow 未启用或 key 缺失。",
+    impact: "新内容发布后不会主动通知支持 IndexNow 的搜索引擎。",
+    suggestion: "配置 IndexNow key 并启用自动提交；本检查页不会主动提交 URL。",
+    actionLabel: "去搜索引擎设置"
+  },
+  verification: {
+    sourceLabel: "SEO / 搜索引擎提交",
+    details: "尚未配置 Google、Bing、Yandex 或 Baidu 验证码。",
+    impact: "站点上线后不方便在搜索引擎工具中验证所有权和查看收录数据。",
+    suggestion: "至少配置 Google Search Console 或 Bing Webmaster Tools 验证码。",
+    actionLabel: "去搜索引擎设置"
+  },
+  "contact-email": {
+    sourceLabel: "内容管理 / 联系我们",
+    details: "Contact email 或 Footer 联系邮箱为空。",
+    impact: "客户提交表单或查找联系方式后，管理员可能收不到询盘。",
+    suggestion: "填写一个稳定接收客户询盘的邮箱，并建议测试一次联系表单通知。",
+    actionLabel: "去联系设置"
+  },
+  phone: {
+    sourceLabel: "内容管理 / 联系我们",
+    details: "联系电话为空。",
+    impact: "客户无法通过电话确认业务真实性，尤其外贸客户会更依赖可验证联系方式。",
+    suggestion: "填写可公开展示的业务电话，注意区号格式。",
+    actionLabel: "去联系设置"
+  },
+  whatsapp: {
+    sourceLabel: "内容管理 / 联系我们",
+    details: "WhatsApp 联系方式为空。",
+    impact: "外贸客户常用 WhatsApp 快速询盘，缺失会降低转化入口。",
+    suggestion: "填写 WhatsApp 号码，建议包含国家区号。",
+    actionLabel: "去联系设置"
+  },
+  "contact-form": {
+    sourceLabel: "内容管理 / 联系我们",
+    details: "Contact form 当前关闭。",
+    impact: "访客无法通过站内表单提交询盘。",
+    suggestion: "如果希望接收站内留言，请启用 Contact form 并配置通知渠道。",
+    actionLabel: "去联系设置"
+  },
+  "contact-notification": {
+    sourceLabel: "通知管理",
+    details: "没有可用的管理员通知渠道。",
+    impact: "访客留言后，管理员可能无法及时收到提醒。",
+    suggestion: "配置 Telegram、SMTP 或 Gmail API 至少一种通知方式。",
+    actionLabel: "去通知设置"
+  },
+  privacy: {
+    sourceLabel: "站点配置 / Legal Pages",
+    details: "Privacy Policy 未启用、未填写或内容过短。",
+    impact: "隐私政策是站点上线的基础信任页面，也会影响广告投放和部分市场合规。",
+    suggestion: "补齐隐私政策内容，并确认前台 Privacy Policy 页面可以访问。",
+    actionLabel: "去 Legal Pages"
+  },
+  "cookie-policy": {
+    sourceLabel: "站点配置 / Legal Pages",
+    details: "Cookie Policy 未启用、未填写或内容过短。",
+    impact: "如果站点使用统计、营销或偏好 Cookie，缺少说明会影响合规和用户信任。",
+    suggestion: "补齐 Cookie Policy，并和 Cookie Consent 设置保持一致。",
+    actionLabel: "去 Legal Pages"
+  },
+  terms: {
+    sourceLabel: "内容管理 / 政策页面",
+    details: "Terms of Service 页面未发布或未被 sitemap 识别。",
+    impact: "客户缺少交易条款、服务边界和责任说明。",
+    suggestion: "创建并发布 Terms of Service 页面。",
+    actionLabel: "去政策页面"
+  },
+  about: {
+    sourceLabel: "内容管理 / About Us",
+    details: "About Us 的核心内容为空或不足。",
+    impact: "客户无法快速了解公司背景、能力和可信度。",
+    suggestion: "补充公司介绍、优势、服务范围或品牌故事。",
+    actionLabel: "去 About Us"
+  },
+  "cookie-consent": {
+    sourceLabel: "SEO / Cookie Consent",
+    details: "Cookie Consent 当前未启用。",
+    impact: "如果站点使用 Analytics 或 Marketing Cookie，缺少同意管理会影响合规。",
+    suggestion: "上线前确认 Cookie 使用情况；如使用非必要 Cookie，请启用 Cookie Consent。",
+    actionLabel: "去 Cookie 设置"
+  },
+  "footer-legal": {
+    sourceLabel: "站点配置 / Footer 页脚",
+    details: "Footer 中没有启用法律政策链接区块。",
+    impact: "用户不容易从页面底部找到隐私政策、服务条款等信任页面。",
+    suggestion: "在 Footer 配置中启用 Legal Pages 栏目。",
+    actionLabel: "去 Footer 设置"
+  },
+  products: {
+    sourceLabel: "商品管理 / 全部商品",
+    details: "当前没有可用于前台展示的产品数据。",
+    impact: "客户进入 Products 页面时可能看不到任何商品。",
+    suggestion: "至少创建一个产品，并补齐图片、价格或询盘信息。",
+    actionLabel: "去新增商品"
+  },
+  "active-products": {
+    sourceLabel: "商品管理 / 全部商品",
+    details: "当前没有 ACTIVE 状态的产品。",
+    impact: "产品已创建但未发布时，前台产品列表可能为空。",
+    suggestion: "检查产品状态，将准备好的产品发布为 ACTIVE。",
+    actionLabel: "去商品列表"
+  },
+  cart: {
+    sourceLabel: "购物车设置",
+    details: "购物车当前关闭。",
+    impact: "当前站点不会走在线下单流程，更适合展示或询盘模式。",
+    suggestion: "如果你计划在线收款，请开启购物车并配置支付方式。",
+    actionLabel: "去购物车设置"
+  },
+  payment: {
+    sourceLabel: "支付设置",
+    details: "当前没有可用支付方式。",
+    impact: "购物车开启时，客户可以进入下单流程，但可能无法完成付款。",
+    suggestion: "如果购物车开启，请配置 Stripe、PayPal、支付宝、微信支付或手动收款方式。",
+    actionLabel: "去支付设置"
+  },
+  currencies: {
+    sourceLabel: "站点配置 / 货币与汇率",
+    details: "启用货币列表为空或默认货币不可用。",
+    impact: "产品价格和 Checkout 金额可能无法稳定展示。",
+    suggestion: "至少启用一种货币，并确认默认货币可用。",
+    actionLabel: "去货币设置"
+  },
+  "order-notification": {
+    sourceLabel: "通知管理 / 通知事件设置",
+    details: "新订单通知事件未开启。",
+    impact: "客户下单后，管理员可能无法及时收到订单提醒。",
+    suggestion: "开启新订单通知，并确认至少一个通知渠道可用。",
+    actionLabel: "去通知事件"
+  },
+  telegram: {
+    sourceLabel: "通知管理 / Telegram 通知",
+    details: "Telegram 已启用但 Bot Token 或 Chat ID 不完整。",
+    impact: "Telegram 通知可能发送失败。",
+    suggestion: "检查 Bot Token、Chat ID，并使用独立测试按钮验证。",
+    actionLabel: "去 Telegram 设置"
+  },
+  smtp: {
+    sourceLabel: "通知管理 / SMTP 通知",
+    details: "SMTP 已启用但 host、user 或 password 不完整。",
+    impact: "邮件通知可能无法发送给管理员或客户。",
+    suggestion: "补齐 SMTP 配置并发送测试邮件。",
+    actionLabel: "去 SMTP 设置"
+  },
+  gmail: {
+    sourceLabel: "通知管理 / Gmail API 通知",
+    details: "Gmail API 已启用但 OAuth 配置不完整。",
+    impact: "Gmail API 邮件通知可能无法发送。",
+    suggestion: "检查 Client ID、Client Secret、Refresh Token 和发件邮箱。",
+    actionLabel: "去 Gmail 设置"
+  },
+  "admin-channel": {
+    sourceLabel: "通知管理",
+    details: "没有可用的管理员通知渠道。",
+    impact: "订单、留言或关键事件发生后，管理员可能无法及时收到提醒。",
+    suggestion: "配置 Telegram、SMTP 或 Gmail API 至少一种渠道。",
+    actionLabel: "去通知设置"
+  },
+  "event-routing": {
+    sourceLabel: "通知管理 / 通知事件设置",
+    details: "新留言或新订单等关键事件未完整开启。",
+    impact: "即使通知渠道配置成功，关键事件也可能不会触发通知。",
+    suggestion: "检查通知事件开关，至少开启新留言和新订单通知。",
+    actionLabel: "去通知事件"
+  }
+};
+
+function makeActionableGroups(groups: LaunchChecklistGroup[]) {
+  return groups.map((group) => ({
+    ...group,
+    items: group.items.map((entry) => {
+      const defaults = actionableDefaults[entry.id];
+
+      if (!defaults) {
+        return entry;
+      }
+
+      const needsActionableCopy = entry.status !== "passed";
+
+      return {
+        ...entry,
+        sourceLabel: entry.sourceLabel || defaults.sourceLabel,
+        details: needsActionableCopy ? entry.details || defaults.details : entry.details,
+        impact: needsActionableCopy ? entry.impact || defaults.impact : entry.impact,
+        suggestion: needsActionableCopy ? entry.suggestion || defaults.suggestion : entry.suggestion,
+        actionLabel: entry.actionLabel === "去设置" && defaults.actionLabel ? defaults.actionLabel : entry.actionLabel
+      };
+    })
+  }));
 }
 
 function hasConfiguredLegalContent(content: Record<Locale, string>, enabledLocales: Locale[]) {
@@ -309,7 +622,16 @@ export async function getSiteLaunchChecklist(): Promise<SiteLaunchChecklist> {
           ? item("payment", "至少一种支付方式可用", "passed", "info", undefined, undefined, "/admin/payments")
           : cartSettings.enabled
             ? item("payment", "购物车已启用但支付未配置", "failed", "blocker", undefined, "请配置 Stripe、PayPal 或手动收款方式。", "/admin/payments")
-            : item("payment", "支付方式未配置", "warning", "warning", "购物车关闭时可稍后配置。", undefined, "/admin/payments"),
+            : item(
+                "payment",
+                "支付配置已跳过",
+                "skipped",
+                "info",
+                "当前购物车关闭，客户不会直接在线下单。支付设置不是当前上线阻塞项。",
+                "如果你计划在线收款，请先开启购物车，再配置支付方式。",
+                "/admin/cart-settings",
+                "去购物车设置"
+              ),
         currencySettings.enabledCurrencies.length
           ? item("currencies", "货币设置可用", "passed", "info", `${currencySettings.defaultCurrency}; ${currencySettings.enabledCurrencies.join(", ")}`, undefined, "/admin/settings/currency")
           : item("currencies", "货币设置缺失", "warning", "warning", undefined, "请检查货币与汇率。", "/admin/settings/currency"),
@@ -340,7 +662,17 @@ export async function getSiteLaunchChecklist(): Promise<SiteLaunchChecklist> {
             : item("gmail", "Gmail API 通知未启用", "skipped", "info", undefined, undefined, "/admin/notifications/gmail"),
         hasAdminNotificationChannel
           ? item("admin-channel", "至少一个管理员通知渠道可用", "passed", "info", undefined, undefined, "/admin/notifications")
-          : item("admin-channel", "没有可用管理员通知渠道", "warning", "warning", undefined, "建议至少配置 Telegram、SMTP 或 Gmail API 其中一种。", "/admin/notifications"),
+          : cartSettings.enabled
+            ? item(
+                "admin-channel",
+                "购物车已启用但管理员通知渠道不可用",
+                "failed",
+                "blocker",
+                undefined,
+                "请至少配置 Telegram、SMTP 或 Gmail API 其中一种，避免漏看订单。",
+                "/admin/notifications"
+              )
+            : item("admin-channel", "没有可用管理员通知渠道", "warning", "warning", undefined, "建议至少配置 Telegram、SMTP 或 Gmail API 其中一种。", "/admin/notifications"),
         hasAdminNotificationChannel && (publicNotifications.emailNotifyNewContactMessage || publicNotifications.notifyNewContactMessage || publicNotifications.emailNotifyNewOrder || publicNotifications.notifyNewOrder)
           ? item("event-routing", "关键通知事件可能触达管理员", "passed", "info", undefined, undefined, "/admin/notifications/events")
           : item("event-routing", "关键通知事件未完整开启", "warning", "warning", undefined, "请确认新留言和新订单通知事件已开启。", "/admin/notifications/events")
@@ -348,7 +680,8 @@ export async function getSiteLaunchChecklist(): Promise<SiteLaunchChecklist> {
     }
   ];
 
-  const allItems = groups.flatMap((group) => group.items);
+  const actionableGroups = makeActionableGroups(groups);
+  const allItems = actionableGroups.flatMap((group) => group.items);
   const blockers = allItems.filter((entry) => entry.status === "failed" && entry.severity === "blocker").length;
   const warnings = allItems.filter((entry) => entry.status === "warning" || (entry.status === "failed" && entry.severity !== "blocker")).length;
   const passed = allItems.filter((entry) => entry.status === "passed").length;
@@ -363,6 +696,6 @@ export async function getSiteLaunchChecklist(): Promise<SiteLaunchChecklist> {
       skipped,
       total: allItems.length
     },
-    groups
+    groups: actionableGroups
   };
 }
