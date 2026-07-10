@@ -38,6 +38,22 @@ type ToastState = {
   message: string;
 } | null;
 
+const statusLabels: Record<string, string> = {
+  new: "新询盘",
+  read: "已读",
+  in_progress: "跟进中",
+  resolved: "已回复",
+  archived: "已关闭",
+  spam: "垃圾信息"
+};
+
+const priorityLabels: Record<string, string> = {
+  low: "低",
+  normal: "普通",
+  high: "高",
+  urgent: "紧急"
+};
+
 function formatDateTime(value: Date | string) {
   const date = value instanceof Date ? value : new Date(value);
   return new Intl.DateTimeFormat("zh-TW", {
@@ -68,23 +84,45 @@ function actorLabel(activity?: ContactActivity | null) {
   return activity?.actorName || activity?.actorEmail || "管理员";
 }
 
+function labelValue(value: string | null | undefined, labels: Record<string, string>) {
+  if (!value) return "内容不可用";
+  return labels[value] || value;
+}
+
+function activityProcessAction(activity: ContactActivity) {
+  if (activity.type === "follow_up_note_created") return "添加记录";
+  if (activity.type === "follow_up_note_updated") return "更新记录";
+  if (activity.type === "follow_up_note_deleted") return "删除记录";
+  if (activity.type === "status_changed") return "状态更新";
+  if (activity.type === "priority_changed") return "优先级更新";
+  return activity.title || "系统动态";
+}
+
 function activityContentSummary(activity: ContactActivity) {
   if (activity.type === "follow_up_note_created") {
-    return readMetadataString(activity.metadata, "content") || activity.toValue || "";
+    return readMetadataString(activity.metadata, "content") || activity.toValue || "添加了一条跟进记录";
   }
   if (activity.type === "follow_up_note_updated") {
-    return readMetadataString(activity.metadata, "after") || activity.toValue || "";
+    return readMetadataString(activity.metadata, "after") || activity.toValue || "更新了一条跟进记录，修改后的内容不可用。";
   }
   if (activity.type === "follow_up_note_deleted") {
-    return "删除前内容可在删除动态详情中查看。";
+    return "删除了一条跟进记录。";
   }
-  return activity.description || "";
+  if (activity.type === "status_changed") {
+    return `${labelValue(activity.fromValue, statusLabels)} → ${labelValue(activity.toValue, statusLabels)}`;
+  }
+  if (activity.type === "priority_changed") {
+    return `${labelValue(activity.fromValue, priorityLabels)} → ${labelValue(activity.toValue, priorityLabels)}`;
+  }
+  return activity.description || "内容不可用";
 }
 
 function activityDisplayTitle(activity: ContactActivity) {
-  if (activity.type === "follow_up_note_created") return "添加了跟进记录";
-  if (activity.type === "follow_up_note_updated") return "编辑了跟进记录";
-  if (activity.type === "follow_up_note_deleted") return "删除了跟进记录";
+  if (activity.type === "follow_up_note_created") return "添加记录";
+  if (activity.type === "follow_up_note_updated") return "更新记录";
+  if (activity.type === "follow_up_note_deleted") return "删除记录";
+  if (activity.type === "status_changed") return "状态更新";
+  if (activity.type === "priority_changed") return "优先级更新";
   return activity.description || activity.title;
 }
 
@@ -123,6 +161,55 @@ function getActivityDetail(activity: ContactActivity) {
   return null;
 }
 
+function getAuditLogSections(activity: ContactActivity) {
+  if (activity.type === "follow_up_note_updated") {
+    const before = readMetadataString(activity.metadata, "before") || activity.fromValue || "内容不可用";
+    const after = readMetadataString(activity.metadata, "after") || activity.toValue || "内容不可用";
+    return [
+      { label: "修改前", content: before },
+      { label: "修改后", content: after }
+    ];
+  }
+
+  if (activity.type === "follow_up_note_deleted") {
+    return [
+      {
+        label: "删除前内容",
+        content: readMetadataString(activity.metadata, "deletedContent") || activity.fromValue || "内容不可用"
+      }
+    ];
+  }
+
+  if (activity.type === "follow_up_note_created") {
+    return [
+      {
+        label: "内容",
+        content: readMetadataString(activity.metadata, "content") || activity.toValue || "内容不可用"
+      }
+    ];
+  }
+
+  if (activity.type === "status_changed") {
+    return [
+      {
+        label: "状态变化",
+        content: `${labelValue(activity.fromValue, statusLabels)} → ${labelValue(activity.toValue, statusLabels)}`
+      }
+    ];
+  }
+
+  if (activity.type === "priority_changed") {
+    return [
+      {
+        label: "优先级变化",
+        content: `${labelValue(activity.fromValue, priorityLabels)} → ${labelValue(activity.toValue, priorityLabels)}`
+      }
+    ];
+  }
+
+  return [{ label: "内容", content: activity.description || activity.toValue || activity.fromValue || "内容不可用" }];
+}
+
 function wasEdited(note: FollowUpNote) {
   return new Date(note.updatedAt).getTime() - new Date(note.createdAt).getTime() > 1000;
 }
@@ -143,7 +230,7 @@ export function ContactFollowUpNotesPanel({
   limit,
   detailHref,
   allowSortToggle = mode === "page",
-  defaultSort = "desc"
+  defaultSort = "asc"
 }: {
   contactMessageId: string;
   notes: FollowUpNote[];
@@ -162,8 +249,10 @@ export function ContactFollowUpNotesPanel({
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [editingContent, setEditingContent] = useState("");
   const [historyNoteId, setHistoryNoteId] = useState<string | null>(null);
+  const [isAuditLogOpen, setIsAuditLogOpen] = useState(false);
   const [expandedNoteIds, setExpandedNoteIds] = useState<string[]>([]);
   const [expandedActivityIds, setExpandedActivityIds] = useState<string[]>([]);
+  const [expandedAuditLogIds, setExpandedAuditLogIds] = useState<string[]>([]);
   const [toast, setToast] = useState<ToastState>(null);
   const [pending, startTransition] = useTransition();
 
@@ -183,6 +272,12 @@ export function ContactFollowUpNotesPanel({
 
   function toggleActivityExpanded(activityId: string) {
     setExpandedActivityIds((current) =>
+      current.includes(activityId) ? current.filter((id) => id !== activityId) : [...current, activityId]
+    );
+  }
+
+  function toggleAuditLogExpanded(activityId: string) {
+    setExpandedAuditLogIds((current) =>
       current.includes(activityId) ? current.filter((id) => id !== activityId) : [...current, activityId]
     );
   }
@@ -287,7 +382,7 @@ export function ContactFollowUpNotesPanel({
     });
   }
 
-  const timelineItems = [
+  const allTimelineItems = [
     ...localNotes.map((note) => ({
       kind: "note" as const,
       id: note.id,
@@ -300,12 +395,24 @@ export function ContactFollowUpNotesPanel({
       createdAt: activity.createdAt,
       activity
     }))
-  ].sort((a, b) => {
+  ];
+  const sortedTimelineItems = [...allTimelineItems].sort((a, b) => {
     const diff = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
     return sortOrder === "asc" ? diff : -diff;
   });
-  const visibleTimelineItems = limit ? timelineItems.slice(0, limit) : timelineItems;
-  const isLimited = Boolean(limit && timelineItems.length > limit);
+  const visibleTimelineItems = limit
+    ? [...allTimelineItems]
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .slice(0, limit)
+        .sort((a, b) => {
+          const diff = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+          return sortOrder === "asc" ? diff : -diff;
+        })
+    : sortedTimelineItems;
+  const isLimited = Boolean(limit && allTimelineItems.length > limit);
+  const auditLogActivities = [...activities].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
   const selectedHistoryNote = historyNoteId ? localNotes.find((note) => note.id === historyNoteId) : null;
   const selectedHistoryActivities = historyNoteId
     ? activities
@@ -323,25 +430,28 @@ export function ContactFollowUpNotesPanel({
         <div>
           <h2 className="text-base font-semibold">跟进动态</h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            这里显示询盘处理过程。修改前后的完整审计信息可在每条跟进记录的“修改历史”中查看。
+            这里显示询盘从最早到现在的处理过程。修改前后、删除前内容等审计信息可在“详细日志”中查看。
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" variant="outline" onClick={() => setIsAuditLogOpen(true)}>
+            查看详细日志
+          </Button>
           {allowSortToggle ? (
             <div className="inline-flex rounded-md border bg-background p-0.5 text-xs">
-              <button
-                type="button"
-                onClick={() => setSortOrder("desc")}
-                className={`rounded px-2 py-1 font-medium ${sortOrder === "desc" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
-              >
-                最新在上
-              </button>
               <button
                 type="button"
                 onClick={() => setSortOrder("asc")}
                 className={`rounded px-2 py-1 font-medium ${sortOrder === "asc" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
               >
                 过程视图
+              </button>
+              <button
+                type="button"
+                onClick={() => setSortOrder("desc")}
+                className={`rounded px-2 py-1 font-medium ${sortOrder === "desc" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+              >
+                最新在上
               </button>
             </div>
           ) : null}
@@ -391,8 +501,6 @@ export function ContactFollowUpNotesPanel({
           visibleTimelineItems.map((item) => {
             const note = item.kind === "note" ? item.note : null;
             const activity = item.kind === "activity" ? item.activity : null;
-            const activityDetail = activity ? getActivityDetail(activity) : null;
-            const mainActivityDetail = activity?.type === "follow_up_note_deleted" ? activityDetail : null;
             const isActivityExpanded = activity ? expandedActivityIds.includes(activity.id) : false;
             const noteHistory = note
               ? activities.filter((historyActivity) => readMetadataNoteId(historyActivity.metadata) === note.id)
@@ -400,24 +508,22 @@ export function ContactFollowUpNotesPanel({
             const noteCreator = noteHistory.find((historyActivity) => historyActivity.type === "follow_up_note_created");
             const displayActor = note ? actorLabel(noteCreator) : actorLabel(activity);
             const activitySummary = activity ? activityContentSummary(activity) : "";
+            const activityIsLong = activitySummary.length > 140 || activitySummary.split(/\r?\n/).length > 3;
             const showActivitySummary =
               activity &&
-              ["follow_up_note_created", "follow_up_note_updated", "follow_up_note_deleted"].includes(activity.type) &&
               activitySummary;
 
             return (
-            <article key={`${item.kind}-${item.id}`} className="relative border-l border-border pb-4 pl-4 text-sm last:pb-0">
-              <span className="absolute -left-[5px] top-1.5 h-2.5 w-2.5 rounded-full border border-primary/40 bg-background" aria-hidden="true" />
-              <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${item.kind === "note" ? "bg-blue-100 text-blue-700" : "bg-slate-100 text-slate-700"}`}>
-                      {item.kind === "note" ? "手动" : "系统"}
-                    </span>
+            <article key={`${item.kind}-${item.id}`} className="relative border-l border-border pb-3 pl-4 text-sm last:pb-0">
+              <span className="absolute -left-[4px] top-1.5 h-2 w-2 rounded-full bg-primary/60 ring-2 ring-background" aria-hidden="true" />
+              <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="text-xs font-medium text-muted-foreground">{formatDateTime(item.createdAt)}</span>
+                    <span className="text-xs text-muted-foreground">·</span>
                     <span className="text-xs font-medium text-foreground">{displayActor}</span>
-                    <p className="text-xs font-medium text-muted-foreground">{formatDateTime(item.createdAt)}</p>
+                    <span className="text-xs text-muted-foreground">{note ? "跟进记录" : activity ? activityProcessAction(activity) : "动态"}</span>
                   </div>
-                  {note && wasEdited(note) ? <p className="mt-0.5 text-[11px] text-muted-foreground">已编辑：{formatDateTime(note.updatedAt)}</p> : null}
                 </div>
                 {note && editingNoteId === note.id ? (
                   <div className="flex gap-3 text-xs">
@@ -462,9 +568,10 @@ export function ContactFollowUpNotesPanel({
                 />
               ) : note ? (
                 <div className="mt-1.5">
-                  <p className={`whitespace-pre-wrap leading-6 ${expandedNoteIds.includes(note.id) ? "" : "line-clamp-3"}`}>
+                  <p className={`whitespace-pre-wrap break-words leading-6 text-muted-foreground ${expandedNoteIds.includes(note.id) ? "" : "line-clamp-3"}`}>
                     {note.content}
                   </p>
+                  {wasEdited(note) ? <p className="mt-1 text-[11px] text-muted-foreground">当前记录已编辑：{formatDateTime(note.updatedAt)}</p> : null}
                   {isLongNote(note.content) ? (
                     <button type="button" onClick={() => toggleExpanded(note.id)} className="mt-1 text-xs font-medium text-primary hover:underline">
                       {expandedNoteIds.includes(note.id) ? "收起" : "展开"}
@@ -473,30 +580,15 @@ export function ContactFollowUpNotesPanel({
                 </div>
               ) : activity ? (
                 <div className="mt-1.5 space-y-1">
-                  <p className="font-medium leading-6">{activityDisplayTitle(activity)}</p>
                   {showActivitySummary ? (
-                    <div className="rounded-md bg-muted/20 p-3">
-                      {activity.type === "follow_up_note_updated" ? <p className="mb-1 text-[11px] font-medium text-muted-foreground">修改后</p> : null}
-                      {activity.type === "follow_up_note_deleted" ? <p className="mb-1 text-[11px] font-medium text-muted-foreground">删除前内容</p> : null}
-                      <p className="line-clamp-3 whitespace-pre-wrap break-words leading-6 text-muted-foreground">{activitySummary}</p>
-                    </div>
-                  ) : activity.description ? (
-                    <p className="whitespace-pre-wrap leading-6 text-muted-foreground">{activity.description}</p>
-                  ) : null}
-                  {mainActivityDetail && mainActivityDetail.sections.length ? (
                     <div>
-                      <button type="button" onClick={() => toggleActivityExpanded(activity.id)} className="mt-1 text-xs font-medium text-primary hover:underline">
-                        {isActivityExpanded ? mainActivityDetail.hideLabel : mainActivityDetail.toggleLabel}
-                      </button>
-                      {isActivityExpanded ? (
-                        <div className="mt-2 grid gap-2">
-                          {mainActivityDetail.sections.map((section) => (
-                            <div key={section.label} className="rounded-md border bg-muted/20 p-3">
-                              <p className="text-[11px] font-medium text-muted-foreground">{section.label}</p>
-                              <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6">{section.content}</p>
-                            </div>
-                          ))}
-                        </div>
+                      <p className={`whitespace-pre-wrap break-words leading-6 text-muted-foreground ${isActivityExpanded ? "" : "line-clamp-3"}`}>
+                        {activitySummary}
+                      </p>
+                      {activityIsLong ? (
+                        <button type="button" onClick={() => toggleActivityExpanded(activity.id)} className="mt-1 text-xs font-medium text-primary hover:underline">
+                          {isActivityExpanded ? "收起" : "展开"}
+                        </button>
                       ) : null}
                     </div>
                   ) : null}
@@ -508,18 +600,78 @@ export function ContactFollowUpNotesPanel({
         ) : (
           <div className="rounded-md border bg-muted/20 p-4 text-sm text-muted-foreground">
             <p className="font-medium text-foreground">暂无跟进动态</p>
-            <p className="mt-1">可以添加一条手动记录，系统也会在状态、优先级或跟进记录变化时自动记录动态。</p>
+            <p className="mt-1">可以添加一条手动记录，系统也会在状态、优先级或跟进记录变化时自动记录过程。</p>
           </div>
         )}
       </div>
       {isLimited ? (
         <div className="mt-4 rounded-md border bg-muted/20 p-3 text-sm text-muted-foreground">
-          已显示最近 {limit} 条动态，共 {timelineItems.length} 条。
+          已显示最近 {limit} 条动态，共 {allTimelineItems.length} 条。
           {detailHref ? (
             <Link href={detailHref} className="ml-1 font-medium text-primary hover:underline">
               打开详情页查看完整过程
             </Link>
           ) : null}
+        </div>
+      ) : null}
+      {isAuditLogOpen ? (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="contact-audit-log-title">
+          <div className="flex max-h-[86vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border bg-background shadow-xl">
+            <div className="flex shrink-0 items-start justify-between gap-4 border-b p-5">
+              <div>
+                <h3 id="contact-audit-log-title" className="text-lg font-semibold">详细日志</h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  这里显示该询盘的完整操作记录，包括修改前后内容、删除前内容、状态变化、优先级变化、操作者和时间，仅后台可见。
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAuditLogOpen(false)}
+                className="rounded-md px-2 py-1 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                关闭
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-5">
+              {auditLogActivities.length ? (
+                auditLogActivities.map((activity) => {
+                  const sections = getAuditLogSections(activity);
+                  const isExpanded = expandedAuditLogIds.includes(activity.id);
+                  const hasLongSection = sections.some((section) => isLongNote(section.content));
+
+                  return (
+                    <article key={activity.id} className="rounded-md border bg-card p-4 text-sm">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium">{formatDateTime(activity.createdAt)}</span>
+                        <span className="text-muted-foreground">·</span>
+                        <span className="font-medium">{actorLabel(activity)}</span>
+                      </div>
+                      <p className="mt-2 font-medium">{activityDisplayTitle(activity)}</p>
+                      <div className="mt-3 grid gap-2">
+                        {sections.map((section) => (
+                          <div key={section.label} className="rounded-md border bg-muted/20 p-3">
+                            <p className="text-[11px] font-medium text-muted-foreground">{section.label}</p>
+                            <p className={`mt-1 whitespace-pre-wrap break-words leading-6 ${isExpanded ? "" : "line-clamp-4"}`}>
+                              {section.content || "内容不可用"}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                      {hasLongSection ? (
+                        <button type="button" onClick={() => toggleAuditLogExpanded(activity.id)} className="mt-2 text-xs font-medium text-primary hover:underline">
+                          {isExpanded ? "收起" : "展开完整内容"}
+                        </button>
+                      ) : null}
+                    </article>
+                  );
+                })
+              ) : (
+                <div className="rounded-md border bg-muted/20 p-4 text-sm text-muted-foreground">
+                  暂无详细日志。旧留言可能创建于动态记录功能上线之前。
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       ) : null}
       {historyNoteId ? (
