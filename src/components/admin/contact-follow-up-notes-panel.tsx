@@ -396,8 +396,21 @@ export function ContactFollowUpNotesPanel({
     noteActivitiesById.set(noteId, noteActivities);
   });
 
+  const activeNotesById = new Map<string, FollowUpNote>();
+  localNotes.forEach((note) => {
+    const current = activeNotesById.get(note.id);
+    if (
+      !current ||
+      new Date(note.updatedAt || note.createdAt).getTime() >=
+        new Date(current.updatedAt || current.createdAt).getTime()
+    ) {
+      activeNotesById.set(note.id, note);
+    }
+  });
+  const activeNotes = Array.from(activeNotesById.values());
+
   const allTimelineItems = [
-    ...localNotes.map((note) => {
+    ...activeNotes.map((note) => {
       const noteActivities = noteActivitiesById.get(note.id) || [];
       const latestNoteActivity = [...noteActivities]
         .filter((activity) => activity.type === "follow_up_note_created" || activity.type === "follow_up_note_updated")
@@ -439,7 +452,7 @@ export function ContactFollowUpNotesPanel({
   const auditLogActivities = [...activities].sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   );
-  const selectedHistoryNote = historyNoteId ? localNotes.find((note) => note.id === historyNoteId) : null;
+  const selectedHistoryNote = historyNoteId ? activeNotesById.get(historyNoteId) || null : null;
   const selectedHistoryActivities = historyNoteId
     ? activities
         .filter((activity) =>
