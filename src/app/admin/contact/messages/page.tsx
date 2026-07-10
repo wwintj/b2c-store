@@ -66,7 +66,6 @@ export default async function AdminContactMessagesPage({
   const { status, category, priority, range, page, pageSize, q } = await searchParams;
   const messageData = await getContactMessages({
     status,
-    source: "guest",
     category,
     priority,
     range,
@@ -167,7 +166,7 @@ export default async function AdminContactMessagesPage({
           </div>
         ) : (
           <>
-            <ContactMessagesTable messages={messageData.messages} />
+            <ContactMessagesTable messages={messageData.messages} hasFilters={hasFilters} />
             <div className="flex flex-col gap-3 rounded-md border bg-card p-4 text-sm text-muted-foreground md:flex-row md:items-center md:justify-between">
               <p>
                 共 {messageData.totalFiltered} 条符合条件的访客留言，第 {messageData.selectedPage} / {messageData.pageCount} 页，每页 {messageData.selectedPageSize} 条

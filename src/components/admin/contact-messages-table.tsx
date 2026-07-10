@@ -111,9 +111,11 @@ function getNextLeadAction(message: ContactTableMessage) {
 }
 
 export function ContactMessagesTable({
-  messages
+  messages,
+  hasFilters = false
 }: {
   messages: ContactTableMessage[];
+  hasFilters?: boolean;
 }) {
   const router = useRouter();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -267,7 +269,26 @@ export function ContactMessagesTable({
   }
 
   if (messages.length === 0) {
-    return <p className="rounded-md border p-5 text-sm text-muted-foreground">暫無聯絡留言，或沒有找到符合條件的留言。</p>;
+    return (
+      <div className="rounded-md border p-5 text-sm text-muted-foreground">
+        {hasFilters ? (
+          <div className="space-y-3">
+            <div>
+              <p className="font-medium text-foreground">当前筛选条件下没有匹配留言</p>
+              <p className="mt-1">可以重置筛选查看全部访客留言。</p>
+            </div>
+            <Button asChild size="sm" variant="outline">
+              <Link href="/admin/contact/messages">重置筛选</Link>
+            </Button>
+          </div>
+        ) : (
+          <div>
+            <p className="font-medium text-foreground">暂无访客留言</p>
+            <p className="mt-1">当前还没有来自 Contact Us 表单的留言。</p>
+          </div>
+        )}
+      </div>
+    );
   }
 
   return (
