@@ -121,8 +121,10 @@ export function ContactMessageEditor({
       </label>
 
       <label className="block space-y-2 text-sm">
-        <span className="font-medium">旧内部备注</span>
-        <span className="block text-xs text-muted-foreground">这是旧版单字段备注。新的跟进过程建议记录在“跟进记录”中。</span>
+        <span className="font-medium">内部备注</span>
+        <span className="block text-xs text-muted-foreground">
+          适合记录长期背景信息，例如客户偏好、预算、沟通注意事项。具体沟通过程建议记录在“跟进记录”中。
+        </span>
         <textarea
           name="adminNote"
           defaultValue={adminNote}

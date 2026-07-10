@@ -200,6 +200,9 @@ export function ContactMessagesTable({
         }
 
         setSelectedIds((current) => current.filter((item) => item !== id));
+        if (detailsMessage?.id === id) {
+          setDetailsMessage(null);
+        }
         showToast("success", "留言已刪除。");
         router.refresh();
       } catch {
@@ -567,8 +570,10 @@ export function ContactMessagesTable({
                 </div>
               </div>
               <div>
-                <p className="text-sm font-medium">旧内部备注</p>
-                <p className="mt-1 text-xs text-muted-foreground">这是旧版单字段备注。新的跟进过程建议记录在“跟进记录”中。</p>
+                <p className="text-sm font-medium">内部备注</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  适合记录长期背景信息，例如客户偏好、预算、沟通注意事项。具体沟通过程建议记录在“跟进记录”中。
+                </p>
                 <textarea
                   value={noteDraft}
                   onChange={(event) => setNoteDraft(event.target.value)}
