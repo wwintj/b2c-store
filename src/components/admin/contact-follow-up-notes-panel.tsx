@@ -389,12 +389,14 @@ export function ContactFollowUpNotesPanel({
       createdAt: note.createdAt,
       note
     })),
-    ...activities.map((activity) => ({
-      kind: "activity" as const,
-      id: activity.id,
-      createdAt: activity.createdAt,
-      activity
-    }))
+    ...activities
+      .filter((activity) => activity.type !== "follow_up_note_created")
+      .map((activity) => ({
+        kind: "activity" as const,
+        id: activity.id,
+        createdAt: activity.createdAt,
+        activity
+      }))
   ];
   const sortedTimelineItems = [...allTimelineItems].sort((a, b) => {
     const diff = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
@@ -433,10 +435,17 @@ export function ContactFollowUpNotesPanel({
             这里显示询盘从最早到现在的处理过程。修改前后、删除前内容等审计信息可在“详细日志”中查看。
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" variant="outline" onClick={() => setIsAuditLogOpen(true)}>
-            查看详细日志
-          </Button>
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+          <div className="flex flex-nowrap items-center gap-2">
+            <Button type="button" size="sm" variant="outline" onClick={() => setIsAuditLogOpen(true)}>
+              查看详细日志
+            </Button>
+            {!isAdding ? (
+              <Button type="button" size="sm" onClick={() => setIsAdding(true)}>
+                + 添加跟进记录
+              </Button>
+            ) : null}
+          </div>
           {allowSortToggle ? (
             <div className="inline-flex rounded-md border bg-background p-0.5 text-xs">
               <button
@@ -454,11 +463,6 @@ export function ContactFollowUpNotesPanel({
                 最新在上
               </button>
             </div>
-          ) : null}
-          {!isAdding ? (
-            <Button type="button" size="sm" variant="outline" onClick={() => setIsAdding(true)}>
-              + 添加跟进记录
-            </Button>
           ) : null}
         </div>
       </div>
