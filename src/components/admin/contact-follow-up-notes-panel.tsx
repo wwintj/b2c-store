@@ -25,6 +25,9 @@ type ContactActivity = {
   fromValue: string | null;
   toValue: string | null;
   metadata: unknown;
+  actorUserId: string | null;
+  actorName: string | null;
+  actorEmail: string | null;
   createdAt: Date | string;
 };
 
@@ -54,6 +57,34 @@ function readMetadataString(metadata: unknown, key: string) {
   if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return "";
   const value = (metadata as Record<string, unknown>)[key];
   return typeof value === "string" ? value : "";
+}
+
+function readMetadataNoteId(metadata: unknown) {
+  return readMetadataString(metadata, "noteId");
+}
+
+function actorLabel(activity?: ContactActivity | null) {
+  return activity?.actorName || activity?.actorEmail || "管理员";
+}
+
+function activityContentSummary(activity: ContactActivity) {
+  if (activity.type === "follow_up_note_created") {
+    return readMetadataString(activity.metadata, "content") || activity.toValue || "";
+  }
+  if (activity.type === "follow_up_note_updated") {
+    return readMetadataString(activity.metadata, "after") || activity.toValue || "";
+  }
+  if (activity.type === "follow_up_note_deleted") {
+    return readMetadataString(activity.metadata, "deletedContent") || activity.fromValue || "";
+  }
+  return activity.description || "";
+}
+
+function activityDisplayTitle(activity: ContactActivity) {
+  if (activity.type === "follow_up_note_created") return "添加了跟进记录";
+  if (activity.type === "follow_up_note_updated") return "编辑了跟进记录";
+  if (activity.type === "follow_up_note_deleted") return "删除了跟进记录";
+  return activity.description || activity.title;
 }
 
 function getActivityDetail(activity: ContactActivity) {
@@ -118,6 +149,7 @@ export function ContactFollowUpNotesPanel({
   const [isAdding, setIsAdding] = useState(false);
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [editingContent, setEditingContent] = useState("");
+  const [historyNoteId, setHistoryNoteId] = useState<string | null>(null);
   const [expandedNoteIds, setExpandedNoteIds] = useState<string[]>([]);
   const [expandedActivityIds, setExpandedActivityIds] = useState<string[]>([]);
   const [toast, setToast] = useState<ToastState>(null);
@@ -257,6 +289,15 @@ export function ContactFollowUpNotesPanel({
       activity
     }))
   ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  const selectedHistoryNote = historyNoteId ? localNotes.find((note) => note.id === historyNoteId) : null;
+  const selectedHistoryActivities = historyNoteId
+    ? activities
+        .filter((activity) =>
+          ["follow_up_note_created", "follow_up_note_updated", "follow_up_note_deleted"].includes(activity.type) &&
+          readMetadataNoteId(activity.metadata) === historyNoteId
+        )
+        .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
+    : [];
 
   return (
     <section className="rounded-md border bg-card p-4">
@@ -315,6 +356,16 @@ export function ContactFollowUpNotesPanel({
             const activity = item.kind === "activity" ? item.activity : null;
             const activityDetail = activity ? getActivityDetail(activity) : null;
             const isActivityExpanded = activity ? expandedActivityIds.includes(activity.id) : false;
+            const noteHistory = note
+              ? activities.filter((historyActivity) => readMetadataNoteId(historyActivity.metadata) === note.id)
+              : [];
+            const noteCreator = noteHistory.find((historyActivity) => historyActivity.type === "follow_up_note_created");
+            const displayActor = note ? actorLabel(noteCreator) : actorLabel(activity);
+            const activitySummary = activity ? activityContentSummary(activity) : "";
+            const showActivitySummary =
+              activity &&
+              ["follow_up_note_created", "follow_up_note_updated", "follow_up_note_deleted"].includes(activity.type) &&
+              activitySummary;
 
             return (
             <article key={`${item.kind}-${item.id}`} className="relative border-l border-border pb-4 pl-4 text-sm last:pb-0">
@@ -325,6 +376,7 @@ export function ContactFollowUpNotesPanel({
                     <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${item.kind === "note" ? "bg-blue-100 text-blue-700" : "bg-slate-100 text-slate-700"}`}>
                       {item.kind === "note" ? "手动" : "系统"}
                     </span>
+                    <span className="text-xs font-medium text-foreground">{displayActor}</span>
                     <p className="text-xs font-medium text-muted-foreground">{formatDateTime(item.createdAt)}</p>
                   </div>
                   {note && wasEdited(note) ? <p className="mt-0.5 text-[11px] text-muted-foreground">已编辑：{formatDateTime(note.updatedAt)}</p> : null}
@@ -355,6 +407,10 @@ export function ContactFollowUpNotesPanel({
                     <button type="button" disabled={pending} onClick={() => deleteNote(note.id)} className="font-medium text-muted-foreground hover:text-destructive hover:underline disabled:opacity-50">
                       删除
                     </button>
+                    <span className="text-muted-foreground">·</span>
+                    <button type="button" onClick={() => setHistoryNoteId(note.id)} className="font-medium text-muted-foreground hover:text-foreground hover:underline">
+                      修改历史{noteHistory.length ? ` ${noteHistory.length}` : ""}
+                    </button>
                   </div>
                 ) : null}
               </div>
@@ -379,8 +435,16 @@ export function ContactFollowUpNotesPanel({
                 </div>
               ) : activity ? (
                 <div className="mt-1.5 space-y-1">
-                  <p className="font-medium leading-6">{activity.title}</p>
-                  {activity.description ? <p className="whitespace-pre-wrap leading-6 text-muted-foreground">{activity.description}</p> : null}
+                  <p className="font-medium leading-6">{activityDisplayTitle(activity)}</p>
+                  {showActivitySummary ? (
+                    <div className="rounded-md bg-muted/20 p-3">
+                      {activity.type === "follow_up_note_updated" ? <p className="mb-1 text-[11px] font-medium text-muted-foreground">修改后</p> : null}
+                      {activity.type === "follow_up_note_deleted" ? <p className="mb-1 text-[11px] font-medium text-muted-foreground">删除前内容</p> : null}
+                      <p className="line-clamp-3 whitespace-pre-wrap break-words leading-6 text-muted-foreground">{activitySummary}</p>
+                    </div>
+                  ) : activity.description ? (
+                    <p className="whitespace-pre-wrap leading-6 text-muted-foreground">{activity.description}</p>
+                  ) : null}
                   {activityDetail && activityDetail.sections.length ? (
                     <div>
                       <button type="button" onClick={() => toggleActivityExpanded(activity.id)} className="mt-1 text-xs font-medium text-primary hover:underline">
@@ -410,6 +474,61 @@ export function ContactFollowUpNotesPanel({
           </div>
         )}
       </div>
+      {historyNoteId ? (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="follow-up-history-title">
+          <div className="max-h-[86vh] w-full max-w-2xl overflow-y-auto rounded-xl border bg-background shadow-xl">
+            <div className="flex items-start justify-between gap-4 border-b p-5">
+              <div>
+                <h3 id="follow-up-history-title" className="text-lg font-semibold">修改历史</h3>
+                <p className="mt-1 text-sm text-muted-foreground">这里显示该条跟进记录的创建、编辑和删除历史，仅后台可见。</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setHistoryNoteId(null)}
+                className="rounded-md px-2 py-1 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                关闭
+              </button>
+            </div>
+            <div className="space-y-4 p-5">
+              {selectedHistoryActivities.length ? (
+                selectedHistoryActivities.map((activity) => {
+                  const detail = getActivityDetail(activity);
+                  const fallbackContent = activityContentSummary(activity) || selectedHistoryNote?.content || "内容不可用";
+                  return (
+                    <article key={activity.id} className="rounded-md border bg-card p-4 text-sm">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">系统</span>
+                        <span className="font-medium">{actorLabel(activity)}</span>
+                        <span className="text-xs text-muted-foreground">{formatDateTime(activity.createdAt)}</span>
+                      </div>
+                      <p className="mt-2 font-medium">{activityDisplayTitle(activity)}</p>
+                      {detail?.sections.length ? (
+                        <div className="mt-3 grid gap-2">
+                          {detail.sections.map((section) => (
+                            <div key={section.label} className="rounded-md border bg-muted/20 p-3">
+                              <p className="text-[11px] font-medium text-muted-foreground">{section.label}</p>
+                              <p className="mt-1 whitespace-pre-wrap break-words leading-6">{section.content || "内容不可用"}</p>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="mt-3 whitespace-pre-wrap break-words rounded-md border bg-muted/20 p-3 leading-6">
+                          {fallbackContent}
+                        </p>
+                      )}
+                    </article>
+                  );
+                })
+              ) : (
+                <div className="rounded-md border bg-muted/20 p-4 text-sm text-muted-foreground">
+                  暂无可追溯修改历史。旧记录可能创建于审计历史功能上线之前。
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

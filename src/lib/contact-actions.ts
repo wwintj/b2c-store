@@ -52,14 +52,24 @@ function activityValueSummary(value: string | null | undefined, maxLength = 180)
   return text.length > maxLength ? `${text.slice(0, maxLength)}...` : text || null;
 }
 
+function activityActorData(session: Awaited<ReturnType<typeof requireSuperAdmin>>) {
+  return {
+    actorUserId: session.user?.id || null,
+    actorName: session.user?.name || "管理员",
+    actorEmail: session.user?.email || null
+  };
+}
+
 function statusActivityData({
   contactMessageId,
   fromStatus,
-  toStatus
+  toStatus,
+  actor
 }: {
   contactMessageId: string;
   fromStatus: string;
   toStatus: string;
+  actor: ReturnType<typeof activityActorData>;
 }) {
   if (fromStatus === toStatus) return null;
   const fromLabel = contactStatusLabels[normalizeContactStatus(fromStatus)];
@@ -71,18 +81,21 @@ function statusActivityData({
     title: "状态已更新",
     description: `状态从“${fromLabel}”改为“${toLabel}”`,
     fromValue: fromStatus,
-    toValue: toStatus
+    toValue: toStatus,
+    ...actor
   };
 }
 
 function priorityActivityData({
   contactMessageId,
   fromPriority,
-  toPriority
+  toPriority,
+  actor
 }: {
   contactMessageId: string;
   fromPriority: string | null;
   toPriority: string;
+  actor: ReturnType<typeof activityActorData>;
 }) {
   if ((fromPriority || "normal") === toPriority) return null;
   const fromLabel = contactPriorityLabels[normalizeContactPriority(fromPriority)];
@@ -94,7 +107,8 @@ function priorityActivityData({
     title: "优先级已更新",
     description: `优先级从“${fromLabel}”改为“${toLabel}”`,
     fromValue: fromPriority || "normal",
-    toValue: toPriority
+    toValue: toPriority,
+    ...actor
   };
 }
 
@@ -335,6 +349,7 @@ export async function submitContactMessage(formData: FormData) {
 
 export async function updateContactMessage(formData: FormData) {
   const session = await requireSuperAdmin("/admin/contact/messages");
+  const actor = activityActorData(session);
 
   const id = readString(formData.get("id"));
   const status = normalizeContactStatus(readString(formData.get("status")));
@@ -378,12 +393,14 @@ export async function updateContactMessage(formData: FormData) {
     statusActivityData({
       contactMessageId: id,
       fromStatus: beforeMessage.status,
-      toStatus: status
+      toStatus: status,
+      actor
     }),
     priorityActivityData({
       contactMessageId: id,
       fromPriority: beforeMessage.priority,
-      toPriority: priority
+      toPriority: priority,
+      actor
     })
   ].filter((activity): activity is NonNullable<typeof activity> => Boolean(activity));
 
@@ -453,6 +470,7 @@ export async function updateContactMessage(formData: FormData) {
 
 export async function updateContactMessageLeadFields(formData: FormData) {
   const session = await requireSuperAdmin("/admin/contact/messages");
+  const actor = activityActorData(session);
 
   const id = readString(formData.get("id"));
   const statusInput = readString(formData.get("status"));
@@ -508,14 +526,16 @@ export async function updateContactMessageLeadFields(formData: FormData) {
       ? statusActivityData({
           contactMessageId: id,
           fromStatus: beforeMessage.status,
-          toStatus: status
+          toStatus: status,
+          actor
         })
       : null,
     priority
       ? priorityActivityData({
           contactMessageId: id,
           fromPriority: beforeMessage.priority,
-          toPriority: priority
+          toPriority: priority,
+          actor
         })
       : null
   ].filter((activity): activity is NonNullable<typeof activity> => Boolean(activity));
@@ -578,7 +598,8 @@ function revalidateContactMessageAdminPaths(contactMessageId: string) {
 }
 
 export async function createContactMessageFollowUpNote(formData: FormData) {
-  await requireSuperAdmin("/admin/contact/messages");
+  const session = await requireSuperAdmin("/admin/contact/messages");
+  const actor = activityActorData(session);
 
   const contactMessageId = readString(formData.get("contactMessageId"));
   const content = readLimitedText(formData.get("content"));
@@ -625,7 +646,8 @@ export async function createContactMessageFollowUpNote(formData: FormData) {
         metadata: {
           noteId: createdNote.id,
           content
-        }
+        },
+        ...actor
       }
     });
 
@@ -654,7 +676,8 @@ export async function createContactMessageFollowUpNote(formData: FormData) {
 }
 
 export async function updateContactMessageFollowUpNote(formData: FormData) {
-  await requireSuperAdmin("/admin/contact/messages");
+  const session = await requireSuperAdmin("/admin/contact/messages");
+  const actor = activityActorData(session);
 
   const noteId = readString(formData.get("noteId"));
   const content = readLimitedText(formData.get("content"));
@@ -724,7 +747,8 @@ export async function updateContactMessageFollowUpNote(formData: FormData) {
           noteId,
           before: beforeNote.content,
           after: content
-        }
+        },
+        ...actor
       }
     });
 
@@ -755,7 +779,8 @@ export async function updateContactMessageFollowUpNote(formData: FormData) {
 }
 
 export async function softDeleteContactMessageFollowUpNote(formData: FormData) {
-  await requireSuperAdmin("/admin/contact/messages");
+  const session = await requireSuperAdmin("/admin/contact/messages");
+  const actor = activityActorData(session);
 
   const noteId = readString(formData.get("noteId"));
 
@@ -797,7 +822,8 @@ export async function softDeleteContactMessageFollowUpNote(formData: FormData) {
           metadata: {
             noteId,
             deletedContent: note.content
-          }
+          },
+          ...actor
         }
       });
     });
@@ -1185,6 +1211,7 @@ export async function replyCustomerContactMessage(formData: FormData) {
 
 export async function bulkUpdateContactMessages(formData: FormData) {
   const session = await requireSuperAdmin("/admin/contact/messages");
+  const actor = activityActorData(session);
 
   const action = readString(formData.get("action"));
   const ids = formData
@@ -1255,7 +1282,8 @@ export async function bulkUpdateContactMessages(formData: FormData) {
         statusActivityData({
           contactMessageId: message.id,
           fromStatus: message.status,
-          toStatus: nextStatus
+          toStatus: nextStatus,
+          actor
         })
       )
       .filter((activity): activity is NonNullable<typeof activity> => Boolean(activity));

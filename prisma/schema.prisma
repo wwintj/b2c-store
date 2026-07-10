@@ -310,12 +310,16 @@ model ContactMessageActivity {
   fromValue        String?        @map("from_value")
   toValue          String?        @map("to_value")
   metadata         Json?
+  actorUserId      String?        @map("actor_user_id")
+  actorName        String?        @map("actor_name")
+  actorEmail       String?        @map("actor_email")
   createdAt        DateTime       @default(now()) @map("created_at")
 
   contactMessage   ContactMessage @relation(fields: [contactMessageId], references: [id], onDelete: Cascade)
 
   @@index([contactMessageId])
   @@index([type])
+  @@index([actorUserId])
   @@index([createdAt])
   @@map("contact_message_activities")
 }

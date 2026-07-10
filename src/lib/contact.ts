@@ -239,6 +239,9 @@ export async function getContactMessages({
               fromValue: true,
               toValue: true,
               metadata: true,
+              actorUserId: true,
+              actorName: true,
+              actorEmail: true,
               createdAt: true
             }
           }
@@ -373,6 +376,9 @@ export async function getContactMessageById(id: string) {
             fromValue: true,
             toValue: true,
             metadata: true,
+            actorUserId: true,
+            actorName: true,
+            actorEmail: true,
             createdAt: true
           }
         }

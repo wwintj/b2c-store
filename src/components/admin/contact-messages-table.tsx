@@ -50,6 +50,9 @@ type ContactTableMessage = {
     fromValue: string | null;
     toValue: string | null;
     metadata: unknown;
+    actorUserId: string | null;
+    actorName: string | null;
+    actorEmail: string | null;
     createdAt: Date;
   }[];
 };
