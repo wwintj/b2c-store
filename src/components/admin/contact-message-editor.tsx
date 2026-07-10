@@ -47,7 +47,7 @@ export function ContactMessageEditor({
           return;
         }
 
-        router.push("/admin/customers/tickets");
+        router.push("/admin/contact/messages");
         router.refresh();
       } catch {
         setSaveStatus("error");

@@ -205,7 +205,7 @@ export async function submitContactMessage(formData: FormData) {
       }
     });
 
-    const contactAdminUrl = adminUrl(`/admin/customers/tickets/${contactMessage.id}`);
+    const contactAdminUrl = adminUrl(`/admin/contact/messages/${contactMessage.id}`);
     const adminEmail = adminContactMessageEmail({
       siteName: "B2C Store",
       name,
@@ -260,7 +260,7 @@ export async function submitContactMessage(formData: FormData) {
       html: autoReplyEmail.html
     });
 
-    revalidatePath("/admin/customers/tickets");
+    revalidatePath("/admin/contact/messages");
 
     return {
       ok: true,
@@ -277,7 +277,7 @@ export async function submitContactMessage(formData: FormData) {
 }
 
 export async function updateContactMessage(formData: FormData) {
-  const session = await requireSuperAdmin("/admin/customers/tickets");
+  const session = await requireSuperAdmin("/admin/contact/messages");
 
   const id = readString(formData.get("id"));
   const status = normalizeContactStatus(readString(formData.get("status")));
@@ -355,6 +355,8 @@ export async function updateContactMessage(formData: FormData) {
     )
   );
 
+  revalidatePath("/admin/contact/messages");
+  revalidatePath(`/admin/contact/messages/${id}`);
   revalidatePath("/admin/customers/tickets");
   revalidatePath(`/admin/customers/tickets/${id}`);
   revalidatePath("/admin");
@@ -365,7 +367,7 @@ export async function updateContactMessage(formData: FormData) {
 }
 
 export async function updateContactMessageLeadFields(formData: FormData) {
-  const session = await requireSuperAdmin("/admin/customers/tickets");
+  const session = await requireSuperAdmin("/admin/contact/messages");
 
   const id = readString(formData.get("id"));
   const statusInput = readString(formData.get("status"));
@@ -445,6 +447,8 @@ export async function updateContactMessageLeadFields(formData: FormData) {
     )
   );
 
+  revalidatePath("/admin/contact/messages");
+  revalidatePath(`/admin/contact/messages/${id}`);
   revalidatePath("/admin/customers/tickets");
   revalidatePath(`/admin/customers/tickets/${id}`);
   revalidatePath("/admin");
@@ -456,7 +460,7 @@ export async function updateContactMessageLeadFields(formData: FormData) {
 }
 
 export async function replyContactMessage(formData: FormData) {
-  const session = await requireSuperAdmin("/admin/customers/tickets");
+  const session = await requireSuperAdmin("/admin/contact/messages");
 
   const id = readString(formData.get("id"));
   const subject = sanitizeEmailSubject(readString(formData.get("subject")));
@@ -600,6 +604,8 @@ export async function replyContactMessage(formData: FormData) {
     }
   });
 
+  revalidatePath("/admin/contact/messages");
+  revalidatePath(`/admin/contact/messages/${id}`);
   revalidatePath("/admin/customers/tickets");
   revalidatePath(`/admin/customers/tickets/${id}`);
   revalidatePath("/admin");
@@ -680,6 +686,7 @@ export async function createContactTicket(formData: FormData) {
   });
 
   revalidatePath("/account/messages");
+  revalidatePath("/admin/contact/messages");
   revalidatePath("/admin/customers/tickets");
 
   return {
@@ -798,6 +805,8 @@ export async function replyCustomerContactMessage(formData: FormData) {
 
   revalidatePath("/account/messages");
   revalidatePath(`/account/messages/${id}`);
+  revalidatePath("/admin/contact/messages");
+  revalidatePath(`/admin/contact/messages/${id}`);
   revalidatePath("/admin/customers/tickets");
   revalidatePath(`/admin/customers/tickets/${id}`);
 
@@ -808,7 +817,7 @@ export async function replyCustomerContactMessage(formData: FormData) {
 }
 
 export async function bulkUpdateContactMessages(formData: FormData) {
-  const session = await requireSuperAdmin("/admin/customers/tickets");
+  const session = await requireSuperAdmin("/admin/contact/messages");
 
   const action = readString(formData.get("action"));
   const ids = formData
@@ -895,6 +904,7 @@ export async function bulkUpdateContactMessages(formData: FormData) {
     });
   }
 
+  revalidatePath("/admin/contact/messages");
   revalidatePath("/admin/customers/tickets");
   revalidatePath("/admin");
 
@@ -904,7 +914,7 @@ export async function bulkUpdateContactMessages(formData: FormData) {
 }
 
 export async function deleteContactMessage(formData: FormData) {
-  await requireSuperAdmin("/admin/customers/tickets");
+  await requireSuperAdmin("/admin/contact/messages");
 
   const id = readString(formData.get("id"));
   if (!id) {
@@ -933,6 +943,8 @@ export async function deleteContactMessage(formData: FormData) {
     after: { deleted: true }
   });
 
+  revalidatePath("/admin/contact/messages");
+  revalidatePath(`/admin/contact/messages/${id}`);
   revalidatePath("/admin/customers/tickets");
   revalidatePath(`/admin/customers/tickets/${id}`);
 

@@ -116,28 +116,28 @@ async function getContactCard(): Promise<DashboardCard> {
 
     return {
       id: "contact",
-      title: "联系消息",
+      title: "访客留言 / 询盘",
       status: pending > 0 ? "warning" : total > 0 ? "good" : "info",
-      summary: pending > 0 ? `${pending} 条待处理联系消息` : total > 0 ? "联系消息处理状态正常" : "暂无联系消息",
-      description: total > 0 ? `最近消息：${formatDate(latest?.createdAt)}` : "客户提交表单后会显示在这里。",
+      summary: pending > 0 ? `${pending} 条待处理访客留言` : total > 0 ? "访客留言处理状态正常" : "暂无访客留言",
+      description: total > 0 ? `最近消息：${formatDate(latest?.createdAt)}` : "访客提交 Contact Us 表单后会显示在这里。",
       metrics: [
         { label: "累计", value: total },
         { label: "最近 7 天", value: recent7Days },
         { label: "待处理", value: pending, tone: pending > 0 ? "warning" : "good" }
       ],
       actions: [
-        { label: "查看联系消息", href: "/admin/customers/tickets" },
+        { label: "查看访客留言", href: "/admin/contact/messages" },
         { label: "通知设置", href: "/admin/notifications" }
       ]
     };
   } catch {
     return {
       id: "contact",
-      title: "联系消息",
+      title: "访客留言 / 询盘",
       status: "skipped",
-      summary: "暂时无法读取联系消息",
-      description: "可以进入工单中心查看完整列表。",
-      actions: [{ label: "查看联系消息", href: "/admin/customers/tickets" }]
+      summary: "暂时无法读取访客留言",
+      description: "可以进入访客留言 / 询盘管理查看完整列表。",
+      actions: [{ label: "查看访客留言", href: "/admin/contact/messages" }]
     };
   }
 }

@@ -97,6 +97,19 @@ function buildFullMessage(message: ContactTableMessage) {
   ].join("\n");
 }
 
+function getNextLeadAction(message: ContactTableMessage) {
+  if (message.status === "new" || message.status === "read") {
+    return { label: "跟进中", status: "in_progress" };
+  }
+  if (message.status === "in_progress") {
+    return { label: "已回复", status: "resolved" };
+  }
+  if (message.status === "resolved") {
+    return { label: "关闭", status: "archived" };
+  }
+  return { label: "恢复", status: "new" };
+}
+
 export function ContactMessagesTable({
   messages
 }: {
@@ -106,6 +119,7 @@ export function ContactMessagesTable({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [toast, setToast] = useState<ToastState>(null);
   const [detailsMessage, setDetailsMessage] = useState<ContactTableMessage | null>(null);
+  const [noteDraft, setNoteDraft] = useState("");
   const [pending, startTransition] = useTransition();
   const allSelected = useMemo(
     () => messages.length > 0 && selectedIds.length === messages.length,
@@ -191,6 +205,11 @@ export function ContactMessagesTable({
     });
   }
 
+  function openDetails(message: ContactTableMessage) {
+    setDetailsMessage(message);
+    setNoteDraft(message.adminNote || "");
+  }
+
   async function copyText(text: string, successMessage: string) {
     try {
       if (!navigator.clipboard) {
@@ -220,6 +239,29 @@ export function ContactMessagesTable({
         router.refresh();
       } catch {
         showToast("error", "更新失败，请稍后再试。");
+      }
+    });
+  }
+
+  function saveInternalNote() {
+    if (!detailsMessage) return;
+
+    startTransition(async () => {
+      const formData = new FormData();
+      formData.append("id", detailsMessage.id);
+      formData.append("adminNote", noteDraft);
+
+      try {
+        const result = await updateContactMessageLeadFields(formData);
+        if (!result.ok) {
+          showToast("error", result.message || "内部备注保存失败，请稍后再试。");
+          return;
+        }
+        setDetailsMessage({ ...detailsMessage, adminNote: noteDraft || null });
+        showToast("success", result.message || "内部备注已保存。");
+        router.refresh();
+      } catch {
+        showToast("error", "内部备注保存失败，请稍后再试。");
       }
     });
   }
@@ -259,7 +301,7 @@ export function ContactMessagesTable({
       </div>
 
       <div className="overflow-x-auto rounded-md border">
-        <table className="w-full min-w-[1280px] text-left text-sm">
+        <table className="w-full min-w-[1040px] text-left text-sm">
           <thead className="bg-muted/40">
             <tr>
               <th className="px-3 py-2 font-medium">
@@ -279,15 +321,13 @@ export function ContactMessagesTable({
               <th className="px-3 py-2 font-medium">優先級</th>
               <th className="px-3 py-2 font-medium">狀態</th>
               <th className="px-3 py-2 font-medium">內容摘要</th>
-              <th className="px-3 py-2 font-medium">快速联系</th>
               <th className="px-3 py-2 font-medium">管理</th>
             </tr>
           </thead>
           <tbody>
             {messages.map((message) => {
               const phone = contactMessagePhone(message);
-              const whatsappPhone = phone ? normalizeWhatsAppPhone(phone) : "";
-              const fullMessage = buildFullMessage(message);
+              const nextAction = getNextLeadAction(message);
 
               return (
                 <tr
@@ -355,89 +395,22 @@ export function ContactMessagesTable({
                     <p className="line-clamp-3 whitespace-pre-wrap leading-5">{message.message}</p>
                   </td>
                   <td className="px-3 py-3">
-                    <div className="flex max-w-[240px] flex-wrap gap-2">
-                      <Button type="button" size="sm" variant="outline" onClick={() => copyText(message.email, "郵箱已複製。")}>
-                        <Copy className="mr-1 h-3.5 w-3.5" />
-                        郵箱
+                    <div className="flex min-w-[220px] flex-wrap gap-2">
+                      <Button type="button" size="sm" variant="outline" onClick={() => openDetails(message)}>
+                        详情
                       </Button>
-                      {phone ? (
-                        <Button type="button" size="sm" variant="outline" onClick={() => copyText(phone, "電話已複製。")}>
-                          <Copy className="mr-1 h-3.5 w-3.5" />
-                          電話
-                        </Button>
-                      ) : null}
-                      <Button type="button" size="sm" variant="outline" onClick={() => copyText(fullMessage, "完整留言已複製。")}>
-                        <Copy className="mr-1 h-3.5 w-3.5" />
-                        留言
+                      <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => quickUpdate(message.id, { status: nextAction.status })}>
+                        {nextAction.label}
                       </Button>
-                      <Button asChild size="sm" variant="ghost">
-                        <a href={`mailto:${message.email}`}>
-                          <Mail className="mr-1 h-3.5 w-3.5" />
-                          發郵件
-                        </a>
-                      </Button>
-                      {phone ? (
-                        <Button asChild size="sm" variant="ghost">
-                          <a href={`tel:${phone}`}>
-                            <Phone className="mr-1 h-3.5 w-3.5" />
-                            撥打
-                          </a>
-                        </Button>
-                      ) : null}
-                      {whatsappPhone ? (
-                        <Button asChild size="sm" variant="ghost">
-                          <a href={`https://wa.me/${whatsappPhone}`} target="_blank" rel="noopener noreferrer">
-                            <MessageCircle className="mr-1 h-3.5 w-3.5" />
-                            WhatsApp
-                          </a>
-                        </Button>
-                      ) : null}
-                    </div>
-                  </td>
-                  <td className="px-3 py-3">
-                    <div className="flex flex-col gap-2">
-                      <div className="grid grid-cols-2 gap-2">
-                        <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => quickUpdate(message.id, { status: "in_progress" })}>
-                          跟进中
-                        </Button>
-                        <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => quickUpdate(message.id, { status: "resolved" })}>
-                          已回复
-                        </Button>
+                      {message.priority !== "high" && message.priority !== "urgent" ? (
                         <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => quickUpdate(message.id, { priority: "high" })}>
                           高优先级
                         </Button>
-                        <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => quickUpdate(message.id, { status: "archived" })}>
-                          关闭
-                        </Button>
-                        <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => quickUpdate(message.id, { status: "spam" })}>
-                          垃圾
-                        </Button>
-                        {message.status === "spam" || message.status === "archived" ? (
-                          <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => quickUpdate(message.id, { status: "new" })}>
-                            恢复
-                          </Button>
-                        ) : null}
-                      </div>
-                      <Button type="button" size="sm" variant="outline" onClick={() => setDetailsMessage(message)}>
-                        完整留言
-                      </Button>
-                      <Button asChild size="sm" variant="outline">
-                        <Link href={`/admin/customers/tickets/${message.id}`}>
-                          <ExternalLink className="mr-1 h-3.5 w-3.5" />
-                          工單詳情
+                      ) : null}
+                      <Button asChild size="sm" variant="ghost">
+                        <Link href={`/admin/contact/messages/${message.id}`} aria-label="打开访客留言详情页">
+                          <ExternalLink className="h-3.5 w-3.5" />
                         </Link>
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        disabled={pending}
-                        onClick={() => runSingleDelete(message.id)}
-                        aria-label="刪除此留言"
-                        className="justify-start text-destructive hover:text-destructive"
-                      >
-                        <Trash2 className="mr-1 h-4 w-4" />
-                        刪除
                       </Button>
                     </div>
                   </td>
@@ -487,38 +460,107 @@ export function ContactMessagesTable({
                 </p>
               </div>
               <div>
-                <p className="text-sm font-medium">内部备注</p>
-                <p className="mt-2 whitespace-pre-wrap rounded-md bg-muted/30 p-4 text-sm leading-6 text-muted-foreground">
-                  {detailsMessage.adminNote || "暂无内部备注。内部备注仅后台可见，不会发送给客户。"}
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" size="sm" variant="outline" onClick={() => copyText(detailsMessage.email, "郵箱已複製。")}>
-                  複製郵箱
-                </Button>
-                {contactMessagePhone(detailsMessage) ? (
-                  <Button type="button" size="sm" variant="outline" onClick={() => copyText(contactMessagePhone(detailsMessage), "電話已複製。")}>
-                    複製電話
+                <p className="text-sm font-medium">快速联系</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Button type="button" size="sm" variant="outline" onClick={() => copyText(detailsMessage.email, "郵箱已複製。")}>
+                    <Copy className="mr-1 h-3.5 w-3.5" />
+                    複製郵箱
                   </Button>
-                ) : null}
-                <Button type="button" size="sm" variant="outline" onClick={() => copyText(buildFullMessage(detailsMessage), "完整留言已複製。")}>
-                  複製完整留言
-                </Button>
-                <Button asChild size="sm" variant="ghost">
-                  <a href={`mailto:${detailsMessage.email}`}>發郵件</a>
-                </Button>
-                {contactMessagePhone(detailsMessage) ? (
-                  <Button asChild size="sm" variant="ghost">
-                    <a href={`tel:${contactMessagePhone(detailsMessage)}`}>撥打電話</a>
+                  {contactMessagePhone(detailsMessage) ? (
+                    <Button type="button" size="sm" variant="outline" onClick={() => copyText(contactMessagePhone(detailsMessage), "電話已複製。")}>
+                      <Copy className="mr-1 h-3.5 w-3.5" />
+                      複製電話
+                    </Button>
+                  ) : null}
+                  <Button type="button" size="sm" variant="outline" onClick={() => copyText(buildFullMessage(detailsMessage), "完整留言已複製。")}>
+                    <Copy className="mr-1 h-3.5 w-3.5" />
+                    複製完整留言
                   </Button>
-                ) : null}
-                {normalizeWhatsAppPhone(contactMessagePhone(detailsMessage)) ? (
                   <Button asChild size="sm" variant="ghost">
-                    <a href={`https://wa.me/${normalizeWhatsAppPhone(contactMessagePhone(detailsMessage))}`} target="_blank" rel="noopener noreferrer">
-                      WhatsApp
+                    <a href={`mailto:${detailsMessage.email}`}>
+                      <Mail className="mr-1 h-3.5 w-3.5" />
+                      發郵件
                     </a>
                   </Button>
-                ) : null}
+                  {contactMessagePhone(detailsMessage) ? (
+                    <Button asChild size="sm" variant="ghost">
+                      <a href={`tel:${contactMessagePhone(detailsMessage)}`}>
+                        <Phone className="mr-1 h-3.5 w-3.5" />
+                        撥打電話
+                      </a>
+                    </Button>
+                  ) : null}
+                  {normalizeWhatsAppPhone(contactMessagePhone(detailsMessage)) ? (
+                    <Button asChild size="sm" variant="ghost">
+                      <a href={`https://wa.me/${normalizeWhatsAppPhone(contactMessagePhone(detailsMessage))}`} target="_blank" rel="noopener noreferrer">
+                        <MessageCircle className="mr-1 h-3.5 w-3.5" />
+                        WhatsApp
+                      </a>
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+              <div>
+                <p className="text-sm font-medium">状态处理</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {Object.entries(contactStatusLabels).map(([status, label]) => (
+                    <Button
+                      key={status}
+                      type="button"
+                      size="sm"
+                      variant={detailsMessage.status === status ? "default" : "outline"}
+                      disabled={pending}
+                      onClick={() => quickUpdate(detailsMessage.id, { status })}
+                    >
+                      {label}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <p className="text-sm font-medium">优先级</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {(["high", "normal", "low"] as const).map((priority) => (
+                    <Button
+                      key={priority}
+                      type="button"
+                      size="sm"
+                      variant={normalizeContactPriority(detailsMessage.priority) === priority ? "default" : "outline"}
+                      disabled={pending}
+                      onClick={() => quickUpdate(detailsMessage.id, { priority })}
+                    >
+                      {contactPriorityLabels[priority]}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <p className="text-sm font-medium">内部备注</p>
+                <p className="mt-1 text-xs text-muted-foreground">内部备注仅后台可见，不会发送给客户。</p>
+                <textarea
+                  value={noteDraft}
+                  onChange={(event) => setNoteDraft(event.target.value)}
+                  rows={4}
+                  className="mt-2 w-full rounded-md border bg-background px-3 py-2 text-sm"
+                  placeholder="记录跟进情况、客户需求、下一步安排..."
+                />
+                <Button type="button" size="sm" className="mt-2" disabled={pending} onClick={saveInternalNote}>
+                  保存备注
+                </Button>
+              </div>
+              <div className="border-t pt-4">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={pending}
+                  onClick={() => runSingleDelete(detailsMessage.id)}
+                  aria-label="刪除此留言"
+                  className="text-destructive hover:text-destructive"
+                >
+                  <Trash2 className="mr-1 h-4 w-4" />
+                  删除留言
+                </Button>
               </div>
             </div>
           </div>

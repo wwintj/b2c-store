@@ -96,7 +96,9 @@ export async function getContactMessages({
   category,
   priority,
   query,
-  range
+  range,
+  page,
+  pageSize
 }: {
   status?: string;
   source?: string;
@@ -104,6 +106,8 @@ export async function getContactMessages({
   priority?: string;
   query?: string;
   range?: string;
+  page?: string;
+  pageSize?: string;
 }) {
   noStore();
 
@@ -117,6 +121,10 @@ export async function getContactMessages({
   const normalizedRange = range === "today" || range === "7d" || range === "30d" ? range : "all";
   const normalizedSource =
     source === "guest" || source === "customer" || source === "unread" ? source : "all";
+  const parsedPage = Number.parseInt(page || "1", 10);
+  const normalizedPage = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+  const parsedPageSize = Number.parseInt(pageSize || "20", 10);
+  const normalizedPageSize = [10, 20, 50, 100].includes(parsedPageSize) ? parsedPageSize : 20;
   const since =
     normalizedRange === "today"
       ? new Date(new Date().setHours(0, 0, 0, 0))
@@ -163,46 +171,56 @@ export async function getContactMessages({
   const where = conditions.length === 1 && Object.keys(sourceWhere).length === 0
     ? undefined
     : { AND: conditions };
+  const hasSourceFilter = Object.keys(sourceWhere).length > 0;
+  const sourceScopedWhere = hasSourceFilter ? sourceWhere : undefined;
+  const countWithSource = (extra?: Prisma.ContactMessageWhereInput): Prisma.ContactMessageWhereInput | undefined => {
+    if (!extra) return sourceScopedWhere;
+    return hasSourceFilter ? { AND: [sourceWhere, extra] } : extra;
+  };
 
   try {
-    const [messages, total, newCount, inProgressCount, highPriorityCount, recent7DaysCount] = await Promise.all([
-      prisma.contactMessage.findMany({
-        where,
-        orderBy: {
-          createdAt: "desc"
-        },
-        take: 50,
-        select: {
-          id: true,
-          userId: true,
-          name: true,
-          companyName: true,
-          email: true,
-          phone: true,
-          phoneCountryCode: true,
-          phoneCountryName: true,
-          phoneNumber: true,
-          subject: true,
-          message: true,
-          status: true,
-          category: true,
-          priority: true,
-          adminNote: true,
-          handledAt: true,
-          createdAt: true,
-          replies: {
-            where: { senderType: "customer", readByAdminAt: null },
-            select: { id: true },
-            take: 1
-          }
-        }
-      }),
-      prisma.contactMessage.count(),
-      prisma.contactMessage.count({ where: { status: "new" } }),
-      prisma.contactMessage.count({ where: { status: "in_progress" } }),
-      prisma.contactMessage.count({ where: { priority: "high" } }),
-      prisma.contactMessage.count({ where: { createdAt: { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) } } })
+    const [totalFiltered, total, newCount, inProgressCount, highPriorityCount, recent7DaysCount] = await Promise.all([
+      prisma.contactMessage.count({ where }),
+      prisma.contactMessage.count({ where: sourceScopedWhere }),
+      prisma.contactMessage.count({ where: countWithSource({ status: "new" }) }),
+      prisma.contactMessage.count({ where: countWithSource({ status: "in_progress" }) }),
+      prisma.contactMessage.count({ where: countWithSource({ priority: "high" }) }),
+      prisma.contactMessage.count({ where: countWithSource({ createdAt: { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) } }) })
     ]);
+    const pageCount = Math.max(1, Math.ceil(totalFiltered / normalizedPageSize));
+    const selectedPage = Math.min(normalizedPage, pageCount);
+    const messages = await prisma.contactMessage.findMany({
+      where,
+      orderBy: {
+        createdAt: "desc"
+      },
+      skip: (selectedPage - 1) * normalizedPageSize,
+      take: normalizedPageSize,
+      select: {
+        id: true,
+        userId: true,
+        name: true,
+        companyName: true,
+        email: true,
+        phone: true,
+        phoneCountryCode: true,
+        phoneCountryName: true,
+        phoneNumber: true,
+        subject: true,
+        message: true,
+        status: true,
+        category: true,
+        priority: true,
+        adminNote: true,
+        handledAt: true,
+        createdAt: true,
+        replies: {
+          where: { senderType: "customer", readByAdminAt: null },
+          select: { id: true },
+          take: 1
+        }
+      }
+    });
 
     return {
       selectedStatus: normalizedStatus,
@@ -210,6 +228,10 @@ export async function getContactMessages({
       selectedCategory: normalizedCategory,
       selectedPriority: normalizedPriority,
       selectedRange: normalizedRange,
+      selectedPage,
+      selectedPageSize: normalizedPageSize,
+      pageCount,
+      totalFiltered,
       query: keyword,
       messages,
       stats: {
@@ -230,6 +252,10 @@ export async function getContactMessages({
         selectedCategory: normalizedCategory,
         selectedPriority: normalizedPriority,
         selectedRange: normalizedRange,
+        selectedPage: normalizedPage,
+        selectedPageSize: normalizedPageSize,
+        pageCount: 1,
+        totalFiltered: 0,
         query: keyword,
         messages: [],
         stats: {
@@ -250,6 +276,10 @@ export async function getContactMessages({
       selectedCategory: normalizedCategory,
       selectedPriority: normalizedPriority,
       selectedRange: normalizedRange,
+      selectedPage: normalizedPage,
+      selectedPageSize: normalizedPageSize,
+      pageCount: 1,
+      totalFiltered: 0,
       query: keyword,
       messages: [],
       stats: {

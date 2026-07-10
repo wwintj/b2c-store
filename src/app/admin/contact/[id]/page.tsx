@@ -57,9 +57,9 @@ export default async function AdminContactDetailPage({
   if (result.migrationPending) {
     return (
       <AdminShell
-        title="工單詳情"
-        description="查看客戶溝通內容、回覆記錄與處理狀態。"
-        callbackUrl={`/admin/customers/tickets/${id}`}
+        title="访客留言详情"
+        description="查看访客留言内容、回复记录与处理状态。"
+        callbackUrl={`/admin/contact/messages/${id}`}
       >
         <div className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           联络我们数据库迁移尚未完成，请在 VPS 执行 deploy-b2c-store。
@@ -71,9 +71,9 @@ export default async function AdminContactDetailPage({
   if (result.hasError) {
     return (
       <AdminShell
-        title="工單詳情"
-        description="查看客戶溝通內容、回覆記錄與處理狀態。"
-        callbackUrl={`/admin/customers/tickets/${id}`}
+        title="访客留言详情"
+        description="查看访客留言内容、回复记录与处理状态。"
+        callbackUrl={`/admin/contact/messages/${id}`}
       >
         <div className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
           聯絡我們資料讀取失敗，請稍後再試。
@@ -111,9 +111,9 @@ export default async function AdminContactDetailPage({
 
   return (
     <AdminShell
-      title="工單詳情"
-      description="查看客戶溝通內容、回覆記錄與處理狀態。"
-      callbackUrl={`/admin/customers/tickets/${id}`}
+      title="访客留言详情"
+      description="查看访客留言内容、回复记录与处理状态。"
+      callbackUrl={`/admin/contact/messages/${id}`}
     >
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <section className="space-y-4">
@@ -243,7 +243,7 @@ export default async function AdminContactDetailPage({
           />
 
           <Button asChild variant="outline" className="w-full">
-            <Link href="/admin/customers/tickets">返回工單中心</Link>
+            <Link href="/admin/contact/messages">返回访客留言</Link>
           </Button>
         </aside>
       </div>
