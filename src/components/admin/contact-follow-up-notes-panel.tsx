@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
@@ -262,6 +263,17 @@ export function ContactFollowUpNotesPanel({
   useEffect(() => {
     setLocalNotes(notes.map(normalizeNote));
   }, [notes]);
+
+  useEffect(() => {
+    if (!isAuditLogOpen) return;
+
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = originalOverflow;
+    };
+  }, [isAuditLogOpen]);
 
   function showToast(type: "success" | "error", message: string) {
     setToast({ id: Date.now(), type, message });
@@ -662,7 +674,7 @@ export function ContactFollowUpNotesPanel({
         </div>
       ) : null}
       {isAuditLogOpen ? (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="contact-audit-log-title">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center overscroll-contain bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="contact-audit-log-title">
           <div className="flex max-h-[86vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border bg-background shadow-xl">
             <div className="flex shrink-0 items-start justify-between gap-4 border-b p-5">
               <div>
@@ -674,12 +686,13 @@ export function ContactFollowUpNotesPanel({
               <button
                 type="button"
                 onClick={() => setIsAuditLogOpen(false)}
-                className="rounded-md px-2 py-1 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                aria-label="关闭详细日志"
               >
-                关闭
+                <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-5">
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-5">
               {auditLogActivities.length ? (
                 auditLogActivities.map((activity) => {
                   const sections = getAuditLogSections(activity);
@@ -717,6 +730,11 @@ export function ContactFollowUpNotesPanel({
                   暂无详细日志。旧留言可能创建于动态记录功能上线之前。
                 </div>
               )}
+            </div>
+            <div className="flex shrink-0 justify-end border-t bg-background p-4">
+              <Button type="button" variant="outline" onClick={() => setIsAuditLogOpen(false)}>
+                关闭
+              </Button>
             </div>
           </div>
         </div>

@@ -160,6 +160,17 @@ export function ContactMessagesTable({
     }
   }, [messages, detailsMessageId]);
 
+  useEffect(() => {
+    if (!detailsMessage) return;
+
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = originalOverflow;
+    };
+  }, [detailsMessage]);
+
   function toggleSelection(id: string) {
     setSelectedIds((current) =>
       current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
@@ -478,7 +489,7 @@ export function ContactMessagesTable({
       </div>
 
       {detailsMessage ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="contact-message-details-title">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overscroll-contain bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="contact-message-details-title">
           <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border bg-background shadow-xl">
             <div className="shrink-0 border-b p-5">
               <div className="flex items-start justify-between gap-4">
@@ -502,7 +513,7 @@ export function ContactMessagesTable({
               </button>
               </div>
             </div>
-            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
+            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-5">
               <div className="grid gap-3 text-sm md:grid-cols-2">
                 <DetailItem label="姓名" value={detailsMessage.name} />
                 <DetailItem label="公司" value={detailsMessage.companyName} />
