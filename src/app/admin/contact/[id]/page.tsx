@@ -143,8 +143,8 @@ export default async function AdminContactDetailPage({
                 <tr className="border-b">
                   <th className="bg-muted/50 px-3 py-2 font-medium">來源</th>
                   <td className="px-3 py-2">
-                    <span className={message.user ? "rounded-full bg-blue-100 px-2 py-1 text-xs font-medium text-blue-700" : "rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700"}>
-                      {message.user ? "客戶工單" : "訪客留言"}
+                    <span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">
+                      联系我们
                     </span>
                   </td>
                 </tr>

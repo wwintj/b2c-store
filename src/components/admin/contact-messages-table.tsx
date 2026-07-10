@@ -43,6 +43,8 @@ type ToastState = {
   message: string;
 } | null;
 
+const contactUsSourceLabel = "联系我们";
+
 function formatDateTime(value: Date) {
   const parts = new Intl.DateTimeFormat("zh-TW", {
     year: "numeric",
@@ -386,8 +388,8 @@ export function ContactMessagesTable({
                   </td>
                   <td className="px-3 py-3">
                     <div className="flex flex-col gap-2 whitespace-nowrap">
-                      <span className={message.userId ? "w-fit rounded-full bg-blue-100 px-2 py-1 text-xs font-medium text-blue-700" : "w-fit rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700"}>
-                        {message.userId ? "客戶工單" : "訪客留言"}
+                      <span className="w-fit rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">
+                        {contactUsSourceLabel}
                       </span>
                       {message.status === "new" || message.replies.length ? (
                         <span className="w-fit rounded-full bg-red-600 px-2 py-1 text-xs font-medium text-white">未讀</span>
@@ -467,6 +469,7 @@ export function ContactMessagesTable({
                 <DetailItem label="公司" value={detailsMessage.companyName} />
                 <DetailItem label="郵箱" value={detailsMessage.email} />
                 <DetailItem label="電話" value={contactMessagePhone(detailsMessage)} />
+                <DetailItem label="来源" value={contactUsSourceLabel} />
                 <DetailItem label="主題" value={detailsMessage.subject} />
                 <DetailItem label="提交時間" value={formatDateTime(detailsMessage.createdAt)} />
                 <DetailItem label="分類" value={contactCategoryLabels[normalizeContactCategory(detailsMessage.category)]} />
