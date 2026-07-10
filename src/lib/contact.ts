@@ -214,13 +214,23 @@ export async function getContactMessages({
         adminNote: true,
         handledAt: true,
         createdAt: true,
-        replies: {
-          where: { senderType: "customer", readByAdminAt: null },
-          select: { id: true },
-          take: 1
+          replies: {
+            where: { senderType: "customer", readByAdminAt: null },
+            select: { id: true },
+            take: 1
+          },
+          followUpNotes: {
+            where: { deletedAt: null },
+            orderBy: { createdAt: "desc" },
+            select: {
+              id: true,
+              content: true,
+              createdAt: true,
+              updatedAt: true
+            }
+          }
         }
-      }
-    });
+      });
 
     return {
       selectedStatus: normalizedStatus,
@@ -328,6 +338,16 @@ export async function getContactMessageById(id: string) {
                 email: true
               }
             }
+          }
+        },
+        followUpNotes: {
+          where: { deletedAt: null },
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            content: true,
+            createdAt: true,
+            updatedAt: true
           }
         }
       }

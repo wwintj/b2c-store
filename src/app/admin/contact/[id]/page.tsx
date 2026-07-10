@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
+import { ContactFollowUpNotesPanel } from "@/components/admin/contact-follow-up-notes-panel";
 import { ContactMessageEditor } from "@/components/admin/contact-message-editor";
 import { ContactMessageReplyForm } from "@/components/admin/contact-message-reply-form";
 import { Button } from "@/components/ui/button";
@@ -194,6 +195,8 @@ export default async function AdminContactDetailPage({
               {message.message}
             </p>
           </div>
+
+          <ContactFollowUpNotesPanel contactMessageId={message.id} notes={message.followUpNotes} />
 
           <div className="rounded-md border bg-card p-4">
             <h2 className="text-base font-semibold">回复历史</h2>

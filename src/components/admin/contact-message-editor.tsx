@@ -121,7 +121,8 @@ export function ContactMessageEditor({
       </label>
 
       <label className="block space-y-2 text-sm">
-        <span className="font-medium">內部備註</span>
+        <span className="font-medium">旧内部备注</span>
+        <span className="block text-xs text-muted-foreground">这是旧版单字段备注。新的跟进过程建议记录在“跟进记录”中。</span>
         <textarea
           name="adminNote"
           defaultValue={adminNote}

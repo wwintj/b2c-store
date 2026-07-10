@@ -5,6 +5,7 @@ import { Copy, ExternalLink, Mail, MessageCircle, Phone, Trash2, X } from "lucid
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { AdminToast } from "@/components/admin/admin-toast";
+import { ContactFollowUpNotesPanel } from "@/components/admin/contact-follow-up-notes-panel";
 import { Button } from "@/components/ui/button";
 import { bulkUpdateContactMessages, deleteContactMessage, updateContactMessageLeadFields } from "@/lib/contact-actions";
 import {
@@ -35,6 +36,12 @@ type ContactTableMessage = {
   handledAt: Date | null;
   createdAt: Date;
   replies: { id: string }[];
+  followUpNotes: {
+    id: string;
+    content: string;
+    createdAt: Date;
+    updatedAt: Date;
+  }[];
 };
 
 type ToastState = {
@@ -483,6 +490,7 @@ export function ContactMessagesTable({
                   {detailsMessage.message}
                 </p>
               </div>
+              <ContactFollowUpNotesPanel contactMessageId={detailsMessage.id} notes={detailsMessage.followUpNotes} />
               <div>
                 <p className="text-sm font-medium">快速联系</p>
                 <div className="mt-2 flex flex-wrap gap-2">
@@ -559,8 +567,8 @@ export function ContactMessagesTable({
                 </div>
               </div>
               <div>
-                <p className="text-sm font-medium">内部备注</p>
-                <p className="mt-1 text-xs text-muted-foreground">内部备注仅后台可见，不会发送给客户。</p>
+                <p className="text-sm font-medium">旧内部备注</p>
+                <p className="mt-1 text-xs text-muted-foreground">这是旧版单字段备注。新的跟进过程建议记录在“跟进记录”中。</p>
                 <textarea
                   value={noteDraft}
                   onChange={(event) => setNoteDraft(event.target.value)}

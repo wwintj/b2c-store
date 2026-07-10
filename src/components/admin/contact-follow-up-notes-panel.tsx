@@ -1,0 +1,249 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useState, useTransition } from "react";
+import { AdminToast } from "@/components/admin/admin-toast";
+import { Button } from "@/components/ui/button";
+import {
+  createContactMessageFollowUpNote,
+  softDeleteContactMessageFollowUpNote,
+  updateContactMessageFollowUpNote
+} from "@/lib/contact-actions";
+
+type FollowUpNote = {
+  id: string;
+  content: string;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+};
+
+type ToastState = {
+  id: number;
+  type: "success" | "error";
+  message: string;
+} | null;
+
+function formatDateTime(value: Date | string) {
+  const date = value instanceof Date ? value : new Date(value);
+  return new Intl.DateTimeFormat("zh-TW", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  }).format(date);
+}
+
+function wasEdited(note: FollowUpNote) {
+  return new Date(note.updatedAt).getTime() - new Date(note.createdAt).getTime() > 1000;
+}
+
+function normalizeNote(note: FollowUpNote): FollowUpNote {
+  return {
+    ...note,
+    createdAt: note.createdAt instanceof Date ? note.createdAt.toISOString() : note.createdAt,
+    updatedAt: note.updatedAt instanceof Date ? note.updatedAt.toISOString() : note.updatedAt
+  };
+}
+
+export function ContactFollowUpNotesPanel({
+  contactMessageId,
+  notes
+}: {
+  contactMessageId: string;
+  notes: FollowUpNote[];
+}) {
+  const router = useRouter();
+  const [localNotes, setLocalNotes] = useState<FollowUpNote[]>(notes.map(normalizeNote));
+  const [draft, setDraft] = useState("");
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+  const [editingContent, setEditingContent] = useState("");
+  const [toast, setToast] = useState<ToastState>(null);
+  const [pending, startTransition] = useTransition();
+
+  useEffect(() => {
+    setLocalNotes(notes.map(normalizeNote));
+  }, [notes]);
+
+  function showToast(type: "success" | "error", message: string) {
+    setToast({ id: Date.now(), type, message });
+  }
+
+  function addNote() {
+    const content = draft.trim();
+    if (!content) {
+      showToast("error", "请填写跟进记录内容。");
+      return;
+    }
+
+    if (content.length > 5000) {
+      showToast("error", "跟进记录不能超过 5000 字。");
+      return;
+    }
+
+    startTransition(async () => {
+      const formData = new FormData();
+      formData.append("contactMessageId", contactMessageId);
+      formData.append("content", content);
+
+      try {
+        const result = await createContactMessageFollowUpNote(formData);
+        if (!result.ok || !result.note) {
+          showToast("error", result.message || "操作失败，请稍后重试。");
+          return;
+        }
+        setLocalNotes((current) => [normalizeNote(result.note), ...current]);
+        setDraft("");
+        showToast("success", result.message || "跟进记录已添加。");
+        router.refresh();
+      } catch {
+        showToast("error", "操作失败，请稍后重试。");
+      }
+    });
+  }
+
+  function startEditing(note: FollowUpNote) {
+    setEditingNoteId(note.id);
+    setEditingContent(note.content);
+  }
+
+  function saveEditing(noteId: string) {
+    const content = editingContent.trim();
+    if (!content) {
+      showToast("error", "请填写跟进记录内容。");
+      return;
+    }
+
+    if (content.length > 5000) {
+      showToast("error", "跟进记录不能超过 5000 字。");
+      return;
+    }
+
+    startTransition(async () => {
+      const formData = new FormData();
+      formData.append("noteId", noteId);
+      formData.append("content", content);
+
+      try {
+        const result = await updateContactMessageFollowUpNote(formData);
+        if (!result.ok || !result.note) {
+          showToast("error", result.message || "操作失败，请稍后重试。");
+          return;
+        }
+        setLocalNotes((current) =>
+          current.map((note) => (note.id === noteId ? normalizeNote(result.note) : note))
+        );
+        setEditingNoteId(null);
+        setEditingContent("");
+        showToast("success", result.message || "跟进记录已更新。");
+        router.refresh();
+      } catch {
+        showToast("error", "操作失败，请稍后重试。");
+      }
+    });
+  }
+
+  function deleteNote(noteId: string) {
+    if (!window.confirm("确认删除这条跟进记录吗？删除后默认不会再显示，但数据会保留在系统中。")) {
+      return;
+    }
+
+    startTransition(async () => {
+      const formData = new FormData();
+      formData.append("noteId", noteId);
+
+      try {
+        const result = await softDeleteContactMessageFollowUpNote(formData);
+        if (!result.ok) {
+          showToast("error", result.message || "操作失败，请稍后重试。");
+          return;
+        }
+        setLocalNotes((current) => current.filter((note) => note.id !== noteId));
+        showToast("success", result.message || "跟进记录已删除。");
+        router.refresh();
+      } catch {
+        showToast("error", "操作失败，请稍后重试。");
+      }
+    });
+  }
+
+  return (
+    <section className="rounded-md border bg-card p-4">
+      {toast ? <AdminToast key={toast.id} type={toast.type} message={toast.message} /> : null}
+      <div>
+        <h2 className="text-base font-semibold">跟进记录</h2>
+        <p className="mt-1 text-xs text-muted-foreground">跟进记录仅后台可见，不会发送给客户。</p>
+      </div>
+
+      <div className="mt-4 space-y-3">
+        <label className="block space-y-2 text-sm">
+          <span className="font-medium">新增跟进记录</span>
+          <textarea
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            rows={3}
+            maxLength={5000}
+            className="w-full rounded-md border bg-background px-3 py-2"
+            placeholder="记录本次沟通、客户反馈、报价进展或下一步计划。"
+          />
+        </label>
+        <Button type="button" size="sm" disabled={pending} onClick={addNote}>
+          添加记录
+        </Button>
+      </div>
+
+      <div className="mt-5 space-y-3">
+        {localNotes.length ? (
+          localNotes.map((note) => (
+            <article key={note.id} className="rounded-md border bg-background p-4 text-sm">
+              <div className="flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
+                <div className="text-xs text-muted-foreground">
+                  <p>{formatDateTime(note.createdAt)}</p>
+                  {wasEdited(note) ? <p>已编辑：{formatDateTime(note.updatedAt)}</p> : null}
+                </div>
+                <div className="flex gap-2">
+                  {editingNoteId === note.id ? (
+                    <>
+                      <Button type="button" size="sm" disabled={pending} onClick={() => saveEditing(note.id)}>
+                        保存
+                      </Button>
+                      <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => setEditingNoteId(null)}>
+                        取消
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => startEditing(note)}>
+                        编辑
+                      </Button>
+                      <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => deleteNote(note.id)}>
+                        删除
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </div>
+              {editingNoteId === note.id ? (
+                <textarea
+                  value={editingContent}
+                  onChange={(event) => setEditingContent(event.target.value)}
+                  rows={4}
+                  maxLength={5000}
+                  className="mt-3 w-full rounded-md border bg-background px-3 py-2"
+                />
+              ) : (
+                <p className="mt-3 whitespace-pre-wrap leading-6">{note.content}</p>
+              )}
+            </article>
+          ))
+        ) : (
+          <div className="rounded-md border bg-muted/20 p-4 text-sm text-muted-foreground">
+            <p className="font-medium text-foreground">暂无跟进记录</p>
+            <p className="mt-1">可以添加一条记录，记录本次沟通、报价、客户反馈或下一步计划。</p>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

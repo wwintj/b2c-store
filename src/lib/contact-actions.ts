@@ -41,6 +41,10 @@ function readString(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
 }
 
+function readLimitedText(value: FormDataEntryValue | null, maxLength = 5000) {
+  return readString(value).slice(0, maxLength);
+}
+
 function isValidEmail(value: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
@@ -456,6 +460,192 @@ export async function updateContactMessageLeadFields(formData: FormData) {
   return {
     ok: true,
     message: adminNote !== undefined ? "内部备注已保存。" : priority ? "优先级已更新。" : "状态已更新。"
+  };
+}
+
+function revalidateContactMessageAdminPaths(contactMessageId: string) {
+  revalidatePath("/admin/contact/messages");
+  revalidatePath(`/admin/contact/messages/${contactMessageId}`);
+  revalidatePath(`/admin/contact/${contactMessageId}`);
+  revalidatePath("/admin");
+}
+
+export async function createContactMessageFollowUpNote(formData: FormData) {
+  await requireSuperAdmin("/admin/contact/messages");
+
+  const contactMessageId = readString(formData.get("contactMessageId"));
+  const content = readLimitedText(formData.get("content"));
+
+  if (!contactMessageId) {
+    return { ok: false, message: "询盘不存在。" };
+  }
+
+  if (!content) {
+    return { ok: false, message: "请填写跟进记录内容。" };
+  }
+
+  const contactMessage = await prisma.contactMessage.findUnique({
+    where: { id: contactMessageId },
+    select: { id: true, email: true, subject: true }
+  });
+
+  if (!contactMessage) {
+    return { ok: false, message: "询盘不存在。" };
+  }
+
+  const note = await prisma.contactMessageFollowUpNote.create({
+    data: {
+      contactMessageId,
+      content
+    },
+    select: {
+      id: true,
+      contactMessageId: true,
+      content: true,
+      createdAt: true,
+      updatedAt: true
+    }
+  });
+
+  await writeAuditLog({
+    action: "create_contact_message_follow_up_note",
+    entityType: "contact_message_follow_up_note",
+    entityId: note.id,
+    entityLabel: contactMessage.email || contactMessage.subject,
+    after: {
+      contactMessageId: note.contactMessageId,
+      contentLength: note.content.length,
+      createdAt: note.createdAt
+    }
+  });
+
+  revalidateContactMessageAdminPaths(contactMessageId);
+
+  return {
+    ok: true,
+    message: "跟进记录已添加。",
+    note
+  };
+}
+
+export async function updateContactMessageFollowUpNote(formData: FormData) {
+  await requireSuperAdmin("/admin/contact/messages");
+
+  const noteId = readString(formData.get("noteId"));
+  const content = readLimitedText(formData.get("content"));
+
+  if (!noteId) {
+    return { ok: false, message: "跟进记录不存在。" };
+  }
+
+  if (!content) {
+    return { ok: false, message: "请填写跟进记录内容。" };
+  }
+
+  const beforeNote = await prisma.contactMessageFollowUpNote.findFirst({
+    where: { id: noteId, deletedAt: null },
+    select: {
+      id: true,
+      contactMessageId: true,
+      content: true,
+      contactMessage: {
+        select: { email: true, subject: true }
+      }
+    }
+  });
+
+  if (!beforeNote) {
+    return { ok: false, message: "跟进记录不存在或已删除。" };
+  }
+
+  const updatedNote = await prisma.contactMessageFollowUpNote.update({
+    where: { id: noteId },
+    data: { content },
+    select: {
+      id: true,
+      contactMessageId: true,
+      content: true,
+      createdAt: true,
+      updatedAt: true
+    }
+  });
+
+  await writeAuditLog({
+    action: "update_contact_message_follow_up_note",
+    entityType: "contact_message_follow_up_note",
+    entityId: updatedNote.id,
+    entityLabel: beforeNote.contactMessage.email || beforeNote.contactMessage.subject,
+    before: {
+      contentLength: beforeNote.content.length
+    },
+    after: {
+      contentLength: updatedNote.content.length,
+      updatedAt: updatedNote.updatedAt
+    }
+  });
+
+  revalidateContactMessageAdminPaths(updatedNote.contactMessageId);
+
+  return {
+    ok: true,
+    message: "跟进记录已更新。",
+    note: updatedNote
+  };
+}
+
+export async function softDeleteContactMessageFollowUpNote(formData: FormData) {
+  await requireSuperAdmin("/admin/contact/messages");
+
+  const noteId = readString(formData.get("noteId"));
+
+  if (!noteId) {
+    return { ok: false, message: "跟进记录不存在。" };
+  }
+
+  const note = await prisma.contactMessageFollowUpNote.findUnique({
+    where: { id: noteId },
+    select: {
+      id: true,
+      contactMessageId: true,
+      content: true,
+      deletedAt: true,
+      contactMessage: {
+        select: { email: true, subject: true }
+      }
+    }
+  });
+
+  if (!note) {
+    return { ok: false, message: "跟进记录不存在。" };
+  }
+
+  if (!note.deletedAt) {
+    await prisma.contactMessageFollowUpNote.update({
+      where: { id: noteId },
+      data: { deletedAt: new Date() }
+    });
+
+    await writeAuditLog({
+      action: "soft_delete_contact_message_follow_up_note",
+      entityType: "contact_message_follow_up_note",
+      entityId: note.id,
+      entityLabel: note.contactMessage.email || note.contactMessage.subject,
+      before: {
+        contentLength: note.content.length,
+        deletedAt: note.deletedAt
+      },
+      after: {
+        deleted: true
+      }
+    });
+  }
+
+  revalidateContactMessageAdminPaths(note.contactMessageId);
+
+  return {
+    ok: true,
+    message: "跟进记录已删除。",
+    noteId
   };
 }
 
