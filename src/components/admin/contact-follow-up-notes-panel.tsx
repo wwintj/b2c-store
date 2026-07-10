@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
+import Link from "next/link";
 import { AdminToast } from "@/components/admin/admin-toast";
 import { Button } from "@/components/ui/button";
 import {
@@ -75,7 +76,7 @@ function activityContentSummary(activity: ContactActivity) {
     return readMetadataString(activity.metadata, "after") || activity.toValue || "";
   }
   if (activity.type === "follow_up_note_deleted") {
-    return readMetadataString(activity.metadata, "deletedContent") || activity.fromValue || "";
+    return "删除前内容可在删除动态详情中查看。";
   }
   return activity.description || "";
 }
@@ -137,14 +138,25 @@ function normalizeNote(note: FollowUpNote): FollowUpNote {
 export function ContactFollowUpNotesPanel({
   contactMessageId,
   notes,
-  activities = []
+  activities = [],
+  mode = "page",
+  limit,
+  detailHref,
+  allowSortToggle = mode === "page",
+  defaultSort = "desc"
 }: {
   contactMessageId: string;
   notes: FollowUpNote[];
   activities?: ContactActivity[];
+  mode?: "modal" | "page";
+  limit?: number;
+  detailHref?: string;
+  allowSortToggle?: boolean;
+  defaultSort?: "desc" | "asc";
 }) {
   const router = useRouter();
   const [localNotes, setLocalNotes] = useState<FollowUpNote[]>(notes.map(normalizeNote));
+  const [sortOrder, setSortOrder] = useState<"desc" | "asc">(defaultSort);
   const [draft, setDraft] = useState("");
   const [isAdding, setIsAdding] = useState(false);
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
@@ -288,7 +300,12 @@ export function ContactFollowUpNotesPanel({
       createdAt: activity.createdAt,
       activity
     }))
-  ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  ].sort((a, b) => {
+    const diff = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+    return sortOrder === "asc" ? diff : -diff;
+  });
+  const visibleTimelineItems = limit ? timelineItems.slice(0, limit) : timelineItems;
+  const isLimited = Boolean(limit && timelineItems.length > limit);
   const selectedHistoryNote = historyNoteId ? localNotes.find((note) => note.id === historyNoteId) : null;
   const selectedHistoryActivities = historyNoteId
     ? activities
@@ -306,14 +323,34 @@ export function ContactFollowUpNotesPanel({
         <div>
           <h2 className="text-base font-semibold">跟进动态</h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            跟进动态仅后台可见，不会发送给客户。系统会自动记录状态、优先级和跟进记录变化，手动记录可用于记录沟通内容、报价进展和下一步计划。
+            这里显示询盘处理过程。修改前后的完整审计信息可在每条跟进记录的“修改历史”中查看。
           </p>
         </div>
-        {!isAdding ? (
-          <Button type="button" size="sm" variant="outline" onClick={() => setIsAdding(true)}>
-            + 添加跟进记录
-          </Button>
-        ) : null}
+        <div className="flex flex-wrap gap-2">
+          {allowSortToggle ? (
+            <div className="inline-flex rounded-md border bg-background p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setSortOrder("desc")}
+                className={`rounded px-2 py-1 font-medium ${sortOrder === "desc" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+              >
+                最新在上
+              </button>
+              <button
+                type="button"
+                onClick={() => setSortOrder("asc")}
+                className={`rounded px-2 py-1 font-medium ${sortOrder === "asc" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+              >
+                过程视图
+              </button>
+            </div>
+          ) : null}
+          {!isAdding ? (
+            <Button type="button" size="sm" variant="outline" onClick={() => setIsAdding(true)}>
+              + 添加跟进记录
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       {isAdding ? (
@@ -350,11 +387,12 @@ export function ContactFollowUpNotesPanel({
       ) : null}
 
       <div className="mt-5 space-y-0">
-        {timelineItems.length ? (
-          timelineItems.map((item) => {
+        {visibleTimelineItems.length ? (
+          visibleTimelineItems.map((item) => {
             const note = item.kind === "note" ? item.note : null;
             const activity = item.kind === "activity" ? item.activity : null;
             const activityDetail = activity ? getActivityDetail(activity) : null;
+            const mainActivityDetail = activity?.type === "follow_up_note_deleted" ? activityDetail : null;
             const isActivityExpanded = activity ? expandedActivityIds.includes(activity.id) : false;
             const noteHistory = note
               ? activities.filter((historyActivity) => readMetadataNoteId(historyActivity.metadata) === note.id)
@@ -445,14 +483,14 @@ export function ContactFollowUpNotesPanel({
                   ) : activity.description ? (
                     <p className="whitespace-pre-wrap leading-6 text-muted-foreground">{activity.description}</p>
                   ) : null}
-                  {activityDetail && activityDetail.sections.length ? (
+                  {mainActivityDetail && mainActivityDetail.sections.length ? (
                     <div>
                       <button type="button" onClick={() => toggleActivityExpanded(activity.id)} className="mt-1 text-xs font-medium text-primary hover:underline">
-                        {isActivityExpanded ? activityDetail.hideLabel : activityDetail.toggleLabel}
+                        {isActivityExpanded ? mainActivityDetail.hideLabel : mainActivityDetail.toggleLabel}
                       </button>
                       {isActivityExpanded ? (
                         <div className="mt-2 grid gap-2">
-                          {activityDetail.sections.map((section) => (
+                          {mainActivityDetail.sections.map((section) => (
                             <div key={section.label} className="rounded-md border bg-muted/20 p-3">
                               <p className="text-[11px] font-medium text-muted-foreground">{section.label}</p>
                               <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6">{section.content}</p>
@@ -474,6 +512,16 @@ export function ContactFollowUpNotesPanel({
           </div>
         )}
       </div>
+      {isLimited ? (
+        <div className="mt-4 rounded-md border bg-muted/20 p-3 text-sm text-muted-foreground">
+          已显示最近 {limit} 条动态，共 {timelineItems.length} 条。
+          {detailHref ? (
+            <Link href={detailHref} className="ml-1 font-medium text-primary hover:underline">
+              打开详情页查看完整过程
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
       {historyNoteId ? (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="follow-up-history-title">
           <div className="max-h-[86vh] w-full max-w-2xl overflow-y-auto rounded-xl border bg-background shadow-xl">

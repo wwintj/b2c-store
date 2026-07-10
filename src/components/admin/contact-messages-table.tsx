@@ -479,13 +479,18 @@ export function ContactMessagesTable({
 
       {detailsMessage ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="contact-message-details-title">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border bg-background shadow-xl">
-            <div className="flex items-start justify-between gap-4 border-b p-5">
+          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border bg-background shadow-xl">
+            <div className="shrink-0 border-b p-5">
+              <div className="flex items-start justify-between gap-4">
               <div>
                 <h2 id="contact-message-details-title" className="text-lg font-semibold">完整留言詳情</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {detailsMessage.name} · {formatDateTime(detailsMessage.createdAt)}
                 </p>
+                <Link href={`/admin/contact/messages/${detailsMessage.id}`} className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+                  打开详情页
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </Link>
               </div>
               <button
                 type="button"
@@ -495,8 +500,9 @@ export function ContactMessagesTable({
               >
                 <X className="h-5 w-5" />
               </button>
+              </div>
             </div>
-            <div className="space-y-5 p-5">
+            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
               <div className="grid gap-3 text-sm md:grid-cols-2">
                 <DetailItem label="姓名" value={detailsMessage.name} />
                 <DetailItem label="公司" value={detailsMessage.companyName} />
@@ -516,7 +522,15 @@ export function ContactMessagesTable({
                   {detailsMessage.message}
                 </p>
               </div>
-              <ContactFollowUpNotesPanel contactMessageId={detailsMessage.id} notes={detailsMessage.followUpNotes} activities={detailsMessage.activities} />
+              <ContactFollowUpNotesPanel
+                contactMessageId={detailsMessage.id}
+                notes={detailsMessage.followUpNotes}
+                activities={detailsMessage.activities}
+                mode="modal"
+                limit={10}
+                allowSortToggle={false}
+                detailHref={`/admin/contact/messages/${detailsMessage.id}`}
+              />
               <div>
                 <p className="text-sm font-medium">快速联系</p>
                 <div className="mt-2 flex flex-wrap gap-2">
@@ -608,20 +622,23 @@ export function ContactMessagesTable({
                   保存备注
                 </Button>
               </div>
-              <div className="border-t pt-4">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  disabled={pending}
-                  onClick={() => runSingleDelete(detailsMessage.id)}
-                  aria-label="刪除此留言"
-                  className="text-destructive hover:text-destructive"
-                >
-                  <Trash2 className="mr-1 h-4 w-4" />
-                  删除留言
-                </Button>
-              </div>
+            </div>
+            <div className="flex shrink-0 flex-col gap-2 border-t bg-background p-4 sm:flex-row sm:items-center sm:justify-between">
+              <Button type="button" size="sm" variant="outline" onClick={() => setDetailsMessage(null)}>
+                关闭
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={pending}
+                onClick={() => runSingleDelete(detailsMessage.id)}
+                aria-label="刪除此留言"
+                className="text-destructive hover:text-destructive"
+              >
+                <Trash2 className="mr-1 h-4 w-4" />
+                删除留言
+              </Button>
             </div>
           </div>
         </div>
