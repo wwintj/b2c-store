@@ -3,7 +3,7 @@ import { unstable_noStore as noStore } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { formatFullPhone } from "@/lib/country-calling-codes";
 
-export const contactMessageStatuses = ["new", "read", "in_progress", "resolved", "archived"] as const;
+export const contactMessageStatuses = ["new", "read", "in_progress", "resolved", "archived", "spam"] as const;
 export const contactMessageCategories = [
   "general",
   "product",
@@ -21,11 +21,12 @@ export type ContactMessageCategory = (typeof contactMessageCategories)[number];
 export type ContactMessagePriority = (typeof contactMessagePriorities)[number];
 
 export const contactStatusLabels: Record<ContactMessageStatus, string> = {
-  new: "新留言",
+  new: "新询盘",
   read: "已讀",
-  in_progress: "處理中",
-  resolved: "已處理",
-  archived: "已歸檔"
+  in_progress: "跟进中",
+  resolved: "已回复",
+  archived: "已关闭",
+  spam: "垃圾信息"
 };
 
 export const contactCategoryLabels: Record<ContactMessageCategory, string> = {
@@ -94,13 +95,15 @@ export async function getContactMessages({
   source,
   category,
   priority,
-  query
+  query,
+  range
 }: {
   status?: string;
   source?: string;
   category?: string;
   priority?: string;
   query?: string;
+  range?: string;
 }) {
   noStore();
 
@@ -111,8 +114,17 @@ export async function getContactMessages({
   const normalizedPriority =
     priority === "all" || !priority ? "all" : normalizeContactPriority(priority);
   const keyword = readSearchString(query);
+  const normalizedRange = range === "today" || range === "7d" || range === "30d" ? range : "all";
   const normalizedSource =
     source === "guest" || source === "customer" || source === "unread" ? source : "all";
+  const since =
+    normalizedRange === "today"
+      ? new Date(new Date().setHours(0, 0, 0, 0))
+      : normalizedRange === "7d"
+        ? new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
+        : normalizedRange === "30d"
+          ? new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
+          : null;
 
   const sourceWhere: Prisma.ContactMessageWhereInput =
     normalizedSource === "guest"
@@ -133,6 +145,7 @@ export async function getContactMessages({
     ...(normalizedStatus !== "all" ? [{ status: normalizedStatus }] : []),
     ...(normalizedCategory !== "all" ? [{ category: normalizedCategory }] : []),
     ...(normalizedPriority !== "all" ? [{ priority: normalizedPriority }] : []),
+    ...(since ? [{ createdAt: { gte: since } }] : []),
     ...(keyword
       ? [{
           OR: [
@@ -152,42 +165,60 @@ export async function getContactMessages({
     : { AND: conditions };
 
   try {
-    const messages = await prisma.contactMessage.findMany({
-      where,
-      orderBy: {
-        createdAt: "desc"
-      },
-      select: {
-        id: true,
-        userId: true,
-        name: true,
-        companyName: true,
-        email: true,
-        phone: true,
-        phoneCountryCode: true,
-        phoneCountryName: true,
-        phoneNumber: true,
-        subject: true,
-        message: true,
-        status: true,
-        category: true,
-        priority: true,
-        createdAt: true,
-        replies: {
-          where: { senderType: "customer", readByAdminAt: null },
-          select: { id: true },
-          take: 1
+    const [messages, total, newCount, inProgressCount, highPriorityCount, recent7DaysCount] = await Promise.all([
+      prisma.contactMessage.findMany({
+        where,
+        orderBy: {
+          createdAt: "desc"
+        },
+        take: 50,
+        select: {
+          id: true,
+          userId: true,
+          name: true,
+          companyName: true,
+          email: true,
+          phone: true,
+          phoneCountryCode: true,
+          phoneCountryName: true,
+          phoneNumber: true,
+          subject: true,
+          message: true,
+          status: true,
+          category: true,
+          priority: true,
+          adminNote: true,
+          handledAt: true,
+          createdAt: true,
+          replies: {
+            where: { senderType: "customer", readByAdminAt: null },
+            select: { id: true },
+            take: 1
+          }
         }
-      }
-    });
+      }),
+      prisma.contactMessage.count(),
+      prisma.contactMessage.count({ where: { status: "new" } }),
+      prisma.contactMessage.count({ where: { status: "in_progress" } }),
+      prisma.contactMessage.count({ where: { priority: "high" } }),
+      prisma.contactMessage.count({ where: { createdAt: { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) } } })
+    ]);
 
     return {
       selectedStatus: normalizedStatus,
       selectedSource: normalizedSource,
       selectedCategory: normalizedCategory,
       selectedPriority: normalizedPriority,
+      selectedRange: normalizedRange,
       query: keyword,
       messages,
+      stats: {
+        total,
+        newCount,
+        inProgressCount,
+        highPriorityCount,
+        recent7DaysCount
+      },
       migrationPending: false,
       hasError: false
     };
@@ -198,8 +229,16 @@ export async function getContactMessages({
         selectedSource: normalizedSource,
         selectedCategory: normalizedCategory,
         selectedPriority: normalizedPriority,
+        selectedRange: normalizedRange,
         query: keyword,
         messages: [],
+        stats: {
+          total: 0,
+          newCount: 0,
+          inProgressCount: 0,
+          highPriorityCount: 0,
+          recent7DaysCount: 0
+        },
         migrationPending: true,
         hasError: false
       };
@@ -210,8 +249,16 @@ export async function getContactMessages({
       selectedSource: normalizedSource,
       selectedCategory: normalizedCategory,
       selectedPriority: normalizedPriority,
+      selectedRange: normalizedRange,
       query: keyword,
       messages: [],
+      stats: {
+        total: 0,
+        newCount: 0,
+        inProgressCount: 0,
+        highPriorityCount: 0,
+        recent7DaysCount: 0
+      },
       migrationPending: false,
       hasError: true
     };

@@ -283,7 +283,7 @@ export async function updateContactMessage(formData: FormData) {
   const status = normalizeContactStatus(readString(formData.get("status")));
   const category = normalizeContactCategory(readString(formData.get("category")));
   const priority = normalizeContactPriority(readString(formData.get("priority")));
-  const adminNote = readString(formData.get("adminNote"));
+  const adminNote = readString(formData.get("adminNote")).slice(0, 10000);
 
   if (!id) {
     return {
@@ -319,8 +319,8 @@ export async function updateContactMessage(formData: FormData) {
       status,
       category,
       priority,
-      handledAt: status === "resolved" ? new Date() : null,
-      handledById: status === "resolved" ? session.user.id : null,
+      handledAt: status === "new" || status === "read" ? null : new Date(),
+      handledById: status === "new" || status === "read" ? null : session.user.id,
       adminNote: adminNote || null
     }
   });
@@ -357,9 +357,101 @@ export async function updateContactMessage(formData: FormData) {
 
   revalidatePath("/admin/customers/tickets");
   revalidatePath(`/admin/customers/tickets/${id}`);
+  revalidatePath("/admin");
 
   return {
     ok: true
+  };
+}
+
+export async function updateContactMessageLeadFields(formData: FormData) {
+  const session = await requireSuperAdmin("/admin/customers/tickets");
+
+  const id = readString(formData.get("id"));
+  const statusInput = readString(formData.get("status"));
+  const priorityInput = readString(formData.get("priority"));
+  const adminNoteInput = formData.get("adminNote");
+  const status = statusInput ? normalizeContactStatus(statusInput) : null;
+  const priority = priorityInput ? normalizeContactPriority(priorityInput) : null;
+  const adminNote = adminNoteInput === null ? undefined : readString(adminNoteInput).slice(0, 10000);
+
+  if (!id) {
+    return { ok: false, message: "询盘不存在。" };
+  }
+
+  if (!status && !priority && adminNote === undefined) {
+    return { ok: false, message: "没有需要更新的内容。" };
+  }
+
+  const beforeMessage = await prisma.contactMessage.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      subject: true,
+      status: true,
+      priority: true,
+      adminNote: true
+    }
+  });
+
+  if (!beforeMessage) {
+    return { ok: false, message: "询盘不存在。" };
+  }
+
+  const data: {
+    status?: string;
+    priority?: string;
+    adminNote?: string | null;
+    handledAt?: Date | null;
+    handledById?: string | null;
+  } = {};
+
+  if (status) {
+    data.status = status;
+    data.handledAt = status === "new" || status === "read" ? null : new Date();
+    data.handledById = status === "new" || status === "read" ? null : session.user.id;
+  }
+  if (priority) data.priority = priority;
+  if (adminNote !== undefined) data.adminNote = adminNote || null;
+
+  await prisma.contactMessage.update({
+    where: { id },
+    data
+  });
+
+  const auditActions: string[] = [];
+  if (status && beforeMessage.status !== status) auditActions.push("update_contact_message_status");
+  if (priority && beforeMessage.priority !== priority) auditActions.push("update_contact_message_priority");
+  if (adminNote !== undefined && (beforeMessage.adminNote ?? "") !== adminNote) {
+    auditActions.push("update_contact_message_internal_note");
+  }
+
+  await Promise.all(
+    (auditActions.length ? auditActions : ["update_contact_message_status"]).map((action) =>
+      writeAuditLog({
+        action,
+        entityType: "contact_message",
+        entityId: id,
+        entityLabel: beforeMessage.email || beforeMessage.subject,
+        before: beforeMessage,
+        after: {
+          status,
+          priority,
+          hasAdminNote: adminNote !== undefined ? Boolean(adminNote) : undefined
+        }
+      })
+    )
+  );
+
+  revalidatePath("/admin/customers/tickets");
+  revalidatePath(`/admin/customers/tickets/${id}`);
+  revalidatePath("/admin");
+
+  return {
+    ok: true,
+    message: adminNote !== undefined ? "内部备注已保存。" : priority ? "优先级已更新。" : "状态已更新。"
   };
 }
 
@@ -510,6 +602,7 @@ export async function replyContactMessage(formData: FormData) {
 
   revalidatePath("/admin/customers/tickets");
   revalidatePath(`/admin/customers/tickets/${id}`);
+  revalidatePath("/admin");
 
   return {
     ok: true,
@@ -764,7 +857,11 @@ export async function bulkUpdateContactMessages(formData: FormData) {
             ? "resolved"
             : action === "archived"
               ? "archived"
-              : null;
+              : action === "spam"
+                ? "spam"
+                : action === "new"
+                  ? "new"
+                  : null;
 
     if (!nextStatus) {
       return {
@@ -781,7 +878,9 @@ export async function bulkUpdateContactMessages(formData: FormData) {
       },
       data: {
         status: nextStatus,
-        ...(nextStatus === "resolved" ? { handledAt: new Date(), handledById: session.user.id } : {})
+        ...(nextStatus === "new" || nextStatus === "read"
+          ? { handledAt: null, handledById: null }
+          : { handledAt: new Date(), handledById: session.user.id })
       }
     });
 
@@ -797,6 +896,7 @@ export async function bulkUpdateContactMessages(formData: FormData) {
   }
 
   revalidatePath("/admin/customers/tickets");
+  revalidatePath("/admin");
 
   return {
     ok: true

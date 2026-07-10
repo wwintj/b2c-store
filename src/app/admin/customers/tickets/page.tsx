@@ -13,6 +13,7 @@ type TicketSearchParams = {
   source?: string;
   category?: string;
   priority?: string;
+  range?: string;
   q?: string;
 };
 
@@ -26,12 +27,12 @@ function buildTicketQuery(filters: TicketSearchParams) {
 }
 
 const statusFilters = [
-  { value: "all", label: "全部狀態" },
-  { value: "new", label: "新留言" },
-  { value: "read", label: "已讀" },
-  { value: "in_progress", label: "處理中" },
-  { value: "resolved", label: "已處理" },
-  { value: "archived", label: "已歸檔" }
+  { value: "all", label: "全部状态" },
+  { value: "new", label: "新询盘" },
+  { value: "in_progress", label: "跟进中" },
+  { value: "resolved", label: "已回复" },
+  { value: "archived", label: "已关闭" },
+  { value: "spam", label: "垃圾信息" }
 ];
 
 const sourceFilters = [
@@ -41,27 +42,54 @@ const sourceFilters = [
   { value: "unread", label: "未讀" }
 ];
 
+const rangeFilters = [
+  { value: "all", label: "全部时间" },
+  { value: "today", label: "今天" },
+  { value: "7d", label: "最近 7 天" },
+  { value: "30d", label: "最近 30 天" }
+];
+
+const statCards = [
+  { key: "newCount", label: "新询盘", tone: "text-red-700" },
+  { key: "inProgressCount", label: "跟进中", tone: "text-amber-700" },
+  { key: "highPriorityCount", label: "高优先级", tone: "text-orange-700" },
+  { key: "recent7DaysCount", label: "最近 7 天", tone: "text-blue-700" },
+  { key: "total", label: "全部", tone: "text-foreground" }
+] as const;
+
 export default async function AdminTicketCenterPage({
   searchParams
 }: {
   searchParams: Promise<TicketSearchParams>;
 }) {
-  const { status, source, category, priority, q } = await searchParams;
-  const messageData = await getContactMessages({ status, source, category, priority, query: q });
+  const { status, source, category, priority, range, q } = await searchParams;
+  const messageData = await getContactMessages({ status, source, category, priority, range, query: q });
   const hasFilters =
     messageData.selectedStatus !== "all" ||
     messageData.selectedSource !== "all" ||
     messageData.selectedCategory !== "all" ||
     messageData.selectedPriority !== "all" ||
+    messageData.selectedRange !== "all" ||
     Boolean(messageData.query);
 
   return (
     <AdminShell
       title="工單中心"
-      description="統一管理訪客 Contact Us 留言與登入客戶工單、未讀回覆及處理狀態。"
+      description="统一管理访客 Contact Us 留言与登录客户工单，支持询盘状态、优先级、内部备注和快速跟进。"
       callbackUrl="/admin/customers/tickets"
     >
       <div className="space-y-5">
+        <div className="grid gap-3 md:grid-cols-5">
+          {statCards.map((card) => (
+            <div key={card.key} className="rounded-lg border bg-card p-4 shadow-sm">
+              <p className="text-sm text-muted-foreground">{card.label}</p>
+              <p className={`mt-2 text-2xl font-semibold ${card.tone}`}>
+                {messageData.stats[card.key]}
+              </p>
+            </div>
+          ))}
+        </div>
+
         <div className="flex flex-wrap gap-2">
           {sourceFilters.map((filter) => (
             <Button
@@ -76,6 +104,7 @@ export default async function AdminTicketCenterPage({
                   status: messageData.selectedStatus,
                   category: messageData.selectedCategory,
                   priority: messageData.selectedPriority,
+                  range: messageData.selectedRange,
                   q: messageData.query
                 })}`}
               >
@@ -87,11 +116,11 @@ export default async function AdminTicketCenterPage({
 
         <form
           action="/admin/customers/tickets"
-          className="grid gap-3 rounded-md border bg-card p-4 md:grid-cols-2 xl:grid-cols-[160px_180px_160px_minmax(0,1fr)_auto]"
+          className="grid gap-3 rounded-md border bg-card p-4 md:grid-cols-2 xl:grid-cols-[150px_160px_150px_150px_minmax(0,1fr)_auto]"
         >
           <input type="hidden" name="source" value={messageData.selectedSource} />
           <label className="space-y-2 text-sm">
-            <span className="font-medium">工單狀態</span>
+            <span className="font-medium">询盘状态</span>
             <select name="status" defaultValue={messageData.selectedStatus} className="h-10 w-full rounded-md border bg-background px-3">
               {statusFilters.map((filter) => <option key={filter.value} value={filter.value}>{filter.label}</option>)}
             </select>
@@ -104,10 +133,18 @@ export default async function AdminTicketCenterPage({
             </select>
           </label>
           <label className="space-y-2 text-sm">
-            <span className="font-medium">優先級</span>
+            <span className="font-medium">优先级</span>
             <select name="priority" defaultValue={messageData.selectedPriority} className="h-10 w-full rounded-md border bg-background px-3">
-              <option value="all">全部優先級</option>
-              {Object.entries(contactPriorityLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              <option value="all">全部优先级</option>
+              {Object.entries(contactPriorityLabels)
+                .filter(([value]) => value !== "urgent")
+                .map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
+          <label className="space-y-2 text-sm">
+            <span className="font-medium">时间范围</span>
+            <select name="range" defaultValue={messageData.selectedRange} className="h-10 w-full rounded-md border bg-background px-3">
+              {rangeFilters.map((filter) => <option key={filter.value} value={filter.value}>{filter.label}</option>)}
             </select>
           </label>
           <label className="space-y-2 text-sm">

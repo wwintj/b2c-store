@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { AdminToast } from "@/components/admin/admin-toast";
 import { Button } from "@/components/ui/button";
-import { bulkUpdateContactMessages, deleteContactMessage } from "@/lib/contact-actions";
+import { bulkUpdateContactMessages, deleteContactMessage, updateContactMessageLeadFields } from "@/lib/contact-actions";
 import {
   contactCategoryLabels,
   contactMessagePhone,
@@ -31,6 +31,8 @@ type ContactTableMessage = {
   status: string;
   category: string | null;
   priority: string | null;
+  adminNote: string | null;
+  handledAt: Date | null;
   createdAt: Date;
   replies: { id: string }[];
 };
@@ -63,6 +65,21 @@ function displayValue(value: string | null | undefined) {
 function normalizeWhatsAppPhone(value: string) {
   const digits = value.replace(/[^\d]/g, "");
   return digits.length >= 7 && digits.length <= 15 ? digits : "";
+}
+
+function statusBadgeClass(status: string) {
+  if (status === "new") return "bg-red-100 text-red-700";
+  if (status === "in_progress") return "bg-amber-100 text-amber-700";
+  if (status === "resolved") return "bg-emerald-100 text-emerald-700";
+  if (status === "archived") return "bg-slate-100 text-slate-600";
+  if (status === "spam") return "bg-zinc-200 text-zinc-700";
+  return "bg-blue-100 text-blue-700";
+}
+
+function priorityBadgeClass(priority: string | null) {
+  if (priority === "high" || priority === "urgent") return "bg-orange-100 text-orange-700";
+  if (priority === "low") return "bg-slate-100 text-slate-600";
+  return "bg-blue-100 text-blue-700";
 }
 
 function buildFullMessage(message: ContactTableMessage) {
@@ -105,7 +122,7 @@ export function ContactMessagesTable({
     setSelectedIds(allSelected ? [] : messages.map((message) => message.id));
   }
 
-  function runBulkAction(action: "read" | "in_progress" | "resolved" | "archived" | "delete") {
+  function runBulkAction(action: "read" | "in_progress" | "resolved" | "archived" | "spam" | "delete") {
     if (!selectedIds.length) {
       showToast("error", "請先選擇至少一條留言。");
       return;
@@ -186,6 +203,27 @@ export function ContactMessagesTable({
     }
   }
 
+  function quickUpdate(id: string, update: { status?: string; priority?: string }) {
+    startTransition(async () => {
+      const formData = new FormData();
+      formData.append("id", id);
+      if (update.status) formData.append("status", update.status);
+      if (update.priority) formData.append("priority", update.priority);
+
+      try {
+        const result = await updateContactMessageLeadFields(formData);
+        if (!result.ok) {
+          showToast("error", result.message || "更新失败，请稍后再试。");
+          return;
+        }
+        showToast("success", result.message || "询盘已更新。");
+        router.refresh();
+      } catch {
+        showToast("error", "更新失败，请稍后再试。");
+      }
+    });
+  }
+
   if (messages.length === 0) {
     return <p className="rounded-md border p-5 text-sm text-muted-foreground">暫無聯絡留言，或沒有找到符合條件的留言。</p>;
   }
@@ -206,10 +244,13 @@ export function ContactMessagesTable({
             批量標記處理中
           </Button>
           <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => runBulkAction("resolved")}>
-            批量標記已處理
+            批量標記已回复
           </Button>
           <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => runBulkAction("archived")}>
-            批量標記已歸檔
+            批量標記已关闭
+          </Button>
+          <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => runBulkAction("spam")}>
+            批量標記垃圾
           </Button>
           <Button type="button" size="sm" variant="destructive" disabled={pending} onClick={() => runBulkAction("delete")}>
             批量刪除
@@ -238,7 +279,7 @@ export function ContactMessagesTable({
               <th className="px-3 py-2 font-medium">優先級</th>
               <th className="px-3 py-2 font-medium">狀態</th>
               <th className="px-3 py-2 font-medium">內容摘要</th>
-              <th className="px-3 py-2 font-medium">快捷操作</th>
+              <th className="px-3 py-2 font-medium">快速联系</th>
               <th className="px-3 py-2 font-medium">管理</th>
             </tr>
           </thead>
@@ -249,7 +290,16 @@ export function ContactMessagesTable({
               const fullMessage = buildFullMessage(message);
 
               return (
-                <tr key={message.id} className={message.status === "new" || message.replies.length ? "border-t bg-amber-50/50 align-top" : "border-t align-top"}>
+                <tr
+                  key={message.id}
+                  className={
+                    message.status === "new" || message.priority === "high" || message.replies.length
+                      ? "border-t bg-amber-50/50 align-top"
+                      : message.status === "spam" || message.status === "archived"
+                        ? "border-t bg-muted/30 align-top opacity-80"
+                        : "border-t align-top"
+                  }
+                >
                   <td className="px-3 py-3">
                     <input
                       type="checkbox"
@@ -287,10 +337,19 @@ export function ContactMessagesTable({
                     {contactCategoryLabels[normalizeContactCategory(message.category)]}
                   </td>
                   <td className="px-3 py-3">
-                    {contactPriorityLabels[normalizeContactPriority(message.priority)]}
+                    <div className="flex flex-col gap-2 whitespace-nowrap">
+                      <span className={`w-fit rounded-full px-2 py-1 text-xs font-semibold ${priorityBadgeClass(message.priority)}`}>
+                        {contactPriorityLabels[normalizeContactPriority(message.priority)]}
+                      </span>
+                      {message.adminNote ? (
+                        <span className="w-fit rounded-full bg-purple-100 px-2 py-1 text-xs font-medium text-purple-700">有内部备注</span>
+                      ) : null}
+                    </div>
                   </td>
                   <td className="px-3 py-3">
-                    {contactStatusLabels[message.status as keyof typeof contactStatusLabels] || message.status}
+                    <span className={`w-fit rounded-full px-2 py-1 text-xs font-semibold ${statusBadgeClass(message.status)}`}>
+                      {contactStatusLabels[message.status as keyof typeof contactStatusLabels] || message.status}
+                    </span>
                   </td>
                   <td className="max-w-sm px-3 py-3 text-muted-foreground">
                     <p className="line-clamp-3 whitespace-pre-wrap leading-5">{message.message}</p>
@@ -337,6 +396,28 @@ export function ContactMessagesTable({
                   </td>
                   <td className="px-3 py-3">
                     <div className="flex flex-col gap-2">
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => quickUpdate(message.id, { status: "in_progress" })}>
+                          跟进中
+                        </Button>
+                        <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => quickUpdate(message.id, { status: "resolved" })}>
+                          已回复
+                        </Button>
+                        <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => quickUpdate(message.id, { priority: "high" })}>
+                          高优先级
+                        </Button>
+                        <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => quickUpdate(message.id, { status: "archived" })}>
+                          关闭
+                        </Button>
+                        <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => quickUpdate(message.id, { status: "spam" })}>
+                          垃圾
+                        </Button>
+                        {message.status === "spam" || message.status === "archived" ? (
+                          <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => quickUpdate(message.id, { status: "new" })}>
+                            恢复
+                          </Button>
+                        ) : null}
+                      </div>
                       <Button type="button" size="sm" variant="outline" onClick={() => setDetailsMessage(message)}>
                         完整留言
                       </Button>
@@ -396,11 +477,19 @@ export function ContactMessagesTable({
                 <DetailItem label="提交時間" value={formatDateTime(detailsMessage.createdAt)} />
                 <DetailItem label="分類" value={contactCategoryLabels[normalizeContactCategory(detailsMessage.category)]} />
                 <DetailItem label="優先級" value={contactPriorityLabels[normalizeContactPriority(detailsMessage.priority)]} />
+                <DetailItem label="狀態" value={contactStatusLabels[detailsMessage.status as keyof typeof contactStatusLabels] || detailsMessage.status} />
+                <DetailItem label="處理時間" value={detailsMessage.handledAt ? formatDateTime(detailsMessage.handledAt) : "—"} />
               </div>
               <div>
                 <p className="text-sm font-medium">留言內容</p>
                 <p className="mt-2 whitespace-pre-wrap rounded-md bg-muted/30 p-4 text-sm leading-6 text-muted-foreground">
                   {detailsMessage.message}
+                </p>
+              </div>
+              <div>
+                <p className="text-sm font-medium">内部备注</p>
+                <p className="mt-2 whitespace-pre-wrap rounded-md bg-muted/30 p-4 text-sm leading-6 text-muted-foreground">
+                  {detailsMessage.adminNote || "暂无内部备注。内部备注仅后台可见，不会发送给客户。"}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
