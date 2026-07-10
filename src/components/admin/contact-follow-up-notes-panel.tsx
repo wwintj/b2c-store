@@ -17,6 +17,16 @@ type FollowUpNote = {
   updatedAt: Date | string;
 };
 
+type ContactActivity = {
+  id: string;
+  type: string;
+  title: string;
+  description: string | null;
+  fromValue: string | null;
+  toValue: string | null;
+  createdAt: Date | string;
+};
+
 type ToastState = {
   id: number;
   type: "success" | "error";
@@ -53,10 +63,12 @@ function normalizeNote(note: FollowUpNote): FollowUpNote {
 
 export function ContactFollowUpNotesPanel({
   contactMessageId,
-  notes
+  notes,
+  activities = []
 }: {
   contactMessageId: string;
   notes: FollowUpNote[];
+  activities?: ContactActivity[];
 }) {
   const router = useRouter();
   const [localNotes, setLocalNotes] = useState<FollowUpNote[]>(notes.map(normalizeNote));
@@ -182,13 +194,30 @@ export function ContactFollowUpNotesPanel({
     });
   }
 
+  const timelineItems = [
+    ...localNotes.map((note) => ({
+      kind: "note" as const,
+      id: note.id,
+      createdAt: note.createdAt,
+      note
+    })),
+    ...activities.map((activity) => ({
+      kind: "activity" as const,
+      id: activity.id,
+      createdAt: activity.createdAt,
+      activity
+    }))
+  ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
   return (
     <section className="rounded-md border bg-card p-4">
       {toast ? <AdminToast key={toast.id} type={toast.type} message={toast.message} /> : null}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h2 className="text-base font-semibold">跟进记录</h2>
-          <p className="mt-1 text-xs text-muted-foreground">跟进记录仅后台可见，不会发送给客户。</p>
+          <h2 className="text-base font-semibold">跟进动态</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            跟进动态仅后台可见，不会发送给客户。系统会自动记录状态和优先级变化，手动记录可用于记录沟通内容、报价进展和下一步计划。
+          </p>
         </div>
         {!isAdding ? (
           <Button type="button" size="sm" variant="outline" onClick={() => setIsAdding(true)}>
@@ -231,16 +260,25 @@ export function ContactFollowUpNotesPanel({
       ) : null}
 
       <div className="mt-5 space-y-0">
-        {localNotes.length ? (
-          localNotes.map((note) => (
-            <article key={note.id} className="relative border-l border-border pb-4 pl-4 text-sm last:pb-0">
+        {timelineItems.length ? (
+          timelineItems.map((item) => {
+            const note = item.kind === "note" ? item.note : null;
+            const activity = item.kind === "activity" ? item.activity : null;
+
+            return (
+            <article key={`${item.kind}-${item.id}`} className="relative border-l border-border pb-4 pl-4 text-sm last:pb-0">
               <span className="absolute -left-[5px] top-1.5 h-2.5 w-2.5 rounded-full border border-primary/40 bg-background" aria-hidden="true" />
               <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground">{formatDateTime(note.createdAt)}</p>
-                  {wasEdited(note) ? <p className="mt-0.5 text-[11px] text-muted-foreground">已编辑：{formatDateTime(note.updatedAt)}</p> : null}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${item.kind === "note" ? "bg-blue-100 text-blue-700" : "bg-slate-100 text-slate-700"}`}>
+                      {item.kind === "note" ? "手动" : "系统"}
+                    </span>
+                    <p className="text-xs font-medium text-muted-foreground">{formatDateTime(item.createdAt)}</p>
+                  </div>
+                  {note && wasEdited(note) ? <p className="mt-0.5 text-[11px] text-muted-foreground">已编辑：{formatDateTime(note.updatedAt)}</p> : null}
                 </div>
-                {editingNoteId === note.id ? (
+                {note && editingNoteId === note.id ? (
                   <div className="flex gap-3 text-xs">
                     <button type="button" disabled={pending} onClick={() => saveEditing(note.id)} className="font-medium text-primary hover:underline disabled:opacity-50">
                       保存
@@ -257,7 +295,7 @@ export function ContactFollowUpNotesPanel({
                       取消
                     </button>
                   </div>
-                ) : (
+                ) : note ? (
                   <div className="flex gap-2 text-xs">
                     <button type="button" disabled={pending} onClick={() => startEditing(note)} className="font-medium text-primary hover:underline disabled:opacity-50">
                       编辑
@@ -267,9 +305,9 @@ export function ContactFollowUpNotesPanel({
                       删除
                     </button>
                   </div>
-                )}
+                ) : null}
               </div>
-              {editingNoteId === note.id ? (
+              {note && editingNoteId === note.id ? (
                 <textarea
                   value={editingContent}
                   onChange={(event) => setEditingContent(event.target.value)}
@@ -277,7 +315,7 @@ export function ContactFollowUpNotesPanel({
                   maxLength={5000}
                   className="mt-2 w-full rounded-md border bg-background px-3 py-2"
                 />
-              ) : (
+              ) : note ? (
                 <div className="mt-1.5">
                   <p className={`whitespace-pre-wrap leading-6 ${expandedNoteIds.includes(note.id) ? "" : "line-clamp-3"}`}>
                     {note.content}
@@ -288,13 +326,19 @@ export function ContactFollowUpNotesPanel({
                     </button>
                   ) : null}
                 </div>
-              )}
+              ) : activity ? (
+                <div className="mt-1.5 space-y-1">
+                  <p className="font-medium leading-6">{activity.title}</p>
+                  {activity.description ? <p className="whitespace-pre-wrap leading-6 text-muted-foreground">{activity.description}</p> : null}
+                </div>
+              ) : null}
             </article>
-          ))
+            );
+          })
         ) : (
           <div className="rounded-md border bg-muted/20 p-4 text-sm text-muted-foreground">
-            <p className="font-medium text-foreground">暂无跟进记录</p>
-            <p className="mt-1">可以添加一条记录，记录本次沟通、报价、客户反馈或下一步计划。</p>
+            <p className="font-medium text-foreground">暂无跟进动态</p>
+            <p className="mt-1">可以添加一条手动记录，系统也会在状态或优先级变化时自动记录动态。</p>
           </div>
         )}
       </div>

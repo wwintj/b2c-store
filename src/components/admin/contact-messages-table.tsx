@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Copy, ExternalLink, Mail, MessageCircle, Phone, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { AdminToast } from "@/components/admin/admin-toast";
 import { ContactFollowUpNotesPanel } from "@/components/admin/contact-follow-up-notes-panel";
 import { Button } from "@/components/ui/button";
@@ -41,6 +41,15 @@ type ContactTableMessage = {
     content: string;
     createdAt: Date;
     updatedAt: Date;
+  }[];
+  activities: {
+    id: string;
+    type: string;
+    title: string;
+    description: string | null;
+    fromValue: string | null;
+    toValue: string | null;
+    createdAt: Date;
   }[];
 };
 
@@ -130,12 +139,22 @@ export function ContactMessagesTable({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [toast, setToast] = useState<ToastState>(null);
   const [detailsMessage, setDetailsMessage] = useState<ContactTableMessage | null>(null);
+  const detailsMessageId = detailsMessage?.id;
   const [noteDraft, setNoteDraft] = useState("");
   const [pending, startTransition] = useTransition();
   const allSelected = useMemo(
     () => messages.length > 0 && selectedIds.length === messages.length,
     [messages.length, selectedIds.length]
   );
+
+  useEffect(() => {
+    if (!detailsMessageId) return;
+    const updatedMessage = messages.find((message) => message.id === detailsMessageId);
+    if (updatedMessage) {
+      setDetailsMessage(updatedMessage);
+      setNoteDraft(updatedMessage.adminNote || "");
+    }
+  }, [messages, detailsMessageId]);
 
   function toggleSelection(id: string) {
     setSelectedIds((current) =>
@@ -493,7 +512,7 @@ export function ContactMessagesTable({
                   {detailsMessage.message}
                 </p>
               </div>
-              <ContactFollowUpNotesPanel contactMessageId={detailsMessage.id} notes={detailsMessage.followUpNotes} />
+              <ContactFollowUpNotesPanel contactMessageId={detailsMessage.id} notes={detailsMessage.followUpNotes} activities={detailsMessage.activities} />
               <div>
                 <p className="text-sm font-medium">快速联系</p>
                 <div className="mt-2 flex flex-wrap gap-2">

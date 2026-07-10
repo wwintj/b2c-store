@@ -238,6 +238,7 @@ model ContactMessage {
 
   replies          ContactMessageReply[]
   followUpNotes    ContactMessageFollowUpNote[]
+  activities       ContactMessageActivity[]
   user             User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([userId])
@@ -298,6 +299,25 @@ model ContactMessageFollowUpNote {
   @@index([contactMessageId])
   @@index([deletedAt])
   @@map("contact_message_follow_up_notes")
+}
+
+model ContactMessageActivity {
+  id               String         @id @default(cuid())
+  contactMessageId String         @map("contact_message_id")
+  type             String
+  title            String
+  description      String?        @db.Text
+  fromValue        String?        @map("from_value")
+  toValue          String?        @map("to_value")
+  metadata         Json?
+  createdAt        DateTime       @default(now()) @map("created_at")
+
+  contactMessage   ContactMessage @relation(fields: [contactMessageId], references: [id], onDelete: Cascade)
+
+  @@index([contactMessageId])
+  @@index([type])
+  @@index([createdAt])
+  @@map("contact_message_activities")
 }
 
 model FaqCategory {

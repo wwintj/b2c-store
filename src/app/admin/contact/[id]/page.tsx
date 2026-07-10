@@ -196,7 +196,7 @@ export default async function AdminContactDetailPage({
             </p>
           </div>
 
-          <ContactFollowUpNotesPanel contactMessageId={message.id} notes={message.followUpNotes} />
+          <ContactFollowUpNotesPanel contactMessageId={message.id} notes={message.followUpNotes} activities={message.activities} />
 
           <div className="rounded-md border bg-card p-4">
             <h2 className="text-base font-semibold">回复历史</h2>

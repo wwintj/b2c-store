@@ -16,6 +16,8 @@ import { writeAuditLog } from "@/lib/admin/audit-log";
 import { prisma } from "@/lib/prisma";
 import {
   contactCategoryLabels,
+  contactPriorityLabels,
+  contactStatusLabels,
   contactMessageStatuses,
   normalizeContactCategory,
   normalizeContactPriority,
@@ -43,6 +45,52 @@ function readString(value: FormDataEntryValue | null) {
 
 function readLimitedText(value: FormDataEntryValue | null, maxLength = 5000) {
   return readString(value).slice(0, maxLength);
+}
+
+function statusActivityData({
+  contactMessageId,
+  fromStatus,
+  toStatus
+}: {
+  contactMessageId: string;
+  fromStatus: string;
+  toStatus: string;
+}) {
+  if (fromStatus === toStatus) return null;
+  const fromLabel = contactStatusLabels[normalizeContactStatus(fromStatus)];
+  const toLabel = contactStatusLabels[normalizeContactStatus(toStatus)];
+
+  return {
+    contactMessageId,
+    type: "status_changed",
+    title: "状态已更新",
+    description: `状态从“${fromLabel}”改为“${toLabel}”`,
+    fromValue: fromStatus,
+    toValue: toStatus
+  };
+}
+
+function priorityActivityData({
+  contactMessageId,
+  fromPriority,
+  toPriority
+}: {
+  contactMessageId: string;
+  fromPriority: string | null;
+  toPriority: string;
+}) {
+  if ((fromPriority || "normal") === toPriority) return null;
+  const fromLabel = contactPriorityLabels[normalizeContactPriority(fromPriority)];
+  const toLabel = contactPriorityLabels[normalizeContactPriority(toPriority)];
+
+  return {
+    contactMessageId,
+    type: "priority_changed",
+    title: "优先级已更新",
+    description: `优先级从“${fromLabel}”改为“${toLabel}”`,
+    fromValue: fromPriority || "normal",
+    toValue: toPriority
+  };
 }
 
 function isValidEmail(value: string) {
@@ -315,24 +363,51 @@ export async function updateContactMessage(formData: FormData) {
     }
   });
 
-  await prisma.contactMessage.update({
-    where: {
-      id
-    },
-    data: {
-      status,
-      category,
-      priority,
-      handledAt: status === "new" || status === "read" ? null : new Date(),
-      handledById: status === "new" || status === "read" ? null : session.user.id,
-      adminNote: adminNote || null
+  if (!beforeMessage) {
+    return {
+      ok: false
+    };
+  }
+
+  const activityData = [
+    statusActivityData({
+      contactMessageId: id,
+      fromStatus: beforeMessage.status,
+      toStatus: status
+    }),
+    priorityActivityData({
+      contactMessageId: id,
+      fromPriority: beforeMessage.priority,
+      toPriority: priority
+    })
+  ].filter((activity): activity is NonNullable<typeof activity> => Boolean(activity));
+
+  await prisma.$transaction(async (tx) => {
+    await tx.contactMessage.update({
+      where: {
+        id
+      },
+      data: {
+        status,
+        category,
+        priority,
+        handledAt: status === "new" || status === "read" ? null : new Date(),
+        handledById: status === "new" || status === "read" ? null : session.user.id,
+        adminNote: adminNote || null
+      }
+    });
+
+    if (activityData.length) {
+      await tx.contactMessageActivity.createMany({
+        data: activityData
+      });
     }
   });
 
   const auditBase = {
     entityType: "contact_message",
     entityId: id,
-    entityLabel: beforeMessage?.email ?? beforeMessage?.subject,
+    entityLabel: beforeMessage.email ?? beforeMessage.subject,
     before: beforeMessage,
     after: {
       status,
@@ -343,10 +418,10 @@ export async function updateContactMessage(formData: FormData) {
   };
 
   const auditActions: string[] = [];
-  if (beforeMessage?.status !== status) auditActions.push("update_contact_message_status");
-  if (beforeMessage?.category !== category) auditActions.push("update_contact_message_category");
-  if (beforeMessage?.priority !== priority) auditActions.push("update_contact_message_priority");
-  if ((beforeMessage?.adminNote ?? "") !== adminNote) {
+  if (beforeMessage.status !== status) auditActions.push("update_contact_message_status");
+  if (beforeMessage.category !== category) auditActions.push("update_contact_message_category");
+  if (beforeMessage.priority !== priority) auditActions.push("update_contact_message_priority");
+  if ((beforeMessage.adminNote ?? "") !== adminNote) {
     auditActions.push("update_contact_message_internal_note");
   }
 
@@ -361,6 +436,7 @@ export async function updateContactMessage(formData: FormData) {
 
   revalidatePath("/admin/contact/messages");
   revalidatePath(`/admin/contact/messages/${id}`);
+  revalidatePath(`/admin/contact/${id}`);
   revalidatePath("/admin/customers/tickets");
   revalidatePath(`/admin/customers/tickets/${id}`);
   revalidatePath("/admin");
@@ -422,9 +498,34 @@ export async function updateContactMessageLeadFields(formData: FormData) {
   if (priority) data.priority = priority;
   if (adminNote !== undefined) data.adminNote = adminNote || null;
 
-  await prisma.contactMessage.update({
-    where: { id },
-    data
+  const activityData = [
+    status
+      ? statusActivityData({
+          contactMessageId: id,
+          fromStatus: beforeMessage.status,
+          toStatus: status
+        })
+      : null,
+    priority
+      ? priorityActivityData({
+          contactMessageId: id,
+          fromPriority: beforeMessage.priority,
+          toPriority: priority
+        })
+      : null
+  ].filter((activity): activity is NonNullable<typeof activity> => Boolean(activity));
+
+  await prisma.$transaction(async (tx) => {
+    await tx.contactMessage.update({
+      where: { id },
+      data
+    });
+
+    if (activityData.length) {
+      await tx.contactMessageActivity.createMany({
+        data: activityData
+      });
+    }
   });
 
   const auditActions: string[] = [];
@@ -453,6 +554,7 @@ export async function updateContactMessageLeadFields(formData: FormData) {
 
   revalidatePath("/admin/contact/messages");
   revalidatePath(`/admin/contact/messages/${id}`);
+  revalidatePath(`/admin/contact/${id}`);
   revalidatePath("/admin/customers/tickets");
   revalidatePath(`/admin/customers/tickets/${id}`);
   revalidatePath("/admin");
@@ -1069,17 +1171,39 @@ export async function bulkUpdateContactMessages(formData: FormData) {
       };
     }
 
-    await prisma.contactMessage.updateMany({
-      where: {
-        id: {
-          in: ids
+    const messages = await prisma.contactMessage.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, status: true }
+    });
+    const activityData = messages
+      .map((message) =>
+        statusActivityData({
+          contactMessageId: message.id,
+          fromStatus: message.status,
+          toStatus: nextStatus
+        })
+      )
+      .filter((activity): activity is NonNullable<typeof activity> => Boolean(activity));
+
+    await prisma.$transaction(async (tx) => {
+      await tx.contactMessage.updateMany({
+        where: {
+          id: {
+            in: ids
+          }
+        },
+        data: {
+          status: nextStatus,
+          ...(nextStatus === "new" || nextStatus === "read"
+            ? { handledAt: null, handledById: null }
+            : { handledAt: new Date(), handledById: session.user.id })
         }
-      },
-      data: {
-        status: nextStatus,
-        ...(nextStatus === "new" || nextStatus === "read"
-          ? { handledAt: null, handledById: null }
-          : { handledAt: new Date(), handledById: session.user.id })
+      });
+
+      if (activityData.length) {
+        await tx.contactMessageActivity.createMany({
+          data: activityData
+        });
       }
     });
 

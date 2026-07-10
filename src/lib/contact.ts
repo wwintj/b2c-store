@@ -228,6 +228,18 @@ export async function getContactMessages({
               createdAt: true,
               updatedAt: true
             }
+          },
+          activities: {
+            orderBy: { createdAt: "desc" },
+            select: {
+              id: true,
+              type: true,
+              title: true,
+              description: true,
+              fromValue: true,
+              toValue: true,
+              createdAt: true
+            }
           }
         }
       });
@@ -348,6 +360,18 @@ export async function getContactMessageById(id: string) {
             content: true,
             createdAt: true,
             updatedAt: true
+          }
+        },
+        activities: {
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            type: true,
+            title: true,
+            description: true,
+            fromValue: true,
+            toValue: true,
+            createdAt: true
           }
         }
       }
