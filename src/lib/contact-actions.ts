@@ -47,6 +47,11 @@ function readLimitedText(value: FormDataEntryValue | null, maxLength = 5000) {
   return readString(value).slice(0, maxLength);
 }
 
+function activityValueSummary(value: string | null | undefined, maxLength = 180) {
+  const text = value?.trim() || "";
+  return text.length > maxLength ? `${text.slice(0, maxLength)}...` : text || null;
+}
+
 function statusActivityData({
   contactMessageId,
   fromStatus,
@@ -595,18 +600,36 @@ export async function createContactMessageFollowUpNote(formData: FormData) {
     return { ok: false, message: "询盘不存在。" };
   }
 
-  const note = await prisma.contactMessageFollowUpNote.create({
-    data: {
-      contactMessageId,
-      content
-    },
-    select: {
-      id: true,
-      contactMessageId: true,
-      content: true,
-      createdAt: true,
-      updatedAt: true
-    }
+  const note = await prisma.$transaction(async (tx) => {
+    const createdNote = await tx.contactMessageFollowUpNote.create({
+      data: {
+        contactMessageId,
+        content
+      },
+      select: {
+        id: true,
+        contactMessageId: true,
+        content: true,
+        createdAt: true,
+        updatedAt: true
+      }
+    });
+
+    await tx.contactMessageActivity.create({
+      data: {
+        contactMessageId,
+        type: "follow_up_note_created",
+        title: "跟进记录已添加",
+        description: "添加了一条手动跟进记录",
+        toValue: activityValueSummary(content),
+        metadata: {
+          noteId: createdNote.id,
+          content
+        }
+      }
+    });
+
+    return createdNote;
   });
 
   await writeAuditLog({
@@ -650,6 +673,8 @@ export async function updateContactMessageFollowUpNote(formData: FormData) {
       id: true,
       contactMessageId: true,
       content: true,
+      createdAt: true,
+      updatedAt: true,
       contactMessage: {
         select: { email: true, subject: true }
       }
@@ -660,16 +685,50 @@ export async function updateContactMessageFollowUpNote(formData: FormData) {
     return { ok: false, message: "跟进记录不存在或已删除。" };
   }
 
-  const updatedNote = await prisma.contactMessageFollowUpNote.update({
-    where: { id: noteId },
-    data: { content },
-    select: {
-      id: true,
-      contactMessageId: true,
-      content: true,
-      createdAt: true,
-      updatedAt: true
-    }
+  if (beforeNote.content.trim() === content) {
+    return {
+      ok: true,
+      message: "跟进记录没有变化。",
+      note: {
+        id: beforeNote.id,
+        contactMessageId: beforeNote.contactMessageId,
+        content: beforeNote.content,
+        createdAt: beforeNote.createdAt,
+        updatedAt: beforeNote.updatedAt
+      }
+    };
+  }
+
+  const updatedNote = await prisma.$transaction(async (tx) => {
+    const note = await tx.contactMessageFollowUpNote.update({
+      where: { id: noteId },
+      data: { content },
+      select: {
+        id: true,
+        contactMessageId: true,
+        content: true,
+        createdAt: true,
+        updatedAt: true
+      }
+    });
+
+    await tx.contactMessageActivity.create({
+      data: {
+        contactMessageId: beforeNote.contactMessageId,
+        type: "follow_up_note_updated",
+        title: "跟进记录已编辑",
+        description: "跟进记录内容已更新",
+        fromValue: activityValueSummary(beforeNote.content),
+        toValue: activityValueSummary(content),
+        metadata: {
+          noteId,
+          before: beforeNote.content,
+          after: content
+        }
+      }
+    });
+
+    return note;
   });
 
   await writeAuditLog({
@@ -722,9 +781,25 @@ export async function softDeleteContactMessageFollowUpNote(formData: FormData) {
   }
 
   if (!note.deletedAt) {
-    await prisma.contactMessageFollowUpNote.update({
-      where: { id: noteId },
-      data: { deletedAt: new Date() }
+    await prisma.$transaction(async (tx) => {
+      await tx.contactMessageFollowUpNote.update({
+        where: { id: noteId },
+        data: { deletedAt: new Date() }
+      });
+
+      await tx.contactMessageActivity.create({
+        data: {
+          contactMessageId: note.contactMessageId,
+          type: "follow_up_note_deleted",
+          title: "跟进记录已删除",
+          description: "删除了一条手动跟进记录",
+          fromValue: activityValueSummary(note.content),
+          metadata: {
+            noteId,
+            deletedContent: note.content
+          }
+        }
+      });
     });
 
     await writeAuditLog({

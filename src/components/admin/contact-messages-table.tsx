@@ -49,6 +49,7 @@ type ContactTableMessage = {
     description: string | null;
     fromValue: string | null;
     toValue: string | null;
+    metadata: unknown;
     createdAt: Date;
   }[];
 };

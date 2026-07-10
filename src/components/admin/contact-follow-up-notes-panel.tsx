@@ -24,6 +24,7 @@ type ContactActivity = {
   description: string | null;
   fromValue: string | null;
   toValue: string | null;
+  metadata: unknown;
   createdAt: Date | string;
 };
 
@@ -47,6 +48,47 @@ function formatDateTime(value: Date | string) {
 
 function isLongNote(content: string) {
   return content.length > 120 || content.split(/\r?\n/).length > 3;
+}
+
+function readMetadataString(metadata: unknown, key: string) {
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return "";
+  const value = (metadata as Record<string, unknown>)[key];
+  return typeof value === "string" ? value : "";
+}
+
+function getActivityDetail(activity: ContactActivity) {
+  if (activity.type === "follow_up_note_updated") {
+    const before = readMetadataString(activity.metadata, "before") || activity.fromValue || "";
+    const after = readMetadataString(activity.metadata, "after") || activity.toValue || "";
+    return {
+      toggleLabel: "查看修改前后",
+      hideLabel: "收起修改内容",
+      sections: [
+        { label: "修改前", content: before },
+        { label: "修改后", content: after }
+      ].filter((section) => section.content.trim())
+    };
+  }
+
+  if (activity.type === "follow_up_note_deleted") {
+    const deletedContent = readMetadataString(activity.metadata, "deletedContent") || activity.fromValue || "";
+    return {
+      toggleLabel: "查看删除内容",
+      hideLabel: "收起删除内容",
+      sections: [{ label: "删除前内容", content: deletedContent }].filter((section) => section.content.trim())
+    };
+  }
+
+  if (activity.type === "follow_up_note_created") {
+    const content = readMetadataString(activity.metadata, "content") || activity.toValue || "";
+    return {
+      toggleLabel: "查看新增内容",
+      hideLabel: "收起新增内容",
+      sections: [{ label: "新增内容", content }].filter((section) => section.content.trim())
+    };
+  }
+
+  return null;
 }
 
 function wasEdited(note: FollowUpNote) {
@@ -77,6 +119,7 @@ export function ContactFollowUpNotesPanel({
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [editingContent, setEditingContent] = useState("");
   const [expandedNoteIds, setExpandedNoteIds] = useState<string[]>([]);
+  const [expandedActivityIds, setExpandedActivityIds] = useState<string[]>([]);
   const [toast, setToast] = useState<ToastState>(null);
   const [pending, startTransition] = useTransition();
 
@@ -91,6 +134,12 @@ export function ContactFollowUpNotesPanel({
   function toggleExpanded(noteId: string) {
     setExpandedNoteIds((current) =>
       current.includes(noteId) ? current.filter((id) => id !== noteId) : [...current, noteId]
+    );
+  }
+
+  function toggleActivityExpanded(activityId: string) {
+    setExpandedActivityIds((current) =>
+      current.includes(activityId) ? current.filter((id) => id !== activityId) : [...current, activityId]
     );
   }
 
@@ -216,7 +265,7 @@ export function ContactFollowUpNotesPanel({
         <div>
           <h2 className="text-base font-semibold">跟进动态</h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            跟进动态仅后台可见，不会发送给客户。系统会自动记录状态和优先级变化，手动记录可用于记录沟通内容、报价进展和下一步计划。
+            跟进动态仅后台可见，不会发送给客户。系统会自动记录状态、优先级和跟进记录变化，手动记录可用于记录沟通内容、报价进展和下一步计划。
           </p>
         </div>
         {!isAdding ? (
@@ -264,6 +313,8 @@ export function ContactFollowUpNotesPanel({
           timelineItems.map((item) => {
             const note = item.kind === "note" ? item.note : null;
             const activity = item.kind === "activity" ? item.activity : null;
+            const activityDetail = activity ? getActivityDetail(activity) : null;
+            const isActivityExpanded = activity ? expandedActivityIds.includes(activity.id) : false;
 
             return (
             <article key={`${item.kind}-${item.id}`} className="relative border-l border-border pb-4 pl-4 text-sm last:pb-0">
@@ -330,6 +381,23 @@ export function ContactFollowUpNotesPanel({
                 <div className="mt-1.5 space-y-1">
                   <p className="font-medium leading-6">{activity.title}</p>
                   {activity.description ? <p className="whitespace-pre-wrap leading-6 text-muted-foreground">{activity.description}</p> : null}
+                  {activityDetail && activityDetail.sections.length ? (
+                    <div>
+                      <button type="button" onClick={() => toggleActivityExpanded(activity.id)} className="mt-1 text-xs font-medium text-primary hover:underline">
+                        {isActivityExpanded ? activityDetail.hideLabel : activityDetail.toggleLabel}
+                      </button>
+                      {isActivityExpanded ? (
+                        <div className="mt-2 grid gap-2">
+                          {activityDetail.sections.map((section) => (
+                            <div key={section.label} className="rounded-md border bg-muted/20 p-3">
+                              <p className="text-[11px] font-medium text-muted-foreground">{section.label}</p>
+                              <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6">{section.content}</p>
+                            </div>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
             </article>
@@ -338,7 +406,7 @@ export function ContactFollowUpNotesPanel({
         ) : (
           <div className="rounded-md border bg-muted/20 p-4 text-sm text-muted-foreground">
             <p className="font-medium text-foreground">暂无跟进动态</p>
-            <p className="mt-1">可以添加一条手动记录，系统也会在状态或优先级变化时自动记录动态。</p>
+            <p className="mt-1">可以添加一条手动记录，系统也会在状态、优先级或跟进记录变化时自动记录动态。</p>
           </div>
         )}
       </div>
