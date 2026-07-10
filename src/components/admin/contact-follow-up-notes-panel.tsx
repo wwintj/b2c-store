@@ -55,6 +55,7 @@ const priorityLabels: Record<string, string> = {
 };
 
 const noteActivityTypes = ["follow_up_note_created", "follow_up_note_updated", "follow_up_note_deleted"];
+const visibleProcessActivityTypes = ["status_changed", "priority_changed"];
 
 function formatDateTime(value: Date | string) {
   const date = value instanceof Date ? value : new Date(value);
@@ -384,42 +385,42 @@ export function ContactFollowUpNotesPanel({
     });
   }
 
-  const activeNoteById = new Map(localNotes.map((note) => [note.id, note]));
-  const noteActivityIds = new Set<string>();
-  const latestActivityIdByNoteId = new Map<string, string>();
+  const noteActivitiesById = new Map<string, ContactActivity[]>();
 
   activities.forEach((activity) => {
     if (!noteActivityTypes.includes(activity.type)) return;
     const noteId = readMetadataNoteId(activity.metadata);
     if (!noteId) return;
-    noteActivityIds.add(noteId);
-
-    const currentLatestId = latestActivityIdByNoteId.get(noteId);
-    const currentLatestActivity = currentLatestId
-      ? activities.find((candidate) => candidate.id === currentLatestId)
-      : null;
-
-    if (
-      !currentLatestActivity ||
-      new Date(activity.createdAt).getTime() >= new Date(currentLatestActivity.createdAt).getTime()
-    ) {
-      latestActivityIdByNoteId.set(noteId, activity.id);
-    }
+    const noteActivities = noteActivitiesById.get(noteId) || [];
+    noteActivities.push(activity);
+    noteActivitiesById.set(noteId, noteActivities);
   });
 
   const allTimelineItems = [
-    ...localNotes.filter((note) => !noteActivityIds.has(note.id)).map((note) => ({
-      kind: "note" as const,
-      id: note.id,
-      createdAt: note.createdAt,
-      note
-    })),
-    ...activities.map((activity) => ({
-      kind: "activity" as const,
-      id: activity.id,
-      createdAt: activity.createdAt,
-      activity
-    }))
+    ...localNotes.map((note) => {
+      const noteActivities = noteActivitiesById.get(note.id) || [];
+      const latestNoteActivity = [...noteActivities]
+        .filter((activity) => activity.type === "follow_up_note_created" || activity.type === "follow_up_note_updated")
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
+      const updateCount = noteActivities.filter((activity) => activity.type === "follow_up_note_updated").length;
+
+      return {
+        kind: "note" as const,
+        id: note.id,
+        createdAt: latestNoteActivity?.createdAt || note.updatedAt || note.createdAt,
+        actorActivity: latestNoteActivity || null,
+        updateCount,
+        note
+      };
+    }),
+    ...activities
+      .filter((activity) => visibleProcessActivityTypes.includes(activity.type))
+      .map((activity) => ({
+        kind: "activity" as const,
+        id: activity.id,
+        createdAt: activity.createdAt,
+        activity
+      }))
   ];
   const sortedTimelineItems = [...allTimelineItems].sort((a, b) => {
     const diff = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
@@ -455,7 +456,7 @@ export function ContactFollowUpNotesPanel({
         <div>
           <h2 className="text-base font-semibold">跟进动态</h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            这里显示询盘从最早到现在的处理过程。修改前后、删除前内容等审计信息可在“详细日志”中查看。
+            这里显示当前有效跟进内容和询盘状态变化。添加、编辑、删除等完整操作记录可在“详细日志”中查看。
           </p>
         </div>
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
@@ -529,25 +530,19 @@ export function ContactFollowUpNotesPanel({
             const note = item.kind === "note" ? item.note : null;
             const activity = item.kind === "activity" ? item.activity : null;
             const isActivityExpanded = activity ? expandedActivityIds.includes(activity.id) : false;
-            const activityNoteId = activity && noteActivityTypes.includes(activity.type)
-              ? readMetadataNoteId(activity.metadata)
-              : "";
-            const activityNote = activityNoteId ? activeNoteById.get(activityNoteId) || null : null;
-            const actionableNote =
-              activityNote && latestActivityIdByNoteId.get(activityNote.id) === activity?.id
-                ? activityNote
-                : note;
-            const noteHistory = actionableNote
-              ? activities.filter((historyActivity) => readMetadataNoteId(historyActivity.metadata) === actionableNote.id)
+            const noteUpdateCount = item.kind === "note" ? item.updateCount : 0;
+            const noteHistory = note
+              ? activities.filter((historyActivity) => readMetadataNoteId(historyActivity.metadata) === note.id)
               : [];
             const noteCreator = noteHistory.find((historyActivity) => historyActivity.type === "follow_up_note_created");
-            const displayActor = note ? actorLabel(noteCreator) : actorLabel(activity);
+            const noteActorActivity = item.kind === "note" ? item.actorActivity || noteCreator : null;
+            const displayActor = note ? actorLabel(noteActorActivity) : actorLabel(activity);
             const activitySummary = activity ? activityContentSummary(activity) : "";
             const activityIsLong = activitySummary.length > 140 || activitySummary.split(/\r?\n/).length > 3;
             const showActivitySummary =
               activity &&
               activitySummary;
-            const isEditingCurrentNote = actionableNote ? editingNoteId === actionableNote.id : false;
+            const isEditingCurrentNote = note ? editingNoteId === note.id : false;
 
             return (
             <article key={`${item.kind}-${item.id}`} className="relative border-l border-border pb-3 pl-4 text-sm last:pb-0">
@@ -559,11 +554,14 @@ export function ContactFollowUpNotesPanel({
                     <span className="text-xs text-muted-foreground">·</span>
                     <span className="text-xs font-medium text-foreground">{displayActor}</span>
                     <span className="text-xs text-muted-foreground">{note ? "跟进记录" : activity ? activityProcessAction(activity) : "动态"}</span>
+                    {note && noteUpdateCount > 0 ? (
+                      <span className="text-xs text-muted-foreground">已更新 {noteUpdateCount} 次</span>
+                    ) : null}
                   </div>
                 </div>
-                {actionableNote && isEditingCurrentNote ? (
+                {note && isEditingCurrentNote ? (
                   <div className="flex gap-3 text-xs">
-                    <button type="button" disabled={pending} onClick={() => saveEditing(actionableNote.id)} className="font-medium text-primary hover:underline disabled:opacity-50">
+                    <button type="button" disabled={pending} onClick={() => saveEditing(note.id)} className="font-medium text-primary hover:underline disabled:opacity-50">
                       保存
                     </button>
                     <button
@@ -578,23 +576,23 @@ export function ContactFollowUpNotesPanel({
                       取消
                     </button>
                   </div>
-                ) : actionableNote ? (
+                ) : note ? (
                   <div className="flex gap-2 text-xs">
-                    <button type="button" disabled={pending} onClick={() => startEditing(actionableNote)} className="font-medium text-primary hover:underline disabled:opacity-50">
+                    <button type="button" disabled={pending} onClick={() => startEditing(note)} className="font-medium text-primary hover:underline disabled:opacity-50">
                       编辑
                     </button>
                     <span className="text-muted-foreground">·</span>
-                    <button type="button" disabled={pending} onClick={() => deleteNote(actionableNote.id)} className="font-medium text-muted-foreground hover:text-destructive hover:underline disabled:opacity-50">
+                    <button type="button" disabled={pending} onClick={() => deleteNote(note.id)} className="font-medium text-muted-foreground hover:text-destructive hover:underline disabled:opacity-50">
                       删除
                     </button>
                     <span className="text-muted-foreground">·</span>
-                    <button type="button" onClick={() => setHistoryNoteId(actionableNote.id)} className="font-medium text-muted-foreground hover:text-foreground hover:underline">
+                    <button type="button" onClick={() => setHistoryNoteId(note.id)} className="font-medium text-muted-foreground hover:text-foreground hover:underline">
                       修改历史{noteHistory.length ? ` ${noteHistory.length}` : ""}
                     </button>
                   </div>
                 ) : null}
               </div>
-              {actionableNote && isEditingCurrentNote ? (
+              {note && isEditingCurrentNote ? (
                 <textarea
                   value={editingContent}
                   onChange={(event) => setEditingContent(event.target.value)}
@@ -636,7 +634,7 @@ export function ContactFollowUpNotesPanel({
         ) : (
           <div className="rounded-md border bg-muted/20 p-4 text-sm text-muted-foreground">
             <p className="font-medium text-foreground">暂无跟进动态</p>
-            <p className="mt-1">可以添加一条手动记录，系统也会在状态、优先级或跟进记录变化时自动记录过程。</p>
+            <p className="mt-1">可以添加一条手动记录，系统也会在状态或优先级变化时记录过程。</p>
           </div>
         )}
       </div>
