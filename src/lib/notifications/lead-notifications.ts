@@ -15,7 +15,7 @@ import {
 export type LeadNotificationEvent = LeadNotificationEventKey;
 
 type LeadNotificationPayload = {
-  id: string;
+  id?: string;
   adminPath?: string | null;
   name?: string | null;
   companyName?: string | null;
@@ -28,6 +28,15 @@ type LeadNotificationPayload = {
   toStatus?: string | null;
   fromPriority?: string | null;
   toPriority?: string | null;
+  batch?: {
+    count: number;
+    samples: {
+      name?: string | null;
+      email?: string | null;
+      fromStatus?: string | null;
+    }[];
+    remainingCount: number;
+  };
 };
 
 export type LeadNotificationResult = {
@@ -71,15 +80,34 @@ function leadAdminUrl(id: string) {
   }
 }
 
+function leadListUrl() {
+  try {
+    return adminUrl("/admin/contact/messages");
+  } catch {
+    return "/admin/contact/messages";
+  }
+}
+
 function leadLink(payload: LeadNotificationPayload) {
   const path = payload.adminPath?.trim();
-  if (!path) return leadAdminUrl(payload.id);
+  if (!path) return payload.id ? leadAdminUrl(payload.id) : leadListUrl();
 
   try {
     return adminUrl(path);
   } catch {
     return path;
   }
+}
+
+function batchSampleLines(
+  samples: NonNullable<LeadNotificationPayload["batch"]>["samples"],
+  formatter: (sample: NonNullable<LeadNotificationPayload["batch"]>["samples"][number], index: number) => string
+) {
+  return samples.slice(0, 5).map((sample, index) => formatter(sample, index));
+}
+
+function batchRemainingLine(remainingCount: number) {
+  return remainingCount > 0 ? `还有 ${remainingCount} 条未展示。` : "";
 }
 
 function buildLeadNotification(event: LeadNotificationEvent, payload: LeadNotificationPayload) {
@@ -126,6 +154,29 @@ function buildLeadNotification(event: LeadNotificationEvent, payload: LeadNotifi
   }
 
   if (event === "status_changed") {
+    if (payload.batch) {
+      const subject = "批量更新询盘状态";
+      const lines = [
+        subject,
+        "",
+        `数量：${payload.batch.count} 条`,
+        `操作人：${actor}`,
+        "",
+        "部分记录：",
+        ...batchSampleLines(
+          payload.batch.samples,
+          (sample, index) =>
+            `${index + 1}. ${valueOrDash(sample.name)} / ${valueOrDash(sample.email)} / ${statusLabel(sample.fromStatus)} → ${statusLabel(payload.toStatus)}`
+        ),
+        batchRemainingLine(payload.batch.remainingCount),
+        "",
+        "后台查看：",
+        link
+      ].filter(Boolean);
+
+      return { subject, text: lines.join("\n") };
+    }
+
     const subject = "询盘状态已更新";
     const lines = [
       subject,
@@ -217,6 +268,28 @@ function buildLeadNotification(event: LeadNotificationEvent, payload: LeadNotifi
   }
 
   if (event === "message_deleted") {
+    if (payload.batch) {
+      const subject = "批量删除访客留言";
+      const lines = [
+        subject,
+        "",
+        `数量：${payload.batch.count} 条`,
+        `操作人：${actor}`,
+        "",
+        "部分记录：",
+        ...batchSampleLines(
+          payload.batch.samples,
+          (sample, index) => `${index + 1}. ${valueOrDash(sample.name)} / ${valueOrDash(sample.email)}`
+        ),
+        batchRemainingLine(payload.batch.remainingCount),
+        "",
+        "后台查看：",
+        link
+      ].filter(Boolean);
+
+      return { subject, text: lines.join("\n") };
+    }
+
     const subject = "访客留言已删除";
     const lines = [
       subject,
@@ -237,6 +310,29 @@ function buildLeadNotification(event: LeadNotificationEvent, payload: LeadNotifi
   }
 
   if (event === "marked_spam") {
+    if (payload.batch) {
+      const subject = "批量标记垃圾信息";
+      const lines = [
+        subject,
+        "",
+        `数量：${payload.batch.count} 条`,
+        `操作人：${actor}`,
+        "",
+        "部分记录：",
+        ...batchSampleLines(
+          payload.batch.samples,
+          (sample, index) =>
+            `${index + 1}. ${valueOrDash(sample.name)} / ${valueOrDash(sample.email)} / ${statusLabel(sample.fromStatus)} → 垃圾信息`
+        ),
+        batchRemainingLine(payload.batch.remainingCount),
+        "",
+        "后台查看：",
+        link
+      ].filter(Boolean);
+
+      return { subject, text: lines.join("\n") };
+    }
+
     const subject = "询盘已标记为垃圾信息";
     const lines = [
       subject,

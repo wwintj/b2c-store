@@ -1358,20 +1358,35 @@ export async function bulkUpdateContactMessages(formData: FormData) {
       after: { deleted: true }
     });
 
-    await Promise.all(
-      messages.map((message) =>
-        sendLeadNotificationIfEnabled("message_deleted", {
-          id: message.id,
-          adminPath: "/admin/contact/messages",
-          name: message.name,
-          email: message.email,
-          subject: message.subject,
-          message: message.message,
-          fromStatus: message.status,
-          actorName: actor.actorName
-        })
-      )
-    );
+    if (messages.length > 1) {
+      await sendLeadNotificationIfEnabled("message_deleted", {
+        adminPath: "/admin/contact/messages",
+        actorName: actor.actorName,
+        batch: {
+          count: messages.length,
+          samples: messages.slice(0, 5).map((message) => ({
+            name: message.name,
+            email: message.email
+          })),
+          remainingCount: Math.max(messages.length - 5, 0)
+        }
+      });
+    } else {
+      await Promise.all(
+        messages.map((message) =>
+          sendLeadNotificationIfEnabled("message_deleted", {
+            id: message.id,
+            adminPath: "/admin/contact/messages",
+            name: message.name,
+            email: message.email,
+            subject: message.subject,
+            message: message.message,
+            fromStatus: message.status,
+            actorName: actor.actorName
+          })
+        )
+      );
+    }
   } else {
     const nextStatus =
       action === "read"
@@ -1449,10 +1464,31 @@ export async function bulkUpdateContactMessages(formData: FormData) {
       }
     });
 
-    await Promise.all(
-      messages
-        .filter((message) => message.status !== nextStatus)
-        .map((message) =>
+    const changedMessages = messages.filter((message) => message.status !== nextStatus);
+
+    if (nextStatus === "spam" && changedMessages.length > 1) {
+      const batchPayload = {
+        adminPath: "/admin/contact/messages",
+        toStatus: nextStatus,
+        actorName: actor.actorName,
+        batch: {
+          count: changedMessages.length,
+          samples: changedMessages.slice(0, 5).map((message) => ({
+            name: message.name,
+            email: message.email,
+            fromStatus: message.status
+          })),
+          remainingCount: Math.max(changedMessages.length - 5, 0)
+        }
+      };
+      const markedSpamResult = await sendLeadNotificationIfEnabled("marked_spam", batchPayload);
+
+      if (markedSpamResult.reason === "event_disabled") {
+        await sendLeadNotificationIfEnabled("status_changed", batchPayload);
+      }
+    } else {
+      await Promise.all(
+        changedMessages.map((message) =>
           sendContactChangeNotifications({
             id: message.id,
             name: message.name,
@@ -1465,7 +1501,8 @@ export async function bulkUpdateContactMessages(formData: FormData) {
             actorName: actor.actorName
           })
         )
-    );
+      );
+    }
   }
 
   revalidatePath("/admin/contact/messages");
