@@ -49,6 +49,12 @@ function messageFor(error?: string) {
   return error ? errorMessages[error] || "操作失敗，請檢查表單後再試。" : "操作失敗，請稍後再試。";
 }
 
+function blogCanonicalWarning(path: string) {
+  return path.startsWith("/zh/blog/")
+    ? "当前站点中文 Blog canonical 通常为 /blog/{slug}，该 /zh/blog/... 规则可能是历史错误规则，请人工确认。"
+    : "";
+}
+
 export function UrlLifecycleManager({ rules }: { rules: UrlLifecycleRule[] }) {
   const [editingRule, setEditingRule] = useState<UrlLifecycleRule | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
@@ -185,18 +191,27 @@ export function UrlLifecycleManager({ rules }: { rules: UrlLifecycleRule[] }) {
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {sortedRules.map((rule) => (
+                {sortedRules.map((rule) => {
+                  const sourceWarning = blogCanonicalWarning(rule.sourcePath);
+                  const targetWarning = rule.targetPath ? blogCanonicalWarning(rule.targetPath) : "";
+                  return (
                   <tr key={rule.id} className={rule.enabled ? "" : "text-muted-foreground"}>
                     <td className="py-3 pr-4">
                       <span className={`rounded-full px-2 py-1 text-xs ${rule.enabled ? "bg-green-100 text-green-700" : "bg-slate-100 text-slate-600"}`}>
                         {rule.enabled ? "啟用" : "停用"}
                       </span>
                     </td>
-                    <td className="py-3 pr-4 font-mono">{rule.sourcePath}</td>
+                    <td className="py-3 pr-4">
+                      <code className="font-mono">{rule.sourcePath}</code>
+                      {sourceWarning ? <span className="mt-1 block max-w-xs rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs leading-5 text-amber-800">{sourceWarning}</span> : null}
+                    </td>
                     <td className="py-3 pr-4">
                       {urlLifecycleActionLabels[rule.action]} ({actionDescription(rule.action)})
                     </td>
-                    <td className="py-3 pr-4 font-mono">{rule.targetPath || "-"}</td>
+                    <td className="py-3 pr-4">
+                      <code className="font-mono">{rule.targetPath || "-"}</code>
+                      {targetWarning ? <span className="mt-1 block max-w-xs rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs leading-5 text-amber-800">{targetWarning}</span> : null}
+                    </td>
                     <td className="max-w-xs py-3 pr-4">{rule.note || "-"}</td>
                     <td className="py-3 pr-4">{formatDate(rule.updatedAt)}</td>
                     <td className="py-3">
@@ -244,7 +259,8 @@ export function UrlLifecycleManager({ rules }: { rules: UrlLifecycleRule[] }) {
                       </div>
                     </td>
                   </tr>
-                ))}
+                );
+                })}
               </tbody>
             </table>
           </div>
