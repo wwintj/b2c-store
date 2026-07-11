@@ -31,7 +31,7 @@ export const urlLifecycleActionLabels: Record<UrlLifecycleAction, string> = {
 };
 
 export const urlLifecycleStatusCodes: Record<UrlLifecycleAction, UrlLifecycleRule["statusCode"]> = {
-  permanent_redirect: 308,
+  permanent_redirect: 301,
   temporary_redirect: 307,
   gone: 410,
   not_found: 404

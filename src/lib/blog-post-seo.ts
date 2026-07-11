@@ -5,7 +5,7 @@ import type { Locale } from "@/i18n/routing";
 import { routing } from "@/i18n/routing";
 import { getBlogSettings } from "@/lib/blog-settings";
 import type { BlogSettings } from "@/lib/blog-settings-types";
-import { getPublishedBlogPostBySlug } from "@/lib/blog";
+import { getNoindexArchivedBlogPostBySlug, getPublishedBlogPostBySlug } from "@/lib/blog";
 import { buildPageMetadata, getSeoSiteDefaults, truncateSeoDescription } from "@/lib/seo/metadata";
 
 type PublishedBlogPost = NonNullable<Awaited<ReturnType<typeof getPublishedBlogPostBySlug>>>;
@@ -66,6 +66,25 @@ export async function buildBlogPostMetadata({
   ]);
 
   if (!post) {
+    const noindexPost = await getNoindexArchivedBlogPostBySlug(slug, locale);
+    if (noindexPost) {
+      const seo = getBlogPostSeoFields(noindexPost, blogSettings, defaults);
+      return buildPageMetadata({
+        locale,
+        path: `/blog/${noindexPost.slug}`,
+        title: seo.title,
+        description: seo.description,
+        image: seo.image,
+        keywords: seo.keywords.length ? seo.keywords : undefined,
+        openGraphTitle: seo.openGraphTitle,
+        openGraphDescription: seo.openGraphDescription,
+        twitterTitle: seo.twitterTitle,
+        twitterDescription: seo.twitterDescription,
+        twitterImage: seo.twitterImage,
+        type: "article",
+        noIndex: true
+      });
+    }
     return buildPageMetadata({
       locale,
       path: `/blog/${slug}`,

@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { getMediaImageManifest } from "@/lib/media-image-manifest";
 import { getOptimizedImageSrcSet, getOptimizedImageUrl, type ImageOptimization } from "@/lib/media-image-variants";
 
-export const blogPostStatuses = ["draft", "published", "archived"] as const;
+export const blogPostStatuses = ["draft", "published", "archived", "noindex_archived"] as const;
 export const blogCategoryStatuses = ["active", "hidden"] as const;
 export const blogTagStatuses = ["active", "hidden"] as const;
 export type BlogPostStatus = (typeof blogPostStatuses)[number];
@@ -16,7 +16,8 @@ export type BlogTagStatus = (typeof blogTagStatuses)[number];
 export const blogPostStatusLabels: Record<BlogPostStatus, string> = {
   draft: "草稿",
   published: "已發布",
-  archived: "回收站"
+  archived: "回收站",
+  noindex_archived: "Noindex 归档"
 };
 
 export const blogCategoryStatusLabels: Record<BlogCategoryStatus, string> = {
@@ -237,6 +238,20 @@ export async function getPublishedBlogPostBySlug(slug: string, locale: Locale = 
       where: {
         status: "published",
         publishedAt: { not: null },
+        OR: [{ slug }, { translations: { some: { slug } } }]
+      },
+      include: storefrontInclude
+    }),
+    getMediaImageManifest()
+  ]);
+  return post ? resolvePost(post, locale, imageManifest) : null;
+}
+
+export async function getNoindexArchivedBlogPostBySlug(slug: string, locale: Locale = "zh") {
+  const [post, imageManifest] = await Promise.all([
+    prisma.blogPost.findFirst({
+      where: {
+        status: "noindex_archived",
         OR: [{ slug }, { translations: { some: { slug } } }]
       },
       include: storefrontInclude

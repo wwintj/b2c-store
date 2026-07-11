@@ -36,13 +36,13 @@ export default async function AdminBlogPostsPage({
   const editorLocale = settings.editing.defaultEditorLocale;
   const localeOrder = getBlogEditorLocaleOrder(editorLocale);
   const where: Prisma.BlogPostWhereInput = {
-    status: status || { in: ["draft", "published"] },
+    status: status || { in: ["draft", "published", "noindex_archived"] },
     ...(categoryId ? { categoryId } : {}),
     ...(tagId ? { tags: { some: { tagId } } } : {}),
     ...(q ? { OR: [{ title: { contains: q } }, { slug: { contains: q } }, { translations: { some: { OR: [{ title: { contains: q } }, { slug: { contains: q } }, { excerpt: { contains: q } }] } } }] } : {})
   };
 
-  const [posts, categories, tags, publishedCount, draftCount, archivedCount] = await Promise.all([
+  const [posts, categories, tags, publishedCount, draftCount, noindexArchivedCount, archivedCount] = await Promise.all([
     prisma.blogPost.findMany({
       where,
       include: { translations: true, category: { include: { translations: true } }, tags: { include: { tag: { include: { translations: true } } } } },
@@ -52,6 +52,7 @@ export default async function AdminBlogPostsPage({
     prisma.blogTag.findMany({ include: { translations: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] }),
     prisma.blogPost.count({ where: { status: "published" } }),
     prisma.blogPost.count({ where: { status: "draft" } }),
+    prisma.blogPost.count({ where: { status: "noindex_archived" } }),
     prisma.blogPost.count({ where: { status: "archived" } })
   ]);
 
@@ -77,9 +78,10 @@ export default async function AdminBlogPostsPage({
   });
   const filters = { categoryId, tagId, q };
   const states = [
-    { value: "", label: "全部", count: publishedCount + draftCount },
+    { value: "", label: "全部", count: publishedCount + draftCount + noindexArchivedCount },
     { value: "published", label: "已發布", count: publishedCount },
     { value: "draft", label: "草稿", count: draftCount },
+    { value: "noindex_archived", label: "Noindex 归档", count: noindexArchivedCount },
     { value: "archived", label: "回收站", count: archivedCount }
   ];
 
@@ -91,7 +93,7 @@ export default async function AdminBlogPostsPage({
         </nav>
         <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
           <form action="/admin/blog/posts" className="grid flex-1 gap-3 md:grid-cols-2 xl:grid-cols-[130px_170px_170px_minmax(200px,1fr)_auto] xl:items-end">
-            <label className="space-y-1 text-sm"><span className="font-medium">狀態</span><select name="status" defaultValue={status} className="h-10 w-full rounded-md border bg-background px-3"><option value="">全部</option><option value="published">已發布</option><option value="draft">草稿</option><option value="archived">回收站</option></select></label>
+            <label className="space-y-1 text-sm"><span className="font-medium">狀態</span><select name="status" defaultValue={status} className="h-10 w-full rounded-md border bg-background px-3"><option value="">全部</option><option value="published">已發布</option><option value="draft">草稿</option><option value="noindex_archived">Noindex 归档</option><option value="archived">回收站</option></select></label>
             <label className="space-y-1 text-sm"><span className="font-medium">分類</span><select name="category" defaultValue={categoryId} className="h-10 w-full rounded-md border bg-background px-3"><option value="">全部分類</option>{categories.map((category) => { const value = fallbackTranslation(category.translations, editorLocale); return <option key={category.id} value={category.id}>{value?.name || "未命名"}</option>; })}</select></label>
             <label className="space-y-1 text-sm"><span className="font-medium">標籤</span><select name="tag" defaultValue={tagId} className="h-10 w-full rounded-md border bg-background px-3"><option value="">全部標籤</option>{tags.map((tag) => { const value = fallbackTranslation(tag.translations, editorLocale); return <option key={tag.id} value={tag.id}>{value?.name || "未命名"}</option>; })}</select></label>
             <label className="space-y-1 text-sm"><span className="font-medium">搜尋</span><input name="q" defaultValue={q} placeholder="標題、摘要或 slug" className="h-10 w-full rounded-md border bg-background px-3" /></label>

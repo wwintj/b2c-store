@@ -19,6 +19,7 @@ import {
   getBlogCategoryArchive,
   getRelatedPublishedBlogPosts,
   getBlogTagArchive,
+  getNoindexArchivedBlogPostBySlug,
   getPublishedBlogPostBySlug,
   getPublishedBlogPosts
 } from "@/lib/blog";
@@ -420,7 +421,7 @@ export async function BlogPostContent({
   locale?: Locale;
 }) {
   noStore();
-  const [post, blogSettings, emailSubscriptionSettings, seoDefaults, t, commonT] = await Promise.all([
+  const [publishedPost, blogSettings, emailSubscriptionSettings, seoDefaults, t, commonT] = await Promise.all([
     getPublishedBlogPostBySlug(slug, locale),
     getBlogSettings(),
     getEmailSubscriptionSettings(),
@@ -428,6 +429,11 @@ export async function BlogPostContent({
     getTranslations({ locale, namespace: "blog" }),
     getTranslations({ locale, namespace: "common" })
   ]);
+  let post = publishedPost;
+
+  if (!post) {
+    post = await getNoindexArchivedBlogPostBySlug(slug, locale);
+  }
 
   if (!post) {
     await handleUrlLifecycleMiss(localePathFor(`/blog/${slug}`, locale));

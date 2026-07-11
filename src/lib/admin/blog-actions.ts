@@ -19,6 +19,13 @@ import { normalizeBlogEditorLocale } from "@/lib/blog-settings-types";
 import { submitUrlsToIndexNow, type IndexNowSubmitResult } from "@/lib/seo/indexnow";
 import { getSeoSettings } from "@/lib/seo/seo-settings";
 import {
+  applyBlogSeoLifecycle,
+  collectBlogLifecyclePaths,
+  collectBlogLifecyclePathsForPost,
+  validateBlogLifecycleTargetPath,
+  type BlogSeoLifecycleMode
+} from "@/lib/seo/blog-url-lifecycle";
+import {
   getSearchEngineSubmissionSettings,
   saveSearchEngineSubmissionSettings
 } from "@/lib/seo/search-engine-submission-settings";
@@ -47,6 +54,10 @@ function int(value: FormDataEntryValue | null) {
 
 function postEditPath(id?: string) {
   return id ? `/admin/blog/posts/${id}/edit` : "/admin/blog/posts/new";
+}
+
+function isBlogSeoLifecycleMode(value: string): value is BlogSeoLifecycleMode {
+  return value === "redirect" || value === "gone" || value === "draft" || value === "noindex_archived" || value === "hard_delete";
 }
 
 function safeQueryMessage(value: string | undefined) {
@@ -153,13 +164,31 @@ export async function saveBlogPost(formData: FormData) {
   const primary = translations.find((item) => item.locale === "zh") || translations.find((item) => item.locale === "en") || translations[0];
   const statusInput = text(formData.get("status"));
   const status = isBlogPostStatus(statusInput) ? statusInput : "draft";
-  const submittedPublishedAt = parseDate(text(formData.get("publishedAt")));
-  const publishedAt = status === "published" ? submittedPublishedAt ?? new Date() : null;
   const categoryId = text(formData.get("categoryId")) || null;
   const coverImageUrl = text(formData.get("coverImageUrl")) || null;
   const sortOrder = int(formData.get("sortOrder"));
   const tagIds = Array.from(new Set(formData.getAll("tagIds").map((value) => text(value)).filter(Boolean)));
-  const before = id ? await prisma.blogPost.findUnique({ where: { id }, select: { id: true, status: true, categoryId: true, publishedAt: true } }) : null;
+  const before = id ? await prisma.blogPost.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      status: true,
+      categoryId: true,
+      publishedAt: true,
+      translations: {
+        select: {
+          locale: true,
+          title: true,
+          slug: true,
+          content: true
+        }
+      }
+    }
+  }) : null;
+  const submittedPublishedAt = parseDate(text(formData.get("publishedAt")));
+  const publishedAt = status === "published" || status === "noindex_archived"
+    ? submittedPublishedAt ?? before?.publishedAt ?? new Date()
+    : null;
 
   try {
     const saved = await prisma.$transaction(async (tx) => {
@@ -207,7 +236,27 @@ export async function saveBlogPost(formData: FormData) {
     });
     revalidatePath("/admin/blog/posts");
     revalidatePath("/blog");
-    const indexNow = await submitPublishedBlogPostUrlsToIndexNow(status, translations);
+    let slugRedirectIndexNow: IndexNowSubmitResult | null = null;
+    if (before?.status === "published") {
+      const beforeByLocale = new Map(before.translations.map((item) => [item.locale, item]));
+      for (const translation of translations) {
+        const previous = beforeByLocale.get(translation.locale);
+        if (!previous || previous.slug === translation.slug) continue;
+        const [oldPath] = await collectBlogLifecyclePaths([previous]);
+        const [newPath] = await collectBlogLifecyclePaths([translation]);
+        if (!oldPath || !newPath || oldPath.path === newPath.path) continue;
+        const lifecycleResult = await applyBlogSeoLifecycle({
+          sourcePaths: [oldPath.path],
+          mode: "redirect",
+          targetPath: newPath.path,
+          note: `Blog slug changed: ${oldPath.path} -> ${newPath.path}`
+        });
+        slugRedirectIndexNow = lifecycleResult.indexNow;
+      }
+    }
+    const indexNow = slugRedirectIndexNow
+      ? { result: slugRedirectIndexNow, skippedLanguages: [] }
+      : await submitPublishedBlogPostUrlsToIndexNow(status, translations);
     redirect(appendIndexNowRedirectParams(`/admin/blog/posts/${saved.id}/edit`, status, indexNow.result, indexNow.skippedLanguages));
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
@@ -454,6 +503,9 @@ export async function toggleBlogPostStatus(formData: FormData) {
   const id = text(formData.get("id"));
   const post = await prisma.blogPost.findUnique({ where: { id }, select: { status: true, publishedAt: true, title: true } });
   if (!post || post.status === "archived") return { ok: false as const, message: "文章不存在或已在回收站。" };
+  if (post.status === "published") {
+    return { ok: false as const, message: "已发布文章请使用 SEO 安全处理，避免旧 URL 直接变成 404。" };
+  }
   const status = post.status === "published" ? "draft" : "published";
   await prisma.blogPost.update({ where: { id }, data: { status, publishedAt: status === "published" ? post.publishedAt || new Date() : null } });
   await writeAuditLog({ action: status === "published" ? "publish_blog_post" : "unpublish_blog_post", entityType: "blog_post", entityId: id, entityLabel: post.title, before: { status: post.status }, after: { status } });
@@ -467,11 +519,116 @@ export async function archiveBlogPost(formData: FormData) {
   const id = text(formData.get("id"));
   const post = await prisma.blogPost.findUnique({ where: { id }, select: { status: true, title: true } });
   if (!post || post.status === "archived") return { ok: false as const, message: "文章不存在或已在回收站。" };
+  if (post.status === "published") {
+    return { ok: false as const, message: "已发布文章请使用 SEO 安全处理，避免旧 URL 直接变成 404。" };
+  }
   await prisma.blogPost.update({ where: { id }, data: { status: "archived", publishedAt: null } });
   await writeAuditLog({ action: "archive_blog_post", entityType: "blog_post", entityId: id, entityLabel: post.title, before: { status: post.status }, after: { status: "archived" } });
   revalidatePath("/admin/blog/posts");
   revalidatePath("/blog");
   return { ok: true as const, message: "文章已移入回收站。" };
+}
+
+export async function applyBlogSeoSafeDelete(formData: FormData) {
+  await requireSuperAdmin("/admin/blog/posts");
+  const id = text(formData.get("id"));
+  const modeInput = text(formData.get("seoMode"));
+  const mode = isBlogSeoLifecycleMode(modeInput) ? modeInput : null;
+  const targetPath = text(formData.get("targetPath"));
+  const confirmation = text(formData.get("confirmation"));
+  if (!id || !mode) {
+    return { ok: false as const, message: "请选择有效的 SEO 处理方式。" };
+  }
+
+  const post = await prisma.blogPost.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      status: true,
+      publishedAt: true,
+      title: true,
+      slug: true,
+      translations: {
+        select: {
+          locale: true,
+          title: true,
+          slug: true,
+          content: true
+        }
+      }
+    }
+  });
+  if (!post) {
+    return { ok: false as const, message: "文章不存在。" };
+  }
+
+  const paths = await collectBlogLifecyclePathsForPost(id);
+  const sourcePaths = paths.map((item) => item.path);
+  if (mode === "redirect") {
+    const validation = validateBlogLifecycleTargetPath(sourcePaths, targetPath);
+    if (!validation.ok) {
+      return { ok: false as const, message: validation.error === "source_target_same" ? "重定向目标不能和旧 URL 相同。" : "重定向目标必须是有效的站内路径。" };
+    }
+  }
+  if (mode === "hard_delete" && confirmation !== "DELETE") {
+    return { ok: false as const, message: "请输入 DELETE 确认永久删除。" };
+  }
+
+  const lifecycle = await applyBlogSeoLifecycle({
+    sourcePaths,
+    mode,
+    targetPath,
+    note: `Blog SEO safe ${mode}: ${post.title || post.slug}`
+  });
+
+  if (mode === "hard_delete") {
+    await prisma.$transaction(async (tx) => {
+      await tx.blogPostTag.deleteMany({ where: { postId: id } });
+      await tx.blogPostTranslation.deleteMany({ where: { postId: id } });
+      await tx.blogPost.delete({ where: { id } });
+    });
+  } else {
+    await prisma.blogPost.update({
+      where: { id },
+      data: mode === "noindex_archived"
+        ? { status: "noindex_archived", publishedAt: post.publishedAt || new Date() }
+        : mode === "draft"
+          ? { status: "draft", publishedAt: null }
+          : { status: "archived", publishedAt: null }
+    });
+  }
+
+  await writeAuditLog({
+    action: "blog_seo_safe_delete",
+    entityType: "blog_post",
+    entityId: id,
+    entityLabel: post.title,
+    before: { status: post.status, publishedAt: post.publishedAt, paths: sourcePaths },
+    after: { mode, targetPath: mode === "redirect" ? targetPath : undefined, rulesChanged: lifecycle.rulesChanged, indexNow: lifecycle.indexNow.status }
+  });
+
+  revalidatePath("/admin/blog/posts");
+  revalidatePath("/admin/blog/posts?status=archived");
+  revalidatePath("/blog");
+  revalidatePath("/sitemap.xml");
+
+  const indexNowLabel = lifecycle.indexNow.status === "submitted"
+    ? `IndexNow 已提交 ${lifecycle.indexNow.submittedCount} 个 URL。`
+    : lifecycle.indexNow.status === "failed"
+      ? `IndexNow 提交失败但不影响操作：${lifecycle.indexNow.error || lifecycle.indexNow.message || "请稍后手动重试"}。`
+      : `IndexNow 已跳过：${lifecycle.indexNow.reason || "无需提交"}。`;
+  return {
+    ok: true as const,
+    message: mode === "redirect"
+      ? `已归档文章，并为旧 URL 创建 301 重定向。${indexNowLabel}`
+      : mode === "gone"
+        ? `已归档文章，并为旧 URL 设置 410 Gone。${indexNowLabel}`
+        : mode === "noindex_archived"
+          ? `文章已设为 noindex 归档，页面仍可访问但不进入 sitemap。${indexNowLabel}`
+          : mode === "draft"
+            ? `文章已转为草稿。${indexNowLabel}`
+            : `文章已永久删除。${indexNowLabel}`
+  };
 }
 
 export async function restoreBlogPost(formData: FormData) {
@@ -548,6 +705,9 @@ export async function bulkUpdateBlogPosts(formData: FormData) {
   if (action !== "publish" && action !== "draft" && action !== "archive") return { ok: false as const, message: "請選擇批量操作。" };
   const posts = await prisma.blogPost.findMany({ where: { id: { in: ids }, status: { not: "archived" } }, select: { id: true, status: true, publishedAt: true } });
   if (!posts.length) return { ok: false as const, message: "沒有可處理的文章。" };
+  if ((action === "draft" || action === "archive") && posts.some((post) => post.status === "published")) {
+    return { ok: false as const, message: "已发布文章请逐篇使用 SEO 安全处理，避免批量操作产生旧 URL 风险。" };
+  }
   await prisma.$transaction(posts.map((post) => prisma.blogPost.update({
     where: { id: post.id },
     data: action === "publish"

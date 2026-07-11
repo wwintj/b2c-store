@@ -32,7 +32,7 @@ const errorMessages: Record<string, string> = {
 };
 
 function actionDescription(action: UrlLifecycleAction) {
-  if (action === "permanent_redirect") return "308";
+  if (action === "permanent_redirect") return "301";
   if (action === "temporary_redirect") return "307";
   if (action === "gone") return "410";
   return "404";
@@ -117,7 +117,7 @@ export function UrlLifecycleManager({ rules }: { rules: UrlLifecycleRule[] }) {
           <label className="space-y-2 text-sm">
             <span className="font-medium">Action</span>
             <select name="action" defaultValue={editingRule?.action || "permanent_redirect"} className={inputClass}>
-              <option value="permanent_redirect">Permanent Redirect（308）</option>
+              <option value="permanent_redirect">Permanent Redirect（301）</option>
               <option value="temporary_redirect">Temporary Redirect（307）</option>
               <option value="gone">Gone（410）</option>
               <option value="not_found">Not Found（404）</option>
