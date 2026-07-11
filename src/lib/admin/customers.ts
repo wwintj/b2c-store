@@ -340,10 +340,7 @@ export async function getCustomerDetail(customerKey: string) {
           createdAt: true,
           updatedAt: true
         },
-        orderBy: [
-          { updatedAt: "desc" },
-          { createdAt: "desc" }
-        ],
+        orderBy: { createdAt: "desc" },
         take: 100
       })
     ]);

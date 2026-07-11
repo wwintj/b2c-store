@@ -57,6 +57,10 @@ function normalizeNote(note: CustomerAdminNote): CustomerAdminNote {
   };
 }
 
+function sortNotesByCreatedAt(notes: CustomerAdminNote[]) {
+  return [...notes].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+}
+
 function isLongNote(content: string) {
   return content.length > 240 || content.split(/\r?\n/).length > 5;
 }
@@ -85,7 +89,7 @@ export function CustomerAdminNotesPanel({
   notes: CustomerAdminNote[];
 }) {
   const router = useRouter();
-  const [localNotes, setLocalNotes] = useState<CustomerAdminNote[]>(notes.map(normalizeNote));
+  const [localNotes, setLocalNotes] = useState<CustomerAdminNote[]>(sortNotesByCreatedAt(notes.map(normalizeNote)));
   const [draft, setDraft] = useState("");
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [editingContent, setEditingContent] = useState("");
@@ -95,7 +99,7 @@ export function CustomerAdminNotesPanel({
   const [pending, startTransition] = useTransition();
 
   useEffect(() => {
-    setLocalNotes(notes.map(normalizeNote));
+    setLocalNotes(sortNotesByCreatedAt(notes.map(normalizeNote)));
   }, [notes]);
 
   useEffect(() => {
@@ -153,7 +157,7 @@ export function CustomerAdminNotesPanel({
           return;
         }
 
-        setLocalNotes((current) => [normalizeNote(result.note), ...current]);
+        setLocalNotes((current) => sortNotesByCreatedAt([normalizeNote(result.note), ...current]));
         setDraft("");
         setIsTimelineOpen(true);
         showToast("success", result.message || "客户内部备注已添加。");
