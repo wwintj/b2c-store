@@ -49,6 +49,14 @@ export function normalizeCustomerEmail(email: string | null | undefined) {
   return email?.trim().toLowerCase() || "";
 }
 
+function decodeCustomerKey(customerKey: string) {
+  try {
+    return decodeURIComponent(customerKey);
+  } catch {
+    return "";
+  }
+}
+
 function displayNameFromEmail(email: string) {
   return email.split("@")[0] || "-";
 }
@@ -262,7 +270,7 @@ export async function getCustomerOverview({
 export async function getCustomerDetail(customerKey: string) {
   noStore();
 
-  const email = normalizeCustomerEmail(decodeURIComponent(customerKey));
+  const email = normalizeCustomerEmail(decodeCustomerKey(customerKey));
   if (!email) {
     return { email, customer: null, orders: [], inquiries: [], activities: [], hasError: false };
   }

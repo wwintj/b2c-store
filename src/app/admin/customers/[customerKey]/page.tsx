@@ -55,6 +55,15 @@ function orderStatusLabel(value: string) {
   return labels[value] || value;
 }
 
+function paymentStatusLabel(value: string) {
+  const labels: Record<string, string> = {
+    unpaid: "未支付",
+    paid: "已支付",
+    refunded: "已退款"
+  };
+  return labels[value] || value;
+}
+
 export default async function AdminCustomerDetailPage({
   params
 }: {
@@ -149,7 +158,7 @@ export default async function AdminCustomerDetailPage({
                         <td className="px-3 py-3 font-medium">{order.orderNumber}</td>
                         <td className="px-3 py-3 text-muted-foreground">{formatDateTime(order.createdAt)}</td>
                         <td className="px-3 py-3">{formatMoney(Number(order.totalAmount.toString()), order.currency)}</td>
-                        <td className="px-3 py-3">{orderStatusLabel(order.status)} / {order.paymentStatus}</td>
+                        <td className="px-3 py-3">{orderStatusLabel(order.status)} / {paymentStatusLabel(order.paymentStatus)}</td>
                         <td className="px-3 py-3">
                           <Button asChild size="sm" variant="outline">
                             <Link href={`/admin/orders/${order.id}`}>查看订单</Link>

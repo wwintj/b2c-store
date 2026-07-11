@@ -122,6 +122,9 @@ export default async function AdminCustomersPage({
             );
           })}
         </div>
+        <p className="-mt-2 text-xs text-muted-foreground">
+          客户来源可重叠，同一客户可能同时来自注册、订单和询盘，因此来源数量相加可能大于客户总数。
+        </p>
 
         <form
           action="/admin/customers"
@@ -232,8 +235,12 @@ export default async function AdminCustomersPage({
           </>
         ) : (
           <div className="rounded-md border bg-card p-5 text-sm text-muted-foreground">
-            <p className="font-medium text-foreground">暂无匹配客户</p>
-            <p className="mt-1">可以清除搜索或来源筛选后查看全部客户。</p>
+            <p className="font-medium text-foreground">{hasFilters ? "暂无匹配客户" : "暂无客户记录"}</p>
+            <p className="mt-1">
+              {hasFilters
+                ? "可以清除搜索或来源筛选后查看全部客户。"
+                : "当前还没有注册用户、订单客户或询盘客户。"}
+            </p>
           </div>
         )}
       </div>
