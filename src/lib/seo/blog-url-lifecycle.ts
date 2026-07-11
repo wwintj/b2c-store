@@ -1,7 +1,6 @@
 import "server-only";
 
 import type { Locale } from "@/i18n/routing";
-import { localePathFor } from "@/i18n/locale-detection";
 import { prisma } from "@/lib/prisma";
 import { getSeoSiteDefaults } from "@/lib/seo/metadata";
 import { submitUrlsToIndexNow, type IndexNowSubmitResult } from "@/lib/seo/indexnow";
@@ -59,6 +58,13 @@ function normalizeTargetPath(value: string) {
   return normalizeLifecyclePath(target);
 }
 
+export function buildLocalizedBlogLifecyclePath(locale: Locale | string, slug: string) {
+  const cleanLocale = String(locale).trim();
+  const cleanSlug = slug.trim();
+  if (!cleanLocale || !cleanSlug) return "";
+  return normalizeLifecyclePath(`/${cleanLocale}/blog/${cleanSlug}`);
+}
+
 export function validateBlogLifecycleTargetPath(sourcePaths: string[], targetPath: string) {
   const normalizedTarget = normalizeTargetPath(targetPath);
   if (!normalizedTarget || isBlockedLifecycleTargetPath(normalizedTarget)) {
@@ -81,7 +87,7 @@ export async function collectBlogLifecyclePaths(translations: BlogLifecycleTrans
     return [{
       locale,
       slug: translation.slug.trim(),
-      path: normalizeLifecyclePath(localePathFor(`/blog/${translation.slug.trim()}`, locale))
+      path: buildLocalizedBlogLifecyclePath(locale, translation.slug)
     }];
   });
 }

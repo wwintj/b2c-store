@@ -12,6 +12,7 @@ import { absoluteUrl } from "@/lib/seo/metadata";
 import { getSeoSettings } from "@/lib/seo/seo-settings";
 import { getUrlLifecycleSettings } from "@/lib/seo/url-lifecycle-settings";
 import { normalizeLifecyclePath } from "@/lib/seo/url-lifecycle-types";
+import { buildLocalizedBlogLifecyclePath } from "@/lib/seo/blog-url-lifecycle";
 import { getAboutLocalizedPaths, getAboutPageSettings } from "@/lib/settings/about-settings";
 import { getSiteLanguageSettings, type SiteLanguageSettings } from "@/lib/settings/site-language-settings";
 
@@ -51,6 +52,37 @@ function localizedEntries(
   );
 }
 
+function explicitLocalizedPath(path: string, locale: Locale) {
+  const normalized = path.startsWith("/") ? path : `/${path}`;
+  const cleanPath = normalized === "/" ? "" : normalized;
+  return `/${locale}${cleanPath}`;
+}
+
+function localizedBlogEntries(
+  path: string,
+  siteUrl: string,
+  languageSettings: SiteLanguageSettings,
+  options: {
+    lastModified?: Date;
+    changeFrequency?: MetadataRoute.Sitemap[number]["changeFrequency"];
+    priority?: number;
+  } = {}
+) {
+  const languages = Object.fromEntries(languageSettings.enabledLocales.map((locale) => [
+    locale,
+    absoluteUrl(explicitLocalizedPath(path, locale as Locale), siteUrl)
+  ]).filter((item): item is [string, string] => Boolean(item[1])));
+  languages["x-default"] = absoluteUrl(explicitLocalizedPath(path, languageSettings.defaultLocale), siteUrl) || siteUrl;
+
+  return languageSettings.enabledLocales.map((locale) => ({
+    url: absoluteUrl(explicitLocalizedPath(path, locale as Locale), siteUrl) || siteUrl,
+    lastModified: options.lastModified || new Date(),
+    changeFrequency: options.changeFrequency || "weekly",
+    priority: options.priority ?? 0.7,
+    alternates: { languages }
+  }));
+}
+
 function blogCategoryEntries(category: {
   updatedAt: Date;
   translations: Array<{ locale: string; slug: string; updatedAt: Date }>;
@@ -60,14 +92,14 @@ function blogCategoryEntries(category: {
   const defaultTranslation = translations.find((translation) => translation.locale === languageSettings.defaultLocale) || translations.find((translation) => translation.locale === getDefaultLocale()) || translations.find((translation) => translation.locale === "en") || translations.find((translation) => translation.locale === "zh") || translations[0];
   const languages = Object.fromEntries(translations.map((translation) => [
     translation.locale,
-    absoluteUrl(buildLocalizedPath(`/blog/category/${translation.slug}`, translation.locale as Locale), siteUrl)
+    absoluteUrl(buildLocalizedBlogLifecyclePath(translation.locale as Locale, `category/${translation.slug}`), siteUrl)
   ]).filter((item): item is [string, string] => Boolean(item[1])));
   if (defaultTranslation) {
-    languages["x-default"] = absoluteUrl(buildLocalizedPath(`/blog/category/${defaultTranslation.slug}`, languageSettings.defaultLocale), siteUrl) || siteUrl;
+    languages["x-default"] = absoluteUrl(buildLocalizedBlogLifecyclePath(languageSettings.defaultLocale, `category/${defaultTranslation.slug}`), siteUrl) || siteUrl;
   }
 
   return translations.map((translation) => ({
-    url: absoluteUrl(buildLocalizedPath(`/blog/category/${translation.slug}`, translation.locale as Locale), siteUrl) || siteUrl,
+    url: absoluteUrl(buildLocalizedBlogLifecyclePath(translation.locale as Locale, `category/${translation.slug}`), siteUrl) || siteUrl,
     lastModified: translation.updatedAt || category.updatedAt,
     changeFrequency: "weekly" as const,
     priority: 0.6,
@@ -93,18 +125,18 @@ function blogPostEntries(post: {
     const translation =
       translations.find((item) => item.locale === locale) ||
       fallbackTranslation;
-    return `/blog/${translation?.slug || post.slug}`;
+    return buildLocalizedBlogLifecyclePath(locale, translation?.slug || post.slug);
   };
   const languages = Object.fromEntries(supportedLocales.map((locale) => [
     locale,
-    absoluteUrl(buildLocalizedPath(pathFor(locale as Locale), locale as Locale), siteUrl)
+    absoluteUrl(pathFor(locale as Locale), siteUrl)
   ]).filter((item): item is [string, string] => Boolean(item[1])));
-  languages["x-default"] = absoluteUrl(buildLocalizedPath(pathFor(languageSettings.defaultLocale), languageSettings.defaultLocale), siteUrl) || siteUrl;
+  languages["x-default"] = absoluteUrl(pathFor(languageSettings.defaultLocale), siteUrl) || siteUrl;
 
   return supportedLocales.map((locale) => {
     const translation = translations.find((item) => item.locale === locale) || fallbackTranslation;
     return {
-      url: absoluteUrl(buildLocalizedPath(pathFor(locale as Locale), locale as Locale), siteUrl) || siteUrl,
+      url: absoluteUrl(pathFor(locale as Locale), siteUrl) || siteUrl,
       lastModified: translation?.updatedAt || post.updatedAt || post.publishedAt || undefined,
       changeFrequency: "monthly" as const,
       priority: 0.7,
@@ -146,7 +178,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
   if (settings.sitemap.includeHome) baseEntries.push(...localizedEntries("/", siteUrl, languageSettings, { changeFrequency: "daily", priority: 1 }));
   if (settings.sitemap.includeProducts) baseEntries.push(...localizedEntries("/products", siteUrl, languageSettings, { changeFrequency: "daily", priority: 0.9 }));
-  if (settings.sitemap.includeBlog) baseEntries.push(...localizedEntries("/blog", siteUrl, languageSettings, { changeFrequency: "weekly", priority: 0.8 }));
+  if (settings.sitemap.includeBlog) baseEntries.push(...localizedBlogEntries("/blog", siteUrl, languageSettings, { changeFrequency: "weekly", priority: 0.8 }));
   if (settings.sitemap.includeAbout) {
     const aboutPaths = getAboutLocalizedPaths(aboutSettings);
     const languages = buildAlternateLanguages("/about-us", siteUrl, aboutPaths, languageSettings);

@@ -34,6 +34,7 @@ import {
   buildOrganizationJsonLd
 } from "@/lib/seo/json-ld";
 import { handleUrlLifecycleMiss } from "@/lib/seo/url-lifecycle-navigation";
+import { buildLocalizedBlogLifecyclePath } from "@/lib/seo/blog-url-lifecycle";
 import { getSeoSiteDefaults } from "@/lib/seo/metadata";
 import { buildMapUrls, getAboutMapSettings, getAboutPageSettings, getAboutSlug, getLocalizedAboutPageSettings } from "@/lib/settings/about-settings";
 import { getContactSettings } from "@/lib/settings/contact-settings";
@@ -421,7 +422,7 @@ export async function BlogPostContent({
   locale?: Locale;
 }) {
   noStore();
-  await handleUrlLifecycleMiss(localePathFor(`/blog/${slug}`, locale));
+  await handleUrlLifecycleMiss(buildLocalizedBlogLifecyclePath(locale, slug));
 
   const [publishedPost, blogSettings, emailSubscriptionSettings, seoDefaults, t, commonT] = await Promise.all([
     getPublishedBlogPostBySlug(slug, locale),
@@ -438,7 +439,7 @@ export async function BlogPostContent({
   }
 
   if (!post) {
-    await handleUrlLifecycleMiss(localePathFor(`/blog/${slug}`, locale));
+    await handleUrlLifecycleMiss(buildLocalizedBlogLifecyclePath(locale, slug));
     notFound();
   }
 
