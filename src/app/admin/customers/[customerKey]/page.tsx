@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
+import { CustomerAdminNotesPanel } from "@/components/admin/customer-admin-notes-panel";
 import { Button } from "@/components/ui/button";
 import {
   customerSourceMeta,
@@ -137,6 +138,8 @@ export default async function AdminCustomerDetailPage({
               </div>
             ))}
           </div>
+
+          <CustomerAdminNotesPanel customerEmail={data.customer.email} notes={data.adminNotes} />
 
           <section className="rounded-md border bg-card p-4">
             <h2 className="text-base font-semibold">订单记录</h2>

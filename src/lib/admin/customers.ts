@@ -27,6 +27,17 @@ export type CustomerActivityItem = {
   href?: string;
 };
 
+export type CustomerAdminNoteItem = {
+  id: string;
+  customerEmail: string;
+  content: string;
+  actorUserId: string | null;
+  actorName: string | null;
+  actorEmail: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
 export const customerSourceMeta: Record<CustomerSource, { label: string; badgeClassName: string }> = {
   registered_user: {
     label: "注册用户",
@@ -272,11 +283,11 @@ export async function getCustomerDetail(customerKey: string) {
 
   const email = normalizeCustomerEmail(decodeCustomerKey(customerKey));
   if (!email) {
-    return { email, customer: null, orders: [], inquiries: [], activities: [], hasError: false };
+    return { email, customer: null, orders: [], inquiries: [], activities: [], adminNotes: [], hasError: false };
   }
 
   try {
-    const [user, orders, inquiries] = await Promise.all([
+    const [user, orders, inquiries, adminNotes] = await Promise.all([
       prisma.user.findFirst({
         where: { email, role: "customer" },
         select: { email: true, name: true, createdAt: true, updatedAt: true }
@@ -316,11 +327,29 @@ export async function getCustomerDetail(customerKey: string) {
         },
         orderBy: { createdAt: "desc" },
         take: 50
+      }),
+      prisma.customerAdminNote.findMany({
+        where: { customerEmail: email, deletedAt: null },
+        select: {
+          id: true,
+          customerEmail: true,
+          content: true,
+          actorUserId: true,
+          actorName: true,
+          actorEmail: true,
+          createdAt: true,
+          updatedAt: true
+        },
+        orderBy: [
+          { updatedAt: "desc" },
+          { createdAt: "desc" }
+        ],
+        take: 100
       })
     ]);
 
     if (!user && !orders.length && !inquiries.length) {
-      return { email, customer: null, orders, inquiries, activities: [], hasError: false };
+      return { email, customer: null, orders, inquiries, activities: [], adminNotes, hasError: false };
     }
 
     const sources = new Set<CustomerSource>();
@@ -368,8 +397,8 @@ export async function getCustomerDetail(customerKey: string) {
       }))
     ].sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, 20);
 
-    return { email, customer, orders, inquiries, activities, hasError: false };
+    return { email, customer, orders, inquiries, activities, adminNotes, hasError: false };
   } catch {
-    return { email, customer: null, orders: [], inquiries: [], activities: [], hasError: true };
+    return { email, customer: null, orders: [], inquiries: [], activities: [], adminNotes: [], hasError: true };
   }
 }

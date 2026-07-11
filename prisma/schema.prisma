@@ -324,6 +324,23 @@ model ContactMessageActivity {
   @@map("contact_message_activities")
 }
 
+model CustomerAdminNote {
+  id            String    @id @default(cuid())
+  customerEmail String    @map("customer_email")
+  content       String    @db.Text
+  actorUserId   String?   @map("actor_user_id")
+  actorName     String?   @map("actor_name")
+  actorEmail    String?   @map("actor_email")
+  deletedAt     DateTime? @map("deleted_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  @@index([customerEmail])
+  @@index([deletedAt])
+  @@index([createdAt])
+  @@map("customer_admin_notes")
+}
+
 model FaqCategory {
   id          String    @id @default(cuid())
   name        String
