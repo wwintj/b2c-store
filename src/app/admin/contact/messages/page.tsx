@@ -143,9 +143,11 @@ export default async function AdminContactMessagesPage({
     if (card.clearFilters) return !hasPrimaryFilters;
     const filters = card.filters ?? {};
     return (
-      (!filters.status || messageData.selectedStatus === filters.status) &&
-      (!filters.priority || messageData.selectedPriority === filters.priority) &&
-      (!filters.range || messageData.selectedRange === filters.range)
+      messageData.selectedStatus === (filters.status || "all") &&
+      messageData.selectedPriority === (filters.priority || "all") &&
+      messageData.selectedRange === (filters.range || "all") &&
+      messageData.selectedCategory === "all" &&
+      !messageData.query
     );
   }
 
