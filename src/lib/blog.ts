@@ -210,6 +210,12 @@ const storefrontInclude = {
   tags: { include: { tag: { include: { translations: true } } } }
 } as const;
 
+function blogSlugWhere(slug: string, locale: Locale) {
+  return locale === "zh"
+    ? { OR: [{ slug }, { translations: { some: { locale, slug } } }] }
+    : { translations: { some: { locale, slug } } };
+}
+
 export async function getPublishedBlogPosts(locale: Locale = "zh") {
   const [posts, imageManifest] = await Promise.all([
     prisma.blogPost.findMany({
@@ -238,7 +244,7 @@ export async function getPublishedBlogPostBySlug(slug: string, locale: Locale = 
       where: {
         status: "published",
         publishedAt: { not: null },
-        OR: [{ slug }, { translations: { some: { slug } } }]
+        ...blogSlugWhere(slug, locale)
       },
       include: storefrontInclude
     }),
@@ -252,7 +258,7 @@ export async function getNoindexArchivedBlogPostBySlug(slug: string, locale: Loc
     prisma.blogPost.findFirst({
       where: {
         status: "noindex_archived",
-        OR: [{ slug }, { translations: { some: { slug } } }]
+        ...blogSlugWhere(slug, locale)
       },
       include: storefrontInclude
     }),

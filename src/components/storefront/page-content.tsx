@@ -421,6 +421,8 @@ export async function BlogPostContent({
   locale?: Locale;
 }) {
   noStore();
+  await handleUrlLifecycleMiss(localePathFor(`/blog/${slug}`, locale));
+
   const [publishedPost, blogSettings, emailSubscriptionSettings, seoDefaults, t, commonT] = await Promise.all([
     getPublishedBlogPostBySlug(slug, locale),
     getBlogSettings(),

@@ -3,7 +3,7 @@ import "server-only";
 import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { findEnabledUrlLifecycleRule } from "@/lib/seo/url-lifecycle-settings";
 
-export async function handleUrlLifecycleMiss(pathname: string) {
+export async function handleUrlLifecycleRequest(pathname: string) {
   const rule = await findEnabledUrlLifecycleRule(pathname);
   if (!rule) {
     return false;
@@ -19,3 +19,5 @@ export async function handleUrlLifecycleMiss(pathname: string) {
 
   notFound();
 }
+
+export const handleUrlLifecycleMiss = handleUrlLifecycleRequest;

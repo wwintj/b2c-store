@@ -68,7 +68,8 @@ function appendIndexNowRedirectParams(
   path: string,
   status: string,
   result: IndexNowSubmitResult,
-  skippedLanguages: string[] = []
+  skippedLanguages: string[] = [],
+  seoRedirect?: { count: number; locales: string[] }
 ) {
   const params = new URLSearchParams();
   params.set("saved", status);
@@ -77,6 +78,10 @@ function appendIndexNowRedirectParams(
   if (skippedLanguages.length) params.set("ixnSkipped", skippedLanguages.join(","));
   if (result.reason) params.set("ixnReason", result.reason);
   if (result.error) params.set("ixnError", safeQueryMessage(result.error));
+  if (seoRedirect?.count) {
+    params.set("seoRedirectCount", String(seoRedirect.count));
+    params.set("seoRedirectLocales", seoRedirect.locales.join(","));
+  }
   return `${path}?${params.toString()}`;
 }
 
@@ -237,6 +242,7 @@ export async function saveBlogPost(formData: FormData) {
     revalidatePath("/admin/blog/posts");
     revalidatePath("/blog");
     let slugRedirectIndexNow: IndexNowSubmitResult | null = null;
+    const slugRedirectLocales: string[] = [];
     if (before?.status === "published") {
       const beforeByLocale = new Map(before.translations.map((item) => [item.locale, item]));
       for (const translation of translations) {
@@ -252,12 +258,21 @@ export async function saveBlogPost(formData: FormData) {
           note: `Blog slug changed: ${oldPath.path} -> ${newPath.path}`
         });
         slugRedirectIndexNow = lifecycleResult.indexNow;
+        slugRedirectLocales.push(translation.locale);
+        revalidatePath(oldPath.path);
+        revalidatePath(newPath.path);
       }
     }
     const indexNow = slugRedirectIndexNow
       ? { result: slugRedirectIndexNow, skippedLanguages: [] }
       : await submitPublishedBlogPostUrlsToIndexNow(status, translations);
-    redirect(appendIndexNowRedirectParams(`/admin/blog/posts/${saved.id}/edit`, status, indexNow.result, indexNow.skippedLanguages));
+    redirect(appendIndexNowRedirectParams(
+      `/admin/blog/posts/${saved.id}/edit`,
+      status,
+      indexNow.result,
+      indexNow.skippedLanguages,
+      slugRedirectLocales.length ? { count: slugRedirectLocales.length, locales: slugRedirectLocales } : undefined
+    ));
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       redirectWithError(path, "slug_exists");

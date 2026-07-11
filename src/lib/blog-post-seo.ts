@@ -7,6 +7,8 @@ import { getBlogSettings } from "@/lib/blog-settings";
 import type { BlogSettings } from "@/lib/blog-settings-types";
 import { getNoindexArchivedBlogPostBySlug, getPublishedBlogPostBySlug } from "@/lib/blog";
 import { buildPageMetadata, getSeoSiteDefaults, truncateSeoDescription } from "@/lib/seo/metadata";
+import { localePathFor } from "@/i18n/locale-detection";
+import { handleUrlLifecycleRequest } from "@/lib/seo/url-lifecycle-navigation";
 
 type PublishedBlogPost = NonNullable<Awaited<ReturnType<typeof getPublishedBlogPostBySlug>>>;
 type SeoDefaults = Awaited<ReturnType<typeof getSeoSiteDefaults>>;
@@ -59,6 +61,8 @@ export async function buildBlogPostMetadata({
   locale: Locale;
   fallbackTitle: string;
 }): Promise<Metadata> {
+  await handleUrlLifecycleRequest(localePathFor(`/blog/${slug}`, locale));
+
   const [post, defaults, blogSettings] = await Promise.all([
     getPublishedBlogPostBySlug(slug, locale),
     getSeoSiteDefaults(),
