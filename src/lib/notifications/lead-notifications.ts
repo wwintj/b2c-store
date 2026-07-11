@@ -16,6 +16,7 @@ export type LeadNotificationEvent = LeadNotificationEventKey;
 
 type LeadNotificationPayload = {
   id: string;
+  adminPath?: string | null;
   name?: string | null;
   companyName?: string | null;
   email?: string | null;
@@ -70,8 +71,19 @@ function leadAdminUrl(id: string) {
   }
 }
 
+function leadLink(payload: LeadNotificationPayload) {
+  const path = payload.adminPath?.trim();
+  if (!path) return leadAdminUrl(payload.id);
+
+  try {
+    return adminUrl(path);
+  } catch {
+    return path;
+  }
+}
+
 function buildLeadNotification(event: LeadNotificationEvent, payload: LeadNotificationPayload) {
-  const link = leadAdminUrl(payload.id);
+  const link = leadLink(payload);
   const actor = valueOrDash(payload.actorName || "管理员");
   const messageExcerpt = truncateText(payload.message);
 
@@ -138,6 +150,100 @@ function buildLeadNotification(event: LeadNotificationEvent, payload: LeadNotifi
       `客户：${valueOrDash(payload.name)}`,
       `邮箱：${valueOrDash(payload.email)}`,
       `优先级：${priorityLabel(payload.fromPriority)} → ${priorityLabel(payload.toPriority)}`,
+      `操作人：${actor}`,
+      "",
+      "后台查看：",
+      link
+    ];
+
+    return { subject, text: lines.join("\n") };
+  }
+
+  if (event === "follow_up_note_created") {
+    const subject = "新增询盘跟进记录";
+    const lines = [
+      subject,
+      "",
+      `客户：${valueOrDash(payload.name)}`,
+      `邮箱：${valueOrDash(payload.email)}`,
+      `操作人：${actor}`,
+      "",
+      "跟进内容：",
+      messageExcerpt || "-",
+      "",
+      "后台查看：",
+      link
+    ];
+
+    return { subject, text: lines.join("\n") };
+  }
+
+  if (event === "follow_up_note_updated") {
+    const subject = "询盘跟进记录已编辑";
+    const lines = [
+      subject,
+      "",
+      `客户：${valueOrDash(payload.name)}`,
+      `邮箱：${valueOrDash(payload.email)}`,
+      `操作人：${actor}`,
+      "",
+      "最新内容：",
+      messageExcerpt || "-",
+      "",
+      "后台查看：",
+      link
+    ];
+
+    return { subject, text: lines.join("\n") };
+  }
+
+  if (event === "follow_up_note_deleted") {
+    const subject = "询盘跟进记录已删除";
+    const lines = [
+      subject,
+      "",
+      `客户：${valueOrDash(payload.name)}`,
+      `邮箱：${valueOrDash(payload.email)}`,
+      `操作人：${actor}`,
+      "",
+      "已删除内容：",
+      messageExcerpt || "-",
+      "",
+      "后台查看：",
+      link
+    ];
+
+    return { subject, text: lines.join("\n") };
+  }
+
+  if (event === "message_deleted") {
+    const subject = "访客留言已删除";
+    const lines = [
+      subject,
+      "",
+      `客户：${valueOrDash(payload.name)}`,
+      `邮箱：${valueOrDash(payload.email)}`,
+      `操作人：${actor}`,
+      payload.subject ? `主题：${payload.subject}` : "",
+      "",
+      "留言摘要：",
+      messageExcerpt || "-",
+      "",
+      "后台查看：",
+      link
+    ].filter(Boolean);
+
+    return { subject, text: lines.join("\n") };
+  }
+
+  if (event === "marked_spam") {
+    const subject = "询盘已标记为垃圾信息";
+    const lines = [
+      subject,
+      "",
+      `客户：${valueOrDash(payload.name)}`,
+      `邮箱：${valueOrDash(payload.email)}`,
+      `状态：${statusLabel(payload.fromStatus)} → 垃圾信息`,
       `操作人：${actor}`,
       "",
       "后台查看：",

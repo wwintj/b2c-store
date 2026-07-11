@@ -196,16 +196,36 @@ async function sendContactChangeNotifications({
   toPriority?: string | null;
   actorName?: string | null;
 }) {
+  let statusNotificationHandled = false;
+
   if (fromStatus && toStatus && fromStatus !== toStatus) {
-    await sendLeadNotificationIfEnabled("status_changed", {
-      id,
-      name,
-      email,
-      subject,
-      fromStatus,
-      toStatus,
-      actorName
-    });
+    if (toStatus === "spam") {
+      const markedSpamResult = await sendLeadNotificationIfEnabled("marked_spam", {
+        id,
+        name,
+        email,
+        subject,
+        fromStatus,
+        toStatus,
+        actorName
+      });
+
+      if (markedSpamResult.reason !== "event_disabled") {
+        statusNotificationHandled = true;
+      }
+    }
+
+    if (!statusNotificationHandled) {
+      await sendLeadNotificationIfEnabled("status_changed", {
+        id,
+        name,
+        email,
+        subject,
+        fromStatus,
+        toStatus,
+        actorName
+      });
+    }
   }
 
   if (!toPriority || (fromPriority || "normal") === toPriority) {
@@ -667,7 +687,7 @@ export async function createContactMessageFollowUpNote(formData: FormData) {
 
   const contactMessage = await prisma.contactMessage.findUnique({
     where: { id: contactMessageId },
-    select: { id: true, email: true, subject: true }
+    select: { id: true, email: true, name: true, subject: true }
   });
 
   if (!contactMessage) {
@@ -719,6 +739,15 @@ export async function createContactMessageFollowUpNote(formData: FormData) {
     }
   });
 
+  await sendLeadNotificationIfEnabled("follow_up_note_created", {
+    id: contactMessageId,
+    name: contactMessage.name,
+    email: contactMessage.email,
+    subject: contactMessage.subject,
+    message: note.content,
+    actorName: actor.actorName
+  });
+
   revalidateContactMessageAdminPaths(contactMessageId);
 
   return {
@@ -752,7 +781,7 @@ export async function updateContactMessageFollowUpNote(formData: FormData) {
       createdAt: true,
       updatedAt: true,
       contactMessage: {
-        select: { email: true, subject: true }
+        select: { email: true, name: true, subject: true }
       }
     }
   });
@@ -822,6 +851,15 @@ export async function updateContactMessageFollowUpNote(formData: FormData) {
     }
   });
 
+  await sendLeadNotificationIfEnabled("follow_up_note_updated", {
+    id: updatedNote.contactMessageId,
+    name: beforeNote.contactMessage.name,
+    email: beforeNote.contactMessage.email,
+    subject: beforeNote.contactMessage.subject,
+    message: updatedNote.content,
+    actorName: actor.actorName
+  });
+
   revalidateContactMessageAdminPaths(updatedNote.contactMessageId);
 
   return {
@@ -849,7 +887,7 @@ export async function softDeleteContactMessageFollowUpNote(formData: FormData) {
       content: true,
       deletedAt: true,
       contactMessage: {
-        select: { email: true, subject: true }
+        select: { email: true, name: true, subject: true }
       }
     }
   });
@@ -893,6 +931,15 @@ export async function softDeleteContactMessageFollowUpNote(formData: FormData) {
       after: {
         deleted: true
       }
+    });
+
+    await sendLeadNotificationIfEnabled("follow_up_note_deleted", {
+      id: note.contactMessageId,
+      name: note.contactMessage.name,
+      email: note.contactMessage.email,
+      subject: note.contactMessage.subject,
+      message: note.content,
+      actorName: actor.actorName
     });
   }
 
@@ -1282,7 +1329,14 @@ export async function bulkUpdateContactMessages(formData: FormData) {
   if (action === "delete") {
     const messages = await prisma.contactMessage.findMany({
       where: { id: { in: ids } },
-      select: { id: true, email: true, status: true }
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        subject: true,
+        message: true,
+        status: true
+      }
     });
 
     await prisma.contactMessage.deleteMany({
@@ -1303,6 +1357,21 @@ export async function bulkUpdateContactMessages(formData: FormData) {
       },
       after: { deleted: true }
     });
+
+    await Promise.all(
+      messages.map((message) =>
+        sendLeadNotificationIfEnabled("message_deleted", {
+          id: message.id,
+          adminPath: "/admin/contact/messages",
+          name: message.name,
+          email: message.email,
+          subject: message.subject,
+          message: message.message,
+          fromStatus: message.status,
+          actorName: actor.actorName
+        })
+      )
+    );
   } else {
     const nextStatus =
       action === "read"
@@ -1328,7 +1397,14 @@ export async function bulkUpdateContactMessages(formData: FormData) {
 
     const messages = await prisma.contactMessage.findMany({
       where: { id: { in: ids } },
-      select: { id: true, status: true }
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        subject: true,
+        status: true,
+        priority: true
+      }
     });
     const activityData = messages
       .map((message) =>
@@ -1372,6 +1448,24 @@ export async function bulkUpdateContactMessages(formData: FormData) {
         status: nextStatus
       }
     });
+
+    await Promise.all(
+      messages
+        .filter((message) => message.status !== nextStatus)
+        .map((message) =>
+          sendContactChangeNotifications({
+            id: message.id,
+            name: message.name,
+            email: message.email,
+            subject: message.subject,
+            fromStatus: message.status,
+            toStatus: nextStatus,
+            fromPriority: message.priority,
+            toPriority: message.priority,
+            actorName: actor.actorName
+          })
+        )
+    );
   }
 
   revalidatePath("/admin/contact/messages");
@@ -1384,7 +1478,8 @@ export async function bulkUpdateContactMessages(formData: FormData) {
 }
 
 export async function deleteContactMessage(formData: FormData) {
-  await requireSuperAdmin("/admin/contact/messages");
+  const session = await requireSuperAdmin("/admin/contact/messages");
+  const actor = activityActorData(session);
 
   const id = readString(formData.get("id"));
   if (!id) {
@@ -1411,6 +1506,17 @@ export async function deleteContactMessage(formData: FormData) {
       status: message.status
     },
     after: { deleted: true }
+  });
+
+  await sendLeadNotificationIfEnabled("message_deleted", {
+    id,
+    adminPath: "/admin/contact/messages",
+    name: message.name,
+    email: message.email,
+    subject: message.subject,
+    message: message.message,
+    fromStatus: message.status,
+    actorName: actor.actorName
   });
 
   revalidatePath("/admin/contact/messages");
