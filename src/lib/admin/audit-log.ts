@@ -30,6 +30,7 @@ export const highRiskAuditActions = new Set([
   "update_alipay_settings",
   "update_wechat_pay_settings",
   "update_notification_settings",
+  "update_lead_notification_settings",
   "update_seo_settings",
   "update_user_role",
   "reset_user_password"

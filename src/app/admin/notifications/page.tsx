@@ -5,6 +5,7 @@ import {
   getNotificationSettings,
   toPublicNotificationSettings
 } from "@/lib/settings/notification-settings";
+import { getLeadNotificationSettings } from "@/lib/settings/lead-notification-settings";
 
 function statusText(enabled: boolean) {
   return enabled ? "已啟用" : "未啟用";
@@ -15,7 +16,11 @@ function configText(configured: boolean) {
 }
 
 export default async function AdminNotificationsPage() {
-  const settings = toPublicNotificationSettings(await getNotificationSettings());
+  const [notificationSettings, leadSettings] = await Promise.all([
+    getNotificationSettings(),
+    getLeadNotificationSettings()
+  ]);
+  const settings = toPublicNotificationSettings(notificationSettings);
   const cards = [
     {
       title: "Telegram 通知",
@@ -49,6 +54,13 @@ export default async function AdminNotificationsPage() {
       enabled: true,
       configured: true,
       description: "按 Telegram 和郵件分別管理新訂單、留言、訂單狀態等事件開關。"
+    },
+    {
+      title: "詢盤通知規則",
+      href: "/admin/notifications/leads",
+      enabled: leadSettings.enabled,
+      configured: true,
+      description: "管理新詢盤、高優先級、狀態變化和跟進記錄等詢盤通知規則。"
     }
   ];
 

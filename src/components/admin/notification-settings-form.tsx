@@ -9,6 +9,7 @@ import { UnsavedStatusIndicator } from "@/components/admin/unsaved-status-indica
 import { Button } from "@/components/ui/button";
 import {
   saveGmailNotificationSettings,
+  saveLeadNotificationSettings,
   saveNotificationEventSettings,
   saveSmtpNotificationSettings,
   saveTelegramNotificationSettings,
@@ -17,6 +18,7 @@ import {
   sendTelegramTestNotification
 } from "@/lib/settings/notification-settings-actions";
 import type { PublicNotificationSettings } from "@/lib/settings/notification-settings";
+import type { LeadNotificationSettings } from "@/lib/settings/lead-notification-settings";
 
 type Status = "idle" | "success" | "error" | "test-success" | "test-error";
 type SaveStatus = "idle" | "success" | "error";
@@ -25,7 +27,42 @@ const notificationTabs = [
   { href: "/admin/notifications/telegram", label: "Telegram 通知" },
   { href: "/admin/notifications/smtp", label: "SMTP 通知" },
   { href: "/admin/notifications/gmail", label: "Gmail API 通知" },
-  { href: "/admin/notifications/events", label: "通知事件設置" }
+  { href: "/admin/notifications/events", label: "通知事件設置" },
+  { href: "/admin/notifications/leads", label: "詢盤通知規則" }
+];
+
+const leadNotificationGroups: Array<{
+  title: string;
+  description: string;
+  events: Array<{ key: keyof LeadNotificationSettings["events"]; label: string; description?: string }>;
+}> = [
+  {
+    title: "重要通知",
+    description: "建议开启，避免漏掉重要询盘。",
+    events: [
+      { key: "new_message", label: "新访客留言" },
+      { key: "high_priority", label: "高优先级询盘" }
+    ]
+  },
+  {
+    title: "处理过程",
+    description: "这些事件适合需要完整掌握处理过程的场景，默认关闭以避免通知过多。",
+    events: [
+      { key: "status_changed", label: "状态变化" },
+      { key: "priority_changed", label: "优先级变化" },
+      { key: "follow_up_note_created", label: "新增跟进记录" },
+      { key: "follow_up_note_updated", label: "编辑跟进记录" },
+      { key: "follow_up_note_deleted", label: "删除跟进记录" }
+    ]
+  },
+  {
+    title: "风险操作",
+    description: "适合需要关注删除、垃圾标记等高风险操作的场景。",
+    events: [
+      { key: "message_deleted", label: "删除留言" },
+      { key: "marked_spam", label: "标记垃圾信息" }
+    ]
+  }
 ];
 
 function useAdminFeedback({
@@ -666,6 +703,100 @@ export function NotificationEventsForm({ settings }: { settings: PublicNotificat
         <Button type="submit" disabled={feedback.pending}>
           {feedback.pending ? "保存中..." : "保存通知事件設置"}
         </Button>
+      </form>
+    </div>
+  );
+}
+
+export function LeadNotificationSettingsForm({
+  settings
+}: {
+  settings: LeadNotificationSettings;
+}) {
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
+  const { hasUnsavedChanges, setHasUnsavedChanges } = useAdminUnsavedChanges();
+  const feedback = useAdminFeedback({ successMessage: "询盘通知规则已保存。" });
+  const markDirty = () => {
+    setSaveStatus("idle");
+    setHasUnsavedChanges(true);
+  };
+
+  return (
+    <div className="space-y-6">
+      {feedback.toast}
+      <form
+        className="space-y-6"
+        onChange={markDirty}
+        onSubmit={(event) => {
+          event.preventDefault();
+          feedback.setStatus("idle");
+          setSaveStatus("idle");
+          const formData = new FormData(event.currentTarget);
+          feedback.startTransition(async () => {
+            try {
+              const result = await saveLeadNotificationSettings(formData);
+              if (!result.ok) {
+                feedback.setMessage(formErrorMessage(result.error));
+                setHasUnsavedChanges(true);
+                setSaveStatus("error");
+              } else {
+                setHasUnsavedChanges(false);
+                setSaveStatus("success");
+              }
+              feedback.setStatus(result.ok ? "success" : "error");
+            } catch {
+              setHasUnsavedChanges(true);
+              setSaveStatus("error");
+              feedback.setStatus("error");
+            }
+          });
+        }}
+      >
+        <section className="space-y-4 rounded-md border bg-card p-4">
+          <div>
+            <h2 className="text-lg font-semibold">询盘通知规则</h2>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              选择哪些询盘事件需要发送后台通知。通知会使用当前已配置并启用的通知通道，例如 Telegram、SMTP 或 Gmail API。具体发送逻辑将在后续版本接入。
+            </p>
+          </div>
+          <ToggleField
+            name="enabled"
+            title="启用询盘通知"
+            description="关闭后，所有询盘事件都不会触发通知。事件开关会保留，方便后续重新启用。"
+            defaultChecked={settings.enabled}
+          />
+        </section>
+
+        {leadNotificationGroups.map((group) => (
+          <section key={group.title} className="space-y-4 rounded-md border bg-card p-4">
+            <div>
+              <h3 className="font-semibold">{group.title}</h3>
+              <p className="mt-1 text-sm text-muted-foreground">{group.description}</p>
+            </div>
+            <div className="grid gap-3 md:grid-cols-2">
+              {group.events.map((event) => (
+                <ToggleField
+                  key={event.key}
+                  name={event.key}
+                  title={event.label}
+                  description={event.description}
+                  defaultChecked={settings.events[event.key]}
+                />
+              ))}
+            </div>
+          </section>
+        ))}
+
+        <div className="flex flex-wrap items-center gap-3">
+          <UnsavedStatusIndicator
+            isDirty={hasUnsavedChanges}
+            isSaving={feedback.pending}
+            saveStatus={saveStatus === "success" ? "saved" : saveStatus === "error" ? "error" : "idle"}
+          />
+          <Button type="submit" disabled={feedback.pending}>
+            {feedback.pending ? "保存中..." : "保存询盘通知规则"}
+          </Button>
+        </div>
       </form>
     </div>
   );

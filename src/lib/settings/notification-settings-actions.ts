@@ -10,6 +10,12 @@ import {
   type EmailProvider,
   type NotificationSettings
 } from "@/lib/settings/notification-settings";
+import {
+  getLeadNotificationSettings,
+  leadNotificationEventKeys,
+  leadNotificationSettingsKey,
+  saveLeadNotificationSettingsValue
+} from "@/lib/settings/lead-notification-settings";
 import { canEncryptSecrets, encryptSecret } from "@/lib/security/secret-crypto";
 
 function readString(value: FormDataEntryValue | null) {
@@ -278,6 +284,34 @@ export async function saveNotificationEventSettings(formData: FormData) {
     emailNotifyPaymentStatusChanged: readBoolean(formData, "emailNotifyPaymentStatusChanged"),
     emailNotifyShipmentUpdated: readBoolean(formData, "emailNotifyShipmentUpdated")
   }, "update_notification_settings");
+}
+
+export async function saveLeadNotificationSettings(
+  formData: FormData
+): Promise<{ ok: boolean; error?: string }> {
+  await requireSuperAdmin("/admin/notifications/leads");
+
+  const current = await getLeadNotificationSettings();
+  const saved = await saveLeadNotificationSettingsValue({
+    enabled: readBoolean(formData, "enabled"),
+    events: leadNotificationEventKeys.reduce((events, key) => {
+      events[key] = readBoolean(formData, key);
+      return events;
+    }, { ...current.events })
+  });
+
+  revalidatePath("/admin/notifications");
+  revalidatePath("/admin/notifications/leads");
+
+  await writeAuditLog({
+    action: "update_lead_notification_settings",
+    entityType: "settings",
+    entityId: leadNotificationSettingsKey,
+    entityLabel: "询盘通知规则",
+    after: saved
+  });
+
+  return { ok: true };
 }
 
 export async function sendTelegramTestNotification(formData: FormData) {
