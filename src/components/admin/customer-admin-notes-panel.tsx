@@ -28,6 +28,7 @@ type ToastState = {
 } | null;
 
 const maxLength = 5000;
+const summaryLimit = 3;
 
 function formatDateTime(value: Date | string) {
   return new Intl.DateTimeFormat("zh-TW", {
@@ -56,6 +57,26 @@ function normalizeNote(note: CustomerAdminNote): CustomerAdminNote {
   };
 }
 
+function isLongNote(content: string) {
+  return content.length > 240 || content.split(/\r?\n/).length > 5;
+}
+
+function NoteMeta({ note }: { note: CustomerAdminNote }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+      <span>{formatDateTime(note.createdAt)}</span>
+      <span>·</span>
+      <span>{actorLabel(note)}</span>
+      {wasEdited(note) ? (
+        <>
+          <span>·</span>
+          <span>已编辑：{formatDateTime(note.updatedAt)}</span>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
 export function CustomerAdminNotesPanel({
   customerEmail,
   notes
@@ -68,6 +89,8 @@ export function CustomerAdminNotesPanel({
   const [draft, setDraft] = useState("");
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [editingContent, setEditingContent] = useState("");
+  const [isTimelineOpen, setIsTimelineOpen] = useState(false);
+  const [expandedNoteIds, setExpandedNoteIds] = useState<string[]>([]);
   const [toast, setToast] = useState<ToastState>(null);
   const [pending, startTransition] = useTransition();
 
@@ -75,8 +98,35 @@ export function CustomerAdminNotesPanel({
     setLocalNotes(notes.map(normalizeNote));
   }, [notes]);
 
+  useEffect(() => {
+    if (!isTimelineOpen) return;
+
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = originalOverflow;
+    };
+  }, [isTimelineOpen]);
+
   function showToast(type: "success" | "error", message: string) {
     setToast({ id: Date.now(), type, message });
+  }
+
+  function openTimeline() {
+    setIsTimelineOpen(true);
+  }
+
+  function closeTimeline() {
+    setIsTimelineOpen(false);
+    setEditingNoteId(null);
+    setEditingContent("");
+  }
+
+  function toggleExpanded(noteId: string) {
+    setExpandedNoteIds((current) =>
+      current.includes(noteId) ? current.filter((id) => id !== noteId) : [...current, noteId]
+    );
   }
 
   function addNote() {
@@ -105,6 +155,7 @@ export function CustomerAdminNotesPanel({
 
         setLocalNotes((current) => [normalizeNote(result.note), ...current]);
         setDraft("");
+        setIsTimelineOpen(true);
         showToast("success", result.message || "客户内部备注已添加。");
         router.refresh();
       } catch {
@@ -116,6 +167,7 @@ export function CustomerAdminNotesPanel({
   function startEditing(note: CustomerAdminNote) {
     setEditingNoteId(note.id);
     setEditingContent(note.content);
+    setExpandedNoteIds((current) => (current.includes(note.id) ? current : [...current, note.id]));
   }
 
   function saveEditing(noteId: string) {
@@ -185,7 +237,7 @@ export function CustomerAdminNotesPanel({
   return (
     <section className="rounded-md border bg-card p-4">
       {toast ? <AdminToast key={toast.id} type={toast.type} message={toast.message} /> : null}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h2 className="text-base font-semibold">客户内部备注</h2>
           <p className="mt-1 text-xs leading-5 text-muted-foreground">
@@ -193,97 +245,163 @@ export function CustomerAdminNotesPanel({
             如果是某一条具体询盘的处理进度，请在对应询盘详情中记录跟进。
           </p>
         </div>
+        <Button type="button" size="sm" variant="outline" onClick={openTimeline}>
+          查看全部备注时间线
+        </Button>
       </div>
 
-      <div className="mt-4 rounded-md border bg-muted/20 p-3">
-        <label className="block space-y-2 text-sm">
-          <span className="font-medium">新增客户内部备注</span>
-          <textarea
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            rows={3}
-            maxLength={maxLength}
-            className="w-full rounded-md border bg-background px-3 py-2"
-            placeholder="记录客户预算、偏好、长期需求、沟通注意事项或重点跟进信息。"
-          />
-        </label>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Button type="button" size="sm" disabled={pending} onClick={addNote}>
-            {pending ? "保存中..." : "保存备注"}
-          </Button>
-          <span className="text-xs text-muted-foreground">{draft.trim().length} / {maxLength}</span>
-        </div>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <Button type="button" size="sm" onClick={openTimeline}>
+          添加备注
+        </Button>
+        {localNotes.length > summaryLimit ? (
+          <span className="text-xs text-muted-foreground">
+            还有 {localNotes.length - summaryLimit} 条备注，请查看完整时间线
+          </span>
+        ) : null}
       </div>
 
-      <div className="mt-5 space-y-3">
+      <div className="mt-4 space-y-3">
         {localNotes.length ? (
-          localNotes.map((note) => {
-            const isEditing = editingNoteId === note.id;
-            return (
-              <article key={note.id} className="rounded-md border bg-background p-3 text-sm">
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="min-w-0 text-xs text-muted-foreground">
-                    <span>{formatDateTime(note.createdAt)}</span>
-                    <span className="mx-1.5">·</span>
-                    <span>{actorLabel(note)}</span>
-                    {wasEdited(note) ? (
-                      <>
-                        <span className="mx-1.5">·</span>
-                        <span>已编辑：{formatDateTime(note.updatedAt)}</span>
-                      </>
-                    ) : null}
-                  </div>
-                  {isEditing ? (
-                    <div className="flex gap-3 text-xs">
-                      <button type="button" disabled={pending} onClick={() => saveEditing(note.id)} className="font-medium text-primary hover:underline disabled:opacity-50">
-                        保存
-                      </button>
-                      <button
-                        type="button"
-                        disabled={pending}
-                        onClick={() => {
-                          setEditingNoteId(null);
-                          setEditingContent("");
-                        }}
-                        className="font-medium text-muted-foreground hover:text-foreground hover:underline disabled:opacity-50"
-                      >
-                        取消
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="flex gap-2 text-xs">
-                      <button type="button" disabled={pending} onClick={() => startEditing(note)} className="font-medium text-primary hover:underline disabled:opacity-50">
-                        编辑
-                      </button>
-                      <span className="text-muted-foreground">·</span>
-                      <button type="button" disabled={pending} onClick={() => deleteNote(note.id)} className="font-medium text-muted-foreground hover:text-destructive hover:underline disabled:opacity-50">
-                        删除
-                      </button>
-                    </div>
-                  )}
-                </div>
-                {isEditing ? (
-                  <textarea
-                    value={editingContent}
-                    onChange={(event) => setEditingContent(event.target.value)}
-                    rows={4}
-                    maxLength={maxLength}
-                    className="mt-3 w-full rounded-md border bg-background px-3 py-2"
-                  />
-                ) : (
-                  <p className="mt-3 whitespace-pre-wrap break-words leading-6 text-muted-foreground">
-                    {note.content}
-                  </p>
-                )}
-              </article>
-            );
-          })
+          localNotes.slice(0, summaryLimit).map((note) => (
+            <article key={note.id} className="rounded-md border bg-background p-3 text-sm">
+              <NoteMeta note={note} />
+              <p className="mt-2 line-clamp-3 whitespace-pre-wrap break-words leading-6 text-muted-foreground">
+                {note.content}
+              </p>
+            </article>
+          ))
         ) : (
           <div className="rounded-md border bg-muted/20 p-4 text-sm text-muted-foreground">
             暂无客户内部备注
           </div>
         )}
       </div>
+
+      {isTimelineOpen ? (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="customer-notes-timeline-title"
+        >
+          <div className="flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border bg-background shadow-xl">
+            <div className="flex items-start justify-between gap-4 border-b px-5 py-4">
+              <div>
+                <h3 id="customer-notes-timeline-title" className="text-lg font-semibold">客户内部备注时间线</h3>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  这里显示该客户的全部内部备注，仅后台可见。具体询盘的处理过程请在对应询盘详情中记录。
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeTimeline}
+                className="rounded-md px-2 py-1 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+                aria-label="关闭客户内部备注时间线"
+              >
+                关闭
+              </button>
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+              <div className="rounded-md border bg-muted/20 p-3">
+                <label className="block space-y-2 text-sm">
+                  <span className="font-medium">新增客户内部备注</span>
+                  <textarea
+                    value={draft}
+                    onChange={(event) => setDraft(event.target.value)}
+                    rows={3}
+                    maxLength={maxLength}
+                    className="w-full rounded-md border bg-background px-3 py-2"
+                    placeholder="记录客户预算、偏好、长期需求、沟通注意事项或重点跟进信息。"
+                  />
+                </label>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <Button type="button" size="sm" disabled={pending} onClick={addNote}>
+                    {pending ? "保存中..." : "保存备注"}
+                  </Button>
+                  <span className="text-xs text-muted-foreground">{draft.trim().length} / {maxLength}</span>
+                </div>
+              </div>
+
+              <div className="mt-5 space-y-3">
+                {localNotes.length ? (
+                  localNotes.map((note) => {
+                    const isEditing = editingNoteId === note.id;
+                    const isExpanded = expandedNoteIds.includes(note.id);
+                    const showExpandToggle = isLongNote(note.content);
+                    return (
+                      <article key={note.id} className="rounded-md border bg-background p-3 text-sm">
+                        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                          <NoteMeta note={note} />
+                          {isEditing ? (
+                            <div className="flex gap-3 text-xs">
+                              <button type="button" disabled={pending} onClick={() => saveEditing(note.id)} className="font-medium text-primary hover:underline disabled:opacity-50">
+                                保存
+                              </button>
+                              <button
+                                type="button"
+                                disabled={pending}
+                                onClick={() => {
+                                  setEditingNoteId(null);
+                                  setEditingContent("");
+                                }}
+                                className="font-medium text-muted-foreground hover:text-foreground hover:underline disabled:opacity-50"
+                              >
+                                取消
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="flex gap-2 text-xs">
+                              <button type="button" disabled={pending} onClick={() => startEditing(note)} className="font-medium text-primary hover:underline disabled:opacity-50">
+                                编辑
+                              </button>
+                              <span className="text-muted-foreground">·</span>
+                              <button type="button" disabled={pending} onClick={() => deleteNote(note.id)} className="font-medium text-muted-foreground hover:text-destructive hover:underline disabled:opacity-50">
+                                删除
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                        {isEditing ? (
+                          <textarea
+                            value={editingContent}
+                            onChange={(event) => setEditingContent(event.target.value)}
+                            rows={4}
+                            maxLength={maxLength}
+                            className="mt-3 w-full rounded-md border bg-background px-3 py-2"
+                          />
+                        ) : (
+                          <div className="mt-3">
+                            <p className={`whitespace-pre-wrap break-words leading-6 text-muted-foreground ${isExpanded ? "" : "line-clamp-5"}`}>
+                              {note.content}
+                            </p>
+                            {showExpandToggle ? (
+                              <button type="button" onClick={() => toggleExpanded(note.id)} className="mt-1 text-xs font-medium text-primary hover:underline">
+                                {isExpanded ? "收起" : "展开"}
+                              </button>
+                            ) : null}
+                          </div>
+                        )}
+                      </article>
+                    );
+                  })
+                ) : (
+                  <div className="rounded-md border bg-muted/20 p-4 text-sm text-muted-foreground">
+                    暂无客户内部备注
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="flex justify-end border-t px-5 py-4">
+              <Button type="button" variant="outline" onClick={closeTimeline}>
+                关闭
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }
