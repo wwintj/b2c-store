@@ -194,7 +194,12 @@ function resolvePost(post: {
     categorySlug: category?.slug || null,
     localizedSlugs: Object.fromEntries(
       post.translations
-        .filter((item) => routing.locales.includes(item.locale as Locale))
+        .filter((item) =>
+          routing.locales.includes(item.locale as Locale) &&
+          item.title.trim() &&
+          item.content.trim() &&
+          item.slug.trim()
+        )
         .map((item) => [item.locale, item.slug])
     ) as Partial<Record<Locale, string>>,
     tags,

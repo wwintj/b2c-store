@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { localePathFor } from "@/i18n/locale-detection";
 import { localeCookieName, type Locale } from "@/i18n/routing";
+import { buildBlogPublicPath } from "@/lib/blog-public-path";
 import { currencyCookieName, type CurrencyCode } from "@/lib/currency";
 import { builtInLocales, getLocaleConfig } from "@/lib/site-languages";
 
@@ -20,8 +21,8 @@ const languageOptions = builtInLocales.map((item) => ({
   currency: item.defaultCurrency as CurrencyCode
 }));
 
-export function RegionPreferenceSelector({ locale, defaultCurrency, enabledCurrencies, enabledLocales, labels, mode = "desktop" }: {
-  locale: Locale; currentCurrency: CurrencyCode; defaultCurrency: CurrencyCode; enabledCurrencies: CurrencyCode[]; enabledLocales?: Locale[]; labels: RegionPreferenceLabels; mode?: "desktop" | "compact" | "panel";
+export function RegionPreferenceSelector({ locale, defaultCurrency, enabledCurrencies, enabledLocales, labels, mode = "desktop", alternateLocalePaths }: {
+  locale: Locale; currentCurrency: CurrencyCode; defaultCurrency: CurrencyCode; enabledCurrencies: CurrencyCode[]; enabledLocales?: Locale[]; labels: RegionPreferenceLabels; mode?: "desktop" | "compact" | "panel"; alternateLocalePaths?: Partial<Record<Locale, string>>;
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -50,7 +51,9 @@ export function RegionPreferenceSelector({ locale, defaultCurrency, enabledCurre
   function apply(nextLocale: Locale, nextCurrency: CurrencyCode) {
     document.cookie = `${currencyCookieName}=${nextCurrency}; path=/; max-age=31536000; samesite=lax`;
     document.cookie = `${localeCookieName}=${nextLocale}; path=/; max-age=31536000; samesite=lax`;
-    const nextPath = localePathFor(pathname, nextLocale);
+    const nextPath = alternateLocalePaths
+      ? alternateLocalePaths[nextLocale] || buildBlogPublicPath(nextLocale)
+      : localePathFor(pathname, nextLocale);
     const query = searchParams.toString();
     setOpen(false);
     router.push(query ? `${nextPath}?${query}` : nextPath);

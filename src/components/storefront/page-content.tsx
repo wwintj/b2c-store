@@ -12,7 +12,7 @@ import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { JsonLd } from "@/components/seo/json-ld";
 import { Button } from "@/components/ui/button";
 import { localePathFor } from "@/i18n/locale-detection";
-import type { Locale } from "@/i18n/routing";
+import { routing, type Locale } from "@/i18n/routing";
 import {
   formatBlogDate,
   extractBlogTableOfContents,
@@ -451,6 +451,12 @@ export async function BlogPostContent({
   const postUrl = absoluteSiteUrl(seoDefaults.siteUrl, postPath);
   const shareEnabled = blogSettings.share.enabled && Object.values(blogSettings.share.platforms).some(Boolean);
   const sidebarEnabled = shareEnabled || tableOfContents.length > 0;
+  const alternateLocalePaths = Object.fromEntries(
+    routing.locales.flatMap((targetLocale) => {
+      const localizedSlug = post.localizedSlugs[targetLocale];
+      return localizedSlug ? [[targetLocale, buildBlogPublicPath(targetLocale, localizedSlug)]] : [];
+    })
+  ) as Partial<Record<Locale, string>>;
   const relatedPosts = blogSettings.relatedPosts.enabled
     ? await getRelatedPublishedBlogPosts({
         postId: post.id,
@@ -484,7 +490,7 @@ export async function BlogPostContent({
   ];
 
   return (
-    <StorefrontShell locale={locale}>
+    <StorefrontShell locale={locale} alternateLocalePaths={alternateLocalePaths}>
       <JsonLd data={jsonLd} />
       <article className="min-h-[calc(100vh-13rem)] py-12">
         <div className={sidebarEnabled ? "grid gap-10 lg:grid-cols-[minmax(0,1fr)_280px]" : ""}>

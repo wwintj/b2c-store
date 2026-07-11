@@ -154,10 +154,12 @@ function mapFooterConfigLinks(links: FooterConfigLink[], locale: Locale): Footer
 
 export async function StorefrontShell({
   children,
-  locale = "zh"
+  locale = "zh",
+  alternateLocalePaths
 }: {
   children: React.ReactNode;
   locale?: Locale;
+  alternateLocalePaths?: Partial<Record<Locale, string>>;
 }) {
   const [settings, cartSettings, contactSettings, emailSubscriptionSettings, session, footerCategories, footerPolicyLinks, currencySettings, aboutPageSettings, cookieConsentSettings, legalPagesSettings, languageSettings] = await Promise.all([
     getSiteSettings(),
@@ -434,6 +436,7 @@ export async function StorefrontShell({
             enabledLocales={languageSettings.enabledLocales}
             defaultCurrency={currencySettings.defaultCurrency}
             currentCurrency={currentCurrency}
+            alternateLocalePaths={alternateLocalePaths}
           />
           <SiteContainer className="hidden min-h-20 grid-cols-[minmax(0,1fr)_auto] items-center gap-5 py-3 lg:grid">
             <div className="flex min-w-0 items-center gap-x-5">
@@ -450,7 +453,7 @@ export async function StorefrontShell({
             </div>
 
             <div className="flex min-w-0 shrink-0 items-center justify-end gap-2 justify-self-end">
-              <DesktopHeaderTools locale={displayLocale} searchLabel={commonT("search")} searchPlaceholder={headerT("searchPlaceholder")} regionLabels={regionPreferenceLabels} closeLabel={commonT("close")} enabledCurrencies={currencySettings.enabledCurrencies} enabledLocales={languageSettings.enabledLocales} defaultCurrency={currencySettings.defaultCurrency} currentCurrency={currentCurrency} />
+              <DesktopHeaderTools locale={displayLocale} searchLabel={commonT("search")} searchPlaceholder={headerT("searchPlaceholder")} regionLabels={regionPreferenceLabels} closeLabel={commonT("close")} enabledCurrencies={currencySettings.enabledCurrencies} enabledLocales={languageSettings.enabledLocales} defaultCurrency={currencySettings.defaultCurrency} currentCurrency={currentCurrency} alternateLocalePaths={alternateLocalePaths} />
               {cartSettings.enabled ? (
                 <CartHeaderButton label={headerT("cart")} />
               ) : null}

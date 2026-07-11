@@ -41,7 +41,8 @@ export function MobileStorefrontHeader({
   enabledCurrencies,
   enabledLocales,
   defaultCurrency,
-  currentCurrency
+  currentCurrency,
+  alternateLocalePaths
 }: {
   locale: Locale;
   siteName: string;
@@ -68,6 +69,7 @@ export function MobileStorefrontHeader({
   enabledLocales: Locale[];
   defaultCurrency: CurrencyCode;
   currentCurrency: CurrencyCode;
+  alternateLocalePaths?: Partial<Record<Locale, string>>;
 }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -111,7 +113,7 @@ export function MobileStorefrontHeader({
       <div className="flex shrink-0 items-center gap-1">
         <Button type="button" size="icon" variant="ghost" aria-label={searchLabel} aria-expanded={searchOpen} onClick={() => { setSearchOpen((current) => !current); setMenuOpen(false); }}><Search className="h-5 w-5" /></Button>
         {cartEnabled ? <CartHeaderButton label={cartLabel} /> : null}
-        {showLanguageShortcut && showLanguageSelector ? <RegionPreferenceSelector mode="compact" locale={locale} enabledCurrencies={enabledCurrencies} enabledLocales={enabledLocales} defaultCurrency={defaultCurrency} currentCurrency={currentCurrency} labels={regionPreferenceLabels} /> : null}
+        {showLanguageShortcut && showLanguageSelector ? <RegionPreferenceSelector mode="compact" locale={locale} enabledCurrencies={enabledCurrencies} enabledLocales={enabledLocales} defaultCurrency={defaultCurrency} currentCurrency={currentCurrency} labels={regionPreferenceLabels} alternateLocalePaths={alternateLocalePaths} /> : null}
         <Button type="button" size="icon" variant="ghost" aria-label={menuLabel} aria-expanded={menuOpen} onClick={() => { setMenuOpen(true); setSearchOpen(false); }}><Menu className="h-5 w-5" /></Button>
       </div>
     </SiteContainer>
@@ -128,7 +130,7 @@ export function MobileStorefrontHeader({
           </section>
 
           {showLanguageSelector ? <section className="space-y-2 border-t pt-5">
-            <RegionPreferenceSelector mode="panel" locale={locale} enabledCurrencies={enabledCurrencies} enabledLocales={enabledLocales} defaultCurrency={defaultCurrency} currentCurrency={currentCurrency} labels={regionPreferenceLabels} />
+            <RegionPreferenceSelector mode="panel" locale={locale} enabledCurrencies={enabledCurrencies} enabledLocales={enabledLocales} defaultCurrency={defaultCurrency} currentCurrency={currentCurrency} labels={regionPreferenceLabels} alternateLocalePaths={alternateLocalePaths} />
           </section> : null}
 
           <section className="space-y-2 border-t pt-5">
