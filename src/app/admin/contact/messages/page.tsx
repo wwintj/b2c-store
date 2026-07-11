@@ -82,17 +82,11 @@ function buildQuickFilterHref(
 ) {
   const params = new URLSearchParams();
 
-  if (currentQuery.pageSize && currentQuery.pageSize !== "20") {
+  if (currentQuery.pageSize) {
     params.set("pageSize", currentQuery.pageSize);
   }
 
   if (!options.clearFilters) {
-    (["status", "category", "priority", "range", "q"] as const).forEach((key) => {
-      const value = currentQuery[key];
-      if (!value || value === "all") return;
-      params.set(key, value);
-    });
-
     Object.entries(options.filters).forEach(([key, value]) => {
       if (!value || value === "all") {
         params.delete(key);
