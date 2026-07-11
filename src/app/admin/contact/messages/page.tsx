@@ -7,6 +7,7 @@ import {
   contactPriorityLabels,
   getContactMessages
 } from "@/lib/contact";
+import { cn } from "@/lib/utils";
 
 type InquirySearchParams = {
   status?: string;
@@ -16,6 +17,21 @@ type InquirySearchParams = {
   page?: string;
   pageSize?: string;
   q?: string;
+};
+
+type QuickFilterStatKey =
+  | "newCount"
+  | "inProgressCount"
+  | "highPriorityCount"
+  | "recent7DaysCount"
+  | "total";
+
+type QuickFilterCard = {
+  key: QuickFilterStatKey;
+  label: string;
+  tone: string;
+  filters?: Partial<Pick<InquirySearchParams, "status" | "priority" | "range">>;
+  clearFilters?: boolean;
 };
 
 function buildInquiryQuery(filters: InquirySearchParams) {
@@ -50,13 +66,47 @@ const rangeFilters = [
 
 const pageSizeFilters = [10, 20, 50, 100];
 
-const statCards = [
-  { key: "newCount", label: "新询盘", tone: "text-red-700" },
-  { key: "inProgressCount", label: "跟进中", tone: "text-amber-700" },
-  { key: "highPriorityCount", label: "高优先级", tone: "text-orange-700" },
-  { key: "recent7DaysCount", label: "最近 7 天", tone: "text-blue-700" },
-  { key: "total", label: "全部", tone: "text-foreground" }
-] as const;
+const quickFilterCards: QuickFilterCard[] = [
+  { key: "newCount", label: "新询盘", tone: "text-red-700", filters: { status: "new" } },
+  { key: "inProgressCount", label: "跟进中", tone: "text-amber-700", filters: { status: "in_progress" } },
+  { key: "highPriorityCount", label: "高优先级", tone: "text-orange-700", filters: { priority: "high" } },
+  { key: "recent7DaysCount", label: "最近 7 天", tone: "text-blue-700", filters: { range: "7d" } },
+  { key: "total", label: "全部", tone: "text-foreground", clearFilters: true }
+];
+
+function buildQuickFilterHref(
+  currentQuery: InquirySearchParams,
+  options:
+    | { clearFilters: true; filters?: never }
+    | { clearFilters?: false; filters: Partial<InquirySearchParams> }
+) {
+  const params = new URLSearchParams();
+
+  if (currentQuery.pageSize && currentQuery.pageSize !== "20") {
+    params.set("pageSize", currentQuery.pageSize);
+  }
+
+  if (!options.clearFilters) {
+    (["status", "category", "priority", "range", "q"] as const).forEach((key) => {
+      const value = currentQuery[key];
+      if (!value || value === "all") return;
+      params.set(key, value);
+    });
+
+    Object.entries(options.filters).forEach(([key, value]) => {
+      if (!value || value === "all") {
+        params.delete(key);
+        return;
+      }
+      params.set(key, value);
+    });
+  }
+
+  params.set("page", "1");
+
+  const query = params.toString();
+  return `/admin/contact/messages${query ? `?${query}` : ""}`;
+}
 
 export default async function AdminContactMessagesPage({
   searchParams
@@ -88,6 +138,22 @@ export default async function AdminContactMessagesPage({
     pageSize: String(messageData.selectedPageSize),
     q: messageData.query
   };
+  const hasPrimaryFilters =
+    messageData.selectedStatus !== "all" ||
+    messageData.selectedCategory !== "all" ||
+    messageData.selectedPriority !== "all" ||
+    messageData.selectedRange !== "all" ||
+    Boolean(messageData.query);
+
+  function isQuickFilterActive(card: (typeof quickFilterCards)[number]) {
+    if (card.clearFilters) return !hasPrimaryFilters;
+    const filters = card.filters ?? {};
+    return (
+      (!filters.status || messageData.selectedStatus === filters.status) &&
+      (!filters.priority || messageData.selectedPriority === filters.priority) &&
+      (!filters.range || messageData.selectedRange === filters.range)
+    );
+  }
 
   return (
     <AdminShell
@@ -97,13 +163,26 @@ export default async function AdminContactMessagesPage({
     >
       <div className="space-y-5">
         <div className="grid gap-3 md:grid-cols-5">
-          {statCards.map((card) => (
-            <div key={card.key} className="rounded-lg border bg-card p-4 shadow-sm">
+          {quickFilterCards.map((card) => (
+            <Link
+              key={card.key}
+              href={buildQuickFilterHref(
+                currentQuery,
+                card.clearFilters
+                  ? { clearFilters: true }
+                  : { filters: card.filters ?? {} }
+              )}
+              className={cn(
+                "rounded-lg border bg-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-primary/50 hover:bg-muted/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                isQuickFilterActive(card) && "border-primary bg-primary/5 shadow-md ring-1 ring-primary/20"
+              )}
+              aria-current={isQuickFilterActive(card) ? "page" : undefined}
+            >
               <p className="text-sm text-muted-foreground">{card.label}</p>
               <p className={`mt-2 text-2xl font-semibold ${card.tone}`}>
                 {messageData.stats[card.key]}
               </p>
-            </div>
+            </Link>
           ))}
         </div>
 
