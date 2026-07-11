@@ -559,14 +559,14 @@ export function ContactMessagesTable({
                     <Copy className="mr-1 h-3.5 w-3.5" />
                     複製完整留言
                   </Button>
-                  <Button asChild size="sm" variant="ghost">
+                  <Button asChild size="sm" variant="outline">
                     <a href={`mailto:${detailsMessage.email}`}>
                       <Mail className="mr-1 h-3.5 w-3.5" />
                       發郵件
                     </a>
                   </Button>
                   {contactMessagePhone(detailsMessage) ? (
-                    <Button asChild size="sm" variant="ghost">
+                    <Button asChild size="sm" variant="outline">
                       <a href={`tel:${contactMessagePhone(detailsMessage)}`}>
                         <Phone className="mr-1 h-3.5 w-3.5" />
                         撥打電話
@@ -574,7 +574,7 @@ export function ContactMessagesTable({
                     </Button>
                   ) : null}
                   {normalizeWhatsAppPhone(contactMessagePhone(detailsMessage)) ? (
-                    <Button asChild size="sm" variant="ghost">
+                    <Button asChild size="sm" variant="outline">
                       <a href={`https://wa.me/${normalizeWhatsAppPhone(contactMessagePhone(detailsMessage))}`} target="_blank" rel="noopener noreferrer">
                         <MessageCircle className="mr-1 h-3.5 w-3.5" />
                         WhatsApp
