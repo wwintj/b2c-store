@@ -3,6 +3,7 @@ import "server-only";
 import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
 import { getPublishedBlogFeedPosts } from "@/lib/blog";
+import { buildBlogPublicPath } from "@/lib/blog-public-path";
 import { stripMarkdown } from "@/lib/blog-editor";
 import { getBlogSeoForLocale, getBlogSettings } from "@/lib/blog-settings";
 import { absoluteUrl, getSeoSiteDefaults } from "@/lib/seo/metadata";
@@ -29,11 +30,11 @@ export async function buildBlogRssFeed(locale: Locale, routeName: "feed.xml" | "
     getSeoSiteDefaults()
   ]);
   const seo = getBlogSeoForLocale(settings, locale);
-  const blogUrl = absoluteUrl(localePathFor("/blog", locale), site.siteUrl) || site.siteUrl;
+  const blogUrl = absoluteUrl(buildBlogPublicPath(locale), site.siteUrl) || site.siteUrl;
   const feedUrl = absoluteUrl(localePathFor(`/${routeName}`, locale), site.siteUrl) || site.siteUrl;
   const lastBuildDate = posts[0]?.publishedAt || new Date();
   const items = posts.map((post) => {
-    const link = absoluteUrl(localePathFor(`/blog/${post.slug}`, locale), site.siteUrl) || blogUrl;
+    const link = absoluteUrl(buildBlogPublicPath(locale, post.slug), site.siteUrl) || blogUrl;
     return [
       "    <item>",
       `      <title>${escapeXml(post.title)}</title>`,

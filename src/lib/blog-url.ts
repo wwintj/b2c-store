@@ -1,7 +1,7 @@
 import "server-only";
 
 import { routing, type Locale } from "@/i18n/routing";
-import { buildLocalizedPath } from "@/lib/seo/alternate-languages";
+import { buildBlogPublicPath } from "@/lib/blog-public-path";
 import { absoluteUrl } from "@/lib/seo/metadata";
 
 type BlogUrlTranslation = {
@@ -20,7 +20,7 @@ export function collectPublishedBlogPostUrlsForIndexNow(translations: BlogUrlTra
       return [];
     }
 
-    const url = absoluteUrl(buildLocalizedPath(`/blog/${translation.slug}`, locale as Locale), siteUrl);
+    const url = absoluteUrl(buildBlogPublicPath(locale as Locale, translation.slug), siteUrl);
     return url ? [url] : [];
   });
 

@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { Locale } from "@/i18n/routing";
+import { buildBlogLifecyclePath } from "@/lib/blog-public-path";
 import { prisma } from "@/lib/prisma";
 import { getSeoSiteDefaults } from "@/lib/seo/metadata";
 import { submitUrlsToIndexNow, type IndexNowSubmitResult } from "@/lib/seo/indexnow";
@@ -59,10 +60,7 @@ function normalizeTargetPath(value: string) {
 }
 
 export function buildLocalizedBlogLifecyclePath(locale: Locale | string, slug: string) {
-  const cleanLocale = String(locale).trim();
-  const cleanSlug = slug.trim();
-  if (!cleanLocale || !cleanSlug) return "";
-  return normalizeLifecyclePath(`/${cleanLocale}/blog/${cleanSlug}`);
+  return buildBlogLifecyclePath(locale, slug);
 }
 
 export function validateBlogLifecycleTargetPath(sourcePaths: string[], targetPath: string) {

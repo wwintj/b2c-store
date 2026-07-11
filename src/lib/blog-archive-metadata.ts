@@ -1,8 +1,8 @@
 import "server-only";
 
-import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
 import { getBlogCategoryArchive, getBlogTagArchive } from "@/lib/blog";
+import { buildBlogPublicPath } from "@/lib/blog-public-path";
 import { getBlogSeoForLocale, getBlogSettings } from "@/lib/blog-settings";
 import { getDefaultLocale } from "@/lib/seo/alternate-languages";
 import { absoluteUrl, buildNoIndexMetadata, buildPageMetadata, getSeoSiteDefaults } from "@/lib/seo/metadata";
@@ -33,16 +33,16 @@ export async function buildBlogArchiveMetadata(kind: "category" | "tag", slug: s
   const languages = Object.fromEntries(languageSettings.enabledLocales.flatMap((candidateLocale) => {
     const localizedSlug = archive.localizedSlugs[candidateLocale];
     if (!localizedSlug) return [];
-    return [[candidateLocale, absoluteUrl(localePathFor(`/blog/${kind}/${localizedSlug}`, candidateLocale), siteDefaults.siteUrl) || siteDefaults.siteUrl]];
+    return [[candidateLocale, absoluteUrl(buildBlogPublicPath(candidateLocale, `${kind}/${localizedSlug}`), siteDefaults.siteUrl) || siteDefaults.siteUrl]];
   }));
   const defaultLocale = languageSettings.defaultLocale || getDefaultLocale();
   const defaultSlug = archive.localizedSlugs[defaultLocale] || archive.localizedSlugs.en || archive.localizedSlugs.zh || archive.slug;
-  languages["x-default"] = absoluteUrl(localePathFor(`/blog/${kind}/${defaultSlug}`, defaultLocale), siteDefaults.siteUrl) || siteDefaults.siteUrl;
+  languages["x-default"] = absoluteUrl(buildBlogPublicPath(defaultLocale, `${kind}/${defaultSlug}`), siteDefaults.siteUrl) || siteDefaults.siteUrl;
 
   return {
     ...metadata,
     alternates: {
-      canonical: absoluteUrl(localePathFor(`/blog/${kind}/${archive.slug}`, locale), siteDefaults.siteUrl),
+      canonical: absoluteUrl(buildBlogPublicPath(locale, `${kind}/${archive.slug}`), siteDefaults.siteUrl),
       languages
     }
   };

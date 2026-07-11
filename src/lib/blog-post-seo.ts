@@ -6,6 +6,7 @@ import { routing } from "@/i18n/routing";
 import { getBlogSettings } from "@/lib/blog-settings";
 import type { BlogSettings } from "@/lib/blog-settings-types";
 import { getNoindexArchivedBlogPostBySlug, getPublishedBlogPostBySlug } from "@/lib/blog";
+import { buildBlogPublicPath } from "@/lib/blog-public-path";
 import { buildPageMetadata, getSeoSiteDefaults, truncateSeoDescription } from "@/lib/seo/metadata";
 import { handleUrlLifecycleRequest } from "@/lib/seo/url-lifecycle-navigation";
 import { buildLocalizedBlogLifecyclePath } from "@/lib/seo/blog-url-lifecycle";
@@ -19,10 +20,13 @@ function uniqueKeywords(values: Array<string | null | undefined>) {
 
 export function getBlogPostLocalizedPaths(post: Pick<PublishedBlogPost, "slug" | "localizedSlugs">) {
   return Object.fromEntries(
-    routing.locales.map((locale) => [
+    routing.locales.flatMap((locale) => {
+      const slug = post.localizedSlugs?.[locale];
+      return slug ? [[
       locale,
-      `/blog/${post.localizedSlugs?.[locale] || post.slug}`
-    ])
+      buildBlogPublicPath(locale, slug)
+    ]] : [];
+    })
   ) as Partial<Record<Locale, string>>;
 }
 

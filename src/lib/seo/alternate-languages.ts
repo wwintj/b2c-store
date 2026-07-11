@@ -71,15 +71,28 @@ export function buildAlternateLanguages(
 
   const enabledLocales = resolveSeoLocales(languageSettings);
   const defaultLocale = resolveSeoDefaultLocale(languageSettings);
+  const localePaths = localizedPaths
+    ? enabledLocales.flatMap((locale) => {
+        const localizedPath = localizedPaths[locale];
+        return localizedPath ? [{ locale, path: localizedPath }] : [];
+      })
+    : enabledLocales.map((locale) => ({ locale, path: normalizedPath }));
+  if (!localePaths.length) {
+    return undefined;
+  }
   const languages = Object.fromEntries(
-    enabledLocales.map((locale) => [
+    localePaths.map(({ locale, path }) => [
       locale,
-      absoluteSeoUrl(buildLocalizedPath(localizedPaths?.[locale] || normalizedPath, locale), siteUrl)
+      absoluteSeoUrl(buildLocalizedPath(path, locale), siteUrl)
     ])
   ) as Record<string, string>;
+  const defaultPath =
+    localePaths.find((item) => item.locale === defaultLocale) ||
+    localePaths.find((item) => item.locale === getDefaultLocale()) ||
+    localePaths[0];
 
   languages["x-default"] =
-    absoluteSeoUrl(buildLocalizedPath(localizedPaths?.[defaultLocale] || normalizedPath, defaultLocale), siteUrl) || siteUrl;
+    absoluteSeoUrl(buildLocalizedPath(defaultPath.path, defaultPath.locale), siteUrl) || siteUrl;
 
   return languages;
 }
@@ -94,9 +107,10 @@ export function buildMetadataAlternates(
   const normalizedPath = normalizeSeoPath(path);
   const defaultLocale = resolveSeoDefaultLocale(languageSettings);
   const canonicalLocale = languageSettings?.enabledLocales.includes(currentLocale) ? currentLocale : defaultLocale;
+  const canonicalPath = localizedPaths?.[canonicalLocale] || localizedPaths?.[defaultLocale] || normalizedPath;
 
   return {
-    canonical: absoluteSeoUrl(buildLocalizedPath(localizedPaths?.[canonicalLocale] || normalizedPath, canonicalLocale), siteUrl) || siteUrl,
+    canonical: absoluteSeoUrl(buildLocalizedPath(canonicalPath, canonicalLocale), siteUrl) || siteUrl,
     languages: buildAlternateLanguages(normalizedPath, siteUrl, localizedPaths, languageSettings)
   };
 }
