@@ -1,0 +1,202 @@
+import "server-only";
+
+import {
+  contactPriorityLabels,
+  contactStatusLabels,
+  normalizeContactPriority,
+  normalizeContactStatus
+} from "@/lib/contact";
+import { adminUrl, notifyAdmin } from "@/lib/notifications";
+import {
+  getLeadNotificationSettings,
+  type LeadNotificationEventKey
+} from "@/lib/settings/lead-notification-settings";
+
+export type LeadNotificationEvent = LeadNotificationEventKey;
+
+type LeadNotificationPayload = {
+  id: string;
+  name?: string | null;
+  companyName?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  subject?: string | null;
+  message?: string | null;
+  actorName?: string | null;
+  fromStatus?: string | null;
+  toStatus?: string | null;
+  fromPriority?: string | null;
+  toPriority?: string | null;
+};
+
+export type LeadNotificationResult = {
+  sent: boolean;
+  skipped: boolean;
+  failed: boolean;
+  reason?: string;
+};
+
+function valueOrDash(value: string | null | undefined) {
+  return value?.trim() || "-";
+}
+
+function truncateText(value: string | null | undefined, maxLength = 300) {
+  const text = value?.trim().replace(/\s+/g, " ") || "";
+  return text.length > maxLength ? `${text.slice(0, maxLength)}...` : text;
+}
+
+function escapeHtml(value: string) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+}
+
+function statusLabel(value: string | null | undefined) {
+  return contactStatusLabels[normalizeContactStatus(value)] || valueOrDash(value);
+}
+
+function priorityLabel(value: string | null | undefined) {
+  return contactPriorityLabels[normalizeContactPriority(value)] || valueOrDash(value);
+}
+
+function leadAdminUrl(id: string) {
+  try {
+    return adminUrl(`/admin/contact/messages/${id}`);
+  } catch {
+    return `/admin/contact/messages/${id}`;
+  }
+}
+
+function buildLeadNotification(event: LeadNotificationEvent, payload: LeadNotificationPayload) {
+  const link = leadAdminUrl(payload.id);
+  const actor = valueOrDash(payload.actorName || "管理员");
+  const messageExcerpt = truncateText(payload.message);
+
+  if (event === "new_message") {
+    const subject = "新访客留言";
+    const lines = [
+      subject,
+      "",
+      `姓名：${valueOrDash(payload.name)}`,
+      `公司：${valueOrDash(payload.companyName)}`,
+      `邮箱：${valueOrDash(payload.email)}`,
+      `电话：${valueOrDash(payload.phone)}`,
+      payload.subject ? `主题：${payload.subject}` : "",
+      "",
+      "留言：",
+      messageExcerpt || "-",
+      "",
+      "后台查看：",
+      link
+    ].filter(Boolean);
+
+    return { subject, text: lines.join("\n") };
+  }
+
+  if (event === "high_priority") {
+    const subject = "高优先级询盘";
+    const lines = [
+      subject,
+      "",
+      `客户：${valueOrDash(payload.name)}`,
+      `邮箱：${valueOrDash(payload.email)}`,
+      `优先级：${priorityLabel(payload.fromPriority)} → 高`,
+      `操作人：${actor}`,
+      "",
+      "后台查看：",
+      link
+    ];
+
+    return { subject, text: lines.join("\n") };
+  }
+
+  if (event === "status_changed") {
+    const subject = "询盘状态已更新";
+    const lines = [
+      subject,
+      "",
+      `客户：${valueOrDash(payload.name)}`,
+      `邮箱：${valueOrDash(payload.email)}`,
+      `状态：${statusLabel(payload.fromStatus)} → ${statusLabel(payload.toStatus)}`,
+      `操作人：${actor}`,
+      "",
+      "后台查看：",
+      link
+    ];
+
+    return { subject, text: lines.join("\n") };
+  }
+
+  if (event === "priority_changed") {
+    const subject = "询盘优先级已更新";
+    const lines = [
+      subject,
+      "",
+      `客户：${valueOrDash(payload.name)}`,
+      `邮箱：${valueOrDash(payload.email)}`,
+      `优先级：${priorityLabel(payload.fromPriority)} → ${priorityLabel(payload.toPriority)}`,
+      `操作人：${actor}`,
+      "",
+      "后台查看：",
+      link
+    ];
+
+    return { subject, text: lines.join("\n") };
+  }
+
+  const subject = "询盘通知";
+  return {
+    subject,
+    text: [subject, "", `客户：${valueOrDash(payload.name)}`, `后台查看：${link}`].join("\n")
+  };
+}
+
+function textToHtml(text: string) {
+  return `<div style="font-family:Arial,sans-serif;line-height:1.6;white-space:pre-wrap">${escapeHtml(text)}</div>`;
+}
+
+export async function sendLeadNotificationIfEnabled(
+  event: LeadNotificationEvent,
+  payload: LeadNotificationPayload
+): Promise<LeadNotificationResult> {
+  try {
+    const settings = await getLeadNotificationSettings();
+
+    if (!settings.enabled) {
+      return { sent: false, skipped: true, failed: false, reason: "lead_notifications_disabled" };
+    }
+
+    if (!settings.events[event]) {
+      return { sent: false, skipped: true, failed: false, reason: "event_disabled" };
+    }
+
+    const notification = buildLeadNotification(event, payload);
+    const result = await notifyAdmin("new_contact_message", {
+      subject: notification.subject,
+      text: notification.text,
+      html: textToHtml(notification.text)
+    });
+    const failed = result.results.filter((item) => item.status === "failed");
+    const sent = result.results.some((item) => item.status === "sent");
+
+    if (failed.length && !sent) {
+      console.warn(
+        "[lead-notification] failed",
+        failed.map((item) => `${item.channel}:${item.error || "failed"}`).join(", ")
+      );
+      return { sent: false, skipped: false, failed: true, reason: "send_failed" };
+    }
+
+    if (!sent) {
+      return { sent: false, skipped: true, failed: false, reason: "notification_channel_skipped" };
+    }
+
+    return { sent: true, skipped: false, failed: false };
+  } catch (error) {
+    console.warn("[lead-notification] failed", error);
+    return { sent: false, skipped: false, failed: true, reason: "send_failed" };
+  }
+}

@@ -6,16 +6,13 @@ import { auth } from "@/auth";
 import { requireSuperAdmin } from "@/lib/auth/guards";
 import { getClientIp, getUserAgent } from "@/lib/auth/request-info";
 import { getCountryNameByCallingCode, sanitizeDialCode } from "@/lib/country-calling-codes";
-import { adminUrl, notifyAdmin, notifyCustomer } from "@/lib/notifications";
+import { notifyCustomer } from "@/lib/notifications";
 import { sendConfiguredEmail } from "@/lib/notifications";
-import {
-  adminContactMessageEmail,
-  contactAutoReplyEmail
-} from "@/lib/notifications/email-templates";
+import { contactAutoReplyEmail } from "@/lib/notifications/email-templates";
+import { sendLeadNotificationIfEnabled } from "@/lib/notifications/lead-notifications";
 import { writeAuditLog } from "@/lib/admin/audit-log";
 import { prisma } from "@/lib/prisma";
 import {
-  contactCategoryLabels,
   contactPriorityLabels,
   contactStatusLabels,
   contactMessageStatuses,
@@ -178,6 +175,70 @@ function readLocale(formData: FormData): Locale {
     : "zh";
 }
 
+async function sendContactChangeNotifications({
+  id,
+  name,
+  email,
+  subject,
+  fromStatus,
+  toStatus,
+  fromPriority,
+  toPriority,
+  actorName
+}: {
+  id: string;
+  name?: string | null;
+  email?: string | null;
+  subject?: string | null;
+  fromStatus?: string | null;
+  toStatus?: string | null;
+  fromPriority?: string | null;
+  toPriority?: string | null;
+  actorName?: string | null;
+}) {
+  if (fromStatus && toStatus && fromStatus !== toStatus) {
+    await sendLeadNotificationIfEnabled("status_changed", {
+      id,
+      name,
+      email,
+      subject,
+      fromStatus,
+      toStatus,
+      actorName
+    });
+  }
+
+  if (!toPriority || (fromPriority || "normal") === toPriority) {
+    return;
+  }
+
+  if (toPriority === "high") {
+    const highPriorityResult = await sendLeadNotificationIfEnabled("high_priority", {
+      id,
+      name,
+      email,
+      subject,
+      fromPriority,
+      toPriority,
+      actorName
+    });
+
+    if (highPriorityResult.reason !== "event_disabled") {
+      return;
+    }
+  }
+
+  await sendLeadNotificationIfEnabled("priority_changed", {
+    id,
+    name,
+    email,
+    subject,
+    fromPriority,
+    toPriority,
+    actorName
+  });
+}
+
 async function getContactActionCopy(locale: Locale): Promise<ContactActionCopy> {
   const messages = await import(`../../messages/${locale}.json`).then((module) => module.default);
   return messages.contact;
@@ -276,47 +337,15 @@ export async function submitContactMessage(formData: FormData) {
       }
     });
 
-    const contactAdminUrl = adminUrl(`/admin/contact/messages/${contactMessage.id}`);
-    const adminEmail = adminContactMessageEmail({
-      siteName: "B2C Store",
+    await sendLeadNotificationIfEnabled("new_message", {
+      id: contactMessage.id,
       name,
       companyName,
       email,
       phone,
-      category: contactCategoryLabels[category],
       subject,
-      message,
-      adminUrl: contactAdminUrl
+      message
     });
-
-    const adminNotificationResult = await notifyAdmin("new_contact_message", {
-      subject: adminEmail.subject,
-      text: [
-        "📩 收到新留言",
-        "",
-        `姓名：${name}`,
-        companyName ? `公司：${companyName}` : "",
-        `郵箱：${email}`,
-        phone ? `電話：${phone}` : "",
-        `分類：${contactCategoryLabels[category]}`,
-        subject ? `主題：${subject}` : "",
-        "",
-        "留言：",
-        message,
-        "",
-        `後台查看：${contactAdminUrl}`
-      ]
-        .filter(Boolean)
-        .join("\n"),
-      html: adminEmail.html
-    });
-    const failedAdminNotifications = adminNotificationResult.results.filter((result) => result.status === "failed");
-    if (failedAdminNotifications.length) {
-      console.error(
-        "Contact admin notification failed",
-        failedAdminNotifications.map((result) => `${result.channel}:${result.error || "failed"}`).join(", ")
-      );
-    }
 
     const autoReplyEmail = contactAutoReplyEmail({
       siteName: "B2C Store",
@@ -456,6 +485,18 @@ export async function updateContactMessage(formData: FormData) {
     )
   );
 
+  await sendContactChangeNotifications({
+    id,
+    name: beforeMessage.name,
+    email: beforeMessage.email,
+    subject: beforeMessage.subject,
+    fromStatus: beforeMessage.status,
+    toStatus: status,
+    fromPriority: beforeMessage.priority,
+    toPriority: priority,
+    actorName: actor.actorName
+  });
+
   revalidatePath("/admin/contact/messages");
   revalidatePath(`/admin/contact/messages/${id}`);
   revalidatePath(`/admin/contact/${id}`);
@@ -576,6 +617,18 @@ export async function updateContactMessageLeadFields(formData: FormData) {
       })
     )
   );
+
+  await sendContactChangeNotifications({
+    id,
+    name: beforeMessage.name,
+    email: beforeMessage.email,
+    subject: beforeMessage.subject,
+    fromStatus: beforeMessage.status,
+    toStatus: status || beforeMessage.status,
+    fromPriority: beforeMessage.priority,
+    toPriority: priority || beforeMessage.priority || "normal",
+    actorName: actor.actorName
+  });
 
   revalidatePath("/admin/contact/messages");
   revalidatePath(`/admin/contact/messages/${id}`);
