@@ -39,6 +39,7 @@ const adminNav: AdminNavSection[] = [
     label: "客戶管理",
     items: [
       { href: "/admin/users", label: "用戶列表" },
+      { href: "/admin/contact/messages", label: "访客留言 / 询盘", badge: "contactMessages" },
       { href: "/admin/customers/tickets", label: "客户工单" }
     ]
   },
@@ -46,7 +47,6 @@ const adminNav: AdminNavSection[] = [
     id: "content",
     label: "內容管理",
     items: [
-      { href: "/admin/contact/messages", label: "访客留言 / 询盘", badge: "contactMessages" },
       { href: "/admin/faqs", label: "FAQ 管理" },
       { href: "/admin/content/policies", label: "政策頁面" },
       { href: "/admin/content/contact-us", label: "Contact Us 頁面" },

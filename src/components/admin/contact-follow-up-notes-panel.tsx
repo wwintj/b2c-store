@@ -234,7 +234,7 @@ export function ContactFollowUpNotesPanel({
   limit,
   detailHref,
   allowSortToggle = mode === "page",
-  defaultSort = "asc"
+  defaultSort = "desc"
 }: {
   contactMessageId: string;
   notes: FollowUpNote[];
