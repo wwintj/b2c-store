@@ -38,6 +38,7 @@ const adminNav: AdminNavSection[] = [
     id: "customers",
     label: "客戶管理",
     items: [
+      { href: "/admin/customers", label: "客户概览" },
       { href: "/admin/users", label: "用戶列表" },
       { href: "/admin/contact/messages", label: "访客留言 / 询盘", badge: "contactMessages" },
       { href: "/admin/customers/tickets", label: "客户工单" }
