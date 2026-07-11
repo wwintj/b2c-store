@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { Button } from "@/components/ui/button";
 import {
+  customerSourceMeta,
   getCustomerOverview,
   type CustomerOverviewItem,
   type CustomerSource
@@ -14,17 +15,11 @@ type CustomerSearchParams = {
   pageSize?: string;
 };
 
-const sourceLabels: Record<CustomerSource, string> = {
-  registered_user: "注册用户",
-  order_customer: "订单客户",
-  inquiry_customer: "询盘客户"
-};
-
 const sourceFilters = [
   { value: "all", label: "全部来源" },
-  { value: "registered_user", label: "注册用户" },
-  { value: "order_customer", label: "订单客户" },
-  { value: "inquiry_customer", label: "询盘客户" }
+  { value: "registered_user", label: customerSourceMeta.registered_user.label },
+  { value: "order_customer", label: customerSourceMeta.order_customer.label },
+  { value: "inquiry_customer", label: customerSourceMeta.inquiry_customer.label }
 ];
 
 const pageSizeFilters = [20, 50, 100];
@@ -61,12 +56,20 @@ function buildCustomersHref(params: CustomerSearchParams) {
   return `/admin/customers${value ? `?${value}` : ""}`;
 }
 
+function buildQuickFilterHref(source: CustomerSource | "all", pageSize: number) {
+  return buildCustomersHref({
+    source,
+    page: "1",
+    pageSize: String(pageSize)
+  });
+}
+
 function SourceBadges({ sources }: { sources: CustomerOverviewItem["sources"] }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       {sources.map((source) => (
-        <span key={source} className="rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">
-          {sourceLabels[source]}
+        <span key={source} className={`rounded-full border px-2 py-1 text-xs font-medium ${customerSourceMeta[source].badgeClassName}`}>
+          {customerSourceMeta[source].label}
         </span>
       ))}
     </div>
@@ -86,6 +89,12 @@ export default async function AdminCustomersPage({
     pageSize: String(data.selectedPageSize)
   };
   const hasFilters = Boolean(data.query) || data.selectedSource !== "all" || data.selectedPageSize !== 20;
+  const quickCards = [
+    { label: "客户总数", value: data.stats.total, source: "all" as const },
+    { label: customerSourceMeta.registered_user.label, value: data.stats.registeredUsers, source: "registered_user" as const },
+    { label: customerSourceMeta.order_customer.label, value: data.stats.orderCustomers, source: "order_customer" as const },
+    { label: customerSourceMeta.inquiry_customer.label, value: data.stats.inquiryCustomers, source: "inquiry_customer" as const }
+  ];
 
   return (
     <AdminShell
@@ -94,20 +103,24 @@ export default async function AdminCustomersPage({
       callbackUrl="/admin/customers"
     >
       <div className="space-y-5">
-        <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
-          {[
-            ["客户总数", data.stats.total],
-            ["注册用户", data.stats.registeredUsers],
-            ["订单客户", data.stats.orderCustomers],
-            ["询盘客户", data.stats.inquiryCustomers],
-            ["有订单客户", data.stats.hasOrders],
-            ["有询盘客户", data.stats.hasInquiries]
-          ].map(([label, value]) => (
-            <div key={label} className="rounded-lg border bg-card p-4 shadow-sm">
-              <p className="text-sm text-muted-foreground">{label}</p>
-              <p className="mt-2 text-2xl font-semibold">{value}</p>
-            </div>
-          ))}
+        <div className="grid gap-3 md:grid-cols-4">
+          {quickCards.map((card) => {
+            const active = !data.query && data.selectedSource === card.source;
+            return (
+              <Link
+                key={card.source}
+                href={buildQuickFilterHref(card.source, data.selectedPageSize)}
+                aria-label={`按${card.label}筛选客户`}
+                aria-current={active ? "page" : undefined}
+                className={`rounded-lg border bg-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-primary/50 hover:bg-muted/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+                  active ? "border-primary bg-primary/5 shadow-md ring-1 ring-primary/20" : ""
+                }`}
+              >
+                <p className="text-sm text-muted-foreground">{card.label}</p>
+                <p className="mt-2 text-2xl font-semibold">{card.value}</p>
+              </Link>
+            );
+          })}
         </div>
 
         <form

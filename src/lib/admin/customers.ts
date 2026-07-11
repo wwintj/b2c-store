@@ -27,6 +27,24 @@ export type CustomerActivityItem = {
   href?: string;
 };
 
+export const customerSourceMeta: Record<CustomerSource, { label: string; badgeClassName: string }> = {
+  registered_user: {
+    label: "注册用户",
+    badgeClassName:
+      "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/30 dark:text-blue-300"
+  },
+  order_customer: {
+    label: "订单客户",
+    badgeClassName:
+      "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300"
+  },
+  inquiry_customer: {
+    label: "询盘客户",
+    badgeClassName:
+      "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300"
+  }
+};
+
 export function normalizeCustomerEmail(email: string | null | undefined) {
   return email?.trim().toLowerCase() || "";
 }

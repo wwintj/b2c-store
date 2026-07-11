@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { Button } from "@/components/ui/button";
 import {
+  customerSourceMeta,
   getCustomerDetail,
   type CustomerSource
 } from "@/lib/admin/customers";
@@ -11,12 +12,6 @@ import {
   normalizeContactPriority,
   normalizeContactStatus
 } from "@/lib/contact";
-
-const sourceLabels: Record<CustomerSource, string> = {
-  registered_user: "注册用户",
-  order_customer: "订单客户",
-  inquiry_customer: "询盘客户"
-};
 
 function formatDateTime(value: Date | null | undefined) {
   if (!value) return "-";
@@ -41,8 +36,8 @@ function SourceBadges({ sources }: { sources: CustomerSource[] }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       {sources.map((source) => (
-        <span key={source} className="rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">
-          {sourceLabels[source]}
+        <span key={source} className={`rounded-full border px-2 py-1 text-xs font-medium ${customerSourceMeta[source].badgeClassName}`}>
+          {customerSourceMeta[source].label}
         </span>
       ))}
     </div>
