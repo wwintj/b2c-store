@@ -13,6 +13,7 @@ import {
   saveNotificationEventSettings,
   saveSmtpNotificationSettings,
   saveTelegramNotificationSettings,
+  sendLeadNotificationDiagnostic,
   sendGmailTestNotification,
   sendSmtpTestNotification,
   sendTelegramTestNotification
@@ -22,6 +23,27 @@ import type { LeadNotificationSettings } from "@/lib/settings/lead-notification-
 
 type Status = "idle" | "success" | "error" | "test-success" | "test-error";
 type SaveStatus = "idle" | "success" | "error";
+type LeadDiagnosticEvent = "new_message" | "high_priority" | "status_changed";
+type LeadDiagnosticResult =
+  | {
+      ok: true;
+      event: LeadDiagnosticEvent;
+      sent: boolean;
+      skipped: boolean;
+      failed: boolean;
+      reason?: string;
+      attempted: boolean;
+      channels: Array<{
+        channel: "telegram" | "smtp" | "gmail";
+        status: "sent" | "skipped" | "failed";
+        message?: string;
+        error?: string;
+      }>;
+    }
+  | {
+      ok: false;
+      error: string;
+    };
 
 const notificationTabs = [
   { href: "/admin/notifications/telegram", label: "Telegram 通知" },
@@ -64,6 +86,63 @@ const leadNotificationGroups: Array<{
     ]
   }
 ];
+
+const leadDiagnosticEvents: Array<{ value: LeadDiagnosticEvent; label: string }> = [
+  { value: "new_message", label: "新访客留言" },
+  { value: "high_priority", label: "高优先级询盘" },
+  { value: "status_changed", label: "状态变化" }
+];
+
+const reasonLabels: Record<string, string> = {
+  lead_notifications_disabled: "询盘通知总开关未启用",
+  event_disabled: "该询盘事件未启用",
+  notification_channel_skipped: "没有可用通知通道或通道被跳过",
+  send_failed: "通知发送失败",
+  email_disabled: "邮件通知未启用",
+  telegram_disabled: "Telegram 未启用",
+  missing_recipients: "缺少管理员通知邮箱",
+  gmail_not_configured: "Gmail API 未配置完整",
+  smtp_not_configured: "SMTP 未配置完整",
+  missing_config: "通知通道配置不完整",
+  telegram_failed: "Telegram 发送失败",
+  telegram_timeout: "Telegram 连接超时",
+  invalid_event: "测试事件无效"
+};
+
+function diagnosticReasonLabel(reason: string | undefined) {
+  if (!reason) return "";
+  return reasonLabels[reason] || reason;
+}
+
+function diagnosticEventLabel(event: LeadDiagnosticEvent) {
+  return leadDiagnosticEvents.find((item) => item.value === event)?.label || event;
+}
+
+function channelLabel(channel: "telegram" | "smtp" | "gmail") {
+  if (channel === "telegram") return "Telegram";
+  if (channel === "gmail") return "Gmail API";
+  return "SMTP";
+}
+
+function channelStatusLabel(status: "sent" | "skipped" | "failed") {
+  if (status === "sent") return "已发送";
+  if (status === "skipped") return "已跳过";
+  return "失败";
+}
+
+function channelStatusClass(status: "sent" | "skipped" | "failed") {
+  if (status === "sent") return "border-emerald-200 bg-emerald-50 text-emerald-700";
+  if (status === "skipped") return "border-slate-200 bg-slate-50 text-slate-600";
+  return "border-red-200 bg-red-50 text-red-700";
+}
+
+function diagnosticSummary(result: LeadDiagnosticResult | null) {
+  if (!result) return null;
+  if (!result.ok) return { label: "诊断失败", className: "border-red-200 bg-red-50 text-red-700" };
+  if (result.failed) return { label: "发送失败", className: "border-red-200 bg-red-50 text-red-700" };
+  if (result.skipped) return { label: "已跳过", className: "border-slate-200 bg-slate-50 text-slate-600" };
+  return { label: "已发送", className: "border-emerald-200 bg-emerald-50 text-emerald-700" };
+}
 
 function useAdminFeedback({
   successMessage,
@@ -714,8 +793,13 @@ export function LeadNotificationSettingsForm({
   settings: LeadNotificationSettings;
 }) {
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
+  const [diagnosticResult, setDiagnosticResult] = useState<LeadDiagnosticResult | null>(null);
   const { hasUnsavedChanges, setHasUnsavedChanges } = useAdminUnsavedChanges();
-  const feedback = useAdminFeedback({ successMessage: "询盘通知规则已保存。" });
+  const feedback = useAdminFeedback({
+    successMessage: "询盘通知规则已保存。",
+    testSuccessMessage: "询盘通知诊断已完成。"
+  });
+  const summary = diagnosticSummary(diagnosticResult);
   const markDirty = () => {
     setSaveStatus("idle");
     setHasUnsavedChanges(true);
@@ -756,7 +840,7 @@ export function LeadNotificationSettingsForm({
           <div>
             <h2 className="text-lg font-semibold">询盘通知规则</h2>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              选择哪些询盘事件需要发送后台通知。通知会使用当前已配置并启用的通知通道，例如 Telegram、SMTP 或 Gmail API。具体发送逻辑将在后续版本接入。
+              选择哪些询盘事件需要发送后台通知。通知会使用当前已配置并启用的 Telegram、SMTP 或 Gmail API 通道。
             </p>
           </div>
           <ToggleField
@@ -797,6 +881,138 @@ export function LeadNotificationSettingsForm({
             {feedback.pending ? "保存中..." : "保存询盘通知规则"}
           </Button>
         </div>
+      </form>
+
+      <form
+        className="space-y-5 rounded-md border bg-card p-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          feedback.setStatus("idle");
+          feedback.setMessage("");
+          setDiagnosticResult(null);
+          const formData = new FormData(event.currentTarget);
+          feedback.startTesting(async () => {
+            try {
+              const result = await sendLeadNotificationDiagnostic(formData);
+              const normalized = result as LeadDiagnosticResult;
+              setDiagnosticResult(normalized);
+              if (!normalized.ok) {
+                feedback.setMessage(diagnosticReasonLabel(normalized.error) || "询盘通知诊断失败。");
+                feedback.setStatus("test-error");
+              } else if (normalized.failed) {
+                feedback.setMessage(diagnosticReasonLabel(normalized.reason) || "询盘通知发送失败。");
+                feedback.setStatus("test-error");
+              } else {
+                feedback.setStatus("test-success");
+              }
+            } catch {
+              setDiagnosticResult({ ok: false, error: "send_failed" });
+              feedback.setMessage("询盘通知诊断失败，请稍后再试。");
+              feedback.setStatus("test-error");
+            }
+          });
+        }}
+      >
+        <div>
+          <h2 className="text-lg font-semibold">询盘通知诊断</h2>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            这里会使用当前已保存的询盘通知规则和通知通道配置发送一条模拟业务通知。不会创建真实询盘，不会保存本页未提交的修改。如刚修改规则，请先保存后再测试。
+          </p>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field label="测试事件">
+            <select name="event" defaultValue="new_message" className={inputClass()}>
+              {leadDiagnosticEvents.map((event) => (
+                <option key={event.value} value={event.value}>
+                  {event.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="客户姓名">
+            <input name="name" defaultValue="Test Lead" className={inputClass()} />
+          </Field>
+          <Field label="公司名称">
+            <input name="companyName" defaultValue="Demo Company" className={inputClass()} />
+          </Field>
+          <Field label="邮箱">
+            <input name="email" type="email" defaultValue="lead-test@example.com" className={inputClass()} />
+          </Field>
+          <Field label="电话">
+            <input name="phone" defaultValue="+86 13800000000" className={inputClass()} />
+          </Field>
+          <Field label="主题">
+            <input name="subject" defaultValue="Lead notification diagnostic" className={inputClass()} />
+          </Field>
+        </div>
+
+        <Field label="留言内容">
+          <textarea
+            name="message"
+            defaultValue="This is a simulated lead notification diagnostic message."
+            className={textareaClass()}
+          />
+        </Field>
+
+        <Button type="submit" disabled={feedback.testing}>
+          {feedback.testing ? "发送中..." : "发送模拟询盘通知"}
+        </Button>
+
+        {diagnosticResult ? (
+          <section className="rounded-md border bg-muted/20 p-4 text-sm">
+            <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+              <div>
+                <h3 className="font-semibold">诊断完成</h3>
+                {diagnosticResult.ok ? (
+                  <p className="mt-1 text-muted-foreground">事件：{diagnosticEventLabel(diagnosticResult.event)}</p>
+                ) : null}
+              </div>
+              {summary ? (
+                <span className={`inline-flex w-fit rounded-full border px-3 py-1 text-xs font-semibold ${summary.className}`}>
+                  {summary.label}
+                </span>
+              ) : null}
+            </div>
+
+            {diagnosticResult.ok ? (
+              <div className="mt-4 space-y-4">
+                {diagnosticResult.reason ? (
+                  <p className="rounded-md bg-background px-3 py-2 text-muted-foreground">
+                    原因：{diagnosticReasonLabel(diagnosticResult.reason)}
+                  </p>
+                ) : null}
+                <div className="space-y-2">
+                  <h4 className="font-semibold">通道结果</h4>
+                  {diagnosticResult.channels.length ? (
+                    <div className="grid gap-2">
+                      {diagnosticResult.channels.map((channel) => {
+                        const reason = diagnosticReasonLabel(channel.error || channel.message);
+                        return (
+                          <div key={`${channel.channel}-${channel.status}`} className="flex flex-col gap-2 rounded-md border bg-background p-3 md:flex-row md:items-center md:justify-between">
+                            <div className="font-medium">{channelLabel(channel.channel)}</div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${channelStatusClass(channel.status)}`}>
+                                {channelStatusLabel(channel.status)}
+                              </span>
+                              {reason ? <span className="text-xs text-muted-foreground">{reason}</span> : null}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="rounded-md bg-background px-3 py-2 text-muted-foreground">没有通道被尝试。通常是总开关或事件开关关闭。</p>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <p className="mt-4 rounded-md bg-background px-3 py-2 text-muted-foreground">
+                原因：{diagnosticReasonLabel(diagnosticResult.error)}
+              </p>
+            )}
+          </section>
+        ) : null}
       </form>
     </div>
   );

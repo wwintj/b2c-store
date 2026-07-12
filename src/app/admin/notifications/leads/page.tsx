@@ -11,7 +11,7 @@ export default async function AdminLeadNotificationSettingsPage() {
   return (
     <AdminShell
       title="询盘通知规则"
-      description="配置访客留言和询盘处理过程中的通知事件。当前版本只保存规则，不实际发送 Telegram 或 Email。"
+      description="配置访客留言和询盘处理过程中的通知事件，并可模拟业务事件诊断真实通知链路。"
       callbackUrl="/admin/notifications/leads"
     >
       <NotificationSubnav />

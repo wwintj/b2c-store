@@ -17,6 +17,11 @@ import {
   saveLeadNotificationSettingsValue
 } from "@/lib/settings/lead-notification-settings";
 import { canEncryptSecrets, encryptSecret } from "@/lib/security/secret-crypto";
+import {
+  sendLeadNotificationIfEnabled,
+  type LeadNotificationEvent
+} from "@/lib/notifications/lead-notifications";
+import type { NotificationChannelResult } from "@/lib/notifications";
 
 function readString(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -166,6 +171,74 @@ function testEmailHtml(message: string) {
   return `<div style="font-family:Arial,sans-serif;line-height:1.6"><p>${escapeHtml(message).replace(/\n/g, "<br />")}</p><p>If you received this message, your notification channel is working.</p></div>`;
 }
 
+const diagnosticLeadEvents = ["new_message", "high_priority", "status_changed"] as const;
+
+type DiagnosticLeadEvent = (typeof diagnosticLeadEvents)[number];
+
+function isDiagnosticLeadEvent(value: string): value is DiagnosticLeadEvent {
+  return diagnosticLeadEvents.includes(value as DiagnosticLeadEvent);
+}
+
+function sanitizeDiagnosticReason(value: string | undefined) {
+  if (!value) return undefined;
+  return value
+    .replace(/mysql:\/\/[^\s]+/gi, "[redacted database url]")
+    .replace(/\/\/[^:@\s]+:[^@\s]+@/g, "//[redacted]@")
+    .replace(/\b\d{6,}:[A-Za-z0-9_-]+\b/g, "[redacted telegram token]")
+    .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer [redacted]")
+    .replace(/(password|secret|token|api[_-]?key)=([^&\s]+)/gi, "$1=[redacted]")
+    .slice(0, 240);
+}
+
+function sanitizeDiagnosticChannel(channel: NotificationChannelResult) {
+  return {
+    channel: channel.channel,
+    status: channel.status,
+    message: sanitizeDiagnosticReason(channel.message),
+    error: sanitizeDiagnosticReason(channel.error)
+  };
+}
+
+function diagnosticPayload(event: DiagnosticLeadEvent, formData: FormData) {
+  const name = readString(formData.get("name")) || "Test Lead";
+  const companyName = readString(formData.get("companyName")) || "Demo Company";
+  const email = readString(formData.get("email")) || "lead-test@example.com";
+  const phone = readString(formData.get("phone")) || "+86 13800000000";
+  const subject = readString(formData.get("subject")) || "Lead notification diagnostic";
+  const message = readString(formData.get("message")) || "This is a simulated lead notification diagnostic message.";
+  const base = {
+    adminPath: "/admin/contact/messages",
+    name,
+    email
+  };
+
+  if (event === "new_message") {
+    return {
+      ...base,
+      companyName,
+      phone,
+      subject,
+      message
+    };
+  }
+
+  if (event === "high_priority") {
+    return {
+      ...base,
+      fromPriority: "normal",
+      toPriority: "high",
+      actorName: "Notification Diagnostic"
+    };
+  }
+
+  return {
+    ...base,
+    fromStatus: "new",
+    toStatus: "read",
+    actorName: "Notification Diagnostic"
+  };
+}
+
 export async function saveTelegramNotificationSettings(formData: FormData) {
   await requireSuperAdmin("/admin/notifications/telegram");
 
@@ -312,6 +385,49 @@ export async function saveLeadNotificationSettings(
   });
 
   return { ok: true };
+}
+
+export async function sendLeadNotificationDiagnostic(formData: FormData) {
+  await requireSuperAdmin("/admin/notifications/leads");
+
+  const event = readString(formData.get("event"));
+  if (!isDiagnosticLeadEvent(event)) {
+    return { ok: false, error: "invalid_event" };
+  }
+
+  const result = await sendLeadNotificationIfEnabled(
+    event as LeadNotificationEvent,
+    diagnosticPayload(event, formData)
+  );
+  const channels = (result.channels ?? []).map(sanitizeDiagnosticChannel);
+  const response = {
+    ok: true,
+    event,
+    sent: result.sent,
+    skipped: result.skipped,
+    failed: result.failed,
+    reason: sanitizeDiagnosticReason(result.reason),
+    attempted: Boolean(result.attempted),
+    channels
+  };
+
+  await writeAuditLog({
+    action: "simulate_lead_notification",
+    entityType: "settings",
+    entityId: leadNotificationSettingsKey,
+    entityLabel: "询盘通知诊断",
+    after: {
+      event,
+      sent: response.sent,
+      skipped: response.skipped,
+      failed: response.failed,
+      reason: response.reason,
+      attempted: response.attempted,
+      channels
+    }
+  });
+
+  return response;
 }
 
 export async function sendTelegramTestNotification(formData: FormData) {

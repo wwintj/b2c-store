@@ -6,7 +6,7 @@ import {
   normalizeContactPriority,
   normalizeContactStatus
 } from "@/lib/contact";
-import { adminUrl, notifyAdmin } from "@/lib/notifications";
+import { adminUrl, notifyAdmin, type NotificationChannelResult } from "@/lib/notifications";
 import {
   getLeadNotificationSettings,
   type LeadNotificationEventKey
@@ -44,6 +44,8 @@ export type LeadNotificationResult = {
   skipped: boolean;
   failed: boolean;
   reason?: string;
+  attempted?: boolean;
+  channels?: NotificationChannelResult[];
 };
 
 function valueOrDash(value: string | null | undefined) {
@@ -368,11 +370,11 @@ export async function sendLeadNotificationIfEnabled(
     const settings = await getLeadNotificationSettings();
 
     if (!settings.enabled) {
-      return { sent: false, skipped: true, failed: false, reason: "lead_notifications_disabled" };
+      return { sent: false, skipped: true, failed: false, reason: "lead_notifications_disabled", attempted: false, channels: [] };
     }
 
     if (!settings.events[event]) {
-      return { sent: false, skipped: true, failed: false, reason: "event_disabled" };
+      return { sent: false, skipped: true, failed: false, reason: "event_disabled", attempted: false, channels: [] };
     }
 
     const notification = buildLeadNotification(event, payload);
@@ -389,16 +391,29 @@ export async function sendLeadNotificationIfEnabled(
         "[lead-notification] failed",
         failed.map((item) => `${item.channel}:${item.error || "failed"}`).join(", ")
       );
-      return { sent: false, skipped: false, failed: true, reason: "send_failed" };
+      return { sent: false, skipped: false, failed: true, reason: "send_failed", attempted: result.attempted, channels: result.results };
     }
 
     if (!sent) {
-      return { sent: false, skipped: true, failed: false, reason: "notification_channel_skipped" };
+      return { sent: false, skipped: true, failed: false, reason: "notification_channel_skipped", attempted: result.attempted, channels: result.results };
     }
 
-    return { sent: true, skipped: false, failed: false };
+    return { sent: true, skipped: false, failed: false, attempted: result.attempted, channels: result.results };
   } catch (error) {
     console.warn("[lead-notification] failed", error);
-    return { sent: false, skipped: false, failed: true, reason: "send_failed" };
+    return {
+      sent: false,
+      skipped: false,
+      failed: true,
+      reason: "send_failed",
+      attempted: true,
+      channels: [
+        {
+          channel: "telegram",
+          status: "failed",
+          error: "send_failed"
+        }
+      ]
+    };
   }
 }
