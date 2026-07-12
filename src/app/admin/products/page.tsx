@@ -10,8 +10,12 @@ import {
   toggleProductPinned,
   toggleProductStatus
 } from "@/lib/admin/catalog-actions";
+import { buildProductReadiness, type ProductReadinessOverallStatus } from "@/lib/admin/product-readiness";
 import { formatPrice } from "@/lib/catalog";
 import { prisma } from "@/lib/prisma";
+import { getCartSettings } from "@/lib/settings/cart-settings";
+import { getContactSettings } from "@/lib/settings/contact-settings";
+import { getSiteLanguageSettings } from "@/lib/settings/site-language-settings";
 
 const errorMessages: Record<string, string> = {
   missing_required_fields: "請填寫必填欄位。",
@@ -52,6 +56,12 @@ function inventoryStatus(product: {
   return { label: "有庫存", className: "bg-green-50 text-green-700" };
 }
 
+function readinessClassName(status: ProductReadinessOverallStatus) {
+  if (status === "ready") return "border-emerald-200 bg-emerald-50 text-emerald-800";
+  if (status === "needs_attention") return "border-amber-200 bg-amber-50 text-amber-800";
+  return "border-red-200 bg-red-50 text-red-800";
+}
+
 export default async function AdminProductsPage({
   searchParams
 }: {
@@ -60,22 +70,32 @@ export default async function AdminProductsPage({
   noStore();
 
   const { error, saved } = await searchParams;
-  const products = await prisma.product.findMany({
-    where: {
-      deletedAt: null
-    },
-    include: {
-      translations: true,
-      category: {
-        include: {
-          translations: true
+  const [products, cartSettings, contactSettings, siteLanguageSettings] = await Promise.all([
+    prisma.product.findMany({
+      where: {
+        deletedAt: null
+      },
+      include: {
+        translations: true,
+        images: {
+          orderBy: {
+            sortOrder: "asc"
+          }
+        },
+        category: {
+          include: {
+            translations: true
+          }
         }
+      },
+      orderBy: {
+        createdAt: "desc"
       }
-    },
-    orderBy: {
-      createdAt: "desc"
-    }
-  });
+    }),
+    getCartSettings(),
+    getContactSettings(),
+    getSiteLanguageSettings()
+  ]);
   const pinnedOrder = products
     .filter((product) => product.isPinned)
     .sort((left, right) => {
@@ -113,7 +133,7 @@ export default async function AdminProductsPage({
           <p className="rounded-md border p-5 text-sm text-muted-foreground">暫無記錄</p>
         ) : (
           <div className="overflow-x-auto rounded-md border">
-            <table className="min-w-[1180px] w-full text-left text-sm">
+            <table className="min-w-[1320px] w-full text-left text-sm">
               <thead className="bg-muted/50">
                 <tr>
                   <th className="px-3 py-2 font-medium">產品標題</th>
@@ -122,6 +142,7 @@ export default async function AdminProductsPage({
                   <th className="px-3 py-2 font-medium">分類</th>
                   <th className="px-3 py-2 font-medium">價格</th>
                   <th className="px-3 py-2 font-medium">庫存</th>
+                  <th className="min-w-[220px] px-3 py-2 font-medium">發布檢查</th>
                   <th className="px-3 py-2 font-medium">狀態</th>
                   <th className="px-3 py-2 font-medium">置頂</th>
                   <th className="px-3 py-2 font-medium">建立時間</th>
@@ -135,6 +156,11 @@ export default async function AdminProductsPage({
                     ? readTranslation(product.category.translations)
                     : null;
                   const pinnedIndex = pinnedOrder.indexOf(product.id);
+                  const readiness = buildProductReadiness(product, {
+                    cartSettings,
+                    contactSettings,
+                    siteLanguageSettings
+                  });
 
                   return (
                     <tr key={product.id} className="border-t align-top">
@@ -151,6 +177,24 @@ export default async function AdminProductsPage({
                           <p className="text-xs text-muted-foreground">
                             {product.trackInventory ? `庫存 ${product.stockQuantity}` : "未追蹤"}
                           </p>
+                        </div>
+                      </td>
+                      <td className="px-3 py-3">
+                        <div className="max-w-[260px] space-y-1.5">
+                          <span className={`inline-flex rounded-full border px-2 py-1 text-xs font-medium ${readinessClassName(readiness.overallStatus)}`}>
+                            {readiness.label}
+                          </span>
+                          <p className="text-xs text-muted-foreground">
+                            {readiness.blockers} 阻塞 / {readiness.warnings} 提醒
+                          </p>
+                          {readiness.summaryIssues.length ? (
+                            <p className="text-xs leading-5 text-muted-foreground">
+                              {readiness.summaryIssues.map((issue) => issue.label).join("、")}
+                              {readiness.extraIssueCount > 0 ? `，另有 ${readiness.extraIssueCount} 项` : ""}
+                            </p>
+                          ) : (
+                            <p className="text-xs text-emerald-700">关键发布项已就绪</p>
+                          )}
                         </div>
                       </td>
                       <td className="px-3 py-3">{statusLabel(product.status)}</td>
