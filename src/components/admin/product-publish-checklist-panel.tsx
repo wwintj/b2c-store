@@ -240,7 +240,7 @@ export function ProductPublishChecklistPanel(props: ProductPublishChecklistPanel
       : "border-red-200 bg-red-50 text-red-900";
 
   return (
-    <section className="rounded-lg border bg-card p-5 shadow-sm" aria-labelledby="product-publish-checklist-title">
+    <section id="publish-checklist" className="scroll-mt-28 rounded-lg border bg-card p-5 shadow-sm" aria-labelledby="product-publish-checklist-title">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Product Publish Checklist</p>
@@ -274,9 +274,16 @@ export function ProductPublishChecklistPanel(props: ProductPublishChecklistPanel
                 <div key={entry.id} className="rounded-md border bg-card p-3">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <span className="font-medium">{entry.label}</span>
-                    <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${statusStyles[entry.status]}`}>
-                      {statusLabel[entry.status]}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      {entry.targetId ? (
+                        <a href={`#${entry.targetId}`} className="rounded-full border px-2 py-0.5 text-xs font-medium text-primary hover:bg-primary/10">
+                          去处理
+                        </a>
+                      ) : null}
+                      <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${statusStyles[entry.status]}`}>
+                        {statusLabel[entry.status]}
+                      </span>
+                    </div>
                   </div>
                   <p className="mt-1 text-sm text-muted-foreground">{entry.details}</p>
                   {entry.suggestion ? <p className="mt-2 text-xs text-amber-700">{entry.suggestion}</p> : null}

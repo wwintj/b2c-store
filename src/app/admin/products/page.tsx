@@ -161,6 +161,7 @@ export default async function AdminProductsPage({
                     contactSettings,
                     siteLanguageSettings
                   });
+                  const checklistHref = `/admin/products/${product.id}/edit#publish-checklist`;
 
                   return (
                     <tr key={product.id} className="border-t align-top">
@@ -181,17 +182,31 @@ export default async function AdminProductsPage({
                       </td>
                       <td className="px-3 py-3">
                         <div className="max-w-[260px] space-y-1.5">
-                          <span className={`inline-flex rounded-full border px-2 py-1 text-xs font-medium ${readinessClassName(readiness.overallStatus)}`}>
+                          <Link href={checklistHref} className={`inline-flex rounded-full border px-2 py-1 text-xs font-medium hover:underline ${readinessClassName(readiness.overallStatus)}`}>
                             {readiness.label}
-                          </span>
-                          <p className="text-xs text-muted-foreground">
+                          </Link>
+                          <Link href={checklistHref} className="block text-xs text-muted-foreground hover:text-foreground hover:underline">
                             {readiness.blockers} 阻塞 / {readiness.warnings} 提醒
-                          </p>
+                          </Link>
                           {readiness.summaryIssues.length ? (
-                            <p className="text-xs leading-5 text-muted-foreground">
-                              {readiness.summaryIssues.map((issue) => issue.label).join("、")}
-                              {readiness.extraIssueCount > 0 ? `，另有 ${readiness.extraIssueCount} 项` : ""}
-                            </p>
+                            <div className="flex flex-wrap gap-1">
+                              {readiness.summaryIssues.map((issue) => (
+                                <Link
+                                  key={issue.id}
+                                  href={`/admin/products/${product.id}/edit#${issue.targetId ?? "publish-checklist"}`}
+                                  className={issue.severity === "blocker"
+                                    ? "rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-xs text-red-700 hover:bg-red-100"
+                                    : "rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs text-amber-700 hover:bg-amber-100"}
+                                >
+                                  {issue.label}
+                                </Link>
+                              ))}
+                              {readiness.extraIssueCount > 0 ? (
+                                <Link href={checklistHref} className="rounded-full border bg-muted px-2 py-0.5 text-xs text-muted-foreground hover:bg-muted/80">
+                                  另有 {readiness.extraIssueCount} 项
+                                </Link>
+                              ) : null}
+                            </div>
                           ) : (
                             <p className="text-xs text-emerald-700">关键发布项已就绪</p>
                           )}

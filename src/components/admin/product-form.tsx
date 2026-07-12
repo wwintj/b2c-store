@@ -109,7 +109,7 @@ export function ProductForm({
     <div className="space-y-8">
       <header className="sticky top-20 z-20 rounded-lg border bg-background/95 p-4 shadow-sm backdrop-blur">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"><div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{product?.status === "ACTIVE" ? "已上架" : product?.status === "ARCHIVED" ? "已封存" : "草稿"}</p><h1 className="mt-1 text-xl font-semibold">{product?.title || "新增产品"}</h1></div><div className="flex flex-wrap gap-2"><Button type="submit" form="product-form">保存产品</Button>{product?.id && product.slug ? <Button asChild type="button" variant="outline"><Link href={`/products/${product.slug}`} target="_blank">前台预览</Link></Button> : <Button type="button" variant="outline" disabled>保存后预览</Button>}</div></div>
-        <nav className="mt-4 flex gap-2 overflow-x-auto pb-1 text-sm" aria-label="产品表单区块导航">{[["basic", "基础信息"], ["content", "多语言内容"], ["pricing", "价格"], ["inventory", "类型与库存"], ["seo", "SEO"], ["b2b-sections", "外贸落地页"], ["media", "媒体"]].map(([id, label]) => <a key={id} href={`#${id}`} className="whitespace-nowrap rounded-full border px-3 py-1.5 text-muted-foreground hover:border-primary hover:text-primary">{label}</a>)}</nav>
+        <nav className="mt-4 flex gap-2 overflow-x-auto pb-1 text-sm" aria-label="产品表单区块导航">{[["basic", "基础信息"], ["images", "产品图片"], ["content", "多语言内容"], ["pricing", "价格"], ["inventory", "库存"], ["conversion", "产品详情与询盘转化"], ["media", "视频 / 附件"], ["seo", "SEO"]].map(([id, label]) => <a key={id} href={`#${id}`} className="whitespace-nowrap rounded-full border px-3 py-1.5 text-muted-foreground hover:border-primary hover:text-primary">{label}</a>)}</nav>
       </header>
       <ProductPublishChecklistPanel
         productId={product?.id}
@@ -255,6 +255,10 @@ export function ProductForm({
           </div>
         </section>
 
+        <ProductDetailSectionsFields sections={detailSections} />
+
+        <div id="media" className="scroll-mt-28"><ProductMediaFields existingImageUrl={product?.imageUrl} /></div>
+
         <details id="seo" className="scroll-mt-28 rounded-md border bg-card" open>
           <summary className="cursor-pointer px-5 py-4 text-lg font-semibold">SEO 设置与检查</summary>
           <div className="border-t p-5"><p className="text-sm text-muted-foreground">SEO 缺失仅作运营提示，不阻止保存。建议 Meta Description 保持在 80–160 字。</p>
@@ -279,14 +283,10 @@ export function ProductForm({
           </div>
         </details>
 
-        <ProductDetailSectionsFields sections={detailSections} />
-
-        <div id="media" className="scroll-mt-28"><ProductMediaFields existingImageUrl={product?.imageUrl} /></div>
-
         <Button type="submit" className="w-full sm:w-auto">保存产品</Button>
       </form>
 
-      <section className="space-y-4 rounded-md border bg-card p-5">
+      <section id="images" className="scroll-mt-28 space-y-4 rounded-md border bg-card p-5">
         <div>
           <h2 className="text-lg font-semibold">產品圖片</h2>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -352,11 +352,11 @@ function ProductDetailSectionsFields({ sections }: { sections: ProductDetailSect
   const faqs = Array.from({ length: 10 }, (_, index) => sections.faqs[index] ?? { question: "", answer: "", enabled: true });
 
   return (
-    <section id="b2b-sections" className="scroll-mt-28 space-y-6 rounded-md border bg-card p-5">
+    <section id="conversion" data-legacy-id="b2b-sections" className="scroll-mt-28 space-y-6 rounded-md border bg-card p-5">
       <div>
-        <h2 className="text-lg font-semibold">外贸产品落地页增强</h2>
+        <h2 className="text-lg font-semibold">产品详情与询盘转化</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          用于产品详情页的亮点、规格、应用场景、FAQ 和询盘 CTA。当前版本为产品级内容，所有语言页面共用；空行不会展示。
+          这些内容会展示在产品详情页中，帮助买家快速了解产品卖点、规格参数、使用场景，并引导客户提交询盘或联系你。当前版本为产品级内容，所有语言页面共用；空行不会展示。
         </p>
       </div>
 
@@ -378,6 +378,9 @@ function ProductDetailSectionsFields({ sections }: { sections: ProductDetailSect
       <details className="rounded-md border bg-background">
         <summary className="cursor-pointer px-4 py-3 font-medium">规格参数 Specifications（最多 20 行）</summary>
         <div className="space-y-3 border-t p-4">
+          <p className="text-sm text-muted-foreground">
+            规格参数用于展示材质、尺寸、颜色、MOQ、包装、认证等采购关心的信息。
+          </p>
           {specifications.map((item, index) => (
             <div key={`specification-${index}`} className="grid gap-2 md:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] md:items-center">
               <label className="flex items-center gap-2 text-sm">
@@ -394,6 +397,9 @@ function ProductDetailSectionsFields({ sections }: { sections: ProductDetailSect
       <details className="rounded-md border bg-background">
         <summary className="cursor-pointer px-4 py-3 font-medium">应用场景 Applications（最多 8 条）</summary>
         <div className="space-y-3 border-t p-4">
+          <p className="text-sm text-muted-foreground">
+            应用场景用于说明产品适合哪些行业、用途、客户类型或使用环境。
+          </p>
           {applications.map((item, index) => (
             <div key={`application-${index}`} className="grid gap-2 md:grid-cols-[auto_minmax(0,1fr)] md:items-center">
               <label className="flex items-center gap-2 text-sm">
@@ -423,12 +429,15 @@ function ProductDetailSectionsFields({ sections }: { sections: ProductDetailSect
       </details>
 
       <details className="rounded-md border bg-background" open>
-        <summary className="cursor-pointer px-4 py-3 font-medium">询盘 CTA / Request a Quote</summary>
+        <summary className="cursor-pointer px-4 py-3 font-medium">询盘按钮 / Request a Quote 区块</summary>
         <div className="grid gap-4 border-t p-4 md:grid-cols-2">
+          <p className="text-sm text-muted-foreground md:col-span-2">
+            询盘按钮用于引导客户获取报价、咨询定制、联系销售或提交采购需求。
+          </p>
           <label className="flex items-center gap-3 rounded-md border bg-muted/20 p-3 text-sm md:col-span-2">
             <input type="checkbox" name="inquiryEnabled" defaultChecked={sections.inquiry.enabled} className="h-4 w-4" />
             <span>
-              <span className="block font-medium">启用询盘 CTA</span>
+              <span className="block font-medium">启用询盘按钮</span>
               <span className="text-xs text-muted-foreground">购物车关闭时会更突出显示；购物车开启时作为轻量联系入口。</span>
             </span>
           </label>

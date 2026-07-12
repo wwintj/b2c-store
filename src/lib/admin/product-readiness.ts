@@ -12,6 +12,7 @@ export type ProductReadinessIssue = {
   id: string;
   label: string;
   severity: ProductReadinessIssueSeverity;
+  targetId?: string;
 };
 
 export type ProductReadinessResult = {
@@ -89,8 +90,33 @@ function readBoolean(value: unknown, fallback = false) {
   return typeof value === "boolean" ? value : fallback;
 }
 
+function targetIdForIssue(id: string) {
+  const targetMap: Record<string, string> = {
+    "missing-title": "content",
+    "missing-en-title": "content",
+    "missing-slug": "basic",
+    "missing-en-description": "content",
+    "missing-default-description": "content",
+    "missing-image": "images",
+    "missing-primary-image": "images",
+    "missing-image-alt": "images",
+    "incomplete-image-seo": "images",
+    "missing-seo-title": "seo",
+    "missing-meta-description": "seo",
+    "missing-focus-keyword": "seo",
+    "missing-seo-tags": "seo",
+    "invalid-price": "pricing",
+    "zero-price": "pricing",
+    "stock-unavailable": "inventory",
+    "missing-enabled-locale-content": "content",
+    "missing-contact-path": "conversion"
+  };
+
+  return targetMap[id] ?? "publish-checklist";
+}
+
 function addIssue(issues: ProductReadinessIssue[], id: string, label: string, severity: ProductReadinessIssueSeverity) {
-  issues.push({ id, label, severity });
+  issues.push({ id, label, severity, targetId: targetIdForIssue(id) });
 }
 
 function translationFor(product: ProductReadinessProduct, locale: Locale | string) {

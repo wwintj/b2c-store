@@ -16,6 +16,7 @@ export type ProductPublishChecklistItem = {
   severity: ProductPublishChecklistSeverity;
   details: string;
   suggestion?: string;
+  targetId?: string;
 };
 
 export type ProductPublishChecklistGroup = {
@@ -127,7 +128,20 @@ function item(
   details: string,
   suggestion?: string
 ): ProductPublishChecklistItem {
-  return { id, label, status, severity, details, suggestion };
+  return { id, label, status, severity, details, suggestion, targetId: targetIdForChecklistItem(id) };
+}
+
+function targetIdForChecklistItem(id: string) {
+  if (id.startsWith("basic-slug") || id.startsWith("basic-category") || id.startsWith("basic-status")) return "basic";
+  if (id.startsWith("basic-title") || id.startsWith("content-")) return "content";
+  if (id.startsWith("media-")) return "images";
+  if (id.startsWith("seo-")) return "seo";
+  if (id.startsWith("commerce-price") || id.startsWith("commerce-payment")) return "pricing";
+  if (id.startsWith("commerce-stock") || id.startsWith("type-physical-inventory")) return "inventory";
+  if (id.startsWith("commerce-inquiry") || id.startsWith("landing-") || id.startsWith("type-service")) return "conversion";
+  if (id.startsWith("type-digital-public-attachment") || id.startsWith("type-digital-private-delivery")) return "media";
+  if (id.startsWith("type-") || id.startsWith("commerce-cart")) return "conversion";
+  return "publish-checklist";
 }
 
 function lengthStatus(value: string, min: number, max: number) {
