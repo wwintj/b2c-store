@@ -144,7 +144,7 @@ export default async function ProductionHealthPage() {
         </section>
 
         <div className="rounded-lg border bg-card p-4 text-sm leading-6 text-muted-foreground">
-          安全说明：本页不会发送测试邮件、Telegram、支付请求或 IndexNow 提交；不会执行 shell / git / mysqldump；不会显示 DATABASE_URL、API Key、SMTP 密码、支付密钥等真实值。
+          安全说明：本页会区分进程环境变量和后台加密配置；不会发送测试邮件、Telegram、支付请求或 IndexNow 提交；不会执行 shell / git / mysqldump；不会显示 DATABASE_URL、API Key、SMTP 密码、支付密钥等真实值。
         </div>
 
         <div className="space-y-5">

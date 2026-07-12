@@ -90,6 +90,49 @@ function item(
   return { id, label, status, message, detail, actionHref, actionLabel };
 }
 
+function configSourceItem({
+  id,
+  label,
+  featureEnabled,
+  envNames,
+  savedConfigReady,
+  savedConfigLabel,
+  actionHref
+}: {
+  id: string;
+  label: string;
+  featureEnabled: boolean;
+  envNames: string[];
+  savedConfigReady: boolean;
+  savedConfigLabel: string;
+  actionHref?: string;
+}): ProductionHealthItem {
+  const envConfigured = envNames.some(hasEnv);
+  const detail = `后台配置：${savedConfigLabel}；环境变量：${envNames.join(" / ")}。只检查配置来源，不显示真实值。`;
+
+  if (!featureEnabled) {
+    return item(id, label, "info", "功能未启用；缺少该配置不影响当前功能。", detail, actionHref, "去设置");
+  }
+
+  if (savedConfigReady) {
+    return item(id, label, "pass", "后台配置已保存；环境变量未配置不影响当前功能。", detail, actionHref, "去设置");
+  }
+
+  if (envConfigured) {
+    return item(
+      id,
+      label,
+      "warning",
+      "功能已启用，但后台保存配置不完整；检测到环境变量存在，请确认当前功能是否读取该来源，建议补齐后台配置。",
+      detail,
+      actionHref,
+      "去设置"
+    );
+  }
+
+  return item(id, label, "warning", "功能已启用但配置不完整，请补齐后台配置或确认环境变量来源。", detail, actionHref, "去设置");
+}
+
 function sanitizeError(error: unknown) {
   if (!(error instanceof Error)) return "Unknown error.";
   return error.message
@@ -222,24 +265,42 @@ async function buildVersionGroup(): Promise<ProductionHealthGroup> {
 function buildEnvGroup({
   cartEnabled,
   aiEnabled,
+  aiSavedConfigReady,
   telegramEnabled,
+  telegramSavedConfigReady,
+  smtpEnabled,
+  smtpSavedConfigReady,
+  gmailEnabled,
+  gmailSavedConfigReady,
   emailProvider,
   stripeEnabled,
+  stripeSavedConfigReady,
   paypalEnabled,
-  indexNowEnabled
+  paypalSavedConfigReady,
+  indexNowEnabled,
+  indexNowSavedConfigReady
 }: {
   cartEnabled: boolean;
   aiEnabled: boolean;
+  aiSavedConfigReady: boolean;
   telegramEnabled: boolean;
+  telegramSavedConfigReady: boolean;
+  smtpEnabled: boolean;
+  smtpSavedConfigReady: boolean;
+  gmailEnabled: boolean;
+  gmailSavedConfigReady: boolean;
   emailProvider: "disabled" | "smtp" | "gmail_api";
   stripeEnabled: boolean;
+  stripeSavedConfigReady: boolean;
   paypalEnabled: boolean;
+  paypalSavedConfigReady: boolean;
   indexNowEnabled: boolean;
+  indexNowSavedConfigReady: boolean;
 }): ProductionHealthGroup {
   return {
     id: "environment",
-    title: "环境变量",
-    description: "只显示已配置/未配置，不显示真实值。",
+    title: "环境变量与配置来源",
+    description: "核心运行变量直接读取进程环境；功能型密钥可来自后台加密配置或环境变量，页面不会显示真实值。",
     items: [
       envItem("DATABASE_URL", true),
       hasEnv("AUTH_SECRET") || hasEnv("NEXTAUTH_SECRET")
@@ -249,24 +310,69 @@ function buildEnvGroup({
         ? item("env-auth-url", "AUTH_URL / NEXTAUTH_URL", "pass", "至少一个 Auth URL 已配置。", "只检查是否存在，不显示真实值。")
         : item("env-auth-url", "AUTH_URL / NEXTAUTH_URL", "warning", "建议生产环境配置站点 Auth URL。", "只检查是否存在，不显示真实值。"),
       envItem("UPLOAD_BASE_DIR", false),
-      envItem("DEEPSEEK_API_KEY", aiEnabled, "/admin/seo/ai-localization", "warning"),
-      envItem("DEEPSEEK_BASE_URL", false, "/admin/seo/ai-localization"),
-      envItem("DEEPSEEK_MODEL", false, "/admin/seo/ai-localization"),
-      envItem("TELEGRAM_BOT_TOKEN", telegramEnabled, "/admin/notifications/telegram", "warning"),
-      envItem("TELEGRAM_CHAT_ID", telegramEnabled, "/admin/notifications/telegram", "warning"),
-      envItem("SMTP_HOST", emailProvider === "smtp", "/admin/notifications/smtp", "warning"),
-      envItem("SMTP_PORT", false, "/admin/notifications/smtp"),
-      envItem("SMTP_USER", emailProvider === "smtp", "/admin/notifications/smtp", "warning"),
-      envItem("SMTP_PASS", emailProvider === "smtp", "/admin/notifications/smtp", "warning"),
-      envItem("GMAIL_CLIENT_ID", emailProvider === "gmail_api", "/admin/notifications/gmail", "warning"),
-      envItem("GMAIL_CLIENT_SECRET", emailProvider === "gmail_api", "/admin/notifications/gmail", "warning"),
-      envItem("GMAIL_REFRESH_TOKEN", emailProvider === "gmail_api", "/admin/notifications/gmail", "warning"),
-      envItem("STRIPE_SECRET_KEY", cartEnabled && stripeEnabled, "/admin/payments/stripe", "warning"),
-      envItem("STRIPE_WEBHOOK_SECRET", cartEnabled && stripeEnabled, "/admin/payments/stripe", "warning"),
-      envItem("NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY", cartEnabled && stripeEnabled, "/admin/payments/stripe", "warning"),
-      envItem("PAYPAL_CLIENT_ID", cartEnabled && paypalEnabled, "/admin/payments/paypal", "warning"),
-      envItem("PAYPAL_CLIENT_SECRET", cartEnabled && paypalEnabled, "/admin/payments/paypal", "warning"),
-      envItem("INDEXNOW_KEY", indexNowEnabled, "/admin/seo/search-engines", "warning"),
+      configSourceItem({
+        id: "config-deepseek",
+        label: "DeepSeek API Key",
+        featureEnabled: aiEnabled,
+        envNames: ["DEEPSEEK_API_KEY"],
+        savedConfigReady: aiSavedConfigReady,
+        savedConfigLabel: "AI 本地化设置",
+        actionHref: "/admin/seo/ai-localization"
+      }),
+      configSourceItem({
+        id: "config-telegram",
+        label: "Telegram Bot Token / Chat ID",
+        featureEnabled: telegramEnabled,
+        envNames: ["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"],
+        savedConfigReady: telegramSavedConfigReady,
+        savedConfigLabel: "Telegram 通知设置",
+        actionHref: "/admin/notifications/telegram"
+      }),
+      configSourceItem({
+        id: "config-smtp",
+        label: "SMTP 凭据",
+        featureEnabled: smtpEnabled && emailProvider === "smtp",
+        envNames: ["SMTP_HOST", "SMTP_USER", "SMTP_PASS"],
+        savedConfigReady: smtpSavedConfigReady,
+        savedConfigLabel: "SMTP 通知设置",
+        actionHref: "/admin/notifications/smtp"
+      }),
+      configSourceItem({
+        id: "config-gmail",
+        label: "Gmail API 凭据",
+        featureEnabled: gmailEnabled && emailProvider === "gmail_api",
+        envNames: ["GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "GMAIL_REFRESH_TOKEN"],
+        savedConfigReady: gmailSavedConfigReady,
+        savedConfigLabel: "Gmail API 通知设置",
+        actionHref: "/admin/notifications/gmail"
+      }),
+      configSourceItem({
+        id: "config-stripe",
+        label: "Stripe Key",
+        featureEnabled: cartEnabled && stripeEnabled,
+        envNames: ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY"],
+        savedConfigReady: stripeSavedConfigReady,
+        savedConfigLabel: "Stripe 支付设置",
+        actionHref: "/admin/payments/stripe"
+      }),
+      configSourceItem({
+        id: "config-paypal",
+        label: "PayPal Client",
+        featureEnabled: cartEnabled && paypalEnabled,
+        envNames: ["PAYPAL_CLIENT_ID", "PAYPAL_CLIENT_SECRET"],
+        savedConfigReady: paypalSavedConfigReady,
+        savedConfigLabel: "PayPal 支付设置",
+        actionHref: "/admin/payments/paypal"
+      }),
+      configSourceItem({
+        id: "config-indexnow",
+        label: "IndexNow Key",
+        featureEnabled: indexNowEnabled,
+        envNames: ["INDEXNOW_KEY"],
+        savedConfigReady: indexNowSavedConfigReady,
+        savedConfigLabel: "搜索引擎提交设置",
+        actionHref: "/admin/seo/search-engines"
+      }),
       hasEnv("SITE_URL") || hasEnv("NEXT_PUBLIC_SITE_URL")
         ? item("env-site-url", "SITE_URL / NEXT_PUBLIC_SITE_URL", "pass", "至少一个站点 URL 已配置。", "只检查是否存在，不显示真实值。")
         : item("env-site-url", "SITE_URL / NEXT_PUBLIC_SITE_URL", "warning", "建议配置站点 URL，便于 metadata、sitemap 和外部提交使用。")
@@ -324,11 +430,20 @@ export async function getProductionHealthReport(): Promise<ProductionHealthRepor
   const environmentGroup = buildEnvGroup({
     cartEnabled: cartSettings.enabled,
     aiEnabled: publicAi.deepseek.enabled,
+    aiSavedConfigReady: publicAi.deepseek.hasApiKey,
     telegramEnabled: publicNotifications.telegramEnabled,
+    telegramSavedConfigReady: telegramReady,
+    smtpEnabled: publicNotifications.emailEnabled && publicNotifications.emailProvider === "smtp",
+    smtpSavedConfigReady: smtpReady,
+    gmailEnabled: publicNotifications.emailEnabled && publicNotifications.emailProvider === "gmail_api",
+    gmailSavedConfigReady: gmailReady,
     emailProvider: publicNotifications.emailProvider,
     stripeEnabled: publicPayment.stripe.enabled,
+    stripeSavedConfigReady: Boolean(stripeReady),
     paypalEnabled: publicPayment.paypal.enabled,
-    indexNowEnabled: searchSettings.indexNow.enabled
+    paypalSavedConfigReady: Boolean(paypalReady),
+    indexNowEnabled: searchSettings.indexNow.enabled,
+    indexNowSavedConfigReady: Boolean(searchSettings.indexNow.key)
   });
 
   let adminCount = 0;
