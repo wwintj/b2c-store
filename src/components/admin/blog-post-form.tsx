@@ -41,6 +41,7 @@ type TranslationValue = {
   locale: string; title: string; slug: string; excerpt: string | null; content: string;
   seoTitle: string | null; focusKeyword: string | null; metaDescription: string | null;
   ogTitle: string | null; ogDescription: string | null; ogImageUrl: string | null;
+  updatedAt?: Date | string | null;
 };
 
 export type BlogPostFormValue = {
@@ -92,6 +93,7 @@ export function BlogPostForm({ post, categories, tags, defaultCoverImage = "", d
   const localeOrder = getBlogEditorLocaleOrder(primaryLocale);
   const secondaryLocales = localeOrder.slice(1);
   const values = useMemo(() => new Map(post?.translations?.map((item) => [item.locale, item])), [post?.translations]);
+  const translationUpdatedAt = useMemo(() => Object.fromEntries(routing.locales.map((locale) => [locale, values.get(locale)?.updatedAt ?? null])) as Partial<Record<Locale, Date | string | null>>, [values]);
   const [activeLocale, setActiveLocale] = useState<Locale>(primaryLocale);
   const [multilingualOpen, setMultilingualOpen] = useState(false);
   const [status, setStatus] = useState(post?.status || "draft");
@@ -362,7 +364,7 @@ export function BlogPostForm({ post, categories, tags, defaultCoverImage = "", d
     <aside className="min-w-0 space-y-5 xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto xl:overscroll-contain xl:pr-1">
       <section className="space-y-4 rounded-md border bg-card p-5"><h2 className="text-lg font-semibold">發布設置</h2><UnsavedStatusIndicator isDirty={hasUnsavedChanges} isSaving={isSaving} saveStatus={saveStatus} />{seoLifecycleStatus ? <div className="rounded-md border bg-muted/30 px-3 py-2 text-sm"><span className="font-medium">SEO URL 状态：</span>{seoLifecycleStatus}</div> : null}<label className="space-y-2 text-sm"><span className="font-medium">狀態</span><select name="status" value={status} onChange={(event) => setStatus(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3"><option value="draft">草稿</option><option value="published">已發布</option><option value="noindex_archived">Noindex 归档</option></select></label><label className="space-y-2 text-sm"><span className="font-medium">分類</span><select name="categoryId" defaultValue={post?.categoryId || ""} className="h-10 w-full rounded-md border bg-background px-3"><option value="">未分類</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label><label className="space-y-2 text-sm"><span className="font-medium">發布時間</span><input type="datetime-local" name="publishedAt" defaultValue={datetimeLocalValue(post?.publishedAt)} className="h-10 w-full rounded-md border bg-background px-3" /></label><label className="space-y-2 text-sm"><span className="font-medium">排序</span><input type="number" name="sortOrder" defaultValue={post?.sortOrder ?? 0} className="h-10 w-full rounded-md border bg-background px-3" /></label></section>
       <BlogPublishChecklistPanel checklist={publishChecklist} />
-      <BlogMultilingualStatusOverview value={seoQualityValues} enabledLocales={activeEnabledLocales} activeLocale={activeLocale} onLocaleSelect={selectLocale} />
+      <BlogMultilingualStatusOverview value={seoQualityValues} enabledLocales={activeEnabledLocales} activeLocale={activeLocale} sourceLocale={primaryLocale} translationUpdatedAt={translationUpdatedAt} published={status === "published"} onLocaleSelect={selectLocale} />
       <BlogSeoQualityPanel postId={post?.id} localeValues={seoQualityValues} defaultLocale={primaryLocale} selectedLocale={activeLocale} enabledLocales={activeEnabledLocales} onSelectedLocaleChange={selectLocale} onApplyAiSeoFix={applyAiSeoFix} onApplyCreatedAiSeoFixTags={applyCreatedAiSeoFixTags} />
       <section className="space-y-3 rounded-md border bg-card p-5"><div><h2 className="font-semibold">標籤</h2><p className="mt-1 text-xs text-muted-foreground">搜尋現有標籤，或直接建立並選取新標籤。</p></div><BlogTagSelector tags={availableTags} selectedTagIds={selectedTagIds} defaultEditorLocale={primaryLocale} onSelectedTagIdsChange={handleSelectedTagIdsChange} onSelectedTagNamesChange={handleSelectedTagNamesChange} /></section>
       <section className="space-y-3 rounded-md border bg-card p-5"><h2 className="font-semibold">封面圖</h2><input name="coverImageUrl" value={coverImageUrl} onChange={(event) => setCoverImageUrl(event.target.value)} placeholder="封面圖 URL" className="h-10 w-full rounded-md border bg-background px-3" /><input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" disabled={uploading} onChange={(event) => uploadCover(event.target.files?.[0])} className="block w-full text-sm" />{uploadMessage ? <p className="rounded-md border bg-muted/30 px-3 py-2 text-sm">{uploadMessage}</p> : null}{coverImageUrl ? <img src={coverImageUrl} alt="文章封面預覽" className="h-36 w-full rounded-md border object-cover" /> : null}</section>
