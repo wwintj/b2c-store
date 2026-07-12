@@ -4,17 +4,12 @@ import { AdminShell } from "@/components/admin-shell";
 const settingsCards = [
   {
     href: "/admin/settings/site",
-    title: "基础设置",
+    title: "站点基础设置",
     description: "管理站点名称、后台标题、公司信息、联系信息与产品列表基础参数。"
   },
   {
-    href: "/admin/settings/languages",
-    title: "语言设置",
-    description: "选择前台启用语言和默认语言；禁用语言不会删除已有内容。"
-  },
-  {
     href: "/admin/settings/home",
-    title: "首页设置",
+    title: "首页内容",
     description: "管理首页 SEO 标题、关键词、描述和首页专属 metadata。"
   },
   {
@@ -28,9 +23,34 @@ const settingsCards = [
     description: "管理前台 Footer 栏目、栏目顺序、多语言链接和显示内容。"
   },
   {
-    href: "/admin/settings/legal-pages",
-    title: "Legal Pages",
-    description: "管理 Privacy Policy 与 Cookie Policy 的启用状态和多语言 Markdown 内容。"
+    href: "/admin/settings/languages",
+    title: "语言设置",
+    description: "选择前台启用语言和默认语言；禁用语言不会删除已有内容。"
+  },
+  {
+    href: "/admin/cart-settings",
+    title: "购物车设置",
+    description: "管理前台购物车启用状态和购买路径。"
+  },
+  {
+    href: "/admin/payments",
+    title: "支付设置",
+    description: "管理 Stripe、PayPal、支付宝和微信支付等支付方式。"
+  },
+  {
+    href: "/admin/settings/currency",
+    title: "货币与汇率",
+    description: "管理多币种展示、默认货币和汇率配置。"
+  },
+  {
+    href: "/admin/notifications",
+    title: "通知管理",
+    description: "管理 Telegram、SMTP、Gmail API 和后台通知事件。"
+  },
+  {
+    href: "/admin/seo",
+    title: "SEO 设置",
+    description: "管理全站 SEO、sitemap、robots、IndexNow 和搜索引擎提交。"
   },
   {
     href: "/admin/settings/launch-checklist",
@@ -41,6 +61,21 @@ const settingsCards = [
     href: "/admin/settings/production-health",
     title: "生产健康检查",
     description: "只读检查生产环境版本、数据库、文件存储、通知、支付、安全和备份建议。"
+  },
+  {
+    href: "/admin/settings/legal-pages",
+    title: "Legal Pages",
+    description: "管理 Privacy Policy 与 Cookie Policy 的启用状态和多语言 Markdown 内容。"
+  },
+  {
+    href: "/admin/seo/cookie-consent",
+    title: "Cookie Consent",
+    description: "管理前台 Cookie 提示、偏好弹窗和合规展示。"
+  },
+  {
+    href: "/admin/audit-logs",
+    title: "操作日志",
+    description: "查看后台关键操作记录和安全审计信息。"
   }
 ];
 
