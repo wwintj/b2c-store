@@ -7,7 +7,12 @@ import type { Locale } from "@/i18n/routing";
 import { prisma } from "@/lib/prisma";
 import { normalizeProductDetailSections, type ProductDetailSections } from "@/lib/product-detail-sections";
 import { readPriceOverrides } from "@/lib/currency";
+import type { ProductPublishChecklistContactReadiness } from "@/lib/product-publish-checklist";
+import { getCartSettings } from "@/lib/settings/cart-settings";
+import type { ContactSettings } from "@/lib/settings/contact-settings";
+import { getContactSettings } from "@/lib/settings/contact-settings";
 import { getCurrencySettings } from "@/lib/settings/currency-settings";
+import { getSiteLanguageSettings } from "@/lib/settings/site-language-settings";
 
 type ProductMetadata = {
   sortOrder?: number;
@@ -54,6 +59,22 @@ function centsToAmount(cents: bigint) {
   return (Number(cents) / 100).toFixed(2);
 }
 
+function buildContactReadiness(settings: ContactSettings): ProductPublishChecklistContactReadiness {
+  const hasContactEmail = Boolean(settings.contactEmail.trim());
+  const hasPhone = Boolean(settings.phone.trim() || settings.phoneNumber.trim());
+  const hasWhatsapp = Boolean(settings.whatsapp.trim() || settings.whatsappNumber.trim());
+  const hasWechat = Boolean(settings.wechat.trim() || settings.wechatId.trim() || settings.wechatQrUrl.trim());
+
+  return {
+    formEnabled: settings.formEnabled,
+    hasContactEmail,
+    hasPhone,
+    hasWhatsapp,
+    hasWechat,
+    hasAnyContactEntry: settings.formEnabled || hasContactEmail || hasPhone || hasWhatsapp || hasWechat
+  };
+}
+
 const savedMessages: Record<string, string> = {
   product_created: "產品已建立。",
   product_saved: "產品已保存。",
@@ -93,7 +114,7 @@ export default async function EditProductPage({
   noStore();
 
   const [{ id }, statusParams] = await Promise.all([params, searchParams]);
-  const [product, categories, currencySettings] = await Promise.all([
+  const [product, categories, currencySettings, cartSettings, contactSettings, siteLanguageSettings] = await Promise.all([
     prisma.product.findUnique({
       where: {
         id
@@ -116,7 +137,10 @@ export default async function EditProductPage({
       },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }]
     }),
-    getCurrencySettings()
+    getCurrencySettings(),
+    getCartSettings(),
+    getContactSettings(),
+    getSiteLanguageSettings()
   ]);
 
   if (!product) {
@@ -162,6 +186,7 @@ export default async function EditProductPage({
       caption: readString(readObject(image.metadata).caption),
       description: readString(readObject(image.metadata).description),
       recommendedFileName: readString(readObject(image.metadata).recommendedFileName),
+      imageOptimization: readObject(image.metadata).imageOptimization,
       source: readObject(image.metadata).source === "mediaLibrary" ? "mediaLibrary" : undefined
     })),
     media: metadata.media ?? []
@@ -193,6 +218,10 @@ export default async function EditProductPage({
         enabledCurrencies={currencySettings.enabledCurrencies}
         currencyRates={currencySettings.rates}
         defaultCurrency={currencySettings.defaultCurrency}
+        cartEnabled={cartSettings.enabled}
+        enabledLocales={siteLanguageSettings.enabledLocales}
+        defaultLocale={siteLanguageSettings.defaultLocale}
+        contactReadiness={buildContactReadiness(contactSettings)}
         categories={categories.map((category) => ({
           id: category.id,
           slug: category.slug,

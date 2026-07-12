@@ -3,9 +3,9 @@ import Link from "next/link";
 import { CopyMediaSnippetButton } from "@/components/admin/copy-media-snippet-button";
 import { PendingSubmitButton } from "@/components/admin/pending-submit-button";
 import { ProductContentEditor } from "@/components/admin/product-content-editor";
-import { ProductFormProgress } from "@/components/admin/product-form-progress";
 import { ProductImageUploadForm } from "@/components/admin/product-image-upload-form";
 import { ProductMediaFields } from "@/components/admin/product-media-fields";
+import { ProductPublishChecklistPanel } from "@/components/admin/product-publish-checklist-panel";
 import { ProductPricingFields } from "@/components/admin/product-pricing-fields";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,6 +16,7 @@ import {
 } from "@/lib/admin/catalog-actions";
 import type { Locale } from "@/i18n/routing";
 import type { CurrencyCode } from "@/lib/currency";
+import type { ProductPublishChecklistContactReadiness } from "@/lib/product-publish-checklist";
 import {
   defaultProductDetailSections,
   type ProductDetailSections
@@ -59,7 +60,7 @@ export type ProductFormValue = {
   allowBackorder?: boolean;
   lowStockThreshold?: number;
   isPinned?: boolean;
-  images?: Array<{ id: string; url: string; alt: string | null; fileName?: string; title?: string; caption?: string; description?: string; recommendedFileName?: string; isPrimary?: boolean; sortOrder?: number; source?: "mediaLibrary" }>;
+  images?: Array<{ id: string; url: string; alt: string | null; fileName?: string; title?: string; caption?: string; description?: string; recommendedFileName?: string; isPrimary?: boolean; sortOrder?: number; source?: "mediaLibrary"; imageOptimization?: unknown }>;
   media?: ProductMediaItem[];
   detailSections?: ProductDetailSections;
   translations?: Partial<Record<Locale, {
@@ -74,21 +75,34 @@ export function ProductForm({
   categories,
   enabledCurrencies = ["USD"],
   currencyRates = { USD: 1 },
-  defaultCurrency = "USD"
+  defaultCurrency = "USD",
+  cartEnabled = true,
+  enabledLocales = ["en"],
+  defaultLocale = "en",
+  contactReadiness = {
+    formEnabled: false,
+    hasContactEmail: false,
+    hasPhone: false,
+    hasWhatsapp: false,
+    hasWechat: false,
+    hasAnyContactEntry: false
+  }
 }: {
   product?: ProductFormValue;
   categories: CategoryOption[];
   enabledCurrencies?: CurrencyCode[];
   currencyRates?: Partial<Record<CurrencyCode, number>>;
   defaultCurrency?: CurrencyCode;
+  cartEnabled?: boolean;
+  enabledLocales?: Locale[];
+  defaultLocale?: Locale;
+  contactReadiness?: ProductPublishChecklistContactReadiness;
 }) {
   const localizedValues = Object.fromEntries((["en", "zh", "es", "fr", "ru", "ar"] as Locale[]).map((locale) => {
     if (locale === "en") return [locale, { name: product?.title ?? "", shortDescription: product?.shortDescription ?? "", description: product?.description ?? "" }];
     const translation = product?.translations?.[locale];
     return [locale, { name: translation?.name ?? "", shortDescription: translation?.shortDescription ?? "", description: translation?.description ?? "" }];
   })) as Record<Locale, { name: string; shortDescription: string; description: string }>;
-  const hasPrimaryImage = Boolean(product?.images?.some((image) => image.isPrimary) || product?.imageUrl);
-  const hasImageAlt = Boolean(product?.images?.length && product.images.every((image) => image.alt?.trim()));
   const detailSections = product?.detailSections ?? defaultProductDetailSections;
 
   return (
@@ -97,7 +111,35 @@ export function ProductForm({
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"><div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{product?.status === "ACTIVE" ? "已上架" : product?.status === "ARCHIVED" ? "已封存" : "草稿"}</p><h1 className="mt-1 text-xl font-semibold">{product?.title || "新增产品"}</h1></div><div className="flex flex-wrap gap-2"><Button type="submit" form="product-form">保存产品</Button>{product?.id && product.slug ? <Button asChild type="button" variant="outline"><Link href={`/products/${product.slug}`} target="_blank">前台预览</Link></Button> : <Button type="button" variant="outline" disabled>保存后预览</Button>}</div></div>
         <nav className="mt-4 flex gap-2 overflow-x-auto pb-1 text-sm" aria-label="产品表单区块导航">{[["basic", "基础信息"], ["content", "多语言内容"], ["pricing", "价格"], ["inventory", "类型与库存"], ["seo", "SEO"], ["b2b-sections", "外贸落地页"], ["media", "媒体"]].map(([id, label]) => <a key={id} href={`#${id}`} className="whitespace-nowrap rounded-full border px-3 py-1.5 text-muted-foreground hover:border-primary hover:text-primary">{label}</a>)}</nav>
       </header>
-      <ProductFormProgress hasPrimaryImage={hasPrimaryImage} hasImageAlt={hasImageAlt} />
+      <ProductPublishChecklistPanel
+        productId={product?.id}
+        initialProduct={{
+          status: product?.status,
+          productType: product?.productType,
+          title: product?.title,
+          slug: product?.slug,
+          categoryId: product?.categoryId,
+          shortDescription: product?.shortDescription,
+          description: product?.description,
+          seoTitle: product?.seoTitle,
+          seoDescription: product?.seoDescription,
+          seoFocusKeyword: product?.seoFocusKeyword,
+          seoTags: product?.seoTags,
+          basePrice: product?.basePrice,
+          trackInventory: product?.trackInventory,
+          stockQuantity: product?.stockQuantity,
+          allowBackorder: product?.allowBackorder,
+          imageUrl: product?.imageUrl,
+          translations: product?.translations
+        }}
+        images={product?.images ?? []}
+        media={product?.media ?? []}
+        initialDetailSections={detailSections}
+        cartEnabled={cartEnabled}
+        enabledLocales={enabledLocales}
+        defaultLocale={defaultLocale}
+        contactReadiness={contactReadiness}
+      />
 
       <form id="product-form" action={saveProduct} className="space-y-8" encType="multipart/form-data">
         {product?.id ? <input type="hidden" name="id" value={product.id} /> : null}
