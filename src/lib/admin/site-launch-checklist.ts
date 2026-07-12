@@ -1,10 +1,13 @@
 import "server-only";
 
 import { routing, type Locale } from "@/i18n/routing";
+import { defaultPathLocale } from "@/i18n/locale-detection";
+import { getMediaSeoAuditData } from "@/lib/admin/media-seo-audit";
 import { prisma } from "@/lib/prisma";
 import { getPublishedPolicySitemapPages } from "@/lib/content/policies";
 import { getSearchEngineSubmissionSettings } from "@/lib/seo/search-engine-submission-settings";
 import { getSeoSettings } from "@/lib/seo/seo-settings";
+import { getUrlLifecycleSettings } from "@/lib/seo/url-lifecycle-settings";
 import { getAboutPageSettings } from "@/lib/settings/about-settings";
 import { getCartSettings } from "@/lib/settings/cart-settings";
 import { getContactSettings } from "@/lib/settings/contact-settings";
@@ -354,6 +357,69 @@ const actionableDefaults: Record<
     impact: "即使通知渠道配置成功，关键事件也可能不会触发通知。",
     suggestion: "检查通知事件开关，至少开启新留言和新订单通知。",
     actionLabel: "去通知事件"
+  },
+  "locale-path-strategy": {
+    sourceLabel: "站点配置 / 语言设置",
+    details: "项目默认语言与无前缀路径语言策略已识别。",
+    impact: "routing.defaultLocale 用于系统默认语言，defaultPathLocale 用于无前缀公开路径；两者不同不是错误。",
+    suggestion: "如果要调整无前缀公开路径语言，请谨慎评估 SEO 和历史 URL。",
+    actionLabel: "去语言设置"
+  },
+  "blog-published": {
+    sourceLabel: "博客管理 / 所有文章",
+    details: "当前没有已发布 Blog 文章。",
+    impact: "Blog 内容有助于 SEO 收录、长尾关键词覆盖和客户信任。",
+    suggestion: "至少发布一篇高质量文章，或确认当前站点不需要 Blog 内容。",
+    actionLabel: "去 Blog 管理"
+  },
+  "faq-published": {
+    sourceLabel: "内容管理 / FAQ 管理",
+    details: "当前没有已发布 FAQ。",
+    impact: "FAQ 可以降低访客疑虑，也能覆盖常见问题搜索意图。",
+    suggestion: "补充 3-5 个客户常问问题并发布。",
+    actionLabel: "去 FAQ 管理"
+  },
+  "blog-lifecycle-legacy-zh": {
+    sourceLabel: "SEO / URL Lifecycle",
+    details: "发现已发布 Blog，但没有检测到 /zh/blog/... 历史路径规则。",
+    impact: "如果旧站或早期版本曾暴露 /zh/blog/...，搜索引擎和外链可能访问旧 URL。",
+    suggestion: "确认是否需要为旧 /zh/blog/... 设置 301 重定向或 410 Gone。",
+    actionLabel: "去 URL Lifecycle"
+  },
+  "blog-lifecycle-target-zh": {
+    sourceLabel: "SEO / URL Lifecycle",
+    details: "有 URL Lifecycle 规则仍指向 /zh/blog/...。",
+    impact: "目标 URL 继续使用历史中文前缀，可能和当前无前缀中文路径策略不一致。",
+    suggestion: "把目标路径改为当前规范路径，例如 /blog/slug。",
+    actionLabel: "去 URL Lifecycle"
+  },
+  "media-seo": {
+    sourceLabel: "媒体库 / Media SEO Audit",
+    details: "媒体库存在 ALT、文件名或响应式图片优化建议。",
+    impact: "图片 SEO 和响应式变体会影响搜索可读性、页面加载体验和 LCP。",
+    suggestion: "进入 Media SEO Audit，优先处理缺 ALT、文件名不友好和缺优化图。",
+    actionLabel: "去媒体 SEO"
+  },
+  "media-empty": {
+    sourceLabel: "媒体库",
+    details: "当前没有检测到图片媒体。",
+    impact: "产品、Blog 和首页缺少图片时，前台视觉表现和社交分享效果会受影响。",
+    suggestion: "如站点需要产品展示，请上传压缩后的清晰图片并补齐 ALT。",
+    actionLabel: "去媒体库"
+  },
+  "admin-users": {
+    sourceLabel: "系统设置 / 用户管理",
+    details: "没有检测到可用管理员账号。",
+    impact: "上线后可能无法稳定进入后台维护内容和处理询盘。",
+    suggestion: "至少保留一个 active admin 或 super_admin 账号。",
+    actionLabel: "去用户管理"
+  },
+  "audit-log": {
+    sourceLabel: "系统设置 / 管理员操作日志",
+    details: "管理员操作日志表可读取。",
+    impact: "上线后可追踪关键后台操作，便于排查误操作。",
+    suggestion: "需要审计时可进入管理员操作日志查看。",
+    actionLabel: "去操作日志"
   }
 };
 
@@ -397,6 +463,110 @@ async function getProductCounts() {
   }
 }
 
+async function getBlogCounts() {
+  try {
+    const [total, published, draft] = await Promise.all([
+      prisma.blogPost.count(),
+      prisma.blogPost.count({ where: { status: "published" } }),
+      prisma.blogPost.count({ where: { status: "draft" } })
+    ]);
+    return { total, published, draft, available: true };
+  } catch {
+    return { total: 0, published: 0, draft: 0, available: false };
+  }
+}
+
+async function getFaqCounts() {
+  try {
+    const [total, published] = await Promise.all([
+      prisma.faqItem.count(),
+      prisma.faqItem.count({ where: { isPublished: true } })
+    ]);
+    return { total, published, available: true };
+  } catch {
+    return { total: 0, published: 0, available: false };
+  }
+}
+
+async function getLeadCounts() {
+  try {
+    const [total, pending] = await Promise.all([
+      prisma.contactMessage.count(),
+      prisma.contactMessage.count({ where: { status: { in: ["new", "in_progress"] } } })
+    ]);
+    return { total, pending, available: true };
+  } catch {
+    return { total: 0, pending: 0, available: false };
+  }
+}
+
+async function getOrderCounts() {
+  try {
+    const [total, pending] = await Promise.all([
+      prisma.order.count({ where: { deletedAt: null } }),
+      prisma.order.count({
+        where: {
+          deletedAt: null,
+          OR: [
+            { status: { in: ["pending", "confirmed"] } },
+            { paymentStatus: { in: ["unpaid", "pending", "payment_review"] } },
+            { paymentReviewStatus: "pending" }
+          ]
+        }
+      })
+    ]);
+    return { total, pending, available: true };
+  } catch {
+    return { total: 0, pending: 0, available: false };
+  }
+}
+
+async function getAdminOpsCounts() {
+  try {
+    const [adminUsers, auditLogs] = await Promise.all([
+      prisma.user.count({ where: { role: "super_admin", status: "active" } }),
+      prisma.auditLog.count()
+    ]);
+    return { adminUsers, auditLogs, available: true };
+  } catch {
+    return { adminUsers: 0, auditLogs: 0, available: false };
+  }
+}
+
+async function getMediaLaunchSummary() {
+  try {
+    const data = await getMediaSeoAuditData({ pageSize: "1" });
+    const metadataIssues =
+      data.summary.issueCounts["missing-alt"] +
+      data.summary.issueCounts["missing-title"] +
+      data.summary.issueCounts["missing-caption"] +
+      data.summary.issueCounts["missing-description"];
+    const filenameIssues = data.summary.issueCounts["bad-file-name"];
+    const variantIssues =
+      data.summary.issueCounts["missing-optimized-variants"] +
+      data.summary.issueCounts["incomplete-responsive-variants"] +
+      data.summary.issueCounts["missing-webp-variants"];
+
+    return {
+      available: true,
+      totalImages: data.summary.totalImages,
+      averageScore: data.summary.averageScore,
+      metadataIssues,
+      filenameIssues,
+      variantIssues
+    };
+  } catch {
+    return {
+      available: false,
+      totalImages: 0,
+      averageScore: 0,
+      metadataIssues: 0,
+      filenameIssues: 0,
+      variantIssues: 0
+    };
+  }
+}
+
 export async function getSiteLaunchChecklist(): Promise<SiteLaunchChecklist> {
   const [
     siteSettings,
@@ -413,7 +583,14 @@ export async function getSiteLaunchChecklist(): Promise<SiteLaunchChecklist> {
     paymentSettings,
     currencySettings,
     notificationSettings,
-    productCounts
+    productCounts,
+    blogCounts,
+    faqCounts,
+    leadCounts,
+    orderCounts,
+    adminOpsCounts,
+    mediaSummary,
+    urlLifecycleSettings
   ] = await Promise.all([
     getSiteSettings(),
     getSiteLanguageSettings(),
@@ -429,7 +606,14 @@ export async function getSiteLaunchChecklist(): Promise<SiteLaunchChecklist> {
     getPaymentSettings(),
     getCurrencySettings(),
     getNotificationSettings(),
-    getProductCounts()
+    getProductCounts(),
+    getBlogCounts(),
+    getFaqCounts(),
+    getLeadCounts(),
+    getOrderCounts(),
+    getAdminOpsCounts(),
+    getMediaLaunchSummary(),
+    getUrlLifecycleSettings()
   ]);
 
   const publicPayment = toPublicPaymentSettings(paymentSettings);
@@ -464,11 +648,15 @@ export async function getSiteLaunchChecklist(): Promise<SiteLaunchChecklist> {
     searchSettings.verification.baidu
   );
   const aboutDefault = aboutSettings ? aboutSettings.locales[aboutSettings.defaultLocale] || aboutSettings.locales.en : null;
+  const enabledLifecycleRules = urlLifecycleSettings.rules.filter((rule) => rule.enabled);
+  const legacyZhBlogRules = enabledLifecycleRules.filter((rule) => rule.sourcePath === "/zh/blog" || rule.sourcePath.startsWith("/zh/blog/"));
+  const legacyZhBlogTargets = enabledLifecycleRules.filter((rule) => rule.targetPath === "/zh/blog" || rule.targetPath.startsWith("/zh/blog/"));
+  const mediaIssueCount = mediaSummary.metadataIssues + mediaSummary.filenameIssues + mediaSummary.variantIssues;
 
   const groups: LaunchChecklistGroup[] = [
     {
       id: "site",
-      label: "基础站点信息",
+      label: "基础站点设置",
       description: "站点品牌、首页和基础展示信息。",
       items: [
         hasText(siteSettings.frontendSiteName)
@@ -493,8 +681,8 @@ export async function getSiteLaunchChecklist(): Promise<SiteLaunchChecklist> {
     },
     {
       id: "languages",
-      label: "语言设置",
-      description: "前台入口、sitemap 和 hreflang 使用的语言范围。",
+      label: "多语言与地区",
+      description: "前台入口、默认路径、sitemap 和 hreflang 使用的语言范围。",
       items: [
         enabledLocales.length
           ? item("enabled-locales", "已启用至少一种语言", "passed", "info", enabledLocales.join(", "), undefined, "/admin/settings/languages")
@@ -508,6 +696,15 @@ export async function getSiteLaunchChecklist(): Promise<SiteLaunchChecklist> {
         enabledLocales.every((locale) => routing.locales.includes(locale))
           ? item("valid-locales", "启用语言均为内置语言", "passed", "info", undefined, undefined, "/admin/settings/languages")
           : item("valid-locales", "启用语言包含非法值", "failed", "blocker", undefined, "请保存语言设置以清理非法 locale。", "/admin/settings/languages"),
+        item(
+          "locale-path-strategy",
+          "默认语言与无前缀路径策略已识别",
+          "passed",
+          "info",
+          `routing.defaultLocale=${routing.defaultLocale}; defaultPathLocale=${defaultPathLocale}. 无前缀公开路径按 ${defaultPathLocale} 处理，这不是上线错误。`,
+          undefined,
+          "/admin/settings/languages"
+        ),
         enabledLocales.length === 1
           ? item("single-locale", "当前为单语言站点", "passed", "info", "语言选择器会自动隐藏。", undefined, "/admin/settings/languages")
           : item("multi-locale", "当前为多语言站点", "passed", "info", `${enabledLocales.length} languages enabled.`, undefined, "/admin/settings/languages"),
@@ -518,8 +715,8 @@ export async function getSiteLaunchChecklist(): Promise<SiteLaunchChecklist> {
     },
     {
       id: "seo",
-      label: "SEO 基础设置",
-      description: "首页 SEO、sitemap、robots、IndexNow 与搜索引擎验证。",
+      label: "SEO 基础",
+      description: "首页 SEO、sitemap、robots、IndexNow、搜索引擎验证与 URL Lifecycle。",
       items: [
         hasText(seoSettings.defaultTitle) || hasText(siteSettings.homeSeoSettings.title)
           ? item("seo-title", "首页 SEO title 已设置", "passed", "info", seoSettings.defaultTitle || siteSettings.homeSeoSettings.title, undefined, "/admin/seo")
@@ -544,66 +741,70 @@ export async function getSiteLaunchChecklist(): Promise<SiteLaunchChecklist> {
         hasSearchVerification
           ? item("verification", "至少一个搜索引擎验证码已配置", "passed", "info", undefined, undefined, "/admin/seo/search-engines")
           : item("verification", "搜索引擎验证码未配置", "warning", "warning", undefined, "建议配置 Google 或 Bing 验证码。", "/admin/seo/search-engines"),
+        blogCounts.published > 0
+          ? legacyZhBlogRules.length
+            ? item(
+                "blog-lifecycle-legacy-zh",
+                "已检测到 /zh/blog/... 历史路径规则",
+                "passed",
+                "info",
+                `${legacyZhBlogRules.length} enabled rule(s).`,
+                undefined,
+                "/admin/seo/url-lifecycle"
+              )
+            : item(
+                "blog-lifecycle-legacy-zh",
+                "未检测到 /zh/blog/... 历史路径规则",
+                "warning",
+                "warning",
+                undefined,
+                "如旧站曾暴露 /zh/blog/...，请确认是否需要 301 或 410。",
+                "/admin/seo/url-lifecycle"
+              )
+          : item("blog-lifecycle-legacy-zh", "Blog 历史路径检查已跳过", "skipped", "info", "当前没有已发布 Blog。", undefined, "/admin/seo/url-lifecycle"),
+        legacyZhBlogTargets.length
+          ? item(
+              "blog-lifecycle-target-zh",
+              "URL Lifecycle 目标仍包含 /zh/blog/...",
+              "warning",
+              "warning",
+              `${legacyZhBlogTargets.length} enabled target(s).`,
+              "建议把目标路径改为当前规范路径，例如 /blog/slug。",
+              "/admin/seo/url-lifecycle"
+            )
+          : item("blog-lifecycle-target-zh", "URL Lifecycle 目标未发现 /zh/blog/... 历史前缀", "passed", "info", undefined, undefined, "/admin/seo/url-lifecycle"),
         item("live-checks", "SEO Live Checks 可用", "skipped", "info", "本页面不会自动运行 live check。", "需要时请手动进入 SEO 检查页运行。", "/admin/seo/check")
       ]
     },
     {
-      id: "contact",
-      label: "联系方式",
-      description: "访客咨询入口和管理员触达能力。",
+      id: "content",
+      label: "内容准备",
+      description: "About、Blog、FAQ 和基础内容页面是否具备上线可读性。",
       items: [
-        hasText(contactSettings.contactEmail) || hasText(siteSettings.footerSettings.contactEmail)
-          ? item("contact-email", "联系邮箱已设置", "passed", "info", contactSettings.contactEmail || siteSettings.footerSettings.contactEmail, undefined, "/admin/content/contact-us")
-          : item("contact-email", "联系邮箱缺失", "failed", "blocker", undefined, "请填写 Contact email，方便访客联系。", "/admin/content/contact-us"),
-        hasText(contactSettings.phoneNumber) || hasText(contactSettings.phone) || hasText(siteSettings.footerSettings.phone)
-          ? item("phone", "联系电话已设置", "passed", "info", undefined, undefined, "/admin/content/contact-us")
-          : item("phone", "联系电话缺失", "warning", "warning", undefined, "建议填写电话，提升可信度。", "/admin/content/contact-us"),
-        hasText(contactSettings.whatsappNumber) || hasText(contactSettings.whatsapp)
-          ? item("whatsapp", "WhatsApp 已设置", "passed", "info", undefined, undefined, "/admin/content/contact-us")
-          : item("whatsapp", "WhatsApp 未设置", "warning", "warning", undefined, "外贸站建议配置 WhatsApp。", "/admin/content/contact-us"),
-        hasText(contactSettings.wechatQrUrl) || hasText(contactSettings.wechatId)
-          ? item("wechat", "微信联系方式已设置", "passed", "info", undefined, undefined, "/admin/content/contact-us")
-          : item("wechat", "微信联系方式未设置", "skipped", "info", "如面向中文客户可补充。", undefined, "/admin/content/contact-us"),
-        contactSettings.formEnabled
-          ? item("contact-form", "Contact form 已启用", "passed", "info", undefined, undefined, "/admin/content/contact-us")
-          : item("contact-form", "Contact form 已关闭", "warning", "warning", undefined, "建议启用联系表单。", "/admin/content/contact-us"),
-        hasAdminNotificationChannel
-          ? item("contact-notification", "至少一个通知渠道可用", "passed", "info", undefined, undefined, "/admin/notifications")
-          : item("contact-notification", "未配置管理员通知渠道", "warning", "warning", undefined, "建议配置 Telegram、SMTP 或 Gmail API。", "/admin/notifications")
-      ]
-    },
-    {
-      id: "legal",
-      label: "法务与信任页面",
-      description: "隐私、Cookie、条款、About 和 Contact 页面可信度。",
-      items: [
-        legalSettings.enabled && legalSettings.privacyPolicy.enabled && hasConfiguredLegalContent(legalSettings.privacyPolicy.content, enabledLocales)
-          ? item("privacy", "Privacy Policy 已配置", "passed", "info", undefined, undefined, "/admin/settings/legal-pages")
-          : item("privacy", "Privacy Policy 缺失或内容过短", "failed", "blocker", undefined, "请补齐隐私政策内容。", "/admin/settings/legal-pages"),
-        legalSettings.enabled && legalSettings.cookiePolicy.enabled && hasConfiguredLegalContent(legalSettings.cookiePolicy.content, enabledLocales)
-          ? item("cookie-policy", "Cookie Policy 已配置", "passed", "info", undefined, undefined, "/admin/settings/legal-pages")
-          : item("cookie-policy", "Cookie Policy 缺失或内容过短", "warning", "warning", undefined, "建议补齐 Cookie Policy。", "/admin/settings/legal-pages"),
-        legalPolicyKeys.has("terms-of-service")
-          ? item("terms", "Terms of Service 页面可用", "passed", "info", undefined, undefined, "/admin/content/policies")
-          : item("terms", "Terms of Service 页面缺失", "warning", "warning", undefined, "请检查政策页面管理。", "/admin/content/policies"),
         aboutDefault?.hero.title || aboutDefault?.intro.content
           ? item("about", "About Us 内容已配置", "passed", "info", undefined, undefined, "/admin/about")
           : item("about", "About Us 内容不足", "warning", "warning", undefined, "建议补充公司介绍。", "/admin/about"),
-        contactSettings.formEnabled || hasText(contactSettings.contactEmail)
-          ? item("contact-page", "Contact Us 页面具备基础联系能力", "passed", "info", undefined, undefined, "/admin/content/contact-us")
-          : item("contact-page", "Contact Us 页面联系能力不足", "warning", "warning", undefined, "请补充联系方式或启用表单。", "/admin/content/contact-us"),
-        cookieSettings.enabled
-          ? item("cookie-consent", "Cookie Consent 已启用", "passed", "info", undefined, undefined, "/admin/seo/cookie-consent")
-          : item("cookie-consent", "Cookie Consent 未启用", "warning", "warning", undefined, "如果使用 Analytics/Marketing Cookie，建议启用 Cookie Consent。", "/admin/seo/cookie-consent"),
-        siteSettings.footerSettings.footerConfig.columns.some((column) => column.enabled && column.type === "legalPages")
-          ? item("footer-legal", "Footer legal links 区块已启用", "passed", "info", undefined, undefined, "/admin/settings/footer")
-          : item("footer-legal", "Footer legal links 区块未启用", "warning", "warning", undefined, "建议在页脚展示法律政策链接。", "/admin/settings/footer")
+        blogCounts.available
+          ? blogCounts.published > 0
+            ? item("blog-published", "已有已发布 Blog 文章", "passed", "info", `${blogCounts.published} published; ${blogCounts.draft} draft`, undefined, "/admin/blog/posts")
+            : blogCounts.total > 0
+              ? item("blog-published", "已有 Blog 草稿但尚未发布", "warning", "warning", `${blogCounts.total} total; ${blogCounts.draft} draft`, "上线前建议发布至少一篇文章，或确认当前站点暂不需要 Blog。", "/admin/blog/posts")
+              : item("blog-published", "尚未创建 Blog 文章", "warning", "warning", undefined, "建议准备至少一篇介绍产品、案例或行业问题的文章。", "/admin/blog/posts/new")
+          : item("blog-published", "Blog 内容检查不可用", "skipped", "info", "本地数据库不可用时会跳过。", undefined, "/admin/blog/posts"),
+        faqCounts.available
+          ? faqCounts.published > 0
+            ? item("faq-published", "已有已发布 FAQ", "passed", "info", `${faqCounts.published} published`, undefined, "/admin/faqs")
+            : item("faq-published", "没有已发布 FAQ", "warning", "warning", undefined, "建议发布客户常见问题，降低询盘前疑虑。", "/admin/faqs")
+          : item("faq-published", "FAQ 内容检查不可用", "skipped", "info", "本地数据库不可用时会跳过。", undefined, "/admin/faqs"),
+        hasText(siteSettings.homeSeoSettings.title)
+          ? item("home-content", "首页核心文案已配置", "passed", "info", siteSettings.homeSeoSettings.title, undefined, "/admin/settings/home")
+          : item("home-content", "首页核心文案缺失", "warning", "warning", undefined, "建议补齐首页 Hero 标题和描述。", "/admin/settings/home")
       ]
     },
     {
       id: "store",
-      label: "商城基础功能",
-      description: "产品、购物车、支付和货币配置。",
+      label: "产品与转化",
+      description: "产品、购物车、支付、货币和转化链路。",
       items: [
         productCounts.available
           ? productCounts.total > 0
@@ -635,16 +836,57 @@ export async function getSiteLaunchChecklist(): Promise<SiteLaunchChecklist> {
         currencySettings.enabledCurrencies.length
           ? item("currencies", "货币设置可用", "passed", "info", `${currencySettings.defaultCurrency}; ${currencySettings.enabledCurrencies.join(", ")}`, undefined, "/admin/settings/currency")
           : item("currencies", "货币设置缺失", "warning", "warning", undefined, "请检查货币与汇率。", "/admin/settings/currency"),
-        publicNotifications.emailNotifyNewOrder || publicNotifications.notifyNewOrder
-          ? item("order-notification", "订单通知事件已开启", "passed", "info", undefined, undefined, "/admin/notifications/events")
-          : item("order-notification", "订单通知事件未开启", "warning", "warning", undefined, "建议开启新订单通知。", "/admin/notifications/events")
+        orderCounts.available
+          ? item(
+              "orders-readiness",
+              orderCounts.pending > 0 ? "已有待处理订单" : "订单数据可读取",
+              orderCounts.pending > 0 ? "warning" : "passed",
+              orderCounts.pending > 0 ? "warning" : "info",
+              `${orderCounts.total} orders; ${orderCounts.pending} pending.`,
+              orderCounts.pending > 0 ? "上线前请确认待处理订单不会被更新影响。" : undefined,
+              "/admin/orders"
+            )
+          : item("orders-readiness", "订单读取检查不可用", "skipped", "info", undefined, undefined, "/admin/orders")
       ]
     },
     {
-      id: "notifications",
-      label: "通知设置",
-      description: "Telegram、SMTP、Gmail API 等后台通知渠道。",
+      id: "inquiries",
+      label: "询盘与通知",
+      description: "访客咨询入口、留言处理和管理员触达能力。",
       items: [
+        hasText(contactSettings.contactEmail) || hasText(siteSettings.footerSettings.contactEmail)
+          ? item("contact-email", "联系邮箱已设置", "passed", "info", contactSettings.contactEmail || siteSettings.footerSettings.contactEmail, undefined, "/admin/content/contact-us")
+          : item("contact-email", "联系邮箱缺失", "failed", "blocker", undefined, "请填写 Contact email，方便访客联系。", "/admin/content/contact-us"),
+        hasText(contactSettings.phoneNumber) || hasText(contactSettings.phone) || hasText(siteSettings.footerSettings.phone)
+          ? item("phone", "联系电话已设置", "passed", "info", undefined, undefined, "/admin/content/contact-us")
+          : item("phone", "联系电话缺失", "warning", "warning", undefined, "建议填写电话，提升可信度。", "/admin/content/contact-us"),
+        hasText(contactSettings.whatsappNumber) || hasText(contactSettings.whatsapp)
+          ? item("whatsapp", "WhatsApp 已设置", "passed", "info", undefined, undefined, "/admin/content/contact-us")
+          : item("whatsapp", "WhatsApp 未设置", "warning", "warning", undefined, "外贸站建议配置 WhatsApp。", "/admin/content/contact-us"),
+        hasText(contactSettings.wechatQrUrl) || hasText(contactSettings.wechatId)
+          ? item("wechat", "微信联系方式已设置", "passed", "info", undefined, undefined, "/admin/content/contact-us")
+          : item("wechat", "微信联系方式未设置", "skipped", "info", "如面向中文客户可补充。", undefined, "/admin/content/contact-us"),
+        contactSettings.formEnabled
+          ? item("contact-form", "Contact form 已启用", "passed", "info", undefined, undefined, "/admin/content/contact-us")
+          : item("contact-form", "Contact form 已关闭", "warning", "warning", undefined, "建议启用联系表单。", "/admin/content/contact-us"),
+        leadCounts.available
+          ? item(
+              "lead-processing",
+              leadCounts.pending > 0 ? "有待处理访客留言" : "访客留言队列正常",
+              leadCounts.pending > 0 ? "warning" : "passed",
+              leadCounts.pending > 0 ? "warning" : "info",
+              `${leadCounts.total} total; ${leadCounts.pending} pending.`,
+              leadCounts.pending > 0 ? "上线前建议处理或确认新留言。" : undefined,
+              "/admin/contact/messages",
+              "去访客留言"
+            )
+          : item("lead-processing", "访客留言读取检查不可用", "skipped", "info", undefined, undefined, "/admin/contact/messages", "去访客留言"),
+        hasAdminNotificationChannel
+          ? item("contact-notification", "至少一个通知渠道可用", "passed", "info", undefined, undefined, "/admin/notifications")
+          : item("contact-notification", "未配置管理员通知渠道", "warning", "warning", undefined, "建议配置 Telegram、SMTP 或 Gmail API。", "/admin/notifications"),
+        publicNotifications.emailNotifyNewOrder || publicNotifications.notifyNewOrder
+          ? item("order-notification", "订单通知事件已开启", "passed", "info", undefined, undefined, "/admin/notifications/events")
+          : item("order-notification", "订单通知事件未开启", "warning", "warning", undefined, "建议开启新订单通知。", "/admin/notifications/events"),
         telegramReady
           ? item("telegram", "Telegram 通知已启用且配置完整", "passed", "info", undefined, undefined, "/admin/notifications/telegram")
           : publicNotifications.telegramEnabled
@@ -676,6 +918,76 @@ export async function getSiteLaunchChecklist(): Promise<SiteLaunchChecklist> {
         hasAdminNotificationChannel && (publicNotifications.emailNotifyNewContactMessage || publicNotifications.notifyNewContactMessage || publicNotifications.emailNotifyNewOrder || publicNotifications.notifyNewOrder)
           ? item("event-routing", "关键通知事件可能触达管理员", "passed", "info", undefined, undefined, "/admin/notifications/events")
           : item("event-routing", "关键通知事件未完整开启", "warning", "warning", undefined, "请确认新留言和新订单通知事件已开启。", "/admin/notifications/events")
+      ]
+    },
+    {
+      id: "legal",
+      label: "法务与信任",
+      description: "隐私、Cookie、条款、About 和 Contact 页面可信度。",
+      items: [
+        legalSettings.enabled && legalSettings.privacyPolicy.enabled && hasConfiguredLegalContent(legalSettings.privacyPolicy.content, enabledLocales)
+          ? item("privacy", "Privacy Policy 已配置", "passed", "info", undefined, undefined, "/admin/settings/legal-pages")
+          : item("privacy", "Privacy Policy 缺失或内容过短", "failed", "blocker", undefined, "请补齐隐私政策内容。", "/admin/settings/legal-pages"),
+        legalSettings.enabled && legalSettings.cookiePolicy.enabled && hasConfiguredLegalContent(legalSettings.cookiePolicy.content, enabledLocales)
+          ? item("cookie-policy", "Cookie Policy 已配置", "passed", "info", undefined, undefined, "/admin/settings/legal-pages")
+          : item("cookie-policy", "Cookie Policy 缺失或内容过短", "warning", "warning", undefined, "建议补齐 Cookie Policy。", "/admin/settings/legal-pages"),
+        legalPolicyKeys.has("terms-of-service")
+          ? item("terms", "Terms of Service 页面可用", "passed", "info", undefined, undefined, "/admin/content/policies")
+          : item("terms", "Terms of Service 页面缺失", "warning", "warning", undefined, "请检查政策页面管理。", "/admin/content/policies"),
+        contactSettings.formEnabled || hasText(contactSettings.contactEmail)
+          ? item("contact-page", "Contact Us 页面具备基础联系能力", "passed", "info", undefined, undefined, "/admin/content/contact-us")
+          : item("contact-page", "Contact Us 页面联系能力不足", "warning", "warning", undefined, "请补充联系方式或启用表单。", "/admin/content/contact-us"),
+        cookieSettings.enabled
+          ? item("cookie-consent", "Cookie Consent 已启用", "passed", "info", undefined, undefined, "/admin/seo/cookie-consent")
+          : item("cookie-consent", "Cookie Consent 未启用", "warning", "warning", undefined, "如果使用 Analytics/Marketing Cookie，建议启用 Cookie Consent。", "/admin/seo/cookie-consent"),
+        siteSettings.footerSettings.footerConfig.columns.some((column) => column.enabled && column.type === "legalPages")
+          ? item("footer-legal", "Footer legal links 区块已启用", "passed", "info", undefined, undefined, "/admin/settings/footer")
+          : item("footer-legal", "Footer legal links 区块未启用", "warning", "warning", undefined, "建议在页脚展示法律政策链接。", "/admin/settings/footer")
+      ]
+    },
+    {
+      id: "media-performance",
+      label: "性能与媒体",
+      description: "媒体 SEO、响应式图片和前台性能相关准备。",
+      items: [
+        mediaSummary.available
+          ? mediaSummary.totalImages > 0
+            ? mediaIssueCount > 0
+              ? item(
+                  "media-seo",
+                  "媒体 SEO 存在可优化项",
+                  "warning",
+                  "warning",
+                  `${mediaSummary.totalImages} images; ${mediaIssueCount} issue groups; average score ${mediaSummary.averageScore}.`,
+                  "优先处理缺 ALT、文件名不友好和缺响应式优化图。",
+                  "/admin/media/seo-audit"
+                )
+              : item("media-seo", "媒体 SEO 基础状态良好", "passed", "info", `${mediaSummary.totalImages} images; average score ${mediaSummary.averageScore}.`, undefined, "/admin/media/seo-audit")
+            : item("media-empty", "尚未检测到图片媒体", "warning", "warning", undefined, "如果站点需要产品或 Blog 展示图，请上传图片并补齐 ALT。", "/admin/media")
+          : item("media-seo", "媒体 SEO 检查不可用", "skipped", "info", "本地读取媒体数据失败时会跳过。", undefined, "/admin/media/seo-audit"),
+        mediaSummary.available && mediaSummary.totalImages > 0
+          ? mediaSummary.variantIssues > 0
+            ? item("media-variants", "响应式图片优化不完整", "warning", "warning", `${mediaSummary.variantIssues} variant issue(s).`, "建议在媒体库生成响应式 WebP 变体。", "/admin/media/seo-audit")
+            : item("media-variants", "响应式图片优化状态良好", "passed", "info", undefined, undefined, "/admin/media/seo-audit")
+          : item("media-variants", "响应式图片检查已跳过", "skipped", "info", "没有图片或媒体摘要不可用。", undefined, "/admin/media/seo-audit"),
+        item("live-performance", "真实 PageSpeed / Lighthouse 需人工运行", "skipped", "info", "本页面不访问线上 URL，也不会调用外部 API。", "上线前建议在生产域名上运行 Lighthouse。")
+      ]
+    },
+    {
+      id: "ops-security",
+      label: "运维与安全",
+      description: "后台账号、审计、备份和生产环境运行项。",
+      items: [
+        adminOpsCounts.available
+          ? adminOpsCounts.adminUsers > 0
+            ? item("admin-users", "管理员账号可用", "passed", "info", `${adminOpsCounts.adminUsers} active super_admin user(s).`, undefined, "/admin/users")
+            : item("admin-users", "没有 active super_admin 账号", "failed", "blocker", undefined, "请保留至少一个 active super_admin。", "/admin/users")
+          : item("admin-users", "管理员账号检查不可用", "skipped", "info", undefined, undefined, "/admin/users"),
+        adminOpsCounts.available
+          ? item("audit-log", "管理员操作日志可读取", "passed", "info", `${adminOpsCounts.auditLogs} audit log(s).`, undefined, "/admin/audit-logs")
+          : item("audit-log", "管理员操作日志检查不可用", "skipped", "info", undefined, undefined, "/admin/audit-logs"),
+        item("backup-flow", "部署备份流程需在 VPS 验证", "skipped", "info", "本页面不会执行 shell 脚本或备份命令。", "上线前请在服务器运行现有 launch/audit/update 流程。"),
+        item("env-secrets", "生产 secrets 需人工确认", "skipped", "info", "本页面不会读取 .env 或显示 secrets。", "请确认 DATABASE_URL、AUTH_SECRET、APP_ENCRYPTION_KEY 和通知/支付密钥仅存在于受保护环境。")
       ]
     }
   ];
