@@ -1,33 +1,12 @@
 import { unstable_noStore as noStore } from "next/cache";
 import { AdminShell } from "@/components/admin-shell";
-import { ProductForm } from "@/components/admin/product-form";
 import { AdminToast } from "@/components/admin/admin-toast";
+import { ProductCreateForm } from "@/components/admin/product-create-form";
 import { prisma } from "@/lib/prisma";
-import type { ProductPublishChecklistContactReadiness } from "@/lib/product-publish-checklist";
-import { getCartSettings } from "@/lib/settings/cart-settings";
-import type { ContactSettings } from "@/lib/settings/contact-settings";
-import { getContactSettings } from "@/lib/settings/contact-settings";
 import { getCurrencySettings } from "@/lib/settings/currency-settings";
-import { getSiteLanguageSettings } from "@/lib/settings/site-language-settings";
 
 function readTranslation<T extends { locale: string; name: string }>(items: T[]) {
   return items.find((item) => item.locale === "en") ?? items[0];
-}
-
-function buildContactReadiness(settings: ContactSettings): ProductPublishChecklistContactReadiness {
-  const hasContactEmail = Boolean(settings.contactEmail.trim());
-  const hasPhone = Boolean(settings.phone.trim() || settings.phoneNumber.trim());
-  const hasWhatsapp = Boolean(settings.whatsapp.trim() || settings.whatsappNumber.trim());
-  const hasWechat = Boolean(settings.wechat.trim() || settings.wechatId.trim() || settings.wechatQrUrl.trim());
-
-  return {
-    formEnabled: settings.formEnabled,
-    hasContactEmail,
-    hasPhone,
-    hasWhatsapp,
-    hasWechat,
-    hasAnyContactEntry: settings.formEnabled || hasContactEmail || hasPhone || hasWhatsapp || hasWechat
-  };
 }
 
 export default async function NewProductPage({ searchParams }: { searchParams?: Promise<{ error?: string }> }) {
@@ -44,7 +23,7 @@ export default async function NewProductPage({ searchParams }: { searchParams?: 
           ? "操作失败，请稍后再试。"
           : undefined;
 
-  const [categories, currencySettings, cartSettings, contactSettings, siteLanguageSettings] = await Promise.all([prisma.category.findMany({
+  const [categories, currencySettings] = await Promise.all([prisma.category.findMany({
     where: {
       isActive: true
     },
@@ -52,19 +31,15 @@ export default async function NewProductPage({ searchParams }: { searchParams?: 
       translations: true
     },
     orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }]
-  }), getCurrencySettings(), getCartSettings(), getContactSettings(), getSiteLanguageSettings()]);
+  }), getCurrencySettings()]);
 
   return (
-    <AdminShell title="新增產品" description="建立實體、數位或服務型產品的基礎資料。">
+    <AdminShell title="新增產品" description="快速创建产品草稿，保存后进入完整编辑页继续完善。">
       <AdminToast type="error" message={errorMessage} />
-      <ProductForm
+      <ProductCreateForm
         enabledCurrencies={currencySettings.enabledCurrencies}
         currencyRates={currencySettings.rates}
         defaultCurrency={currencySettings.defaultCurrency}
-        cartEnabled={cartSettings.enabled}
-        enabledLocales={siteLanguageSettings.enabledLocales}
-        defaultLocale={siteLanguageSettings.defaultLocale}
-        contactReadiness={buildContactReadiness(contactSettings)}
         categories={categories.map((category) => ({
           id: category.id,
           slug: category.slug,
