@@ -36,6 +36,11 @@ const settingsCards = [
     href: "/admin/settings/launch-checklist",
     title: "上线检查",
     description: "只读汇总站点上线前关键配置，快速发现 blocker、warning 和跳过项。"
+  },
+  {
+    href: "/admin/settings/production-health",
+    title: "生产健康检查",
+    description: "只读检查生产环境版本、数据库、文件存储、通知、支付、安全和备份建议。"
   }
 ];
 

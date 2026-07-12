@@ -107,7 +107,8 @@ const adminNav: AdminNavSection[] = [
       { href: "/admin/settings/header", label: "Header 導航" },
       { href: "/admin/settings/footer", label: "Footer 頁腳" },
       { href: "/admin/settings/legal-pages", label: "Legal Pages" },
-      { href: "/admin/settings/launch-checklist", label: "上线检查" }
+      { href: "/admin/settings/launch-checklist", label: "上线检查" },
+      { href: "/admin/settings/production-health", label: "生产健康检查" }
     ]
   },
   {
