@@ -43,6 +43,8 @@ type ProductPublishChecklistPanelProps = {
   enabledLocales: Locale[];
   defaultLocale: Locale;
   contactReadiness: ProductPublishChecklistContactReadiness;
+  actionBaseHref?: string;
+  defaultExpanded?: boolean;
 };
 
 const statusStyles: Record<ProductPublishChecklistStatus, string> = {
@@ -62,7 +64,7 @@ const statusLabel: Record<ProductPublishChecklistStatus, string> = {
 export function ProductPublishChecklistPanel(props: ProductPublishChecklistPanelProps) {
   const [input, setInput] = useState(() => buildInitialProductPublishChecklistInput(props));
   const result = useMemo(() => buildProductPublishChecklist(input), [input]);
-  const [detailsOpen, setDetailsOpen] = useState(() => result.summary.blockers > 0);
+  const [detailsOpen, setDetailsOpen] = useState(() => Boolean(props.defaultExpanded) || result.summary.blockers > 0);
 
   useEffect(() => {
     const form = document.getElementById("product-form");
@@ -80,8 +82,8 @@ export function ProductPublishChecklistPanel(props: ProductPublishChecklistPanel
   }, [props]);
 
   useEffect(() => {
-    setDetailsOpen(result.summary.blockers > 0 || window.location.hash === "#publish-checklist");
-  }, [result.summary.blockers]);
+    setDetailsOpen(Boolean(props.defaultExpanded) || result.summary.blockers > 0 || window.location.hash === "#publish-checklist");
+  }, [props.defaultExpanded, result.summary.blockers]);
 
   useEffect(() => {
     function handleHashChange() {
@@ -100,6 +102,7 @@ export function ProductPublishChecklistPanel(props: ProductPublishChecklistPanel
     : result.overallStatus === "needs_attention"
       ? "border-amber-200 bg-amber-50 text-amber-900"
       : "border-red-200 bg-red-50 text-red-900";
+  const actionBaseHref = props.actionBaseHref ?? "";
 
   return (
     <details
@@ -137,7 +140,7 @@ export function ProductPublishChecklistPanel(props: ProductPublishChecklistPanel
 
       <div className="grid gap-4 border-t p-5 xl:grid-cols-2">
         {result.groups.map((group) => (
-          <details key={group.id} className="rounded-md border bg-background" open={["basic", "commerce", "media"].includes(group.id)}>
+          <details key={group.id} className="rounded-md border bg-background" open={props.defaultExpanded || ["basic", "commerce", "media"].includes(group.id)}>
             <summary className="cursor-pointer px-4 py-3">
               <span className="block font-semibold">{group.title}</span>
               <span className="mt-1 block text-xs text-muted-foreground">{group.description}</span>
@@ -149,7 +152,11 @@ export function ProductPublishChecklistPanel(props: ProductPublishChecklistPanel
                     <span className="font-medium">{entry.label}</span>
                     <div className="flex items-center gap-2">
                       {entry.targetId ? (
-                        <a href={`#${entry.targetId}`} className="rounded-full border px-2 py-0.5 text-xs font-medium text-primary hover:bg-primary/10">
+                        <a href={`${actionBaseHref}#${entry.targetId}`} className="rounded-full border px-2 py-0.5 text-xs font-medium text-primary hover:bg-primary/10">
+                          去处理
+                        </a>
+                      ) : actionBaseHref ? (
+                        <a href={actionBaseHref} className="rounded-full border px-2 py-0.5 text-xs font-medium text-primary hover:bg-primary/10">
                           去处理
                         </a>
                       ) : null}

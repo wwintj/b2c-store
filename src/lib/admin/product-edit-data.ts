@@ -1,0 +1,207 @@
+import type { Locale } from "@/i18n/routing";
+import { readPriceOverrides } from "@/lib/currency";
+import type { ProductFormValue } from "@/components/admin/product-form";
+import type { ProductPublishChecklistContactReadiness } from "@/lib/product-publish-checklist";
+import type { ProductPublishFormInputOptions } from "@/lib/admin/product-publish-form-input";
+import { normalizeProductDetailSections, type ProductDetailSections } from "@/lib/product-detail-sections";
+import { prisma } from "@/lib/prisma";
+import type { ContactSettings } from "@/lib/settings/contact-settings";
+import { getCartSettings } from "@/lib/settings/cart-settings";
+import { getContactSettings } from "@/lib/settings/contact-settings";
+import { getCurrencySettings } from "@/lib/settings/currency-settings";
+import { getSiteLanguageSettings } from "@/lib/settings/site-language-settings";
+
+type ProductMetadata = {
+  sortOrder?: number;
+  seo?: {
+    title?: string;
+    description?: string;
+    focusKeyword?: string;
+    tags?: string[];
+  };
+  media?: Array<{
+    id: string;
+    kind: "video" | "attachment";
+    fileName: string;
+    url: string;
+    source?: "mediaLibrary";
+    contentType?: string;
+  }>;
+  detailSections?: ProductDetailSections;
+};
+
+function readObject(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function readString(value: unknown) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+export function readProductAdminTranslation<
+  T extends { locale: string; name: string; shortDescription?: string | null; description?: string | null }
+>(items: T[]) {
+  return items.find((item) => item.locale === "en") ?? items[0];
+}
+
+function readMetadata(value: unknown): ProductMetadata {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return {};
+  }
+
+  return value as ProductMetadata;
+}
+
+function centsToAmount(cents: bigint) {
+  return (Number(cents) / 100).toFixed(2);
+}
+
+export function buildProductContactReadiness(settings: ContactSettings): ProductPublishChecklistContactReadiness {
+  const hasContactEmail = Boolean(settings.contactEmail.trim());
+  const hasPhone = Boolean(settings.phone.trim() || settings.phoneNumber.trim());
+  const hasWhatsapp = Boolean(settings.whatsapp.trim() || settings.whatsappNumber.trim());
+  const hasWechat = Boolean(settings.wechat.trim() || settings.wechatId.trim() || settings.wechatQrUrl.trim());
+
+  return {
+    formEnabled: settings.formEnabled,
+    hasContactEmail,
+    hasPhone,
+    hasWhatsapp,
+    hasWechat,
+    hasAnyContactEntry: settings.formEnabled || hasContactEmail || hasPhone || hasWhatsapp || hasWechat
+  };
+}
+
+export async function getProductEditData(id: string) {
+  const [product, categories, currencySettings, cartSettings, contactSettings, siteLanguageSettings] = await Promise.all([
+    prisma.product.findUnique({
+      where: {
+        id
+      },
+      include: {
+        translations: true,
+        images: {
+          orderBy: {
+            sortOrder: "asc"
+          }
+        }
+      }
+    }),
+    prisma.category.findMany({
+      where: {
+        isActive: true
+      },
+      include: {
+        translations: true
+      },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }]
+    }),
+    getCurrencySettings(),
+    getCartSettings(),
+    getContactSettings(),
+    getSiteLanguageSettings()
+  ]);
+
+  if (!product) {
+    return null;
+  }
+
+  const translation = readProductAdminTranslation(product.translations);
+  const metadata = readMetadata(product.metadata);
+  const detailSections = normalizeProductDetailSections(metadata.detailSections);
+  const formValue: ProductFormValue = {
+    id: product.id,
+    title: translation?.name ?? "",
+    slug: product.slug,
+    productType: product.type,
+    categoryId: product.categoryId ?? "",
+    basePrice: centsToAmount(product.basePriceCents),
+    currency: product.currency,
+    priceOverrides: readPriceOverrides(product.metadata),
+    shortDescription: translation?.shortDescription ?? "",
+    description: translation?.description ?? "",
+    status: product.status,
+    imageUrl: product.images[0]?.url ?? "",
+    sortOrder: metadata.sortOrder ?? 0,
+    stockQuantity: product.stockQuantity,
+    trackInventory: product.trackInventory,
+    allowBackorder: product.allowBackorder,
+    lowStockThreshold: product.lowStockThreshold,
+    isPinned: product.isPinned,
+    seoTitle: metadata.seo?.title ?? "",
+    seoDescription: metadata.seo?.description ?? "",
+    seoFocusKeyword: metadata.seo?.focusKeyword ?? "",
+    seoTags: metadata.seo?.tags?.join(", ") ?? "",
+    detailSections,
+    images: product.images.map((image) => ({
+      id: image.id,
+      url: image.url,
+      alt: image.alt,
+      isPrimary: image.isPrimary,
+      sortOrder: image.sortOrder,
+      fileName:
+        readString(readObject(image.metadata).originalFileName) ||
+        readString(readObject(image.metadata).displayName),
+      title: readString(readObject(image.metadata).title),
+      caption: readString(readObject(image.metadata).caption),
+      description: readString(readObject(image.metadata).description),
+      recommendedFileName: readString(readObject(image.metadata).recommendedFileName),
+      imageOptimization: readObject(image.metadata).imageOptimization,
+      source: readObject(image.metadata).source === "mediaLibrary" ? "mediaLibrary" : undefined
+    })),
+    media: metadata.media ?? []
+  };
+  formValue.translations = product.translations.reduce<ProductFormValue["translations"]>((accumulator, item) => {
+    accumulator = accumulator ?? {};
+    accumulator[item.locale as Locale] = {
+      name: item.name,
+      shortDescription: item.shortDescription,
+      description: item.description
+    };
+    return accumulator;
+  }, {});
+
+  const contactReadiness = buildProductContactReadiness(contactSettings);
+  const publishInputOptions: ProductPublishFormInputOptions = {
+    productId: product.id,
+    initialProduct: {
+      status: product.status,
+      productType: product.type,
+      title: formValue.title,
+      slug: product.slug,
+      categoryId: product.categoryId ?? "",
+      shortDescription: formValue.shortDescription,
+      description: formValue.description,
+      seoTitle: formValue.seoTitle,
+      seoDescription: formValue.seoDescription,
+      seoFocusKeyword: formValue.seoFocusKeyword,
+      seoTags: formValue.seoTags,
+      basePrice: formValue.basePrice,
+      trackInventory: product.trackInventory,
+      stockQuantity: product.stockQuantity,
+      allowBackorder: product.allowBackorder,
+      imageUrl: formValue.imageUrl,
+      translations: formValue.translations
+    },
+    images: formValue.images ?? [],
+    media: formValue.media ?? [],
+    initialDetailSections: detailSections,
+    cartEnabled: cartSettings.enabled,
+    enabledLocales: siteLanguageSettings.enabledLocales,
+    defaultLocale: siteLanguageSettings.defaultLocale,
+    contactReadiness
+  };
+
+  return {
+    product,
+    formValue,
+    categories,
+    currencySettings,
+    cartSettings,
+    siteLanguageSettings,
+    contactReadiness,
+    publishInputOptions
+  };
+}

@@ -6,7 +6,7 @@ import { ProductEditSection } from "@/components/admin/product-edit-section";
 import { ProductImageUploadForm } from "@/components/admin/product-image-upload-form";
 import { ProductMediaFields } from "@/components/admin/product-media-fields";
 import { ProductPublishFlowGuard } from "@/components/admin/product-publish-flow-guard";
-import { ProductPublishChecklistPanel } from "@/components/admin/product-publish-checklist-panel";
+import { ProductPublishCheckSummary } from "@/components/admin/product-publish-check-summary";
 import { ProductPricingFields } from "@/components/admin/product-pricing-fields";
 import { Button } from "@/components/ui/button";
 import {
@@ -167,16 +167,16 @@ export function ProductForm({
       .map((item) => item.targetId as string)
   );
   const sectionOpen = (id: string, defaultOpen: boolean) => defaultOpen || issueTargetIds.has(id);
+  const publishCheckHref = product?.id ? `/admin/products/${product.id}/publish-check` : undefined;
   const sectionNavItems = [
-    ["publish-checklist", "发布检查"],
     ["basic", "基础信息"],
-    ["images", "产品图片"],
     ["content", "产品内容"],
+    ["images", "产品图片"],
     ["pricing", "价格设置"],
     ["inventory", "库存设置"],
+    ["seo", "SEO 设置"],
     ["conversion", "产品详情与询盘转化"],
-    ["media", "视频与附件"],
-    ["seo", "SEO 设置"]
+    ["media", "视频与附件"]
   ];
 
   return (
@@ -196,11 +196,7 @@ export function ProductForm({
                 <p className="mt-2 text-sm text-muted-foreground">{statusCopy.description}</p>
               </div>
               <div className="rounded-md border bg-card p-3 text-sm">
-                <span className="block text-xs font-medium text-muted-foreground">发布检查</span>
-                <strong className="mt-1 block">{initialChecklist.label}</strong>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {initialChecklist.summary.blockers} 阻塞 / {initialChecklist.summary.warnings} 建议
-                </p>
+                <ProductPublishCheckSummary result={initialChecklist} href={publishCheckHref} />
               </div>
             </div>
             {currentStatus === "DRAFT" ? (
@@ -221,18 +217,6 @@ export function ProductForm({
           ))}
         </nav>
       </header>
-      <ProductPublishChecklistPanel
-        {...publishInputOptions}
-      />
-
-      <ProductEditSection
-        id="images"
-        title="产品图片"
-        description="上传产品主图和详情图片，并补充 ALT、标题、说明等图片 SEO 信息。"
-        defaultOpen={sectionOpen("images", true)}
-      >
-        <ProductImagesManager product={product} />
-      </ProductEditSection>
 
       <form id="product-form" action={saveProduct} className="space-y-8" encType="multipart/form-data">
         {product?.id ? <input type="hidden" name="id" value={product.id} /> : null}
@@ -367,24 +351,6 @@ export function ProductForm({
         </ProductEditSection>
 
         <ProductEditSection
-          id="conversion"
-          title="产品详情与询盘转化"
-          description="补充产品亮点、规格参数、应用场景、FAQ 和询盘按钮，帮助客户理解产品并提交询盘。"
-          defaultOpen={sectionOpen("conversion", false)}
-        >
-          <ProductDetailSectionsFields sections={detailSections} />
-        </ProductEditSection>
-
-        <ProductEditSection
-          id="media"
-          title="视频与附件"
-          description="添加公开展示的视频、资料下载或产品附件。"
-          defaultOpen={sectionOpen("media", false)}
-        >
-          <ProductMediaFields existingImageUrl={product?.imageUrl} />
-        </ProductEditSection>
-
-        <ProductEditSection
           id="seo"
           title="SEO 设置"
           description="设置搜索结果标题、摘要、关键词和标签，帮助搜索引擎理解产品页面。"
@@ -411,6 +377,24 @@ export function ProductForm({
           </div>
         </ProductEditSection>
 
+        <ProductEditSection
+          id="conversion"
+          title="产品详情与询盘转化"
+          description="补充产品亮点、规格参数、应用场景、FAQ 和询盘按钮，帮助客户理解产品并提交询盘。"
+          defaultOpen={sectionOpen("conversion", false)}
+        >
+          <ProductDetailSectionsFields sections={detailSections} />
+        </ProductEditSection>
+
+        <ProductEditSection
+          id="media"
+          title="视频与附件"
+          description="添加公开展示的视频、资料下载或产品附件。"
+          defaultOpen={sectionOpen("media", false)}
+        >
+          <ProductMediaFields existingImageUrl={product?.imageUrl} />
+        </ProductEditSection>
+
         <div className="rounded-md border bg-card p-5">
           <p className="text-sm font-medium">底部保存区</p>
           <p className="mt-1 text-sm text-muted-foreground">滚动到底部后也可以保存当前表单；发布为上架时仍会经过发布保护。</p>
@@ -421,6 +405,15 @@ export function ProductForm({
           </div>
         </div>
       </form>
+
+      <ProductEditSection
+        id="images"
+        title="产品图片"
+        description="上传产品主图和详情图片，并补充 ALT、标题、说明等图片 SEO 信息。此区域包含独立上传、设主图、排序和删除表单，因此保持在主产品保存表单外，避免 HTML 嵌套 form。"
+        defaultOpen={sectionOpen("images", true)}
+      >
+        <ProductImagesManager product={product} />
+      </ProductEditSection>
     </div>
   );
 }

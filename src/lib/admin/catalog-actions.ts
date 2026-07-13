@@ -1043,7 +1043,7 @@ export async function toggleProductStatus(formData: FormData) {
     );
 
     if (readiness.blockers > 0) {
-      redirect(`/admin/products/${id}/edit?error=publish_blocked#publish-checklist`);
+      redirect(`/admin/products/${id}/publish-check?error=publish_blocked`);
     }
   }
 

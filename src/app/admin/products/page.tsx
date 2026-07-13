@@ -230,7 +230,7 @@ export default async function AdminProductsPage({
                     ? readTranslation(product.category.translations)
                     : null;
                   const pinnedIndex = pinnedOrder.indexOf(product.id);
-                  const checklistHref = `/admin/products/${product.id}/edit#publish-checklist`;
+                  const checklistHref = `/admin/products/${product.id}/publish-check`;
 
                   return (
                     <tr key={product.id} className="border-t align-top">
@@ -262,7 +262,9 @@ export default async function AdminProductsPage({
                               {readiness.summaryIssues.map((issue) => (
                                 <Link
                                   key={issue.id}
-                                  href={`/admin/products/${product.id}/edit#${issue.targetId ?? "publish-checklist"}`}
+                                  href={issue.targetId && issue.targetId !== "publish-checklist"
+                                    ? `/admin/products/${product.id}/edit#${issue.targetId}`
+                                    : checklistHref}
                                   className={issue.severity === "blocker"
                                     ? "rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-xs text-red-700 hover:bg-red-100"
                                     : "rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs text-amber-700 hover:bg-amber-100"}
