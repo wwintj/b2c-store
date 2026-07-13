@@ -7,12 +7,22 @@ import { normalizeProductDetailSections } from "@/lib/product-detail-sections";
 
 export type ProductReadinessOverallStatus = "ready" | "needs_attention" | "not_ready";
 export type ProductReadinessIssueSeverity = "blocker" | "warning" | "info";
+export type ProductReadinessIssueCategory =
+  | "basic"
+  | "content"
+  | "image"
+  | "seo"
+  | "inventory"
+  | "language"
+  | "conversion"
+  | "pricing";
 
 export type ProductReadinessIssue = {
   id: string;
   label: string;
   severity: ProductReadinessIssueSeverity;
   targetId?: string;
+  category?: ProductReadinessIssueCategory;
 };
 
 export type ProductReadinessResult = {
@@ -115,8 +125,33 @@ function targetIdForIssue(id: string) {
   return targetMap[id] ?? "publish-checklist";
 }
 
+function categoryForIssue(id: string): ProductReadinessIssueCategory {
+  const categoryMap: Record<string, ProductReadinessIssueCategory> = {
+    "missing-title": "content",
+    "missing-en-title": "content",
+    "missing-slug": "basic",
+    "missing-en-description": "content",
+    "missing-default-description": "content",
+    "missing-image": "image",
+    "missing-primary-image": "image",
+    "missing-image-alt": "image",
+    "incomplete-image-seo": "image",
+    "missing-seo-title": "seo",
+    "missing-meta-description": "seo",
+    "missing-focus-keyword": "seo",
+    "missing-seo-tags": "seo",
+    "invalid-price": "pricing",
+    "zero-price": "pricing",
+    "stock-unavailable": "inventory",
+    "missing-enabled-locale-content": "language",
+    "missing-contact-path": "conversion"
+  };
+
+  return categoryMap[id] ?? "basic";
+}
+
 function addIssue(issues: ProductReadinessIssue[], id: string, label: string, severity: ProductReadinessIssueSeverity) {
-  issues.push({ id, label, severity, targetId: targetIdForIssue(id) });
+  issues.push({ id, label, severity, targetId: targetIdForIssue(id), category: categoryForIssue(id) });
 }
 
 function translationFor(product: ProductReadinessProduct, locale: Locale | string) {

@@ -10,6 +10,15 @@ import {
   toggleProductPinned,
   toggleProductStatus
 } from "@/lib/admin/catalog-actions";
+import {
+  buildProductListFilterCounts,
+  isProductListFilterActive,
+  normalizeProductListFilter,
+  productListFilterCount,
+  productListFilterHref,
+  productListFilterSections,
+  productMatchesListFilter
+} from "@/lib/admin/product-list-filters";
 import { buildProductReadiness, type ProductReadinessOverallStatus } from "@/lib/admin/product-readiness";
 import { formatPrice } from "@/lib/catalog";
 import { prisma } from "@/lib/prisma";
@@ -65,11 +74,18 @@ function readinessClassName(status: ProductReadinessOverallStatus) {
 export default async function AdminProductsPage({
   searchParams
 }: {
-  searchParams: Promise<{ error?: string; saved?: string }>;
+  searchParams: Promise<{
+    error?: string;
+    saved?: string;
+    readiness?: string;
+    issue?: string;
+    status?: string;
+  }>;
 }) {
   noStore();
 
-  const { error, saved } = await searchParams;
+  const { error, saved, readiness, issue, status } = await searchParams;
+  const activeFilter = normalizeProductListFilter({ readiness, issue, status });
   const [products, cartSettings, contactSettings, siteLanguageSettings] = await Promise.all([
     prisma.product.findMany({
       where: {
@@ -96,6 +112,16 @@ export default async function AdminProductsPage({
     getContactSettings(),
     getSiteLanguageSettings()
   ]);
+  const enrichedProducts = products.map((product) => ({
+    product,
+    readiness: buildProductReadiness(product, {
+      cartSettings,
+      contactSettings,
+      siteLanguageSettings
+    })
+  }));
+  const filterCounts = buildProductListFilterCounts(enrichedProducts);
+  const displayedProducts = enrichedProducts.filter((item) => productMatchesListFilter(item, activeFilter));
   const pinnedOrder = products
     .filter((product) => product.isPinned)
     .sort((left, right) => {
@@ -129,8 +155,56 @@ export default async function AdminProductsPage({
             {errorMessages[error] ?? "操作失敗，請稍後再試。"}
           </div>
         ) : null}
+        <div className="rounded-lg border bg-card p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold">产品筛选</h2>
+              <p className="text-xs text-muted-foreground">按发布检查、主要问题或产品状态快速定位需要处理的产品。</p>
+            </div>
+            {activeFilter.type !== "all" ? (
+              <Button asChild variant="outline" size="sm">
+                <Link href="/admin/products">查看全部产品</Link>
+              </Button>
+            ) : null}
+          </div>
+          <div className="space-y-3">
+            {productListFilterSections.map((section) => (
+              <div key={section.label} className="flex flex-wrap items-center gap-2">
+                <span className="min-w-16 text-xs font-medium text-muted-foreground">{section.label}</span>
+                {section.options.map((option) => {
+                  const isActive = isProductListFilterActive(activeFilter, option.filter);
+                  const count = productListFilterCount(filterCounts, option.filter);
+
+                  return (
+                    <Link
+                      key={`${option.filter.type}-${option.filter.type === "all" ? "all" : option.filter.value}`}
+                      href={productListFilterHref(option.filter)}
+                      className={
+                        isActive
+                          ? "inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground shadow-sm"
+                          : count === 0
+                            ? "inline-flex items-center gap-1.5 rounded-full border bg-muted/40 px-3 py-1 text-xs text-muted-foreground hover:bg-muted"
+                            : "inline-flex items-center gap-1.5 rounded-full border bg-background px-3 py-1 text-xs text-foreground hover:bg-muted"
+                      }
+                    >
+                      <span>{option.label}</span>
+                      <span className={isActive ? "text-primary-foreground/80" : "text-muted-foreground"}>{count}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        </div>
         {products.length === 0 ? (
           <p className="rounded-md border p-5 text-sm text-muted-foreground">暫無記錄</p>
+        ) : displayedProducts.length === 0 ? (
+          <div className="rounded-md border p-5 text-sm text-muted-foreground">
+            <p>当前筛选下暂无产品。</p>
+            <Link href="/admin/products" className="mt-2 inline-flex text-primary hover:underline">
+              查看全部产品
+            </Link>
+          </div>
         ) : (
           <div className="overflow-x-auto rounded-md border">
             <table className="min-w-[1320px] w-full text-left text-sm">
@@ -150,17 +224,12 @@ export default async function AdminProductsPage({
                 </tr>
               </thead>
               <tbody>
-                {products.map((product) => {
+                {displayedProducts.map(({ product, readiness }) => {
                   const translation = readTranslation(product.translations);
                   const categoryTranslation = product.category
                     ? readTranslation(product.category.translations)
                     : null;
                   const pinnedIndex = pinnedOrder.indexOf(product.id);
-                  const readiness = buildProductReadiness(product, {
-                    cartSettings,
-                    contactSettings,
-                    siteLanguageSettings
-                  });
                   const checklistHref = `/admin/products/${product.id}/edit#publish-checklist`;
 
                   return (
