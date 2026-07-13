@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { MarkdownEditor } from "@/components/admin/blog/markdown-editor";
+import { ProductEditSection } from "@/components/admin/product-edit-section";
 import type { Locale } from "@/i18n/routing";
 
 type LocalizedValue = { name: string; shortDescription: string; description: string };
@@ -57,7 +58,15 @@ function ProductDescriptionEditor({ name, value, locale, productType, onChange }
   </div>;
 }
 
-export function ProductContentEditor({ initialProductType, values }: { initialProductType: string; values: Record<Locale, LocalizedValue> }) {
+export function ProductContentEditor({
+  initialProductType,
+  values,
+  defaultOpen = true
+}: {
+  initialProductType: string;
+  values: Record<Locale, LocalizedValue>;
+  defaultOpen?: boolean;
+}) {
   const [activeLocale, setActiveLocale] = useState<Locale>("en");
   const [productType, setProductType] = useState(initialProductType);
   const [content, setContent] = useState(values);
@@ -81,9 +90,12 @@ export function ProductContentEditor({ initialProductType, values }: { initialPr
     setContent((current) => ({ ...current, [locale]: { ...current[locale], [field]: value } }));
   }
 
-  return <details id="content" open className="scroll-mt-28 rounded-md border bg-card">
-    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4"><span><strong className="text-lg">多语言内容与详情描述</strong><span className="mt-1 block text-sm text-muted-foreground">一次只编辑一个语言版本，详情以 Markdown 原文保存。</span></span><span className="text-sm text-muted-foreground">{Object.values(status).filter((item) => item === "complete").length}/6 已完成</span></summary>
-    <div className="border-t p-4 sm:p-5">
+  return <ProductEditSection
+    id="content"
+    title="产品内容"
+    description={`编辑产品标题、短描述和详情描述，支持多语言内容。${Object.values(status).filter((item) => item === "complete").length}/6 已完成。`}
+    defaultOpen={defaultOpen}
+  >
       <div className="mb-5 flex gap-1 overflow-x-auto pb-1" role="tablist">{localeOptions.map(({ locale, label }) => <button key={locale} type="button" role="tab" aria-selected={activeLocale === locale} onClick={() => setActiveLocale(locale)} className={activeLocale === locale ? "whitespace-nowrap rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground" : "whitespace-nowrap rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted"}>{label} {status[locale] === "complete" ? "✓" : status[locale] === "missingTitle" ? "· 缺标题" : "· 缺详情"}</button>)}</div>
       {localeOptions.map(({ locale, label }) => {
         const value = content[locale];
@@ -95,6 +107,5 @@ export function ProductContentEditor({ initialProductType, values }: { initialPr
           <div className="space-y-2 text-sm"><span className="font-medium">产品详情描述</span><ProductDescriptionEditor name={locale === "en" ? "description" : `${prefix}description`} value={value.description} locale={locale} productType={productType} onChange={(nextValue) => update(locale, "description", nextValue)} /></div>
         </div>;
       })}
-    </div>
-  </details>;
+  </ProductEditSection>;
 }

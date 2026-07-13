@@ -18,13 +18,15 @@ export function ProductPricingFields({
   enabledCurrencies,
   priceOverrides,
   rates,
-  initialEntryCurrency
+  initialEntryCurrency,
+  embedded = false
 }: {
   basePrice: string;
   enabledCurrencies: CurrencyCode[];
   priceOverrides?: Partial<Record<CurrencyCode, bigint>>;
   rates: Partial<Record<CurrencyCode, number>>;
   initialEntryCurrency: CurrencyCode;
+  embedded?: boolean;
 }) {
   const initialCurrency = enabledCurrencies.includes(initialEntryCurrency) ? initialEntryCurrency : "USD";
   const initialOverride = initialCurrency === "USD" ? undefined : priceOverrides?.[initialCurrency];
@@ -62,11 +64,11 @@ export function ProductPricingFields({
     return null;
   }
 
-  return <section className="rounded-md border bg-card p-5">
-    <div><h2 className="text-lg font-semibold">产品价格</h2><p className="mt-1 text-sm text-muted-foreground">选择你习惯的币种录入主价格；系统仍统一保存 USD 基础价。</p></div>
+  const content = <>
+    <div><h3 className="font-semibold">主价格录入</h3><p className="mt-1 text-sm text-muted-foreground">选择你习惯的币种录入主价格；系统仍统一保存 USD 基础价。</p></div>
 
-    <div className="mt-5 rounded-lg border border-blue-200 bg-blue-50/40 p-4">
-      <h3 className="font-semibold text-blue-950">主价格录入</h3>
+    <div className="rounded-lg border border-blue-200 bg-blue-50/40 p-4">
+      <h3 className="font-semibold text-blue-950">价格换算</h3>
       <div className="mt-3 grid gap-4 md:grid-cols-2">
         <label className="space-y-2 text-sm"><span className="font-medium">录入币种</span><select name="priceEntryCurrency" value={entryCurrency} onChange={(event) => setEntryCurrency(event.target.value as CurrencyCode)} className="h-10 w-full rounded-md border bg-background px-3">{enabledCurrencies.map((code) => <option key={code} value={code}>{code} {currencyNames[code]}</option>)}</select></label>
         <label className="space-y-2 text-sm"><span className="font-medium">录入价格</span><input name="priceEntryAmount" type="number" min="0" step={currencyDefinitions[entryCurrency].precision === 0 ? "1" : "0.01"} value={entryAmount} onChange={(event) => setEntryAmount(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label>
@@ -87,5 +89,11 @@ export function ProductPricingFields({
         return <label key={code} className="space-y-2 rounded-md border bg-background p-4 text-sm"><span className="font-semibold">{code} {currencyNames[code]}覆盖价</span><input name={`priceOverride_${code}`} type="number" min="0" step={currencyDefinitions[code].precision === 0 ? "1" : "0.01"} value={value} onChange={(event) => setOverrideValues((current) => ({ ...current, [code]: event.target.value }))} placeholder="留空则按汇率换算" className="h-10 w-full rounded-md border bg-background px-3" /></label>;
       })}</div> : <p className="mt-3 text-sm text-muted-foreground">当前没有其它启用币种。</p>}
     </details>
-  </section>;
+  </>;
+
+  if (embedded) {
+    return <div className="space-y-5">{content}</div>;
+  }
+
+  return <section className="space-y-5 rounded-md border bg-card p-5">{content}</section>;
 }

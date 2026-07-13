@@ -2,6 +2,7 @@
 import { CopyMediaSnippetButton } from "@/components/admin/copy-media-snippet-button";
 import { PendingSubmitButton } from "@/components/admin/pending-submit-button";
 import { ProductContentEditor } from "@/components/admin/product-content-editor";
+import { ProductEditSection } from "@/components/admin/product-edit-section";
 import { ProductImageUploadForm } from "@/components/admin/product-image-upload-form";
 import { ProductMediaFields } from "@/components/admin/product-media-fields";
 import { ProductPublishFlowGuard } from "@/components/admin/product-publish-flow-guard";
@@ -159,6 +160,24 @@ export function ProductForm({
   };
   const initialChecklist = buildProductPublishChecklist(buildInitialProductPublishChecklistInput(publishInputOptions));
   const publicHref = product?.slug ? localePathFor(`/products/${product.slug}`, defaultLocale) : undefined;
+  const issueTargetIds = new Set(
+    initialChecklist.groups
+      .flatMap((group) => group.items)
+      .filter((item) => (item.status === "failed" || item.status === "warning") && item.severity !== "info" && item.targetId)
+      .map((item) => item.targetId as string)
+  );
+  const sectionOpen = (id: string, defaultOpen: boolean) => defaultOpen || issueTargetIds.has(id);
+  const sectionNavItems = [
+    ["publish-checklist", "发布检查"],
+    ["basic", "基础信息"],
+    ["images", "产品图片"],
+    ["content", "产品内容"],
+    ["pricing", "价格设置"],
+    ["inventory", "库存设置"],
+    ["conversion", "产品详情与询盘转化"],
+    ["media", "视频与附件"],
+    ["seo", "SEO 设置"]
+  ];
 
   return (
     <div className="space-y-8">
@@ -194,17 +213,35 @@ export function ProductForm({
             publicHref={currentStatus === "ACTIVE" ? publicHref : undefined}
           />
         </div>
-        <nav className="mt-4 flex gap-2 overflow-x-auto pb-1 text-sm" aria-label="产品表单区块导航">{[["basic", "基础信息"], ["images", "产品图片"], ["content", "多语言内容"], ["pricing", "价格"], ["inventory", "库存"], ["conversion", "产品详情与询盘转化"], ["media", "视频 / 附件"], ["seo", "SEO"]].map(([id, label]) => <a key={id} href={`#${id}`} className="whitespace-nowrap rounded-full border px-3 py-1.5 text-muted-foreground hover:border-primary hover:text-primary">{label}</a>)}</nav>
+        <nav className="mt-4 flex gap-2 overflow-x-auto pb-1 text-sm" aria-label="产品表单区块导航">
+          {sectionNavItems.map(([id, label]) => (
+            <a key={id} href={`#${id}`} className="whitespace-nowrap rounded-full border px-3 py-1.5 text-muted-foreground hover:border-primary hover:text-primary">
+              {label}
+            </a>
+          ))}
+        </nav>
       </header>
       <ProductPublishChecklistPanel
         {...publishInputOptions}
       />
 
+      <ProductEditSection
+        id="images"
+        title="产品图片"
+        description="上传产品主图和详情图片，并补充 ALT、标题、说明等图片 SEO 信息。"
+        defaultOpen={sectionOpen("images", true)}
+      >
+        <ProductImagesManager product={product} />
+      </ProductEditSection>
+
       <form id="product-form" action={saveProduct} className="space-y-8" encType="multipart/form-data">
         {product?.id ? <input type="hidden" name="id" value={product.id} /> : null}
-        <section id="basic" className="scroll-mt-28 rounded-md border bg-card p-5">
-          <h2 className="text-lg font-semibold">基础信息与发布</h2>
-          <p className="mt-1 text-sm text-muted-foreground">先确定产品类型、链接、分类和发布状态；标题及描述在下一节按语言维护。</p>
+        <ProductEditSection
+          id="basic"
+          title="基础信息"
+          description="设置产品类型、分类、slug、状态等基础资料。"
+          defaultOpen={sectionOpen("basic", true)}
+        >
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <label className="space-y-2 text-sm">
               <span className="font-medium">产品类型 *</span>
@@ -242,17 +279,32 @@ export function ProductForm({
               <input name="sortOrder" type="number" defaultValue={product?.sortOrder ?? 0} className="h-10 w-full rounded-md border bg-background px-3" />
             </label>
           </div>
-        </section>
+        </ProductEditSection>
 
-        <ProductContentEditor initialProductType={product?.productType ?? "PHYSICAL"} values={localizedValues} />
+        <ProductContentEditor
+          initialProductType={product?.productType ?? "PHYSICAL"}
+          values={localizedValues}
+          defaultOpen={sectionOpen("content", true)}
+        />
 
         <input type="hidden" name="currency" value="USD" />
-        <div id="pricing" className="scroll-mt-28"><ProductPricingFields basePrice={product?.basePrice ?? "0.00"} enabledCurrencies={enabledCurrencies} priceOverrides={product?.priceOverrides} rates={currencyRates} initialEntryCurrency={typeof product?.priceOverrides?.CNY === "bigint" ? "CNY" : product?.id ? "USD" : defaultCurrency} /></div>
+        <ProductEditSection
+          id="pricing"
+          title="价格设置"
+          description="设置产品价格、货币和基础销售价格。"
+          defaultOpen={sectionOpen("pricing", true)}
+        >
+          <ProductPricingFields basePrice={product?.basePrice ?? "0.00"} enabledCurrencies={enabledCurrencies} priceOverrides={product?.priceOverrides} rates={currencyRates} initialEntryCurrency={typeof product?.priceOverrides?.CNY === "bigint" ? "CNY" : product?.id ? "USD" : defaultCurrency} embedded />
+        </ProductEditSection>
 
-        <section id="inventory" className="scroll-mt-28 rounded-md border bg-card p-5">
-          <h2 className="text-lg font-semibold">产品类型与库存设置</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            啟用庫存追蹤後，系統會在加入購物車、下單和支付確認時校驗庫存。不允許缺貨下單時，庫存不足的商品不能購買。
+        <ProductEditSection
+          id="inventory"
+          title="库存设置"
+          description="设置库存数量、是否跟踪库存、缺货时是否允许继续销售。"
+          defaultOpen={sectionOpen("inventory", true)}
+        >
+          <p className="text-sm text-muted-foreground">
+            启用库存追踪后，系统会在加入购物车、下单和支付确认时校验库存。不允许缺货下单时，库存不足的商品不能购买。
           </p>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <label className="flex items-center gap-3 rounded-md border bg-background p-3 text-sm">
@@ -312,15 +364,33 @@ export function ProductForm({
               />
             </label>
           </div>
-        </section>
+        </ProductEditSection>
 
-        <ProductDetailSectionsFields sections={detailSections} />
+        <ProductEditSection
+          id="conversion"
+          title="产品详情与询盘转化"
+          description="补充产品亮点、规格参数、应用场景、FAQ 和询盘按钮，帮助客户理解产品并提交询盘。"
+          defaultOpen={sectionOpen("conversion", false)}
+        >
+          <ProductDetailSectionsFields sections={detailSections} />
+        </ProductEditSection>
 
-        <div id="media" className="scroll-mt-28"><ProductMediaFields existingImageUrl={product?.imageUrl} /></div>
+        <ProductEditSection
+          id="media"
+          title="视频与附件"
+          description="添加公开展示的视频、资料下载或产品附件。"
+          defaultOpen={sectionOpen("media", false)}
+        >
+          <ProductMediaFields existingImageUrl={product?.imageUrl} />
+        </ProductEditSection>
 
-        <details id="seo" className="scroll-mt-28 rounded-md border bg-card" open>
-          <summary className="cursor-pointer px-5 py-4 text-lg font-semibold">SEO 设置与检查</summary>
-          <div className="border-t p-5"><p className="text-sm text-muted-foreground">SEO 缺失仅作运营提示，不阻止保存。建议 Meta Description 保持在 80–160 字。</p>
+        <ProductEditSection
+          id="seo"
+          title="SEO 设置"
+          description="设置搜索结果标题、摘要、关键词和标签，帮助搜索引擎理解产品页面。"
+          defaultOpen={sectionOpen("seo", false)}
+        >
+          <p className="text-sm text-muted-foreground">SEO 缺失仅作运营提示，不阻止保存。建议 Meta Description 保持在 80-160 字。</p>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <label className="space-y-2 text-sm">
               <span className="font-medium">SEO 標題</span>
@@ -339,69 +409,77 @@ export function ProductForm({
               <input name="seoTags" defaultValue={product?.seoTags ?? ""} placeholder="tag1, tag2" className="h-10 w-full rounded-md border bg-background px-3" />
             </label>
           </div>
+        </ProductEditSection>
+
+        <div className="rounded-md border bg-card p-5">
+          <p className="text-sm font-medium">底部保存区</p>
+          <p className="mt-1 text-sm text-muted-foreground">滚动到底部后也可以保存当前表单；发布为上架时仍会经过发布保护。</p>
+          <div className="mt-4">
+            <Button type="submit" className="w-full sm:w-auto">
+              {currentStatus === "DRAFT" ? "保存草稿" : "保存修改"}
+            </Button>
           </div>
-        </details>
-
-        <Button type="submit" className="w-full sm:w-auto">
-          {currentStatus === "DRAFT" ? "保存草稿" : "保存修改"}
-        </Button>
-      </form>
-
-      <section id="images" className="scroll-mt-28 space-y-4 rounded-md border bg-card p-5">
-        <div>
-          <h2 className="text-lg font-semibold">產品圖片</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            新增产品请先保存基础信息，进入编辑页后再逐张上传图片。复制 Markdown 后可贴到详情描述中插入图片。
-          </p>
-          <p className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-            建議為產品圖片補齊 Recommended File Name、Alternative Text (ALT)、Title、Caption、Description。前台圖片 ALT 會優先使用 ALT，缺失時 fallback 到產品標題。
-          </p>
         </div>
-        {product?.id ? (
-          <ProductImageUploadForm productId={product.id} />
-        ) : (
-          <p className="rounded-md border bg-muted/30 p-3 text-sm text-muted-foreground">
-            儲存產品後可上傳圖片。
-          </p>
-        )}
-        {product?.images?.length || product?.media?.length ? (
-          <div className="space-y-3">
-            <h3 className="text-sm font-medium">已上傳檔案</h3>
-            <div className="space-y-2">
-              {product.images?.map((image, index) => (
-                <MediaDeleteRow
-                  key={image.id}
-                  productId={product.id ?? ""}
-                  mediaId={image.id}
-                  kind="image"
-                  label={image.fileName || image.url.split("/").pop() || image.url}
-                  previewUrl={image.url}
-                  altText={image.alt ?? ""}
-                  caption={image.caption ?? ""}
-                  titleText={image.title ?? ""}
-                  description={image.description ?? ""}
-                  recommendedFileName={image.recommendedFileName ?? ""}
-                  isPrimary={image.isPrimary}
-                  imageCount={product.images?.length ?? 0}
-                  imageIndex={index}
-                  source={image.source}
-                />
-              ))}
-              {product.media?.map((item) => (
-                <MediaDeleteRow
-                  key={item.id}
-                  productId={product.id ?? ""}
-                  mediaId={item.id}
-                  kind={item.kind}
-                  label={`${item.kind === "video" ? "影片" : "附件"}：${item.fileName}${item.contentType ? ` (${item.contentType})` : ""}`}
-                  previewUrl={item.url}
-                  source={item.source}
-                />
-              ))}
-            </div>
+      </form>
+    </div>
+  );
+}
+
+function ProductImagesManager({ product }: { product?: ProductFormValue }) {
+  return (
+    <div className="space-y-4">
+      <div>
+        <p className="text-sm text-muted-foreground">
+          新增产品请先保存基础信息，进入编辑页后再逐张上传图片。复制 Markdown 后可贴到详情描述中插入图片。
+        </p>
+        <p className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          建议为产品图片补齐 Recommended File Name、Alternative Text (ALT)、Title、Caption、Description。前台图片 ALT 会优先使用 ALT，缺失时 fallback 到产品标题。
+        </p>
+      </div>
+      {product?.id ? (
+        <ProductImageUploadForm productId={product.id} />
+      ) : (
+        <p className="rounded-md border bg-muted/30 p-3 text-sm text-muted-foreground">
+          保存产品后可上传图片。
+        </p>
+      )}
+      {product?.images?.length || product?.media?.length ? (
+        <div className="space-y-3">
+          <h3 className="text-sm font-medium">已上传文件</h3>
+          <div className="space-y-2">
+            {product.images?.map((image, index) => (
+              <MediaDeleteRow
+                key={image.id}
+                productId={product.id ?? ""}
+                mediaId={image.id}
+                kind="image"
+                label={image.fileName || image.url.split("/").pop() || image.url}
+                previewUrl={image.url}
+                altText={image.alt ?? ""}
+                caption={image.caption ?? ""}
+                titleText={image.title ?? ""}
+                description={image.description ?? ""}
+                recommendedFileName={image.recommendedFileName ?? ""}
+                isPrimary={image.isPrimary}
+                imageCount={product.images?.length ?? 0}
+                imageIndex={index}
+                source={image.source}
+              />
+            ))}
+            {product.media?.map((item) => (
+              <MediaDeleteRow
+                key={item.id}
+                productId={product.id ?? ""}
+                mediaId={item.id}
+                kind={item.kind}
+                label={`${item.kind === "video" ? "影片" : "附件"}：${item.fileName}${item.contentType ? ` (${item.contentType})` : ""}`}
+                previewUrl={item.url}
+                source={item.source}
+              />
+            ))}
           </div>
-        ) : null}
-      </section>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -413,14 +491,7 @@ function ProductDetailSectionsFields({ sections }: { sections: ProductDetailSect
   const faqs = Array.from({ length: 10 }, (_, index) => sections.faqs[index] ?? { question: "", answer: "", enabled: true });
 
   return (
-    <section id="conversion" data-legacy-id="b2b-sections" className="scroll-mt-28 space-y-6 rounded-md border bg-card p-5">
-      <div>
-        <h2 className="text-lg font-semibold">产品详情与询盘转化</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          这些内容会展示在产品详情页中，帮助买家快速了解产品卖点、规格参数、使用场景，并引导客户提交询盘或联系你。当前版本为产品级内容，所有语言页面共用；空行不会展示。
-        </p>
-      </div>
-
+    <div data-legacy-id="b2b-sections" className="space-y-6">
       <details className="rounded-md border bg-background" open>
         <summary className="cursor-pointer px-4 py-3 font-medium">产品亮点 Highlights（最多 8 条）</summary>
         <div className="space-y-3 border-t p-4">
@@ -528,7 +599,7 @@ function ProductDetailSectionsFields({ sections }: { sections: ProductDetailSect
           </label>
         </div>
       </details>
-    </section>
+    </div>
   );
 }
 
