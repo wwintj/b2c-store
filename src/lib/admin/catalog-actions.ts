@@ -14,8 +14,12 @@ import { prisma } from "@/lib/prisma";
 import { defaultProductDetailSections, type ProductDetailSections } from "@/lib/product-detail-sections";
 import { saveUploadedFile } from "@/lib/uploads/file-storage";
 import { getMediaItem } from "@/lib/admin/media-library";
+import { buildProductReadiness } from "@/lib/admin/product-readiness";
 import { isCurrencyCode, minorToMajor, parseMoneyToMinor, readPriceOverrides, supportedCurrencyCodes, type CurrencyCode } from "@/lib/currency";
+import { getCartSettings } from "@/lib/settings/cart-settings";
+import { getContactSettings } from "@/lib/settings/contact-settings";
 import { getCurrencySettings } from "@/lib/settings/currency-settings";
+import { getSiteLanguageSettings } from "@/lib/settings/site-language-settings";
 
 function text(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -1006,11 +1010,41 @@ export async function toggleProductStatus(formData: FormData) {
 
   const beforeProduct = await prisma.product.findUnique({
     where: { id },
-    select: { id: true, slug: true, status: true }
+    include: {
+      translations: true,
+      images: {
+        orderBy: {
+          sortOrder: "asc"
+        }
+      }
+    }
   });
 
   if (!beforeProduct) {
     redirectWithError("/admin/products", "missing_required_fields");
+  }
+
+  if (status === "ACTIVE") {
+    const [cartSettings, contactSettings, siteLanguageSettings] = await Promise.all([
+      getCartSettings(),
+      getContactSettings(),
+      getSiteLanguageSettings()
+    ]);
+    const readiness = buildProductReadiness(
+      {
+        ...beforeProduct,
+        status: "ACTIVE"
+      },
+      {
+        cartSettings,
+        contactSettings,
+        siteLanguageSettings
+      }
+    );
+
+    if (readiness.blockers > 0) {
+      redirect(`/admin/products/${id}/edit?error=publish_blocked#publish-checklist`);
+    }
   }
 
   await prisma.product.update({

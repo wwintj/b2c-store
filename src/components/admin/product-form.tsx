@@ -1,10 +1,10 @@
 /* eslint-disable @next/next/no-img-element */
-import Link from "next/link";
 import { CopyMediaSnippetButton } from "@/components/admin/copy-media-snippet-button";
 import { PendingSubmitButton } from "@/components/admin/pending-submit-button";
 import { ProductContentEditor } from "@/components/admin/product-content-editor";
 import { ProductImageUploadForm } from "@/components/admin/product-image-upload-form";
 import { ProductMediaFields } from "@/components/admin/product-media-fields";
+import { ProductPublishFlowGuard } from "@/components/admin/product-publish-flow-guard";
 import { ProductPublishChecklistPanel } from "@/components/admin/product-publish-checklist-panel";
 import { ProductPricingFields } from "@/components/admin/product-pricing-fields";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,12 @@ import {
   defaultProductDetailSections,
   type ProductDetailSections
 } from "@/lib/product-detail-sections";
+import { buildProductPublishChecklist } from "@/lib/product-publish-checklist";
+import {
+  buildInitialProductPublishChecklistInput,
+  type ProductPublishFormInputOptions
+} from "@/lib/admin/product-publish-form-input";
+import { localePathFor } from "@/i18n/locale-detection";
 
 type CategoryOption = {
   id: string;
@@ -104,41 +110,94 @@ export function ProductForm({
     return [locale, { name: translation?.name ?? "", shortDescription: translation?.shortDescription ?? "", description: translation?.description ?? "" }];
   })) as Record<Locale, { name: string; shortDescription: string; description: string }>;
   const detailSections = product?.detailSections ?? defaultProductDetailSections;
+  const currentStatus = product?.status === "ACTIVE" || product?.status === "ARCHIVED" ? product.status : "DRAFT";
+  const statusCopy = {
+    DRAFT: {
+      label: "草稿",
+      badgeClass: "border-slate-200 bg-slate-50 text-slate-700",
+      description: "草稿：仅后台可见，适合继续编辑。发布后客户才能在前台看到。"
+    },
+    ACTIVE: {
+      label: "已上架",
+      badgeClass: "border-emerald-200 bg-emerald-50 text-emerald-800",
+      description: "已上架：客户可以在前台看到该产品。修改后保存会影响前台展示。"
+    },
+    ARCHIVED: {
+      label: "封存",
+      badgeClass: "border-slate-300 bg-slate-100 text-slate-700",
+      description: "封存：该产品不再作为日常销售产品展示，适合停用或历史产品。"
+    }
+  }[currentStatus];
+  const publishInputOptions: ProductPublishFormInputOptions = {
+    productId: product?.id,
+    initialProduct: {
+      status: product?.status,
+      productType: product?.productType,
+      title: product?.title,
+      slug: product?.slug,
+      categoryId: product?.categoryId,
+      shortDescription: product?.shortDescription,
+      description: product?.description,
+      seoTitle: product?.seoTitle,
+      seoDescription: product?.seoDescription,
+      seoFocusKeyword: product?.seoFocusKeyword,
+      seoTags: product?.seoTags,
+      basePrice: product?.basePrice,
+      trackInventory: product?.trackInventory,
+      stockQuantity: product?.stockQuantity,
+      allowBackorder: product?.allowBackorder,
+      imageUrl: product?.imageUrl,
+      translations: product?.translations
+    },
+    images: product?.images ?? [],
+    media: product?.media ?? [],
+    initialDetailSections: detailSections,
+    cartEnabled,
+    enabledLocales,
+    defaultLocale,
+    contactReadiness
+  };
+  const initialChecklist = buildProductPublishChecklist(buildInitialProductPublishChecklistInput(publishInputOptions));
+  const publicHref = product?.slug ? localePathFor(`/products/${product.slug}`, defaultLocale) : undefined;
 
   return (
     <div className="space-y-8">
       <header className="sticky top-20 z-20 rounded-lg border bg-background/95 p-4 shadow-sm backdrop-blur">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"><div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{product?.status === "ACTIVE" ? "已上架" : product?.status === "ARCHIVED" ? "已封存" : "草稿"}</p><h1 className="mt-1 text-xl font-semibold">{product?.title || "新增产品"}</h1></div><div className="flex flex-wrap gap-2"><Button type="submit" form="product-form">保存产品</Button>{product?.id && product.slug ? <Button asChild type="button" variant="outline"><Link href={`/products/${product.slug}`} target="_blank">前台预览</Link></Button> : <Button type="button" variant="outline" disabled>保存后预览</Button>}</div></div>
+        <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+          <div className="min-w-0 space-y-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Product status</p>
+              <h1 className="mt-1 break-words text-xl font-semibold">{product?.title || "新增产品"}</h1>
+            </div>
+            <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
+              <div className="rounded-md border bg-card p-3">
+                <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${statusCopy.badgeClass}`}>
+                  当前状态：{statusCopy.label}
+                </span>
+                <p className="mt-2 text-sm text-muted-foreground">{statusCopy.description}</p>
+              </div>
+              <div className="rounded-md border bg-card p-3 text-sm">
+                <span className="block text-xs font-medium text-muted-foreground">发布检查</span>
+                <strong className="mt-1 block">{initialChecklist.label}</strong>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {initialChecklist.summary.blockers} 阻塞 / {initialChecklist.summary.warnings} 建议
+                </p>
+              </div>
+            </div>
+            {currentStatus === "DRAFT" ? (
+              <p className="text-xs text-muted-foreground">草稿产品尚未公开，发布后可在前台查看。</p>
+            ) : null}
+          </div>
+          <ProductPublishFlowGuard
+            {...publishInputOptions}
+            currentStatus={currentStatus}
+            publicHref={currentStatus === "ACTIVE" ? publicHref : undefined}
+          />
+        </div>
         <nav className="mt-4 flex gap-2 overflow-x-auto pb-1 text-sm" aria-label="产品表单区块导航">{[["basic", "基础信息"], ["images", "产品图片"], ["content", "多语言内容"], ["pricing", "价格"], ["inventory", "库存"], ["conversion", "产品详情与询盘转化"], ["media", "视频 / 附件"], ["seo", "SEO"]].map(([id, label]) => <a key={id} href={`#${id}`} className="whitespace-nowrap rounded-full border px-3 py-1.5 text-muted-foreground hover:border-primary hover:text-primary">{label}</a>)}</nav>
       </header>
       <ProductPublishChecklistPanel
-        productId={product?.id}
-        initialProduct={{
-          status: product?.status,
-          productType: product?.productType,
-          title: product?.title,
-          slug: product?.slug,
-          categoryId: product?.categoryId,
-          shortDescription: product?.shortDescription,
-          description: product?.description,
-          seoTitle: product?.seoTitle,
-          seoDescription: product?.seoDescription,
-          seoFocusKeyword: product?.seoFocusKeyword,
-          seoTags: product?.seoTags,
-          basePrice: product?.basePrice,
-          trackInventory: product?.trackInventory,
-          stockQuantity: product?.stockQuantity,
-          allowBackorder: product?.allowBackorder,
-          imageUrl: product?.imageUrl,
-          translations: product?.translations
-        }}
-        images={product?.images ?? []}
-        media={product?.media ?? []}
-        initialDetailSections={detailSections}
-        cartEnabled={cartEnabled}
-        enabledLocales={enabledLocales}
-        defaultLocale={defaultLocale}
-        contactReadiness={contactReadiness}
+        {...publishInputOptions}
       />
 
       <form id="product-form" action={saveProduct} className="space-y-8" encType="multipart/form-data">
@@ -283,7 +342,9 @@ export function ProductForm({
           </div>
         </details>
 
-        <Button type="submit" className="w-full sm:w-auto">保存产品</Button>
+        <Button type="submit" className="w-full sm:w-auto">
+          {currentStatus === "DRAFT" ? "保存草稿" : "保存修改"}
+        </Button>
       </form>
 
       <section id="images" className="scroll-mt-28 space-y-4 rounded-md border bg-card p-5">

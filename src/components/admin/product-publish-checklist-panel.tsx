@@ -6,16 +6,14 @@ import {
   buildProductPublishChecklist,
   type ProductPublishChecklistContactReadiness,
   type ProductPublishChecklistImage,
-  type ProductPublishChecklistInput,
   type ProductPublishChecklistMedia,
   type ProductPublishChecklistStatus
 } from "@/lib/product-publish-checklist";
+import type { ProductDetailSections } from "@/lib/product-detail-sections";
 import {
-  defaultProductDetailSections,
-  type ProductDetailSections
-} from "@/lib/product-detail-sections";
-
-const locales: Locale[] = ["zh", "en", "es", "fr", "ru", "ar"];
+  buildInitialProductPublishChecklistInput,
+  buildProductPublishChecklistInputFromForm
+} from "@/lib/admin/product-publish-form-input";
 
 type ProductPublishChecklistPanelProps = {
   productId?: string;
@@ -61,168 +59,15 @@ const statusLabel: Record<ProductPublishChecklistStatus, string> = {
   skipped: "跳过"
 };
 
-function readString(formData: FormData, name: string, fallback = "") {
-  const value = formData.get(name);
-  return typeof value === "string" ? value.trim() : fallback;
-}
-
-function readBoolean(formData: FormData, name: string, fallback = false) {
-  return formData.has(name) ? true : fallback;
-}
-
-function readNumber(formData: FormData, name: string, fallback = 0) {
-  const value = Number(readString(formData, name));
-  return Number.isFinite(value) ? value : fallback;
-}
-
-function parseDetailSections(formData: FormData): ProductDetailSections {
-  return {
-    highlights: Array.from({ length: 8 }, (_, index) => ({
-      enabled: readBoolean(formData, `highlight_${index}_enabled`),
-      text: readString(formData, `highlight_${index}_text`)
-    })).filter((item) => item.text),
-    specifications: Array.from({ length: 20 }, (_, index) => ({
-      enabled: readBoolean(formData, `specification_${index}_enabled`),
-      name: readString(formData, `specification_${index}_name`),
-      value: readString(formData, `specification_${index}_value`)
-    })).filter((item) => item.name || item.value),
-    applications: Array.from({ length: 8 }, (_, index) => ({
-      enabled: readBoolean(formData, `application_${index}_enabled`),
-      text: readString(formData, `application_${index}_text`)
-    })).filter((item) => item.text),
-    faqs: Array.from({ length: 10 }, (_, index) => ({
-      enabled: readBoolean(formData, `faq_${index}_enabled`),
-      question: readString(formData, `faq_${index}_question`),
-      answer: readString(formData, `faq_${index}_answer`)
-    })).filter((item) => item.question || item.answer),
-    inquiry: {
-      enabled: readBoolean(formData, "inquiryEnabled", defaultProductDetailSections.inquiry.enabled),
-      title: readString(formData, "inquiryTitle", defaultProductDetailSections.inquiry.title),
-      description: readString(formData, "inquiryDescription", defaultProductDetailSections.inquiry.description),
-      buttonText: readString(formData, "inquiryButtonText", defaultProductDetailSections.inquiry.buttonText),
-      buttonLink: readString(formData, "inquiryButtonLink", defaultProductDetailSections.inquiry.buttonLink),
-      showWhatsAppButton: readBoolean(formData, "inquiryShowWhatsAppButton", defaultProductDetailSections.inquiry.showWhatsAppButton),
-      showContactButton: readBoolean(formData, "inquiryShowContactButton", defaultProductDetailSections.inquiry.showContactButton)
-    }
-  };
-}
-
-function initialTranslations(initialProduct: ProductPublishChecklistPanelProps["initialProduct"]) {
-  return Object.fromEntries(locales.map((locale) => {
-    if (locale === "en") {
-      return [locale, {
-        name: initialProduct.title ?? "",
-        shortDescription: initialProduct.shortDescription ?? "",
-        description: initialProduct.description ?? ""
-      }];
-    }
-
-    const translation = initialProduct.translations?.[locale];
-    return [locale, {
-      name: translation?.name ?? "",
-      shortDescription: translation?.shortDescription ?? "",
-      description: translation?.description ?? ""
-    }];
-  })) as ProductPublishChecklistInput["translations"];
-}
-
-function buildInitialInput(props: ProductPublishChecklistPanelProps): ProductPublishChecklistInput {
-  return {
-    productId: props.productId,
-    status: props.initialProduct.status ?? "DRAFT",
-    productType: props.initialProduct.productType ?? "PHYSICAL",
-    title: props.initialProduct.title ?? "",
-    slug: props.initialProduct.slug ?? "",
-    categoryId: props.initialProduct.categoryId ?? "",
-    shortDescription: props.initialProduct.shortDescription ?? "",
-    description: props.initialProduct.description ?? "",
-    seoTitle: props.initialProduct.seoTitle ?? "",
-    seoDescription: props.initialProduct.seoDescription ?? "",
-    seoFocusKeyword: props.initialProduct.seoFocusKeyword ?? "",
-    seoTags: props.initialProduct.seoTags ?? "",
-    basePrice: props.initialProduct.basePrice ?? "0.00",
-    trackInventory: props.initialProduct.trackInventory ?? true,
-    stockQuantity: props.initialProduct.stockQuantity ?? 0,
-    allowBackorder: props.initialProduct.allowBackorder ?? false,
-    imageUrl: props.initialProduct.imageUrl ?? "",
-    images: props.images,
-    media: props.media,
-    translations: initialTranslations(props.initialProduct),
-    detailSections: props.initialDetailSections,
-    enabledLocales: props.enabledLocales,
-    defaultLocale: props.defaultLocale,
-    cartEnabled: props.cartEnabled,
-    contactReadiness: props.contactReadiness
-  };
-}
-
-function buildInputFromForm(props: ProductPublishChecklistPanelProps, form: HTMLFormElement): ProductPublishChecklistInput {
-  const formData = new FormData(form);
-  const selectedAttachmentMediaId = readString(formData, "selectedAttachmentMediaId");
-  const selectedVideoMediaId = readString(formData, "selectedVideoMediaId");
-  const selectedImageMediaId = readString(formData, "selectedImageMediaId");
-  const media = [
-    ...props.media,
-    selectedAttachmentMediaId ? { id: selectedAttachmentMediaId, kind: "attachment" as const } : null,
-    selectedVideoMediaId ? { id: selectedVideoMediaId, kind: "video" as const } : null
-  ].filter((item): item is ProductPublishChecklistMedia => Boolean(item));
-  const imageUrl = readString(formData, "imageUrl", props.initialProduct.imageUrl ?? "");
-  const images = selectedImageMediaId && imageUrl
-    ? [...props.images, { id: selectedImageMediaId, url: imageUrl, alt: "" }]
-    : props.images;
-
-  return {
-    productId: props.productId,
-    status: readString(formData, "status", props.initialProduct.status ?? "DRAFT"),
-    productType: readString(formData, "productType", props.initialProduct.productType ?? "PHYSICAL"),
-    title: readString(formData, "title", props.initialProduct.title ?? ""),
-    slug: readString(formData, "slug", props.initialProduct.slug ?? ""),
-    categoryId: readString(formData, "categoryId", props.initialProduct.categoryId ?? ""),
-    shortDescription: readString(formData, "shortDescription", props.initialProduct.shortDescription ?? ""),
-    description: readString(formData, "description", props.initialProduct.description ?? ""),
-    seoTitle: readString(formData, "seoTitle", props.initialProduct.seoTitle ?? ""),
-    seoDescription: readString(formData, "seoDescription", props.initialProduct.seoDescription ?? ""),
-    seoFocusKeyword: readString(formData, "seoFocusKeyword", props.initialProduct.seoFocusKeyword ?? ""),
-    seoTags: readString(formData, "seoTags", props.initialProduct.seoTags ?? ""),
-    basePrice: readString(formData, "basePrice", props.initialProduct.basePrice ?? "0.00"),
-    trackInventory: readBoolean(formData, "trackInventory", props.initialProduct.trackInventory ?? true),
-    stockQuantity: readNumber(formData, "stockQuantity", props.initialProduct.stockQuantity ?? 0),
-    allowBackorder: readBoolean(formData, "allowBackorder", props.initialProduct.allowBackorder ?? false),
-    imageUrl,
-    images,
-    media,
-    translations: Object.fromEntries(locales.map((locale) => {
-      if (locale === "en") {
-        return [locale, {
-          name: readString(formData, "title"),
-          shortDescription: readString(formData, "shortDescription"),
-          description: readString(formData, "description")
-        }];
-      }
-      const prefix = `translation_${locale}_`;
-      return [locale, {
-        name: readString(formData, `${prefix}name`),
-        shortDescription: readString(formData, `${prefix}shortDescription`),
-        description: readString(formData, `${prefix}description`)
-      }];
-    })) as ProductPublishChecklistInput["translations"],
-    detailSections: parseDetailSections(formData),
-    enabledLocales: props.enabledLocales,
-    defaultLocale: props.defaultLocale,
-    cartEnabled: props.cartEnabled,
-    contactReadiness: props.contactReadiness
-  };
-}
-
 export function ProductPublishChecklistPanel(props: ProductPublishChecklistPanelProps) {
-  const [input, setInput] = useState<ProductPublishChecklistInput>(() => buildInitialInput(props));
+  const [input, setInput] = useState(() => buildInitialProductPublishChecklistInput(props));
   const result = useMemo(() => buildProductPublishChecklist(input), [input]);
 
   useEffect(() => {
     const form = document.getElementById("product-form");
     if (!(form instanceof HTMLFormElement)) return;
 
-    const update = () => setInput(buildInputFromForm(props, form));
+    const update = () => setInput(buildProductPublishChecklistInputFromForm(props, new FormData(form)));
     update();
     form.addEventListener("input", update);
     form.addEventListener("change", update);

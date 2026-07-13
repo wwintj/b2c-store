@@ -92,7 +92,8 @@ const errorMessages: Record<string, string> = {
   invalid_file_content: "圖片內容驗證失敗。",
   media_not_found: "找不到指定圖片或媒體。",
   invalid_price_entry: "主价格的币种或金额无效。",
-  invalid_price_override: "手动覆盖价必须是不小于 0 的有效金额。"
+  invalid_price_override: "手动覆盖价必须是不小于 0 的有效金额。",
+  publish_blocked: "该产品还有阻塞项，已为你打开发布前检查。请先处理后再上架，或在编辑页确认强制上架。"
 };
 
 function productErrorMessage(error?: string) {
