@@ -162,7 +162,7 @@ export function ProductForm({
 
   return (
     <div className="space-y-8">
-      <header className="sticky top-20 z-20 rounded-lg border bg-background/95 p-4 shadow-sm backdrop-blur">
+      <header className="rounded-lg border bg-background p-4 shadow-sm">
         <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
           <div className="min-w-0 space-y-3">
             <div>
