@@ -1,6 +1,7 @@
 import { unstable_noStore as noStore } from "next/cache";
 import { AdminShell } from "@/components/admin-shell";
 import { AdminToast } from "@/components/admin/admin-toast";
+import { CategoryAiLocalizationPanel } from "@/components/admin/category-ai-localization-panel";
 import { Button } from "@/components/ui/button";
 import {
   deleteCategory,
@@ -85,6 +86,7 @@ export default async function AdminCategoriesPage({
         <section className="rounded-md border bg-card p-5">
           <h2 className="text-lg font-semibold">新增分類</h2>
           <form action={saveCategory} className="mt-4 grid gap-4 md:grid-cols-2">
+            <CategoryAiLocalizationPanel />
             <input name="name" placeholder="英文 / 預設名稱" className="h-10 rounded-md border bg-background px-3" required />
             <input name="slug" placeholder="slug" className="h-10 rounded-md border bg-background px-3" required />
             <textarea name="description" placeholder="英文 / 預設描述" className="min-h-24 rounded-md border bg-background px-3 py-2 md:col-span-2" />
