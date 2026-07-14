@@ -44,6 +44,16 @@ type ProductMediaItem = {
   contentType?: string;
 };
 
+type ProductImageValue = NonNullable<ProductFormValue["images"]>[number];
+
+type ProductImageSummary = {
+  imageCount: number;
+  hasPrimaryImage: boolean;
+  missingAltCount: number;
+  missingMetadataCount: number;
+  hasImageSeoIssues: boolean;
+};
+
 export type ProductFormValue = {
   id?: string;
   title?: string;
@@ -76,6 +86,50 @@ export type ProductFormValue = {
     description?: string | null;
   }>>;
 };
+
+function hasText(value: unknown) {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function imageMetadataReady(image: ProductImageValue) {
+  return (
+    hasText(image.recommendedFileName) &&
+    hasText(image.title) &&
+    hasText(image.caption) &&
+    hasText(image.description)
+  );
+}
+
+function summarizeProductImages(images: ProductImageValue[] = []): ProductImageSummary {
+  const imageCount = images.length;
+  const hasPrimaryImage = imageCount > 0 && images.some((image) => image.isPrimary);
+  const missingAltCount = images.filter((image) => !hasText(image.alt)).length;
+  const missingMetadataCount = images.filter((image) => !imageMetadataReady(image)).length;
+
+  return {
+    imageCount,
+    hasPrimaryImage,
+    missingAltCount,
+    missingMetadataCount,
+    hasImageSeoIssues: !hasPrimaryImage || missingAltCount > 0 || missingMetadataCount > 0
+  };
+}
+
+function imageSummaryLine(summary: ProductImageSummary) {
+  const primaryStatus = summary.hasPrimaryImage ? "主图已设置" : "尚未设置主图";
+  const altStatus = summary.imageCount === 0
+    ? "暂无 ALT"
+    : summary.missingAltCount > 0
+      ? `${summary.missingAltCount} 张缺 ALT`
+      : "图片 ALT 已完善";
+  const metadataStatus = summary.imageCount === 0
+    ? "暂无图片 SEO 信息"
+    : summary.missingMetadataCount > 0
+      ? "图片 SEO 信息不完整"
+      : "图片 SEO 信息较完整";
+
+  return `当前 ${summary.imageCount} 张图片 · ${summary.imageCount > 0 ? primaryStatus : "缺少主图"} · ${altStatus} · ${metadataStatus}`;
+}
 
 export function ProductForm({
   product,
@@ -160,6 +214,7 @@ export function ProductForm({
   };
   const initialChecklist = buildProductPublishChecklist(buildInitialProductPublishChecklistInput(publishInputOptions));
   const publicHref = product?.slug ? localePathFor(`/products/${product.slug}`, defaultLocale) : undefined;
+  const imageSummary = summarizeProductImages(product?.images ?? []);
   const issueTargetIds = new Set(
     initialChecklist.groups
       .flatMap((group) => group.items)
@@ -270,6 +325,8 @@ export function ProductForm({
           values={localizedValues}
           defaultOpen={sectionOpen("content", true)}
         />
+
+        <ProductImageEntryCard summary={imageSummary} />
 
         <input type="hidden" name="currency" value="USD" />
         <ProductEditSection
@@ -397,7 +454,12 @@ export function ProductForm({
 
         <div className="rounded-md border bg-card p-5">
           <p className="text-sm font-medium">底部保存区</p>
-          <p className="mt-1 text-sm text-muted-foreground">滚动到底部后也可以保存当前表单；发布为上架时仍会经过发布保护。</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            产品标题、内容、价格、库存、SEO、询盘设置等修改后，请点击保存修改；发布为上架时仍会经过发布保护。
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            图片上传、删除、设为主图和排序会立即保存，不会等待底部保存按钮；本页图片 SEO 信息为展示用途，编辑请到媒体 SEO Audit，单张图片独立保存。
+          </p>
           <div className="mt-4">
             <Button type="submit" className="w-full sm:w-auto">
               {currentStatus === "DRAFT" ? "保存草稿" : "保存修改"}
@@ -412,15 +474,116 @@ export function ProductForm({
         description="上传产品主图和详情图片，并补充 ALT、标题、说明等图片 SEO 信息。此区域包含独立上传、设主图、排序和删除表单，因此保持在主产品保存表单外，避免 HTML 嵌套 form。"
         defaultOpen={sectionOpen("images", true)}
       >
-        <ProductImagesManager product={product} />
+        <ProductImagesManager product={product} summary={imageSummary} />
       </ProductEditSection>
     </div>
   );
 }
 
-function ProductImagesManager({ product }: { product?: ProductFormValue }) {
+function ProductImageEntryCard({ summary }: { summary: ProductImageSummary }) {
   return (
-    <div className="space-y-4">
+    <div className="rounded-md border border-dashed bg-card p-5">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h2 className="text-lg font-semibold">产品图片</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{imageSummaryLine(summary)}</p>
+          <p className="mt-2 text-xs text-muted-foreground">
+            图片上传、设主图、排序和删除是独立操作，会立即保存；点击下方入口管理图片，不会提交当前产品表单。
+          </p>
+        </div>
+        <a
+          href="#images"
+          className="inline-flex h-10 items-center justify-center rounded-md border px-4 text-sm font-medium hover:bg-muted"
+        >
+          管理产品图片
+        </a>
+      </div>
+    </div>
+  );
+}
+
+function ProductImageStatusGrid({ summary }: { summary: ProductImageSummary }) {
+  const items = [
+    { label: "图片数量", value: `${summary.imageCount} 张`, tone: "slate" },
+    { label: "主图状态", value: summary.hasPrimaryImage ? "主图已设置" : "缺少主图", tone: summary.hasPrimaryImage ? "green" : "red" },
+    {
+      label: "ALT 状态",
+      value: summary.imageCount === 0 ? "暂无图片" : summary.missingAltCount > 0 ? `${summary.missingAltCount} 张缺 ALT` : "ALT 已完善",
+      tone: summary.imageCount === 0 ? "slate" : summary.missingAltCount > 0 ? "amber" : "green"
+    },
+    {
+      label: "图片 SEO",
+      value: summary.imageCount === 0 ? "暂无图片" : summary.missingMetadataCount > 0 ? `${summary.missingMetadataCount} 张不完整` : "信息较完整",
+      tone: summary.imageCount === 0 ? "slate" : summary.missingMetadataCount > 0 ? "amber" : "green"
+    }
+  ];
+
+  const toneClass = {
+    slate: "border-slate-200 bg-slate-50 text-slate-800",
+    green: "border-emerald-200 bg-emerald-50 text-emerald-800",
+    amber: "border-amber-200 bg-amber-50 text-amber-800",
+    red: "border-red-200 bg-red-50 text-red-800"
+  };
+
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {items.map((item) => (
+        <div key={item.label} className={`rounded-md border p-3 text-sm ${toneClass[item.tone as keyof typeof toneClass]}`}>
+          <span className="block text-xs font-medium opacity-80">{item.label}</span>
+          <strong className="mt-1 block">{item.value}</strong>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ProductImageIssueAlerts({ summary }: { summary: ProductImageSummary }) {
+  if (!summary.hasImageSeoIssues) {
+    return (
+      <div className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+        图片基础信息较完整。
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      {!summary.hasPrimaryImage ? (
+        <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          缺少主图：建议至少上传 1 张清晰产品主图，并设为主图。
+        </div>
+      ) : null}
+      {summary.missingAltCount > 0 ? (
+        <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+          有 {summary.missingAltCount} 张图片缺少 ALT。建议补充 ALT，方便 SEO 和无障碍访问。
+        </div>
+      ) : null}
+      {summary.missingMetadataCount > 0 ? (
+        <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+          部分图片缺少文件名建议、标题、说明或描述，建议完善图片 SEO 信息。
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function ProductImageSaveSemantics() {
+  return (
+    <div className="rounded-md border bg-muted/20 p-3 text-sm text-muted-foreground">
+      <p className="font-medium text-foreground">保存说明</p>
+      <ul className="mt-2 list-disc space-y-1 pl-5">
+        <li>图片上传、删除、设为主图和排序会立即保存，并刷新当前产品图片列表。</li>
+        <li>本页已上传文件列表只展示 ALT、Title、Caption、Description 等图片 SEO 信息。</li>
+        <li>如需编辑图片 SEO 信息，请到媒体库 SEO Audit 使用快速编辑；保存后单张图片立即生效。</li>
+        <li>底部“保存修改”用于保存产品标题、内容、价格、库存、SEO、询盘设置等主产品字段。</li>
+      </ul>
+    </div>
+  );
+}
+
+function ProductImagesManager({ product, summary }: { product?: ProductFormValue; summary: ProductImageSummary }) {
+  return (
+    <div className="space-y-5">
       <div>
         <p className="text-sm text-muted-foreground">
           新增产品请先保存基础信息，进入编辑页后再逐张上传图片。复制 Markdown 后可贴到详情描述中插入图片。
@@ -429,6 +592,9 @@ function ProductImagesManager({ product }: { product?: ProductFormValue }) {
           建议为产品图片补齐 Recommended File Name、Alternative Text (ALT)、Title、Caption、Description。前台图片 ALT 会优先使用 ALT，缺失时 fallback 到产品标题。
         </p>
       </div>
+      <ProductImageStatusGrid summary={summary} />
+      <ProductImageIssueAlerts summary={summary} />
+      <ProductImageSaveSemantics />
       {product?.id ? (
         <ProductImageUploadForm productId={product.id} />
       ) : (
