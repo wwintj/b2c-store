@@ -13,6 +13,8 @@ import {
   type CategoryFormValues
 } from "@/components/admin/category-ai-localization-panel";
 
+const categoryCreateFormId = "category-create-form";
+
 function updateTranslation(
   values: CategoryFormValues,
   locale: (typeof categoryTranslationLocales)[number],
@@ -59,12 +61,14 @@ export function CategoryCreateForm({
           </div>
         </summary>
 
-        <form action={saveCategory} className="mt-5 grid gap-4 md:grid-cols-2">
+        <form id={categoryCreateFormId} action={saveCategory} className="mt-5 grid gap-4 md:grid-cols-2">
           <CategoryAiLocalizationPanel
             mode="create"
             values={values}
             defaultSourceLocale="zh"
             onApply={applyDraft}
+            submitFormId={categoryCreateFormId}
+            submitButtonLabel="保存新分类"
             className="md:col-span-2"
           />
           <input

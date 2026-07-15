@@ -187,6 +187,7 @@ export function CategoryAdminClient({ categories }: { categories: AdminCategoryL
                 {rows.map(({ category, translation, language }) => {
                   const isExpanded = expandedCategoryId === category.id;
                   const categoryLabel = translation?.name ?? category.slug;
+                  const editFormId = `category-edit-form-${category.id}`;
 
                   return (
                     <Fragment key={category.id}>
@@ -258,6 +259,11 @@ export function CategoryAdminClient({ categories }: { categories: AdminCategoryL
                                   修改分类基础信息、多语言内容，或使用 AI 补全缺失语言。AI 只填表，不会自动保存。
                                 </p>
                               </div>
+                              <div>
+                                <Button type="submit" form={editFormId} size="sm">
+                                  保存当前分类
+                                </Button>
+                              </div>
                               <CategoryEditForm
                                 category={{
                                   id: category.id,
@@ -266,6 +272,7 @@ export function CategoryAdminClient({ categories }: { categories: AdminCategoryL
                                   isActive: category.isActive,
                                   translations: category.translations
                                 }}
+                                formId={editFormId}
                               />
                             </div>
                           </td>

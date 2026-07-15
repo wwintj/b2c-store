@@ -106,12 +106,16 @@ export function CategoryAiLocalizationPanel({
   values,
   defaultSourceLocale,
   onApply,
+  submitFormId,
+  submitButtonLabel,
   className = ""
 }: {
   mode: "create" | "edit";
   values: CategoryFormValues;
   defaultSourceLocale?: Locale;
   onApply: (draft: CategoryLocalizationDraft, options: CategoryAiApplyOptions) => void;
+  submitFormId?: string;
+  submitButtonLabel?: string;
   className?: string;
 }) {
   const [sourceLocale, setSourceLocale] = useState<Locale>(defaultSourceLocale ?? "zh");
@@ -121,6 +125,7 @@ export function CategoryAiLocalizationPanel({
   const [overwriteExisting, setOverwriteExisting] = useState(false);
   const [overwriteSlug, setOverwriteSlug] = useState(false);
   const [draft, setDraft] = useState<CategoryLocalizationDraft | null>(null);
+  const [hasAppliedDraft, setHasAppliedDraft] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
   const source = mode === "create"
@@ -136,6 +141,7 @@ export function CategoryAiLocalizationPanel({
   function generate() {
     setMessage(null);
     setDraft(null);
+    setHasAppliedDraft(false);
 
     if (!source.name.trim()) {
       setMessage({
@@ -174,11 +180,12 @@ export function CategoryAiLocalizationPanel({
       overwriteExisting,
       overwriteSlug
     });
+    setHasAppliedDraft(true);
     setMessage({
       type: "success",
       text: mode === "create"
-        ? "AI 草稿已应用到新增分类表单。请点击「储存」后才会真正保存。"
-        : "AI 草稿已应用到当前编辑表单。请检查后点击「储存」才会真正保存。"
+        ? "AI 内容已应用到新增分类表单，请检查后保存。"
+        : "AI 内容已应用到当前表单，请检查后保存。"
     });
   }
 
@@ -290,7 +297,14 @@ export function CategoryAiLocalizationPanel({
 
       {message ? (
         <div className={`rounded-md border px-3 py-2 text-sm ${messageClass}`} role={message.type === "error" ? "alert" : "status"}>
-          {message.text}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span>{message.text}</span>
+            {hasAppliedDraft && submitFormId ? (
+              <Button type="submit" form={submitFormId} size="sm">
+                {submitButtonLabel ?? (mode === "create" ? "保存新分类" : "保存当前分类")}
+              </Button>
+            ) : null}
+          </div>
         </div>
       ) : null}
 

@@ -63,7 +63,7 @@ function updateTranslation(
   };
 }
 
-export function CategoryEditForm({ category }: { category: CategoryEditFormCategory }) {
+export function CategoryEditForm({ category, formId }: { category: CategoryEditFormCategory; formId: string }) {
   const [values, setValues] = useState<CategoryFormValues>(() => buildInitialValues(category));
   const [sortOrder, setSortOrder] = useState(String(category.sortOrder));
   const [status, setStatus] = useState(category.isActive ? "active" : "disabled");
@@ -74,13 +74,21 @@ export function CategoryEditForm({ category }: { category: CategoryEditFormCateg
   }
 
   return (
-    <form action={saveCategory} className="mt-3 grid gap-4 rounded-md bg-muted/30 p-4">
+    <form id={formId} action={saveCategory} className="mt-3 grid gap-4 rounded-md bg-muted/30 p-4">
       <input type="hidden" name="id" value={category.id} />
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-background p-3">
+        <p className="text-sm text-muted-foreground">AI 应用后不会自动保存；确认字段无误后可直接保存当前分类。</p>
+        <Button type="submit" form={formId} size="sm">
+          保存当前分类
+        </Button>
+      </div>
       <CategoryAiLocalizationPanel
         mode="edit"
         values={values}
         defaultSourceLocale={defaultSourceLocale}
         onApply={applyDraft}
+        submitFormId={formId}
+        submitButtonLabel="保存当前分类"
       />
       <div className="grid gap-3 md:grid-cols-2">
         <label className="space-y-2 text-sm">
