@@ -71,6 +71,35 @@ function comparePinnedProducts(
   return rightPinnedAt - leftPinnedAt;
 }
 
+export type SelectedCategoryInfo = {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+};
+
+function mapSelectedCategoryInfo(
+  category: {
+    id: string;
+    slug: string;
+    translations: Array<{
+      locale: string;
+      name: string;
+      description: string | null;
+    }>;
+  },
+  locale: Locale
+): SelectedCategoryInfo {
+  const translation = readTranslation(category.translations, locale);
+
+  return {
+    id: category.id,
+    slug: category.slug,
+    name: translation?.name ?? category.slug,
+    description: translation?.description ?? ""
+  };
+}
+
 export function formatPrice(cents: bigint | number, currency: string, locale: Locale = "zh") {
   const amount = Number(cents) / 100;
 
@@ -78,6 +107,22 @@ export function formatPrice(cents: bigint | number, currency: string, locale: Lo
     style: "currency",
     currency
   }).format(amount);
+}
+
+export async function getActiveCategoryBySlug(slug: string, locale: Locale = "zh") {
+  noStore();
+
+  const category = await prisma.category.findFirst({
+    where: {
+      slug,
+      isActive: true
+    },
+    include: {
+      translations: true
+    }
+  });
+
+  return category ? mapSelectedCategoryInfo(category, locale) : null;
 }
 
 export async function getActiveProducts(limit = 50, locale: Locale = "zh") {
@@ -226,12 +271,12 @@ export async function getProductList({
           slug: categorySlug,
           isActive: true
         },
-        select: {
-          id: true,
-          slug: true
+        include: {
+          translations: true
         }
       })
     : null;
+  const selectedCategoryInfo = category ? mapSelectedCategoryInfo(category, locale) : null;
   const searchQuery = query?.trim();
   const searchFilter = searchQuery
     ? {
@@ -387,7 +432,8 @@ export async function getProductList({
     products,
     total: sortedProducts.length,
     totalPages: Math.max(1, Math.ceil(sortedProducts.length / perPage)),
-    categoryFound: !categorySlug || Boolean(category)
+    categoryFound: !categorySlug || Boolean(category),
+    category: selectedCategoryInfo
   };
 }
 

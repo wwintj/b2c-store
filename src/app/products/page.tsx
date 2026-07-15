@@ -1,11 +1,35 @@
 import { StorefrontShell } from "@/components/storefront-shell";
 import { ProductsContent } from "@/components/storefront/products-content";
+import { getActiveCategoryBySlug } from "@/lib/catalog";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { getTranslations } from "next-intl/server";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-export function generateMetadata() {
+export async function generateMetadata({
+  searchParams
+}: {
+  searchParams: Promise<{ category?: string }>;
+}) {
+  const query = await searchParams;
+  const categorySlug = query.category?.trim();
+
+  if (categorySlug) {
+    const category = await getActiveCategoryBySlug(categorySlug, "zh");
+
+    if (category) {
+      const t = await getTranslations({ locale: "zh", namespace: "products" });
+
+      return buildPageMetadata({
+        locale: "zh",
+        path: `/products?category=${encodeURIComponent(category.slug)}`,
+        title: category.name,
+        description: category.description || t("categoryDescriptionFallback")
+      });
+    }
+  }
+
   return buildPageMetadata({
     locale: "zh",
     path: "/products",

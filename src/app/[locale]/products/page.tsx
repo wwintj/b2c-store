@@ -1,7 +1,9 @@
 import { StorefrontShell } from "@/components/storefront-shell";
 import { ProductsContent } from "@/components/storefront/products-content";
 import type { Locale } from "@/i18n/routing";
+import { getActiveCategoryBySlug } from "@/lib/catalog";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { getTranslations } from "next-intl/server";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -16,13 +18,31 @@ const copy: Record<Locale, { title: string; description: string }> = {
 };
 
 export async function generateMetadata({
-  params
+  params,
+  searchParams
 }: {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<{ category?: string }>;
 }) {
-  const { locale } = await params;
+  const [{ locale }, query] = await Promise.all([params, searchParams]);
   const currentLocale = locale as Locale;
   const text = copy[currentLocale] ?? copy.en;
+  const categorySlug = query.category?.trim();
+
+  if (categorySlug) {
+    const category = await getActiveCategoryBySlug(categorySlug, currentLocale);
+
+    if (category) {
+      const t = await getTranslations({ locale: currentLocale, namespace: "products" });
+
+      return buildPageMetadata({
+        locale: currentLocale,
+        path: `/products?category=${encodeURIComponent(category.slug)}`,
+        title: category.name,
+        description: category.description || t("categoryDescriptionFallback")
+      });
+    }
+  }
 
   return buildPageMetadata({
     locale: currentLocale,

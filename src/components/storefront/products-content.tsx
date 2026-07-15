@@ -50,7 +50,7 @@ export async function ProductsContent({
     getTranslations({ locale, namespace: "products" }),
     getTranslations({ locale, namespace: "common" })
   ]);
-  const { products, totalPages } = await getProductList({
+  const { products, total, totalPages, categoryFound, category } = await getProductList({
     categorySlug: selectedCategory,
     query,
     locale,
@@ -58,22 +58,26 @@ export async function ProductsContent({
     perPage: settings.productsPerPage
   });
   const productsPath = localePathFor("/products", locale);
+  const selectedCategoryPath = category ? `/products?category=${encodeURIComponent(category.slug)}` : "/products";
+  const categoryDescription = category ? category.description || t("categoryDescriptionFallback") : "";
   const productCardLabels = { price: t("price"), addToCart: t("addToCart"), addedToCart: t("addedToCart"), addToCartFailed: t("addToCartFailed"), notEnoughStock: t("notEnoughStock"), viewCart: t("viewCart"), outOfStock: t("outOfStock"), lowStock: t("lowStock"), backorderAvailable: t("backorderAvailable") };
+  const breadcrumbItems = [
+    { name: commonT("home"), path: "/" },
+    { name: t("title"), path: "/products" },
+    ...(category ? [{ name: category.name, path: selectedCategoryPath }] : [])
+  ];
   const jsonLd = [
     buildBreadcrumbJsonLd({
       locale,
       siteUrl: seoDefaults.siteUrl,
-      items: [
-        { name: commonT("home"), path: "/" },
-        { name: t("title"), path: "/products" }
-      ]
+      items: breadcrumbItems
     }),
     buildCollectionPageJsonLd({
       locale,
       siteUrl: seoDefaults.siteUrl,
-      path: "/products",
-      name: t("title"),
-      description: t("description")
+      path: selectedCategoryPath,
+      name: category?.name ?? t("title"),
+      description: categoryDescription || t("description")
     })
   ];
 
@@ -104,8 +108,8 @@ export async function ProductsContent({
           </form>
 
           <div className="overflow-hidden rounded-md border bg-card">
-            <h2 className="sr-only">
-              {t("category")}
+            <h2 className="border-b bg-muted/40 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {t("categoriesTitle")}
             </h2>
             <Link
               href={buildProductsHref({ locale, query })}
@@ -113,26 +117,60 @@ export async function ProductsContent({
             >
               {t("allCategories")}
             </Link>
-            {categories.map((category) => (
-              <Link
-                key={category.id}
-                href={buildProductsHref({
-                  locale,
-                  category: category.slug,
-                  query
-                })}
-                className={`block border-b px-3 py-3 text-sm last:border-b-0 ${selectedCategory === category.slug ? "bg-primary/10 font-medium text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
-              >
-                {category.name}
-              </Link>
-            ))}
+            {categories.length ? (
+              categories.map((category) => (
+                <Link
+                  key={category.id}
+                  href={buildProductsHref({
+                    locale,
+                    category: category.slug,
+                    query
+                  })}
+                  className={`block border-b px-3 py-3 text-sm last:border-b-0 ${selectedCategory === category.slug ? "bg-primary/10 font-medium text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
+                >
+                  {category.name}
+                </Link>
+              ))
+            ) : (
+              <p className="px-3 py-3 text-sm text-muted-foreground">{t("noCategories")}</p>
+            )}
           </div>
         </aside>
 
         <div className="min-w-0 space-y-6">
+          {category ? (
+            <div className="rounded-xl border bg-card p-6 shadow-sm">
+              <p className="text-sm font-medium text-muted-foreground">{t("category")}</p>
+              <h1 className="mt-2 text-3xl font-semibold tracking-tight">{category.name}</h1>
+              <p className="mt-3 max-w-3xl text-sm leading-6 text-muted-foreground">
+                {categoryDescription}
+              </p>
+              <p className="mt-4 text-sm font-medium text-foreground">
+                {t("categoryProductCount", { count: total })}
+              </p>
+            </div>
+          ) : null}
+
           {products.length === 0 ? (
             <div className="rounded-md border bg-muted/30 p-8 text-sm text-muted-foreground">
-              {selectedCategory || query ? t("noResults") : t("empty")}
+              {selectedCategory && !categoryFound ? (
+                <div className="space-y-3">
+                  <h2 className="text-lg font-semibold text-foreground">{t("categoryNotFoundTitle")}</h2>
+                  <p>{t("categoryNotFoundDescription")}</p>
+                  <Button asChild variant="outline" size="sm">
+                    <Link href={productsPath}>{t("viewAllProducts")}</Link>
+                  </Button>
+                </div>
+              ) : category ? (
+                <div className="space-y-3">
+                  <p>{query ? t("noResults") : t("selectedCategoryEmpty")}</p>
+                  <Button asChild variant="outline" size="sm">
+                    <Link href={productsPath}>{t("viewAllProducts")}</Link>
+                  </Button>
+                </div>
+              ) : (
+                selectedCategory || query ? t("noResults") : t("empty")
+              )}
             </div>
           ) : (
             <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
