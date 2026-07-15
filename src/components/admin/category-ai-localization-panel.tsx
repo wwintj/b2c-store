@@ -227,6 +227,7 @@ export function CategoryAiLocalizationPanel({
           <label className="space-y-2 text-sm">
             <span className="font-medium">源分类名称</span>
             <input
+              data-category-ai-source-name
               value={manualSourceName}
               onChange={(event) => setManualSourceName(event.target.value)}
               placeholder="例如：工业遥控器"

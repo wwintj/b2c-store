@@ -31,7 +31,13 @@ function updateTranslation(
   };
 }
 
-export function CategoryCreateForm() {
+export function CategoryCreateForm({
+  open,
+  onOpenChange
+}: {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
   const [values, setValues] = useState<CategoryFormValues>(() => emptyCategoryFormValues());
 
   function applyDraft(draft: CategoryLocalizationDraft, options: { overwriteExisting: boolean; overwriteSlug: boolean }) {
@@ -40,7 +46,7 @@ export function CategoryCreateForm() {
 
   return (
     <section id="new-category" className="rounded-md border bg-card p-5">
-      <details>
+      <details open={open} onToggle={(event) => onOpenChange?.(event.currentTarget.open)}>
         <summary className="cursor-pointer list-none">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>

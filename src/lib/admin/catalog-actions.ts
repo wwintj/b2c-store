@@ -367,35 +367,54 @@ export async function deleteCategory(formData: FormData) {
     redirectWithError("/admin/categories", "missing_required_fields");
   }
 
-  const productCount = await prisma.product.count({
-    where: {
-      categoryId: id
+  const category = await prisma.category.findUnique({
+    where: { id },
+    include: {
+      translations: true,
+      _count: {
+        select: {
+          products: true
+        }
+      }
     }
   });
 
-  if (productCount > 0) {
-    redirectWithError("/admin/categories", "category_has_products");
+  if (!category) {
+    redirectWithError("/admin/categories", "category_not_found");
   }
 
-  await prisma.category.delete({
-    where: {
-      id
-    }
+  const productCount = category._count.products;
+
+  await prisma.$transaction(async (tx) => {
+    await tx.product.updateMany({
+      where: { categoryId: id },
+      data: { categoryId: null }
+    });
+
+    await tx.category.delete({
+      where: { id }
+    });
   });
 
   await writeAuditLog({
     action: "delete_category",
     entityType: "category",
     entityId: id,
+    entityLabel: category.translations.find((item) => item.locale === "en")?.name ?? category.slug,
     before: {
+      slug: category.slug,
       productCount
     },
     after: {
-      deleted: true
+      deleted: true,
+      affectedProductCount: productCount,
+      productsMovedToUncategorized: true
     }
   });
 
   revalidatePath("/admin/categories");
+  revalidatePath("/admin/products");
+  revalidatePath("/products");
   redirectWithSaved("/admin/categories", "category_deleted");
 }
 
