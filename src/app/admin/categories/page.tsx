@@ -1,14 +1,14 @@
 import { unstable_noStore as noStore } from "next/cache";
 import { AdminShell } from "@/components/admin-shell";
 import { AdminToast } from "@/components/admin/admin-toast";
-import { CategoryAiLocalizationPanel } from "@/components/admin/category-ai-localization-panel";
+import { CategoryCreateForm } from "@/components/admin/category-create-form";
+import { CategoryEditForm } from "@/components/admin/category-edit-form";
 import { Button } from "@/components/ui/button";
 import {
   deleteCategory,
-  saveCategory,
   toggleCategoryStatus
 } from "@/lib/admin/catalog-actions";
-import type { Locale } from "@/i18n/routing";
+import { routing, type Locale } from "@/i18n/routing";
 import { prisma } from "@/lib/prisma";
 
 const errorMessages: Record<string, string> = {
@@ -25,29 +25,65 @@ const savedMessages: Record<string, string> = {
   category_disabled: "分類已停用。"
 };
 
-function categoryName(category: {
+const localeLabels: Record<Locale, string> = {
+  zh: "中文",
+  en: "English",
+  es: "Español",
+  fr: "Français",
+  ru: "Русский",
+  ar: "العربية"
+};
+
+type CategoryRow = {
+  id: string;
   slug: string;
+  sortOrder: number;
+  isActive: boolean;
+  createdAt: Date;
   translations: Array<{ name: string; description: string | null; locale: string }>;
-}) {
+  _count: { products: number };
+};
+
+function preferredTranslation(category: CategoryRow) {
   return (
     category.translations.find((item) => item.locale === "en") ??
+    category.translations.find((item) => item.locale === "zh") ??
     category.translations[0]
   );
 }
 
-const translationLocales: Array<{ locale: Exclude<Locale, "en">; label: string }> = [
-  { locale: "zh", label: "中文" },
-  { locale: "es", label: "Español" },
-  { locale: "fr", label: "Français" },
-  { locale: "ru", label: "Русский" },
-  { locale: "ar", label: "العربية" }
-];
+function categoryLanguageStatus(translations: CategoryRow["translations"]) {
+  const byLocale = new Map(translations.map((item) => [item.locale, item]));
+  const nameLocales = routing.locales.filter((locale) => byLocale.get(locale)?.name.trim());
+  const descriptionLocales = routing.locales.filter((locale) => byLocale.get(locale)?.description?.trim());
+  const missingNameLocales = routing.locales.filter((locale) => !byLocale.get(locale)?.name.trim());
+  const missingDescriptionLocales = routing.locales.filter((locale) => !byLocale.get(locale)?.description?.trim());
 
-function translationFor(
-  translations: Array<{ name: string; description: string | null; locale: string }>,
-  locale: Locale
-) {
-  return translations.find((item) => item.locale === locale);
+  return {
+    nameCompleted: nameLocales.length,
+    descriptionCompleted: descriptionLocales.length,
+    missingNameLocales,
+    missingDescriptionLocales,
+    isNameComplete: missingNameLocales.length === 0
+  };
+}
+
+function overviewItems(stats: {
+  total: number;
+  active: number;
+  disabled: number;
+  languageComplete: number;
+  languageIncomplete: number;
+  productTotal: number;
+}) {
+  return [
+    { label: "全部分类", value: stats.total },
+    { label: "启用", value: stats.active },
+    { label: "停用", value: stats.disabled },
+    { label: "语言完整", value: stats.languageComplete },
+    { label: "需要补全", value: stats.languageIncomplete },
+    { label: "关联产品", value: stats.productTotal }
+  ];
 }
 
 export default async function AdminCategoriesPage({
@@ -70,8 +106,22 @@ export default async function AdminCategoriesPage({
     orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }]
   });
 
+  const rows = categories.map((category) => ({
+    category,
+    translation: preferredTranslation(category),
+    language: categoryLanguageStatus(category.translations)
+  }));
+  const stats = {
+    total: categories.length,
+    active: categories.filter((category) => category.isActive).length,
+    disabled: categories.filter((category) => !category.isActive).length,
+    languageComplete: rows.filter((row) => row.language.isNameComplete).length,
+    languageIncomplete: rows.filter((row) => !row.language.isNameComplete).length,
+    productTotal: categories.reduce((total, category) => total + category._count.products, 0)
+  };
+
   return (
-    <AdminShell title="分類管理" description="管理前台產品分類，可新增、編輯、啟用、停用和刪除。">
+    <AdminShell title="分類管理" description="管理产品分类、语言内容和启用状态。分类用于前台产品筛选和产品列表展示。">
       <div className="space-y-8">
         {error ? (
           <div className="rounded-md border bg-muted p-3 text-sm text-muted-foreground">
@@ -84,123 +134,123 @@ export default async function AdminCategoriesPage({
         />
 
         <section className="rounded-md border bg-card p-5">
-          <h2 className="text-lg font-semibold">新增分類</h2>
-          <form action={saveCategory} className="mt-4 grid gap-4 md:grid-cols-2">
-            <CategoryAiLocalizationPanel />
-            <input name="name" placeholder="英文 / 預設名稱" className="h-10 rounded-md border bg-background px-3" required />
-            <input name="slug" placeholder="slug" className="h-10 rounded-md border bg-background px-3" required />
-            <textarea name="description" placeholder="英文 / 預設描述" className="min-h-24 rounded-md border bg-background px-3 py-2 md:col-span-2" />
-            <div className="space-y-4 rounded-md border bg-muted/20 p-4 md:col-span-2">
-              <h3 className="text-sm font-semibold">多語言名稱與描述</h3>
-              {translationLocales.map(({ locale, label }) => (
-                <fieldset key={locale} className="grid gap-3 rounded-md border bg-background p-3 md:grid-cols-2">
-                  <legend className="px-1 text-sm font-medium">{label}</legend>
-                  <input
-                    name={`translation_${locale}_name`}
-                    placeholder={`${label}名稱`}
-                    className="h-10 rounded-md border bg-background px-3"
-                  />
-                  <textarea
-                    name={`translation_${locale}_description`}
-                    placeholder={`${label}描述`}
-                    className="min-h-20 rounded-md border bg-background px-3 py-2 md:col-span-2"
-                  />
-                </fieldset>
-              ))}
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h2 className="text-lg font-semibold">分类概览</h2>
+              <p className="mt-1 text-sm text-muted-foreground">先查看现有分类状态，再按需编辑、AI 补全或新增分类。</p>
             </div>
-            <input name="sortOrder" type="number" defaultValue="0" placeholder="排序" className="h-10 rounded-md border bg-background px-3" />
-            <select name="status" defaultValue="active" className="h-10 rounded-md border bg-background px-3">
-              <option value="active">啟用</option>
-              <option value="disabled">停用</option>
-            </select>
-            <div className="md:col-span-2">
-              <Button type="submit">儲存</Button>
-            </div>
-          </form>
+            <Button asChild variant="outline">
+              <a href="#new-category">新增分类 / AI 生成</a>
+            </Button>
+          </div>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+            {overviewItems(stats).map((item) => (
+              <div key={item.label} className="rounded-md border bg-muted/20 p-4">
+                <p className="text-xs text-muted-foreground">{item.label}</p>
+                <p className="mt-2 text-2xl font-semibold">{item.value}</p>
+              </div>
+            ))}
+          </div>
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-lg font-semibold">分類列表</h2>
+          <div>
+            <h2 className="text-lg font-semibold">分類列表</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              查看分类状态、产品数量和多语言完成度。已有分类可展开编辑，也可以用 AI 补全缺失语言。
+            </p>
+          </div>
           {categories.length === 0 ? (
             <p className="rounded-md border p-5 text-sm text-muted-foreground">暫無記錄</p>
           ) : (
             <div className="overflow-x-auto rounded-md border">
-              <table className="min-w-[980px] w-full text-left text-sm">
+              <table className="w-full min-w-[1320px] text-left text-sm">
                 <thead className="bg-muted/50">
                   <tr>
-                    <th className="px-3 py-2 font-medium">名稱</th>
-                    <th className="px-3 py-2 font-medium">slug</th>
+                    <th className="px-3 py-2 font-medium">分類</th>
+                    <th className="px-3 py-2 font-medium">Slug</th>
+                    <th className="px-3 py-2 font-medium">產品數</th>
+                    <th className="px-3 py-2 font-medium">語言</th>
                     <th className="px-3 py-2 font-medium">狀態</th>
                     <th className="px-3 py-2 font-medium">排序</th>
-                    <th className="px-3 py-2 font-medium">建立時間</th>
                     <th className="px-3 py-2 font-medium">操作</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {categories.map((category) => {
-                    const translation = categoryName(category);
+                  {rows.map(({ category, translation, language }) => {
+                    const productsCount = category._count.products;
 
                     return (
                       <tr key={category.id} className="border-t align-top">
-                        <td className="px-3 py-3">{translation?.name ?? category.slug}</td>
-                        <td className="px-3 py-3">{category.slug}</td>
-                        <td className="px-3 py-3">{category.isActive ? "啟用" : "停用"}</td>
+                        <td className="max-w-[320px] px-3 py-3">
+                          <p className="font-medium">{translation?.name ?? category.slug}</p>
+                          <p className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">
+                            {translation?.description || "暂无描述"}
+                          </p>
+                        </td>
+                        <td className="px-3 py-3">
+                          <code className="rounded bg-muted px-2 py-1 text-xs">{category.slug}</code>
+                        </td>
+                        <td className="px-3 py-3">
+                          {productsCount > 0 ? `产品：${productsCount}` : <span className="text-muted-foreground">暂无产品</span>}
+                        </td>
+                        <td className="px-3 py-3">
+                          <div className={language.isNameComplete ? "text-emerald-700" : "text-amber-700"}>
+                            名称 {language.nameCompleted}/{routing.locales.length}
+                            {language.isNameComplete ? " 完整" : ""}
+                          </div>
+                          {language.missingNameLocales.length ? (
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              缺 {language.missingNameLocales.map((locale) => localeLabels[locale]).join(" / ")}
+                            </p>
+                          ) : null}
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            描述 {language.descriptionCompleted}/{routing.locales.length}
+                            {language.missingDescriptionLocales.length ? `，缺 ${language.missingDescriptionLocales.length}` : ""}
+                          </p>
+                        </td>
+                        <td className="px-3 py-3">
+                          <span className={category.isActive ? "rounded-full bg-emerald-100 px-2 py-1 text-xs font-medium text-emerald-700" : "rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700"}>
+                            {category.isActive ? "啟用" : "停用"}
+                          </span>
+                        </td>
                         <td className="px-3 py-3">{category.sortOrder}</td>
-                        <td className="px-3 py-3">{category.createdAt.toLocaleString("zh-TW")}</td>
-                        <td className="space-y-3 px-3 py-3">
+                        <td className="min-w-[560px] space-y-3 px-3 py-3">
                           <details>
-                            <summary className="cursor-pointer text-primary">編輯分類</summary>
-                            <form action={saveCategory} className="mt-3 grid gap-3 rounded-md bg-muted/30 p-3">
-                              <input type="hidden" name="id" value={category.id} />
-                              <input name="name" defaultValue={translation?.name ?? ""} className="h-9 rounded-md border bg-background px-2" required />
-                              <input name="slug" defaultValue={category.slug} className="h-9 rounded-md border bg-background px-2" required />
-                              <textarea name="description" defaultValue={translation?.description ?? ""} className="min-h-20 rounded-md border bg-background px-2 py-2" />
-                              <div className="space-y-3 rounded-md border bg-background p-3">
-                                <h4 className="text-sm font-semibold">多語言內容</h4>
-                                {translationLocales.map(({ locale, label }) => {
-                                  const localized = translationFor(category.translations, locale);
-
-                                  return (
-                                    <fieldset key={locale} className="grid gap-2 rounded-md border p-3">
-                                      <legend className="px-1 text-xs font-medium">{label}</legend>
-                                      <input
-                                        name={`translation_${locale}_name`}
-                                        defaultValue={localized?.name ?? ""}
-                                        placeholder={`${label}名稱`}
-                                        className="h-9 rounded-md border bg-background px-2"
-                                      />
-                                      <textarea
-                                        name={`translation_${locale}_description`}
-                                        defaultValue={localized?.description ?? ""}
-                                        placeholder={`${label}描述`}
-                                        className="min-h-16 rounded-md border bg-background px-2 py-2"
-                                      />
-                                    </fieldset>
-                                  );
-                                })}
-                              </div>
-                              <input name="sortOrder" type="number" defaultValue={category.sortOrder} className="h-9 rounded-md border bg-background px-2" />
-                              <select name="status" defaultValue={category.isActive ? "active" : "disabled"} className="h-9 rounded-md border bg-background px-2">
-                                <option value="active">啟用</option>
-                                <option value="disabled">停用</option>
-                              </select>
-                              <Button type="submit" size="sm">儲存</Button>
-                            </form>
+                            <summary className="cursor-pointer rounded-md border px-3 py-2 text-primary hover:bg-muted">
+                              編輯 / AI 補全
+                            </summary>
+                            <CategoryEditForm
+                              category={{
+                                id: category.id,
+                                slug: category.slug,
+                                sortOrder: category.sortOrder,
+                                isActive: category.isActive,
+                                translations: category.translations
+                              }}
+                            />
                           </details>
-                          <div className="flex flex-wrap gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <form action={toggleCategoryStatus}>
                               <input type="hidden" name="id" value={category.id} />
                               <input type="hidden" name="isActive" value={String(!category.isActive)} />
                               <Button type="submit" variant="outline" size="sm">
-                                {category.isActive ? "停用" : "啟用"}
+                                {category.isActive ? "停用分類" : "啟用分類"}
                               </Button>
                             </form>
                             <form action={deleteCategory}>
                               <input type="hidden" name="id" value={category.id} />
-                              <Button type="submit" variant="destructive" size="sm" disabled={category._count.products > 0}>
+                              <Button
+                                type="submit"
+                                variant="destructive"
+                                size="sm"
+                                disabled={productsCount > 0}
+                                title={productsCount > 0 ? "已有产品，不能删除" : "可删除"}
+                              >
                                 刪除
                               </Button>
                             </form>
+                            {productsCount > 0 ? <span className="text-xs text-muted-foreground">已有产品，不能删除</span> : null}
                           </div>
                         </td>
                       </tr>
@@ -211,6 +261,8 @@ export default async function AdminCategoriesPage({
             </div>
           )}
         </section>
+
+        <CategoryCreateForm />
       </div>
     </AdminShell>
   );
