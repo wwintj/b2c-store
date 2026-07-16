@@ -201,7 +201,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (settings.sitemap.includeContact) baseEntries.push(...localizedEntries("/contact-us", siteUrl, languageSettings, { changeFrequency: "monthly", priority: 0.6 }));
 
   try {
-    const [products, posts, blogCategories] = await Promise.all([
+    const [products, categories, posts, blogCategories] = await Promise.all([
       prisma.product.findMany({
         where: {
           status: "ACTIVE",
@@ -214,6 +214,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         orderBy: {
           updatedAt: "desc"
         }
+      }),
+      prisma.category.findMany({
+        where: {
+          isActive: true
+        },
+        select: {
+          slug: true,
+          updatedAt: true
+        },
+        orderBy: [{ sortOrder: "asc" }, { updatedAt: "desc" }]
       }),
       prisma.blogPost.findMany({
         where: {
@@ -244,6 +254,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
     return filterLifecycleSourcePaths([
       ...baseEntries,
+      ...(settings.sitemap.includeProducts ? categories.flatMap((category) =>
+        localizedEntries(`/products/category/${category.slug}`, siteUrl, languageSettings, {
+          lastModified: category.updatedAt,
+          changeFrequency: "weekly",
+          priority: 0.7
+        })
+      ) : []),
       ...(settings.sitemap.includeProductDetails ? products.flatMap((product) =>
         localizedEntries(`/products/${product.slug}`, siteUrl, languageSettings, {
           lastModified: product.updatedAt,

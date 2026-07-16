@@ -15,32 +15,44 @@ function buildProductsHref({
   locale,
   category,
   query,
-  page
+  page,
+  mode = "query"
 }: {
   locale: Locale;
   category?: string;
   query?: string;
   page?: number;
+  mode?: "query" | "dedicated";
 }) {
   const params = new URLSearchParams();
-  if (category) params.set("category", category);
+  if (category && mode === "query") params.set("category", category);
   if (query) params.set("q", query);
   if (page && page > 1) params.set("page", String(page));
 
   const queryString = params.toString();
-  const pathname = localePathFor("/products", locale);
+  const pathname = localePathFor(
+    category && mode === "dedicated"
+      ? `/products/category/${encodeURIComponent(category)}`
+      : "/products",
+    locale
+  );
   return `${pathname}${queryString ? `?${queryString}` : ""}`;
 }
 
 export async function ProductsContent({
   locale = "zh",
-  searchParams
+  searchParams,
+  fixedCategorySlug,
+  categoryUrlMode = "query"
 }: {
   locale?: Locale;
   searchParams: { category?: string; page?: string; q?: string };
+  fixedCategorySlug?: string;
+  categoryUrlMode?: "query" | "dedicated";
 }) {
   const page = Math.max(1, Number(searchParams.page) || 1);
-  const selectedCategory = searchParams.category?.trim() || undefined;
+  const selectedCategory = fixedCategorySlug?.trim() || searchParams.category?.trim() || undefined;
+  const isDedicatedCategoryPage = Boolean(fixedCategorySlug);
   const query = searchParams.q?.trim().slice(0, 100) || undefined;
   const [settings, categories, cartSettings, seoDefaults, t, commonT] = await Promise.all([
     getSiteSettings(),
@@ -58,13 +70,20 @@ export async function ProductsContent({
     perPage: settings.productsPerPage
   });
   const productsPath = localePathFor("/products", locale);
-  const selectedCategoryPath = category ? `/products?category=${encodeURIComponent(category.slug)}` : "/products";
+  const categoryJsonLdPath = category
+    ? categoryUrlMode === "dedicated"
+      ? `/products/category/${encodeURIComponent(category.slug)}`
+      : `/products?category=${encodeURIComponent(category.slug)}`
+    : "/products";
+  const searchFormAction = isDedicatedCategoryPage && selectedCategory
+    ? buildProductsHref({ locale, category: selectedCategory, mode: "dedicated" })
+    : productsPath;
   const categoryDescription = category ? category.description || t("categoryDescriptionFallback") : "";
   const productCardLabels = { price: t("price"), addToCart: t("addToCart"), addedToCart: t("addedToCart"), addToCartFailed: t("addToCartFailed"), notEnoughStock: t("notEnoughStock"), viewCart: t("viewCart"), outOfStock: t("outOfStock"), lowStock: t("lowStock"), backorderAvailable: t("backorderAvailable") };
   const breadcrumbItems = [
     { name: commonT("home"), path: "/" },
     { name: t("title"), path: "/products" },
-    ...(category ? [{ name: category.name, path: selectedCategoryPath }] : [])
+    ...(category ? [{ name: category.name, path: categoryJsonLdPath }] : [])
   ];
   const jsonLd = [
     buildBreadcrumbJsonLd({
@@ -75,7 +94,7 @@ export async function ProductsContent({
     buildCollectionPageJsonLd({
       locale,
       siteUrl: seoDefaults.siteUrl,
-      path: selectedCategoryPath,
+      path: categoryJsonLdPath,
       name: category?.name ?? t("title"),
       description: categoryDescription || t("description")
     })
@@ -86,8 +105,8 @@ export async function ProductsContent({
       <JsonLd data={jsonLd} />
       <div className="grid gap-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
         <aside className="space-y-4 lg:w-64">
-          <form action={productsPath} className="space-y-3">
-            {selectedCategory ? <input type="hidden" name="category" value={selectedCategory} /> : null}
+          <form action={searchFormAction} className="space-y-3">
+            {selectedCategory && !isDedicatedCategoryPage ? <input type="hidden" name="category" value={selectedCategory} /> : null}
             <label className="block space-y-1 text-sm">
               <span className="sr-only">{t("search")}</span>
               <input
@@ -124,7 +143,8 @@ export async function ProductsContent({
                   href={buildProductsHref({
                     locale,
                     category: category.slug,
-                    query
+                    query,
+                    mode: "dedicated"
                   })}
                   className={`block border-b px-3 py-3 text-sm last:border-b-0 ${selectedCategory === category.slug ? "bg-primary/10 font-medium text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
                 >
@@ -192,7 +212,8 @@ export async function ProductsContent({
                       locale,
                       category: selectedCategory,
                       query,
-                      page: item
+                      page: item,
+                      mode: categoryUrlMode
                     })}
                   >
                     {item}
