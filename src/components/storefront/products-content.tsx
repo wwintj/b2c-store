@@ -160,8 +160,7 @@ export async function ProductsContent({
         <div className="min-w-0 space-y-6">
           {category ? (
             <div className="rounded-xl border bg-card p-6 shadow-sm">
-              <p className="text-sm font-medium text-muted-foreground">{t("category")}</p>
-              <h1 className="mt-2 text-3xl font-semibold tracking-tight">{category.name}</h1>
+              <h1 className="text-3xl font-semibold tracking-tight">{category.name}</h1>
               <p className="mt-3 max-w-3xl text-sm leading-6 text-muted-foreground">
                 {categoryDescription}
               </p>
