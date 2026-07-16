@@ -157,60 +157,62 @@ export async function ProductsContent({
           </div>
         </aside>
 
-        <div className="min-w-0 space-y-6">
+        <div className="min-w-0">
           {category ? <h1 className="sr-only">{category.name}</h1> : null}
 
-          {products.length === 0 ? (
-            <div className="rounded-md border bg-muted/30 p-8 text-sm text-muted-foreground">
-              {selectedCategory && !categoryFound ? (
-                <div className="space-y-3">
-                  <h2 className="text-lg font-semibold text-foreground">{t("categoryNotFoundTitle")}</h2>
-                  <p>{t("categoryNotFoundDescription")}</p>
-                  <Button asChild variant="outline" size="sm">
-                    <Link href={productsPath}>{t("viewAllProducts")}</Link>
-                  </Button>
-                </div>
-              ) : category ? (
-                <div className="space-y-3">
-                  <p>{query ? t("noResults") : t("selectedCategoryEmpty")}</p>
-                  <Button asChild variant="outline" size="sm">
-                    <Link href={productsPath}>{t("viewAllProducts")}</Link>
-                  </Button>
-                </div>
-              ) : (
-                selectedCategory || query ? t("noResults") : t("empty")
-              )}
-            </div>
-          ) : (
-            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-              {products.map((product, index) => <StorefrontProductCard key={product.id} product={product} locale={locale} cartEnabled={cartSettings.enabled} labels={productCardLabels} priority={index === 0} />)}
-            </div>
-          )}
+          <div className="space-y-6">
+            {products.length === 0 ? (
+              <div className="rounded-md border bg-muted/30 p-8 text-sm text-muted-foreground">
+                {selectedCategory && !categoryFound ? (
+                  <div className="space-y-3">
+                    <h2 className="text-lg font-semibold text-foreground">{t("categoryNotFoundTitle")}</h2>
+                    <p>{t("categoryNotFoundDescription")}</p>
+                    <Button asChild variant="outline" size="sm">
+                      <Link href={productsPath}>{t("viewAllProducts")}</Link>
+                    </Button>
+                  </div>
+                ) : category ? (
+                  <div className="space-y-3">
+                    <p>{query ? t("noResults") : t("selectedCategoryEmpty")}</p>
+                    <Button asChild variant="outline" size="sm">
+                      <Link href={productsPath}>{t("viewAllProducts")}</Link>
+                    </Button>
+                  </div>
+                ) : (
+                  selectedCategory || query ? t("noResults") : t("empty")
+                )}
+              </div>
+            ) : (
+              <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                {products.map((product, index) => <StorefrontProductCard key={product.id} product={product} locale={locale} cartEnabled={cartSettings.enabled} labels={productCardLabels} priority={index === 0} />)}
+              </div>
+            )}
 
-          {totalPages > 1 ? (
-            <nav className="flex flex-wrap gap-2">
-              {Array.from({ length: totalPages }, (_, index) => index + 1).map((item) => (
-                <Button
-                  key={item}
-                  asChild
-                  variant={item === page ? "default" : "outline"}
-                  size="sm"
-                >
-                  <Link
-                    href={buildProductsHref({
-                      locale,
-                      category: selectedCategory,
-                      query,
-                      page: item,
-                      mode: categoryUrlMode
-                    })}
+            {totalPages > 1 ? (
+              <nav className="flex flex-wrap gap-2">
+                {Array.from({ length: totalPages }, (_, index) => index + 1).map((item) => (
+                  <Button
+                    key={item}
+                    asChild
+                    variant={item === page ? "default" : "outline"}
+                    size="sm"
                   >
-                    {item}
-                  </Link>
-                </Button>
-              ))}
-            </nav>
-          ) : null}
+                    <Link
+                      href={buildProductsHref({
+                        locale,
+                        category: selectedCategory,
+                        query,
+                        page: item,
+                        mode: categoryUrlMode
+                      })}
+                    >
+                      {item}
+                    </Link>
+                  </Button>
+                ))}
+              </nav>
+            ) : null}
+          </div>
         </div>
       </div>
     </section>
