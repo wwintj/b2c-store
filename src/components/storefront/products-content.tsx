@@ -103,11 +103,11 @@ export async function ProductsContent({
   return (
     <section className="space-y-6 py-12">
       <JsonLd data={jsonLd} />
-      <div className="grid gap-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
+      <div className="grid items-start gap-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
         <aside className="space-y-4 lg:w-64">
           <form action={searchFormAction} className="space-y-3">
             {selectedCategory && !isDedicatedCategoryPage ? <input type="hidden" name="category" value={selectedCategory} /> : null}
-            <label className="block space-y-1 text-sm">
+            <label className="block text-sm">
               <span className="sr-only">{t("search")}</span>
               <input
                 name="q"
