@@ -62,7 +62,7 @@ export async function ProductsContent({
     getTranslations({ locale, namespace: "products" }),
     getTranslations({ locale, namespace: "common" })
   ]);
-  const { products, total, totalPages, categoryFound, category } = await getProductList({
+  const { products, totalPages, categoryFound, category } = await getProductList({
     categorySlug: selectedCategory,
     query,
     locale,
@@ -158,17 +158,7 @@ export async function ProductsContent({
         </aside>
 
         <div className="min-w-0 space-y-6">
-          {category ? (
-            <div className="rounded-xl border bg-card p-6 shadow-sm">
-              <h1 className="text-3xl font-semibold tracking-tight">{category.name}</h1>
-              <p className="mt-3 max-w-3xl text-sm leading-6 text-muted-foreground">
-                {categoryDescription}
-              </p>
-              <p className="mt-4 text-sm font-medium text-foreground">
-                {t("categoryProductCount", { count: total })}
-              </p>
-            </div>
-          ) : null}
+          {category ? <h1 className="sr-only">{category.name}</h1> : null}
 
           {products.length === 0 ? (
             <div className="rounded-md border bg-muted/30 p-8 text-sm text-muted-foreground">
