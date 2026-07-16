@@ -106,11 +106,21 @@ export function normalizeProductListFilter(params: {
   return { type: "all" };
 }
 
-export function productListFilterHref(filter: ProductListFilter) {
-  if (filter.type === "all") return "/admin/products";
-  if (filter.type === "readiness") return `/admin/products?readiness=${filter.value}`;
-  if (filter.type === "issue") return `/admin/products?issue=${filter.value}`;
-  return `/admin/products?status=${filter.value}`;
+export function productListFilterHref(
+  filter: ProductListFilter,
+  preservedParams: Record<string, string | undefined> = {}
+) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(preservedParams)) {
+    if (value) params.set(key, value);
+  }
+
+  if (filter.type === "readiness") params.set("readiness", filter.value);
+  if (filter.type === "issue") params.set("issue", filter.value);
+  if (filter.type === "status") params.set("status", filter.value);
+
+  const query = params.toString();
+  return `/admin/products${query ? `?${query}` : ""}`;
 }
 
 export function isProductListFilterActive(current: ProductListFilter, filter: ProductListFilter) {

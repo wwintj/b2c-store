@@ -43,8 +43,27 @@ const savedMessages: Record<string, string> = {
   product_pinned_sorted: "置頂排序已更新。"
 };
 
+const uncategorizedCategoryValue = "__none";
+const productTypeOptions = [
+  { value: "PHYSICAL", label: "實體商品" },
+  { value: "DIGITAL", label: "數位商品" },
+  { value: "SERVICE", label: "服務商品" }
+];
+const stockFilterOptions = [
+  { value: "tracked", label: "追蹤庫存" },
+  { value: "untracked", label: "不追蹤庫存" },
+  { value: "in_stock", label: "有庫存" },
+  { value: "low_stock", label: "低庫存" },
+  { value: "out_of_stock", label: "缺貨" },
+  { value: "backorder", label: "可缺貨下單" }
+];
+
 function readTranslation<T extends { locale: string; name: string }>(items: T[]) {
   return items.find((item) => item.locale === "en") ?? items[0];
+}
+
+function readCategoryTranslation<T extends { locale: string; name: string }>(items: T[]) {
+  return items.find((item) => item.locale === "zh") ?? items.find((item) => item.locale === "en") ?? items[0];
 }
 
 function statusLabel(status: string) {
@@ -65,6 +84,39 @@ function inventoryStatus(product: {
   return { label: "有庫存", className: "bg-green-50 text-green-700" };
 }
 
+function productTypeLabel(type: string) {
+  return productTypeOptions.find((option) => option.value === type)?.label ?? type.toLowerCase();
+}
+
+function normalizedSearch(value?: string) {
+  return value?.trim().slice(0, 100) || undefined;
+}
+
+function normalizedProductType(value?: string) {
+  return productTypeOptions.some((option) => option.value === value) ? value : undefined;
+}
+
+function normalizedStockFilter(value?: string) {
+  return stockFilterOptions.some((option) => option.value === value) ? value : undefined;
+}
+
+function matchesStockFilter(product: {
+  stockQuantity: number;
+  trackInventory: boolean;
+  allowBackorder: boolean;
+  lowStockThreshold: number;
+}, stock?: string) {
+  if (!stock) return true;
+  if (stock === "tracked") return product.trackInventory;
+  if (stock === "untracked") return !product.trackInventory;
+  if (!product.trackInventory) return false;
+  if (stock === "backorder") return product.stockQuantity <= 0 && product.allowBackorder;
+  if (stock === "out_of_stock") return product.stockQuantity <= 0 && !product.allowBackorder;
+  if (stock === "low_stock") return product.stockQuantity > 0 && product.stockQuantity <= product.lowStockThreshold;
+  if (stock === "in_stock") return product.stockQuantity > product.lowStockThreshold;
+  return true;
+}
+
 function readinessClassName(status: ProductReadinessOverallStatus) {
   if (status === "ready") return "border-emerald-200 bg-emerald-50 text-emerald-800";
   if (status === "needs_attention") return "border-amber-200 bg-amber-50 text-amber-800";
@@ -80,13 +132,21 @@ export default async function AdminProductsPage({
     readiness?: string;
     issue?: string;
     status?: string;
+    q?: string;
+    category?: string;
+    type?: string;
+    stock?: string;
   }>;
 }) {
   noStore();
 
-  const { error, saved, readiness, issue, status } = await searchParams;
+  const { error, saved, readiness, issue, status, q, category, type, stock } = await searchParams;
   const activeFilter = normalizeProductListFilter({ readiness, issue, status });
-  const [products, cartSettings, contactSettings, siteLanguageSettings] = await Promise.all([
+  const searchQuery = normalizedSearch(q);
+  const selectedCategorySlug = category?.trim() || undefined;
+  const selectedProductType = normalizedProductType(type);
+  const selectedStockFilter = normalizedStockFilter(stock);
+  const [products, categories, cartSettings, contactSettings, siteLanguageSettings] = await Promise.all([
     prisma.product.findMany({
       where: {
         deletedAt: null
@@ -108,10 +168,33 @@ export default async function AdminProductsPage({
         createdAt: "desc"
       }
     }),
+    prisma.category.findMany({
+      include: {
+        translations: true
+      },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }]
+    }),
     getCartSettings(),
     getContactSettings(),
     getSiteLanguageSettings()
   ]);
+  const categoryOptions = categories.map((category) => {
+    const translation = readCategoryTranslation(category.translations);
+    return {
+      id: category.id,
+      slug: category.slug,
+      label: translation?.name ?? category.slug,
+      isActive: category.isActive
+    };
+  });
+  const selectedCategory = selectedCategorySlug && selectedCategorySlug !== uncategorizedCategoryValue
+    ? categoryOptions.find((item) => item.slug === selectedCategorySlug)
+    : null;
+  const hasInvalidCategory = Boolean(
+    selectedCategorySlug &&
+    selectedCategorySlug !== uncategorizedCategoryValue &&
+    !selectedCategory
+  );
   const enrichedProducts = products.map((product) => ({
     product,
     readiness: buildProductReadiness(product, {
@@ -120,8 +203,41 @@ export default async function AdminProductsPage({
       siteLanguageSettings
     })
   }));
-  const filterCounts = buildProductListFilterCounts(enrichedProducts);
-  const displayedProducts = enrichedProducts.filter((item) => productMatchesListFilter(item, activeFilter));
+  const baseFilteredProducts = enrichedProducts.filter(({ product }) => {
+    if (hasInvalidCategory) return false;
+    if (selectedCategorySlug === uncategorizedCategoryValue && product.categoryId !== null) return false;
+    if (selectedCategory && product.categoryId !== selectedCategory.id) return false;
+    if (selectedProductType && product.type !== selectedProductType) return false;
+    if (!matchesStockFilter(product, selectedStockFilter)) return false;
+
+    if (searchQuery) {
+      const keyword = searchQuery.toLowerCase();
+      const categoryTranslation = product.category ? readCategoryTranslation(product.category.translations) : null;
+      const searchableText = [
+        product.slug,
+        product.type,
+        categoryTranslation?.name,
+        product.category?.slug,
+        ...product.translations.flatMap((translation) => [
+          translation.name,
+          translation.shortDescription ?? "",
+          translation.description ?? ""
+        ])
+      ].join(" ").toLowerCase();
+
+      return searchableText.includes(keyword);
+    }
+
+    return true;
+  });
+  const preservedFilterParams = {
+    q: searchQuery,
+    category: selectedCategorySlug,
+    type: selectedProductType,
+    stock: selectedStockFilter
+  };
+  const filterCounts = buildProductListFilterCounts(baseFilteredProducts);
+  const displayedProducts = baseFilteredProducts.filter((item) => productMatchesListFilter(item, activeFilter));
   const pinnedOrder = products
     .filter((product) => product.isPinned)
     .sort((left, right) => {
@@ -159,15 +275,93 @@ export default async function AdminProductsPage({
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold">产品筛选</h2>
-              <p className="text-xs text-muted-foreground">按发布检查、主要问题或产品状态快速定位需要处理的产品。</p>
+              <p className="text-xs text-muted-foreground">按关键词、分类、类型、库存、发布检查和产品状态快速定位需要处理的产品。</p>
             </div>
-            {activeFilter.type !== "all" ? (
+            {activeFilter.type !== "all" || searchQuery || selectedCategorySlug || selectedProductType || selectedStockFilter ? (
               <Button asChild variant="outline" size="sm">
-                <Link href="/admin/products">查看全部产品</Link>
+                <Link href="/admin/products">重置筛选</Link>
               </Button>
             ) : null}
           </div>
           <div className="space-y-3">
+            <form action="/admin/products" className="grid gap-3 md:grid-cols-[minmax(180px,1.4fr)_minmax(180px,1fr)_minmax(140px,0.8fr)_minmax(140px,0.8fr)_auto]">
+              {activeFilter.type === "readiness" ? <input type="hidden" name="readiness" value={activeFilter.value} /> : null}
+              {activeFilter.type === "issue" ? <input type="hidden" name="issue" value={activeFilter.value} /> : null}
+              {activeFilter.type === "status" ? <input type="hidden" name="status" value={activeFilter.value} /> : null}
+              <label className="space-y-1 text-xs font-medium text-muted-foreground">
+                <span>搜索</span>
+                <input
+                  name="q"
+                  defaultValue={searchQuery ?? ""}
+                  placeholder="产品名称、slug、分类"
+                  className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground"
+                />
+              </label>
+              <label className="space-y-1 text-xs font-medium text-muted-foreground">
+                <span>分类</span>
+                <select
+                  name="category"
+                  defaultValue={selectedCategorySlug ?? ""}
+                  className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground"
+                >
+                  <option value="">全部分类</option>
+                  <option value={uncategorizedCategoryValue}>未分类产品</option>
+                  {hasInvalidCategory ? <option value={selectedCategorySlug}>无效分类：{selectedCategorySlug}</option> : null}
+                  {categoryOptions.map((category) => (
+                    <option key={category.id} value={category.slug}>
+                      {category.label}{category.isActive ? "" : "（已停用）"}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="space-y-1 text-xs font-medium text-muted-foreground">
+                <span>类型</span>
+                <select
+                  name="type"
+                  defaultValue={selectedProductType ?? ""}
+                  className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground"
+                >
+                  <option value="">全部类型</option>
+                  {productTypeOptions.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="space-y-1 text-xs font-medium text-muted-foreground">
+                <span>库存</span>
+                <select
+                  name="stock"
+                  defaultValue={selectedStockFilter ?? ""}
+                  className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground"
+                >
+                  <option value="">全部库存</option>
+                  {stockFilterOptions.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
+              </label>
+              <div className="flex items-end">
+                <Button type="submit" className="h-10 w-full md:w-auto">筛选</Button>
+              </div>
+            </form>
+            {hasInvalidCategory ? (
+              <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span>分类不存在或已被删除：{selectedCategorySlug}</span>
+                  <Button asChild variant="outline" size="sm">
+                    <Link href="/admin/products">重置筛选</Link>
+                  </Button>
+                </div>
+              </div>
+            ) : searchQuery || selectedCategorySlug || selectedProductType || selectedStockFilter ? (
+              <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
+                {searchQuery ? <span className="rounded-full bg-muted px-2 py-1">当前搜索：{searchQuery}</span> : null}
+                {selectedCategory ? <span className="rounded-full bg-muted px-2 py-1">当前分类：{selectedCategory.label}{selectedCategory.isActive ? "" : "（已停用）"}</span> : null}
+                {selectedCategorySlug === uncategorizedCategoryValue ? <span className="rounded-full bg-muted px-2 py-1">当前筛选：未分类产品</span> : null}
+                {selectedProductType ? <span className="rounded-full bg-muted px-2 py-1">当前类型：{productTypeLabel(selectedProductType)}</span> : null}
+                {selectedStockFilter ? <span className="rounded-full bg-muted px-2 py-1">当前库存：{stockFilterOptions.find((option) => option.value === selectedStockFilter)?.label}</span> : null}
+              </div>
+            ) : null}
             {productListFilterSections.map((section) => (
               <div key={section.label} className="flex flex-wrap items-center gap-2">
                 <span className="min-w-16 text-xs font-medium text-muted-foreground">{section.label}</span>
@@ -178,7 +372,7 @@ export default async function AdminProductsPage({
                   return (
                     <Link
                       key={`${option.filter.type}-${option.filter.type === "all" ? "all" : option.filter.value}`}
-                      href={productListFilterHref(option.filter)}
+                      href={productListFilterHref(option.filter, preservedFilterParams)}
                       className={
                         isActive
                           ? "inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground shadow-sm"
@@ -236,8 +430,22 @@ export default async function AdminProductsPage({
                     <tr key={product.id} className="border-t align-top">
                       <td className="px-3 py-3">{translation?.name ?? product.slug}</td>
                       <td className="px-3 py-3">{product.slug}</td>
-                      <td className="px-3 py-3">{product.type.toLowerCase()}</td>
-                      <td className="px-3 py-3">{categoryTranslation?.name ?? "-"}</td>
+                      <td className="px-3 py-3">{productTypeLabel(product.type)}</td>
+                      <td className="px-3 py-3">
+                        {product.category ? (
+                          <div className="space-y-1">
+                            <p className="font-medium">{categoryTranslation?.name ?? product.category.slug}</p>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <code className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">{product.category.slug}</code>
+                              {!product.category.isActive ? (
+                                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">已停用</span>
+                              ) : null}
+                            </div>
+                          </div>
+                        ) : (
+                          <span className="rounded-full bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">未分类</span>
+                        )}
+                      </td>
                       <td className="px-3 py-3">{formatPrice(product.basePriceCents, product.currency)}</td>
                       <td className="px-3 py-3">
                         <div className="space-y-1">
