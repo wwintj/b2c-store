@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { saveCategory } from "@/lib/admin/catalog-actions";
 import type { CategoryLocalizationDraft } from "@/lib/ai/deepseek-category-localization";
+import { getCategorySeoMetadata } from "@/lib/category-seo";
+import { CategorySeoFields } from "@/components/admin/category-seo-fields";
 import { Button } from "@/components/ui/button";
 import {
   applyCategoryLocalizationDraft,
@@ -19,6 +21,7 @@ type CategoryEditFormCategory = {
   slug: string;
   sortOrder: number;
   isActive: boolean;
+  metadata: unknown;
   translations: Array<{
     locale: string;
     name: string;
@@ -33,6 +36,15 @@ function buildInitialValues(category: CategoryEditFormCategory): CategoryFormVal
   values.name = english?.name ?? "";
   values.slug = category.slug;
   values.description = english?.description ?? "";
+
+  const seo = getCategorySeoMetadata(category.metadata);
+  for (const locale of Object.keys(values.seo) as Array<keyof typeof values.seo>) {
+    values.seo[locale] = {
+      title: seo[locale]?.title ?? "",
+      focusKeyword: seo[locale]?.focusKeyword ?? "",
+      description: seo[locale]?.description ?? ""
+    };
+  }
 
   for (const locale of categoryTranslationLocales) {
     const translation = category.translations.find((item) => item.locale === locale);
@@ -146,6 +158,12 @@ export function CategoryEditForm({ category, formId }: { category: CategoryEditF
           ))}
         </div>
       </div>
+      <CategorySeoFields
+        values={values}
+        onChange={(updater) => setValues((current) => updater(current))}
+        submitFormId={formId}
+        submitButtonLabel="保存当前分类"
+      />
       <div className="grid gap-3 md:grid-cols-2">
         <input
           name="sortOrder"

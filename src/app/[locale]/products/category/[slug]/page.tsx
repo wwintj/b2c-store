@@ -43,8 +43,8 @@ export async function generateMetadata({
   return buildPageMetadata({
     locale: currentLocale,
     path: `/products/category/${encodeURIComponent(category.slug)}`,
-    title: category.name,
-    description: category.description || t("categoryDescriptionFallback")
+    title: category.seoTitle || category.name,
+    description: category.seoDescription || category.description || t("categoryDescriptionFallback")
   });
 }
 

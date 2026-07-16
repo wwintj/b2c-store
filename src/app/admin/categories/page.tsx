@@ -57,6 +57,7 @@ export default async function AdminCategoriesPage({
             slug: category.slug,
             sortOrder: category.sortOrder,
             isActive: category.isActive,
+            metadata: category.metadata,
             productsCount: category._count.products,
             translations: category.translations.map((translation) => ({
               locale: translation.locale,

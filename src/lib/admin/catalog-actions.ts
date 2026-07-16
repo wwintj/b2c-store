@@ -10,6 +10,7 @@ import { requireSuperAdmin } from "@/lib/auth/guards";
 import { sanitizeHtml } from "@/lib/html-sanitize";
 import { writeAuditLog } from "@/lib/admin/audit-log";
 import { routing, type Locale } from "@/i18n/routing";
+import { mergeCategorySeoMetadata, readCategorySeoInput } from "@/lib/category-seo";
 import { prisma } from "@/lib/prisma";
 import { defaultProductDetailSections, type ProductDetailSections } from "@/lib/product-detail-sections";
 import { saveUploadedFile } from "@/lib/uploads/file-storage";
@@ -252,6 +253,7 @@ export async function saveCategory(formData: FormData) {
   const sortOrder = parseSortOrder(formData.get("sortOrder"));
   const isActive = text(formData.get("status")) === "active";
   const localizedCategories = nonDefaultTranslationLocales.map((locale) => readLocalizedCategoryInput(formData, locale));
+  const categorySeo = readCategorySeoInput(formData);
 
   if (!name || !slug) {
     redirectWithError("/admin/categories", "missing_required_fields");
@@ -261,25 +263,34 @@ export async function saveCategory(formData: FormData) {
     const beforeCategory = id
       ? await prisma.category.findUnique({
           where: { id },
-          select: { id: true, slug: true, sortOrder: true, isActive: true }
+          select: { id: true, slug: true, sortOrder: true, isActive: true, metadata: true }
         })
       : null;
 
     await prisma.$transaction(async (tx) => {
+      const existing = id
+        ? await tx.category.findUnique({
+            where: { id },
+            select: { metadata: true }
+          })
+        : null;
+      const metadata = mergeCategorySeoMetadata(existing?.metadata, categorySeo);
       const category = id
         ? await tx.category.update({
             where: { id },
             data: {
               slug,
               sortOrder,
-              isActive
+              isActive,
+              metadata: metadata as Prisma.InputJsonValue
             }
           })
         : await tx.category.create({
             data: {
               slug,
               sortOrder,
-              isActive
+              isActive,
+              metadata: metadata as Prisma.InputJsonValue
             }
           });
 
@@ -343,7 +354,8 @@ export async function saveCategory(formData: FormData) {
         name,
         slug,
         sortOrder,
-        isActive
+        isActive,
+        seoLocales: Object.keys(categorySeo)
       }
     });
   } catch (error) {

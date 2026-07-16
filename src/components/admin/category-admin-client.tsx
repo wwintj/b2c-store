@@ -5,6 +5,7 @@ import { CategoryCreateForm } from "@/components/admin/category-create-form";
 import { CategoryEditForm } from "@/components/admin/category-edit-form";
 import { Button } from "@/components/ui/button";
 import { deleteCategory, toggleCategoryStatus } from "@/lib/admin/catalog-actions";
+import { getCategorySeoStatus } from "@/lib/category-seo";
 import { routing, type Locale } from "@/i18n/routing";
 
 export type AdminCategoryListItem = {
@@ -12,6 +13,7 @@ export type AdminCategoryListItem = {
   slug: string;
   sortOrder: number;
   isActive: boolean;
+  metadata: unknown;
   translations: Array<{ name: string; description: string | null; locale: string }>;
   productsCount: number;
 };
@@ -46,6 +48,27 @@ function categoryLanguageStatus(translations: AdminCategoryListItem["translation
     missingNameLocales,
     missingDescriptionLocales,
     isNameComplete: missingNameLocales.length === 0
+  };
+}
+
+function categorySeoStatus(metadata: unknown) {
+  const status = getCategorySeoStatus(metadata);
+  if (status === "complete") {
+    return {
+      label: "SEO 完整",
+      className: "text-emerald-700"
+    };
+  }
+  if (status === "partial") {
+    return {
+      label: "SEO 待完善",
+      className: "text-amber-700"
+    };
+  }
+
+  return {
+    label: "SEO 未设置",
+    className: "text-muted-foreground"
   };
 }
 
@@ -115,7 +138,8 @@ export function CategoryAdminClient({ categories }: { categories: AdminCategoryL
     () => categories.map((category) => ({
       category,
       translation: preferredTranslation(category),
-      language: categoryLanguageStatus(category.translations)
+      language: categoryLanguageStatus(category.translations),
+      seo: categorySeoStatus(category.metadata)
     })),
     [categories]
   );
@@ -178,13 +202,14 @@ export function CategoryAdminClient({ categories }: { categories: AdminCategoryL
                   <th className="px-3 py-2 font-medium">Slug</th>
                   <th className="px-3 py-2 font-medium">產品數</th>
                   <th className="px-3 py-2 font-medium">語言</th>
+                  <th className="px-3 py-2 font-medium">SEO</th>
                   <th className="px-3 py-2 font-medium">狀態</th>
                   <th className="px-3 py-2 font-medium">排序</th>
                   <th className="px-3 py-2 font-medium">操作</th>
                 </tr>
               </thead>
               <tbody>
-                {rows.map(({ category, translation, language }) => {
+                {rows.map(({ category, translation, language, seo }) => {
                   const isExpanded = expandedCategoryId === category.id;
                   const categoryLabel = translation?.name ?? category.slug;
                   const editFormId = `category-edit-form-${category.id}`;
@@ -220,6 +245,9 @@ export function CategoryAdminClient({ categories }: { categories: AdminCategoryL
                           </p>
                         </td>
                         <td className="px-3 py-3">
+                          <span className={`text-sm font-medium ${seo.className}`}>{seo.label}</span>
+                        </td>
+                        <td className="px-3 py-3">
                           <span className={category.isActive ? "rounded-full bg-emerald-100 px-2 py-1 text-xs font-medium text-emerald-700" : "rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700"}>
                             {category.isActive ? "啟用" : "停用"}
                           </span>
@@ -251,7 +279,7 @@ export function CategoryAdminClient({ categories }: { categories: AdminCategoryL
                       </tr>
                       {isExpanded ? (
                         <tr className="border-t bg-muted/20">
-                          <td colSpan={7} className="p-0">
+                          <td colSpan={8} className="p-0">
                             <div className="space-y-3 p-4">
                               <div>
                                 <h3 className="text-base font-semibold">编辑分类：{categoryLabel}</h3>
@@ -270,6 +298,7 @@ export function CategoryAdminClient({ categories }: { categories: AdminCategoryL
                                   slug: category.slug,
                                   sortOrder: category.sortOrder,
                                   isActive: category.isActive,
+                                  metadata: category.metadata,
                                   translations: category.translations
                                 }}
                                 formId={editFormId}

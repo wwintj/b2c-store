@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { saveCategory } from "@/lib/admin/catalog-actions";
 import type { CategoryLocalizationDraft } from "@/lib/ai/deepseek-category-localization";
+import { CategorySeoFields } from "@/components/admin/category-seo-fields";
 import { Button } from "@/components/ui/button";
 import {
   applyCategoryLocalizationDraft,
@@ -115,6 +116,14 @@ export function CategoryCreateForm({
                 />
               </fieldset>
             ))}
+          </div>
+          <div className="md:col-span-2">
+            <CategorySeoFields
+              values={values}
+              onChange={(updater) => setValues((current) => updater(current))}
+              submitFormId={categoryCreateFormId}
+              submitButtonLabel="保存新分类"
+            />
           </div>
           <input name="sortOrder" type="number" defaultValue="0" placeholder="排序" className="h-10 rounded-md border bg-background px-3" />
           <select name="status" defaultValue="active" className="h-10 rounded-md border bg-background px-3">

@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { getOptimizedImageSrcSet, getOptimizedImageUrl, readImageOptimization } from "@/lib/media-image-variants";
 import { normalizeProductDetailSections } from "@/lib/product-detail-sections";
 import { formatMoneyFromMinor, getProductPriceForCurrency } from "@/lib/currency";
+import { getCategorySeoEntry } from "@/lib/category-seo";
 import { getCurrencySettings, getCurrentCurrency } from "@/lib/settings/currency-settings";
 
 type JsonObject = Record<string, unknown>;
@@ -76,6 +77,8 @@ export type SelectedCategoryInfo = {
   slug: string;
   name: string;
   description: string;
+  seoTitle: string;
+  seoDescription: string;
 };
 
 function mapSelectedCategoryInfo(
@@ -87,16 +90,20 @@ function mapSelectedCategoryInfo(
       name: string;
       description: string | null;
     }>;
+    metadata?: unknown;
   },
   locale: Locale
 ): SelectedCategoryInfo {
   const translation = readTranslation(category.translations, locale);
+  const seo = getCategorySeoEntry(category.metadata, locale);
 
   return {
     id: category.id,
     slug: category.slug,
     name: translation?.name ?? category.slug,
-    description: translation?.description ?? ""
+    description: translation?.description ?? "",
+    seoTitle: seo.title ?? "",
+    seoDescription: seo.description ?? ""
   };
 }
 

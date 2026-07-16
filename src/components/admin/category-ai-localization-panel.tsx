@@ -23,11 +23,18 @@ export type CategoryTranslationValue = {
   description: string;
 };
 
+export type CategorySeoFormValue = {
+  title: string;
+  focusKeyword: string;
+  description: string;
+};
+
 export type CategoryFormValues = {
   name: string;
   slug: string;
   description: string;
   translations: Record<CategoryTranslationLocale, CategoryTranslationValue>;
+  seo: Record<Locale, CategorySeoFormValue>;
 };
 
 export type CategoryAiApplyOptions = {
@@ -61,7 +68,10 @@ export function emptyCategoryFormValues(): CategoryFormValues {
     description: "",
     translations: Object.fromEntries(
       categoryTranslationLocales.map((locale) => [locale, { name: "", description: "" }])
-    ) as Record<CategoryTranslationLocale, CategoryTranslationValue>
+    ) as Record<CategoryTranslationLocale, CategoryTranslationValue>,
+    seo: Object.fromEntries(
+      routing.locales.map((locale) => [locale, { title: "", focusKeyword: "", description: "" }])
+    ) as Record<Locale, CategorySeoFormValue>
   };
 }
 
@@ -72,7 +82,8 @@ export function applyCategoryLocalizationDraft(
 ): CategoryFormValues {
   const next: CategoryFormValues = {
     ...current,
-    translations: { ...current.translations }
+    translations: { ...current.translations },
+    seo: { ...current.seo }
   };
 
   const shouldFill = (value: string) => options.overwriteExisting || !value.trim();
