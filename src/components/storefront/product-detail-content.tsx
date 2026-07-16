@@ -65,8 +65,14 @@ export async function ProductDetailContent({
   const isOutOfStock = product.inventoryStatus === "out_of_stock";
   const isBackorder = product.inventoryStatus === "backorder";
   const detailSections = visibleProductDetailSections(product.detailSections);
-  const inquiryHref = localizedInquiryHref(detailSections.inquiry.buttonLink, locale, product.slug);
-  const showInquiryCta = !cartSettings.enabled && detailSections.inquiry.enabled && Boolean(detailSections.inquiry.buttonText);
+  const productType = normalizeProductType(product.type);
+  const contactHref = productContactHref(locale, product.slug, product.title);
+  const inquiryHref = localizedInquiryHref(detailSections.inquiry.buttonLink, locale, product.slug, product.title);
+  const inquiryButtonText = detailSections.inquiry.enabled && detailSections.inquiry.buttonText ? detailSections.inquiry.buttonText : primaryInquiryLabel(productType, detailT);
+  const inquiryTitle = detailSections.inquiry.enabled && detailSections.inquiry.title ? detailSections.inquiry.title : detailT("stillHaveQuestions");
+  const inquiryDescription = detailSections.inquiry.enabled && detailSections.inquiry.description ? detailSections.inquiry.description : detailT("stillHaveQuestionsDescription");
+  const contactButtonText = productType === "SERVICE" ? detailT("contactAboutService") : detailT("contactAboutProduct");
+  const trustContent = productTrustContent(productType, cartSettings.enabled, detailT);
   const structuredDataMode =
     googleSettings.productStructuredData.mode === "auto"
       ? cartSettings.enabled
@@ -217,15 +223,25 @@ export async function ProductDetailContent({
                   {productsT("backorderNotice")}
                 </p>
               ) : null}
+              <ProductContactPrompt
+                title={detailT("stillHaveQuestions")}
+                description={detailT("stillHaveQuestionsDescription")}
+                buttonText={contactButtonText}
+                href={contactHref}
+              />
+              <ProductTrustPanel title={trustContent.title} items={trustContent.items} />
             </div>
           ) : (
-            <InquiryCta
-              title={detailSections.inquiry.title}
-              description={detailSections.inquiry.description}
-              buttonText={detailSections.inquiry.buttonText}
-              href={inquiryHref}
-              visible={showInquiryCta}
-            />
+            <div className="space-y-4">
+              <InquiryCta
+                title={inquiryTitle}
+                description={inquiryDescription}
+                buttonText={inquiryButtonText}
+                href={inquiryHref}
+                visible
+              />
+              <ProductTrustPanel title={trustContent.title} items={trustContent.items} />
+            </div>
           )}
         </div>
       </section>
@@ -313,7 +329,7 @@ export async function ProductDetailContent({
   );
 }
 
-function localizedInquiryHref(href: string, locale: Locale, slug: string) {
+function localizedInquiryHref(href: string, locale: Locale, slug: string, title: string) {
   const cleanHref = href.trim() || "/contact-us";
   if (cleanHref.startsWith("http://") || cleanHref.startsWith("https://")) {
     return cleanHref;
@@ -321,11 +337,128 @@ function localizedInquiryHref(href: string, locale: Locale, slug: string) {
 
   const [pathname, query = ""] = cleanHref.split("?");
   const params = new URLSearchParams(query);
+  if (!params.has("source")) {
+    params.set("source", "product");
+  }
   if (!params.has("product")) {
     params.set("product", slug);
   }
+  if (!params.has("title")) {
+    params.set("title", title);
+  }
 
   return `${localePathFor(pathname || "/contact-us", locale)}?${params.toString()}`;
+}
+
+function productContactHref(locale: Locale, slug: string, title: string) {
+  const params = new URLSearchParams({
+    source: "product",
+    product: slug,
+    title
+  });
+
+  return `${localePathFor("/contact-us", locale)}?${params.toString()}`;
+}
+
+type StorefrontProductType = "PHYSICAL" | "DIGITAL" | "SERVICE";
+
+function normalizeProductType(type: string): StorefrontProductType {
+  if (type === "DIGITAL" || type === "SERVICE") {
+    return type;
+  }
+
+  return "PHYSICAL";
+}
+
+function primaryInquiryLabel(productType: StorefrontProductType, t: Awaited<ReturnType<typeof getTranslations>>) {
+  if (productType === "DIGITAL") {
+    return t("askAboutDigitalProduct");
+  }
+
+  if (productType === "SERVICE") {
+    return t("sendServiceInquiry");
+  }
+
+  return t("requestQuote");
+}
+
+function productTrustContent(
+  productType: StorefrontProductType,
+  cartEnabled: boolean,
+  t: Awaited<ReturnType<typeof getTranslations>>
+) {
+  if (productType === "DIGITAL") {
+    return {
+      title: t("digitalProductSupport"),
+      items: [
+        t("trustDigitalDelivery"),
+        t("trustClearUsageInstructions"),
+        cartEnabled ? t("trustSecureCheckout") : t("trustPreSaleConsultation")
+      ]
+    };
+  }
+
+  if (productType === "SERVICE") {
+    return {
+      title: t("serviceSupport"),
+      items: [
+        t("trustOneOnOneSupport"),
+        t("trustFlexibleCommunication"),
+        t("trustClearDeliverables")
+      ]
+    };
+  }
+
+  return {
+    title: t("physicalProductSupport"),
+    items: [
+      t("trustCarefullyPackaged"),
+      t("trustShippingSupport"),
+      t("trustAfterSalesAssistance")
+    ]
+  };
+}
+
+function ProductContactPrompt({
+  title,
+  description,
+  buttonText,
+  href
+}: {
+  title: string;
+  description: string;
+  buttonText: string;
+  href: string;
+}) {
+  return (
+    <section className="rounded-xl border bg-card p-4">
+      <div className="space-y-3">
+        <div>
+          <h2 className="text-base font-semibold">{title}</h2>
+          <p className="mt-1 text-sm leading-6 text-muted-foreground">{description}</p>
+        </div>
+        <Button asChild variant="outline" className="w-full">
+          <Link href={href}>{buttonText}</Link>
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+function ProductTrustPanel({ title, items }: { title: string; items: string[] }) {
+  return (
+    <section className="rounded-xl border bg-muted/20 p-4">
+      <h2 className="text-sm font-semibold">{title}</h2>
+      <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
+        {items.map((item) => (
+          <li key={item} className="flex gap-2">
+            <span className="mt-1 inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+            <span>{item}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
 function InquiryCta({
