@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { AdminMenuCounts } from "@/lib/admin/admin-menu-counts";
@@ -161,9 +160,11 @@ export function AdminSidebarNav({
                   const isActiveItem = activeItemHref === item.href;
 
                   return (
-                    <Link
+                    <a
                       key={item.href}
                       href={item.href}
+                      aria-current={isActiveItem ? "page" : undefined}
+                      data-admin-hard-navigation="true"
                       className={[
                         "flex items-center justify-between rounded-md px-3 py-2 text-sm transition",
                         isActiveItem
@@ -173,7 +174,7 @@ export function AdminSidebarNav({
                     >
                       <span className="truncate">{item.label}</span>
                       <AdminMenuBadge count={badgeCount(item.badge, counts)} />
-                    </Link>
+                    </a>
                   );
                 })}
               </div>
