@@ -181,6 +181,7 @@ async function sendContactChangeNotifications({
   name,
   email,
   subject,
+  message,
   fromStatus,
   toStatus,
   fromPriority,
@@ -191,6 +192,7 @@ async function sendContactChangeNotifications({
   name?: string | null;
   email?: string | null;
   subject?: string | null;
+  message?: string | null;
   fromStatus?: string | null;
   toStatus?: string | null;
   fromPriority?: string | null;
@@ -206,6 +208,7 @@ async function sendContactChangeNotifications({
         name,
         email,
         subject,
+        message,
         fromStatus,
         toStatus,
         actorName
@@ -222,6 +225,7 @@ async function sendContactChangeNotifications({
         name,
         email,
         subject,
+        message,
         fromStatus,
         toStatus,
         actorName
@@ -239,6 +243,7 @@ async function sendContactChangeNotifications({
       name,
       email,
       subject,
+      message,
       fromPriority,
       toPriority,
       actorName
@@ -254,6 +259,7 @@ async function sendContactChangeNotifications({
     name,
     email,
     subject,
+    message,
     fromPriority,
     toPriority,
     actorName
@@ -367,7 +373,7 @@ export async function submitContactMessage(formData: FormData) {
       email,
       phone,
       subject,
-      message
+      message: storedMessage
     });
 
     const autoReplyEmail = contactAutoReplyEmail({
@@ -428,6 +434,7 @@ export async function updateContactMessage(formData: FormData) {
       email: true,
       name: true,
       subject: true,
+      message: true,
       status: true,
       category: true,
       priority: true,
@@ -513,6 +520,7 @@ export async function updateContactMessage(formData: FormData) {
     name: beforeMessage.name,
     email: beforeMessage.email,
     subject: beforeMessage.subject,
+    message: beforeMessage.message,
     fromStatus: beforeMessage.status,
     toStatus: status,
     fromPriority: beforeMessage.priority,
@@ -559,6 +567,7 @@ export async function updateContactMessageLeadFields(formData: FormData) {
       email: true,
       name: true,
       subject: true,
+      message: true,
       status: true,
       priority: true,
       adminNote: true
@@ -646,6 +655,7 @@ export async function updateContactMessageLeadFields(formData: FormData) {
     name: beforeMessage.name,
     email: beforeMessage.email,
     subject: beforeMessage.subject,
+    message: beforeMessage.message,
     fromStatus: beforeMessage.status,
     toStatus: status || beforeMessage.status,
     fromPriority: beforeMessage.priority,
@@ -690,7 +700,7 @@ export async function createContactMessageFollowUpNote(formData: FormData) {
 
   const contactMessage = await prisma.contactMessage.findUnique({
     where: { id: contactMessageId },
-    select: { id: true, email: true, name: true, subject: true }
+    select: { id: true, email: true, name: true, subject: true, message: true }
   });
 
   if (!contactMessage) {
@@ -748,6 +758,7 @@ export async function createContactMessageFollowUpNote(formData: FormData) {
     email: contactMessage.email,
     subject: contactMessage.subject,
     message: note.content,
+    contextMessage: contactMessage.message,
     actorName: actor.actorName
   });
 
@@ -784,7 +795,7 @@ export async function updateContactMessageFollowUpNote(formData: FormData) {
       createdAt: true,
       updatedAt: true,
       contactMessage: {
-        select: { email: true, name: true, subject: true }
+        select: { email: true, name: true, subject: true, message: true }
       }
     }
   });
@@ -860,6 +871,7 @@ export async function updateContactMessageFollowUpNote(formData: FormData) {
     email: beforeNote.contactMessage.email,
     subject: beforeNote.contactMessage.subject,
     message: updatedNote.content,
+    contextMessage: beforeNote.contactMessage.message,
     actorName: actor.actorName
   });
 
@@ -890,7 +902,7 @@ export async function softDeleteContactMessageFollowUpNote(formData: FormData) {
       content: true,
       deletedAt: true,
       contactMessage: {
-        select: { email: true, name: true, subject: true }
+        select: { email: true, name: true, subject: true, message: true }
       }
     }
   });
@@ -942,6 +954,7 @@ export async function softDeleteContactMessageFollowUpNote(formData: FormData) {
       email: note.contactMessage.email,
       subject: note.contactMessage.subject,
       message: note.content,
+      contextMessage: note.contactMessage.message,
       actorName: actor.actorName
     });
   }
@@ -1420,6 +1433,7 @@ export async function bulkUpdateContactMessages(formData: FormData) {
         email: true,
         name: true,
         subject: true,
+        message: true,
         status: true,
         priority: true
       }
@@ -1497,6 +1511,7 @@ export async function bulkUpdateContactMessages(formData: FormData) {
             name: message.name,
             email: message.email,
             subject: message.subject,
+            message: message.message,
             fromStatus: message.status,
             toStatus: nextStatus,
             fromPriority: message.priority,

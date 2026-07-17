@@ -171,7 +171,7 @@ function testEmailHtml(message: string) {
   return `<div style="font-family:Arial,sans-serif;line-height:1.6"><p>${escapeHtml(message).replace(/\n/g, "<br />")}</p><p>If you received this message, your notification channel is working.</p></div>`;
 }
 
-const diagnosticLeadEvents = ["new_message", "high_priority", "status_changed"] as const;
+const diagnosticLeadEvents = ["new_message", "product_inquiry", "high_priority", "status_changed"] as const;
 
 type DiagnosticLeadEvent = (typeof diagnosticLeadEvents)[number];
 
@@ -205,14 +205,27 @@ function diagnosticPayload(event: DiagnosticLeadEvent, formData: FormData) {
   const email = readString(formData.get("email")) || "lead-test@example.com";
   const phone = readString(formData.get("phone")) || "+86 13800000000";
   const subject = readString(formData.get("subject")) || "Lead notification diagnostic";
-  const message = readString(formData.get("message")) || "This is a simulated lead notification diagnostic message.";
+  const defaultDiagnosticMessage = "This is a simulated lead notification diagnostic message.";
+  const productInquiryDiagnosticMessage = [
+    "[Product Inquiry]",
+    "Product: B2C Store Standard Plan",
+    "Slug: b2c-store-standard-plan",
+    "",
+    "Customer message:",
+    "I would like to know the setup time and payment options."
+  ].join("\n");
+  const messageInput = readString(formData.get("message"));
+  const message =
+    event === "product_inquiry"
+      ? (!messageInput || messageInput === defaultDiagnosticMessage ? productInquiryDiagnosticMessage : messageInput)
+      : messageInput || defaultDiagnosticMessage;
   const base = {
     adminPath: "/admin/contact/messages",
     name,
     email
   };
 
-  if (event === "new_message") {
+  if (event === "new_message" || event === "product_inquiry") {
     return {
       ...base,
       companyName,
@@ -395,10 +408,8 @@ export async function sendLeadNotificationDiagnostic(formData: FormData) {
     return { ok: false, error: "invalid_event" };
   }
 
-  const result = await sendLeadNotificationIfEnabled(
-    event as LeadNotificationEvent,
-    diagnosticPayload(event, formData)
-  );
+  const notificationEvent: LeadNotificationEvent = event === "product_inquiry" ? "new_message" : event;
+  const result = await sendLeadNotificationIfEnabled(notificationEvent, diagnosticPayload(event, formData));
   const channels = (result.channels ?? []).map(sanitizeDiagnosticChannel);
   const response = {
     ok: true,

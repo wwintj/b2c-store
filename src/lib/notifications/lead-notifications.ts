@@ -6,6 +6,7 @@ import {
   normalizeContactPriority,
   normalizeContactStatus
 } from "@/lib/contact";
+import { parseProductInquiryNotificationContext } from "@/lib/contact-product-context";
 import { adminUrl, notifyAdmin, type NotificationChannelResult } from "@/lib/notifications";
 import {
   getLeadNotificationSettings,
@@ -23,6 +24,7 @@ type LeadNotificationPayload = {
   phone?: string | null;
   subject?: string | null;
   message?: string | null;
+  contextMessage?: string | null;
   actorName?: string | null;
   fromStatus?: string | null;
   toStatus?: string | null;
@@ -112,16 +114,34 @@ function batchRemainingLine(remainingCount: number) {
   return remainingCount > 0 ? `还有 ${remainingCount} 条未展示。` : "";
 }
 
+function productContextLines(productTitle: string | undefined, productSlug: string | undefined) {
+  return [
+    productTitle ? `产品：${productTitle}` : "",
+    productSlug ? `Slug：${productSlug}` : ""
+  ].filter(Boolean);
+}
+
 function buildLeadNotification(event: LeadNotificationEvent, payload: LeadNotificationPayload) {
   const link = leadLink(payload);
   const actor = valueOrDash(payload.actorName || "管理员");
-  const messageExcerpt = truncateText(payload.message);
+  const inquiryContext = parseProductInquiryNotificationContext(payload.contextMessage || payload.message || "");
+  const messageSource = event === "new_message" && inquiryContext.isProductInquiry
+    ? inquiryContext.customerMessage
+    : payload.message;
+  const messageExcerpt = truncateText(messageSource);
+  const productLines = inquiryContext.isProductInquiry
+    ? productContextLines(inquiryContext.productTitle, inquiryContext.productSlug)
+    : [];
+  const productBlock = productLines.length ? [...productLines, ""] : [];
 
   if (event === "new_message") {
-    const subject = "新访客留言";
+    const subject = inquiryContext.isProductInquiry
+      ? `新的产品咨询${inquiryContext.productTitle ? `：${inquiryContext.productTitle}` : ""}`
+      : "新访客留言";
     const lines = [
       subject,
       "",
+      ...productBlock,
       `姓名：${valueOrDash(payload.name)}`,
       `公司：${valueOrDash(payload.companyName)}`,
       `邮箱：${valueOrDash(payload.email)}`,
@@ -143,6 +163,7 @@ function buildLeadNotification(event: LeadNotificationEvent, payload: LeadNotifi
     const lines = [
       subject,
       "",
+      ...productBlock,
       `客户：${valueOrDash(payload.name)}`,
       `邮箱：${valueOrDash(payload.email)}`,
       `优先级：${priorityLabel(payload.fromPriority)} → 高`,
@@ -183,6 +204,7 @@ function buildLeadNotification(event: LeadNotificationEvent, payload: LeadNotifi
     const lines = [
       subject,
       "",
+      ...productBlock,
       `客户：${valueOrDash(payload.name)}`,
       `邮箱：${valueOrDash(payload.email)}`,
       `状态：${statusLabel(payload.fromStatus)} → ${statusLabel(payload.toStatus)}`,
@@ -200,6 +222,7 @@ function buildLeadNotification(event: LeadNotificationEvent, payload: LeadNotifi
     const lines = [
       subject,
       "",
+      ...productBlock,
       `客户：${valueOrDash(payload.name)}`,
       `邮箱：${valueOrDash(payload.email)}`,
       `优先级：${priorityLabel(payload.fromPriority)} → ${priorityLabel(payload.toPriority)}`,
@@ -217,6 +240,7 @@ function buildLeadNotification(event: LeadNotificationEvent, payload: LeadNotifi
     const lines = [
       subject,
       "",
+      ...productBlock,
       `客户：${valueOrDash(payload.name)}`,
       `邮箱：${valueOrDash(payload.email)}`,
       `操作人：${actor}`,
@@ -236,6 +260,7 @@ function buildLeadNotification(event: LeadNotificationEvent, payload: LeadNotifi
     const lines = [
       subject,
       "",
+      ...productBlock,
       `客户：${valueOrDash(payload.name)}`,
       `邮箱：${valueOrDash(payload.email)}`,
       `操作人：${actor}`,
@@ -255,6 +280,7 @@ function buildLeadNotification(event: LeadNotificationEvent, payload: LeadNotifi
     const lines = [
       subject,
       "",
+      ...productBlock,
       `客户：${valueOrDash(payload.name)}`,
       `邮箱：${valueOrDash(payload.email)}`,
       `操作人：${actor}`,
@@ -296,6 +322,7 @@ function buildLeadNotification(event: LeadNotificationEvent, payload: LeadNotifi
     const lines = [
       subject,
       "",
+      ...productBlock,
       `客户：${valueOrDash(payload.name)}`,
       `邮箱：${valueOrDash(payload.email)}`,
       `操作人：${actor}`,
@@ -339,6 +366,7 @@ function buildLeadNotification(event: LeadNotificationEvent, payload: LeadNotifi
     const lines = [
       subject,
       "",
+      ...productBlock,
       `客户：${valueOrDash(payload.name)}`,
       `邮箱：${valueOrDash(payload.email)}`,
       `状态：${statusLabel(payload.fromStatus)} → 垃圾信息`,

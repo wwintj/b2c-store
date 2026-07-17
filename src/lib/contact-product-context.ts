@@ -4,6 +4,13 @@ export type ContactProductContext = {
   productTitle: string;
 };
 
+export type ProductInquiryNotificationContext = {
+  isProductInquiry: boolean;
+  productTitle?: string;
+  productSlug?: string;
+  customerMessage: string;
+};
+
 const PRODUCT_INQUIRY_PREFIX = "[Product Inquiry]";
 const PRODUCT_LINE_PREFIX = "Product:";
 const SLUG_LINE_PREFIX = "Slug:";
@@ -111,6 +118,32 @@ export function parseProductInquiryMessage(message: string): {
       productSlug,
       productTitle
     },
+    customerMessage
+  };
+}
+
+export function parseProductInquiryNotificationContext(message: string): ProductInquiryNotificationContext {
+  const cleanMessage = message.trimStart();
+
+  if (!cleanMessage.startsWith(PRODUCT_INQUIRY_PREFIX)) {
+    return {
+      isProductInquiry: false,
+      customerMessage: message
+    };
+  }
+
+  const lines = cleanMessage.split(/\r?\n/);
+  const productLine = lines.find((line) => line.startsWith(PRODUCT_LINE_PREFIX));
+  const slugLine = lines.find((line) => line.startsWith(SLUG_LINE_PREFIX));
+  const markerIndex = lines.findIndex((line) => line.trim() === CUSTOMER_MESSAGE_MARKER);
+  const productTitle = sanitizeProductContextText(productLine?.slice(PRODUCT_LINE_PREFIX.length), 200);
+  const productSlug = sanitizeProductContextText(slugLine?.slice(SLUG_LINE_PREFIX.length), 120);
+  const customerMessage = markerIndex >= 0 ? lines.slice(markerIndex + 1).join("\n").trimStart() : message;
+
+  return {
+    isProductInquiry: true,
+    productTitle: productTitle || undefined,
+    productSlug: productSlug || undefined,
     customerMessage
   };
 }

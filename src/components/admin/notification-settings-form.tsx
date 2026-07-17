@@ -23,7 +23,7 @@ import type { LeadNotificationSettings } from "@/lib/settings/lead-notification-
 
 type Status = "idle" | "success" | "error" | "test-success" | "test-error";
 type SaveStatus = "idle" | "success" | "error";
-type LeadDiagnosticEvent = "new_message" | "high_priority" | "status_changed";
+type LeadDiagnosticEvent = "new_message" | "product_inquiry" | "high_priority" | "status_changed";
 type LeadDiagnosticResult =
   | {
       ok: true;
@@ -89,6 +89,7 @@ const leadNotificationGroups: Array<{
 
 const leadDiagnosticEvents: Array<{ value: LeadDiagnosticEvent; label: string }> = [
   { value: "new_message", label: "新访客留言" },
+  { value: "product_inquiry", label: "产品咨询样例" },
   { value: "high_priority", label: "高优先级询盘" },
   { value: "status_changed", label: "状态变化" }
 ];
@@ -917,6 +918,7 @@ export function LeadNotificationSettingsForm({
           <h2 className="text-lg font-semibold">询盘通知诊断</h2>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
             这里会使用当前已保存的询盘通知规则和通知通道配置发送一条模拟业务通知。不会创建真实询盘，不会保存本页未提交的修改。如刚修改规则，请先保存后再测试。
+            选择“产品咨询样例”时，如留言内容仍是默认测试文本，系统会自动发送带产品上下文的样例。
           </p>
         </div>
 
