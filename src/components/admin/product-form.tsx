@@ -225,13 +225,13 @@ export function ProductForm({
   const sectionOpen = (id: string, defaultOpen: boolean) => defaultOpen || issueTargetIds.has(id);
   const publishCheckHref = product?.id ? `/admin/products/${product.id}/publish-check` : undefined;
   const sectionNavItems = [
-    ["seo-audit", "SEO 质量检查"],
     ["basic", "基础信息"],
     ["content", "产品内容"],
     ["images", "产品图片"],
     ["pricing", "价格设置"],
     ["inventory", "库存设置"],
     ["seo", "SEO 设置"],
+    ["seo-audit", "SEO 质量检查"],
     ["conversion", "产品详情与询盘转化"],
     ["media", "视频与附件"]
   ];
@@ -245,7 +245,7 @@ export function ProductForm({
               <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Product status</p>
               <h1 className="mt-1 break-words text-xl font-semibold">{product?.title || "新增产品"}</h1>
             </div>
-            <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
+            <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_auto_minmax(220px,300px)]">
               <div className="rounded-md border bg-card p-3">
                 <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${statusCopy.badgeClass}`}>
                   当前状态：{statusCopy.label}
@@ -255,6 +255,7 @@ export function ProductForm({
               <div className="rounded-md border bg-card p-3 text-sm">
                 <ProductPublishCheckSummary result={initialChecklist} href={publishCheckHref} />
               </div>
+              <ProductSeoAuditCard {...publishInputOptions} variant="summary" />
             </div>
             {currentStatus === "DRAFT" ? (
               <p className="text-xs text-muted-foreground">草稿产品尚未公开，发布后可在前台查看。</p>
@@ -277,9 +278,6 @@ export function ProductForm({
 
       <form id="product-form" action={saveProduct} className="space-y-8" encType="multipart/form-data">
         {product?.id ? <input type="hidden" name="id" value={product.id} /> : null}
-        <div id="seo-audit" className="scroll-mt-28">
-          <ProductSeoAuditCard {...publishInputOptions} />
-        </div>
         <ProductEditSection
           id="basic"
           title="基础信息"
@@ -438,6 +436,10 @@ export function ProductForm({
             </label>
           </div>
         </ProductEditSection>
+
+        <div id="seo-audit" className="scroll-mt-28">
+          <ProductSeoAuditCard {...publishInputOptions} variant="full" />
+        </div>
 
         <ProductEditSection
           id="conversion"

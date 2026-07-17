@@ -13,7 +13,9 @@ import {
   type ProductSeoAuditResult
 } from "@/lib/admin/product-seo-audit";
 
-type ProductSeoAuditCardProps = ProductPublishFormInputOptions;
+type ProductSeoAuditCardProps = ProductPublishFormInputOptions & {
+  variant?: "summary" | "full";
+};
 
 const statusClass: Record<ProductSeoAuditItemStatus, string> = {
   pass: "border-emerald-200 bg-emerald-50 text-emerald-800",
@@ -99,7 +101,10 @@ function readCurrentAudit(options: ProductPublishFormInputOptions, form: HTMLFor
   return buildProductSeoAudit(buildProductPublishChecklistInputFromForm(options, new FormData(form)));
 }
 
-export function ProductSeoAuditCard(options: ProductSeoAuditCardProps) {
+export function ProductSeoAuditCard({
+  variant = "full",
+  ...options
+}: ProductSeoAuditCardProps) {
   const initialAudit = useMemo(
     () => buildProductSeoAudit(buildInitialProductPublishChecklistInput(options)),
     [options]
@@ -128,13 +133,53 @@ export function ProductSeoAuditCard(options: ProductSeoAuditCardProps) {
   }, [initialAudit, options]);
 
   const topIssues = [...audit.groups.critical, ...audit.groups.recommended].slice(0, 4);
+  const summaryIssues = topIssues.slice(0, 2);
+  const faqOutput = audit.groups.seoOutput.find((item) => item.id === "output-faq-jsonld");
+
+  if (variant === "summary") {
+    return (
+      <section className="rounded-md border bg-card p-3 text-sm" aria-labelledby="product-seo-audit-summary-title">
+        <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">SEO Audit</p>
+            <h2 id="product-seo-audit-summary-title" className="mt-1 font-semibold">SEO 摘要</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {audit.statusLabel} · Critical {audit.summary.critical} · Recommended {audit.summary.recommended}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              FAQPage：{faqOutput?.status === "pass" ? "Ready" : "Not generated"}
+            </p>
+          </div>
+          <div className={`shrink-0 rounded-md border px-3 py-2 ${scoreTone(audit.score)}`}>
+            <span className="block text-xs font-medium uppercase tracking-wide opacity-80">Score</span>
+            <strong className="mt-1 block text-xl leading-none">{audit.score} / 100</strong>
+          </div>
+        </div>
+        {summaryIssues.length ? (
+          <ul className="mt-3 space-y-1 text-xs text-muted-foreground">
+            {summaryIssues.map((item) => (
+              <li key={`summary-${item.id}`} className="truncate">
+                {item.title}：{item.message}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <a
+          href="#seo-audit"
+          className="mt-3 inline-flex h-8 items-center rounded-md border px-3 text-xs font-medium hover:bg-muted"
+        >
+          查看完整检查
+        </a>
+      </section>
+    );
+  }
 
   return (
-    <section className="rounded-lg border bg-card p-5 shadow-sm" aria-labelledby="product-seo-audit-title">
+    <section className="rounded-lg border bg-card p-5 shadow-sm" aria-labelledby="product-seo-audit-full-title">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Product Detail SEO Audit</p>
-          <h2 id="product-seo-audit-title" className="mt-1 text-lg font-semibold">SEO 与内容质量</h2>
+          <h2 id="product-seo-audit-full-title" className="mt-1 text-lg font-semibold">SEO 与内容质量</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             这是只读检查，不会阻止保存或发布；修改表单内容后会尽量实时更新。
           </p>
