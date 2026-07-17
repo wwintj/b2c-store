@@ -24,6 +24,12 @@ const htmlContentClassName =
   "product-html-content prose prose-sm max-w-none overflow-x-auto text-muted-foreground [&_figcaption]:mt-2 [&_figcaption]:text-center [&_figcaption]:text-xs [&_figure]:my-4 [&_img]:mx-auto [&_img]:h-auto [&_img]:max-w-full [&_table]:my-4 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:px-3 [&_td]:py-2 [&_th]:border [&_th]:px-3 [&_th]:py-2";
 const detailCtaButtonClassName =
   "h-14 min-h-14 w-full flex-1 items-center justify-center px-4 text-sm font-medium";
+const detailSecondaryCtaButtonClassName = [
+  detailCtaButtonClassName,
+  "border border-primary/20 bg-primary/10 text-primary",
+  "transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground",
+  "focus-visible:ring-primary/30"
+].join(" ");
 const singleInquiryCtaClassName =
   "h-14 min-h-14 w-full items-center justify-center px-6 text-sm font-medium sm:w-auto sm:min-w-56";
 
@@ -197,7 +203,7 @@ export async function ProductDetailContent({
                 inputClassName="h-12"
                 buttonClassName={detailCtaButtonClassName}
                 secondaryAction={
-                  <Button asChild variant="secondary" className={detailCtaButtonClassName}>
+                  <Button asChild variant="secondary" className={detailSecondaryCtaButtonClassName}>
                     <Link href={contactHref}>{contactButtonText}</Link>
                   </Button>
                 }
