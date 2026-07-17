@@ -72,6 +72,11 @@ type BlogPostJsonLdInput = {
   updatedAt?: Date | null;
 };
 
+type FaqJsonLdInput = {
+  question?: string | null;
+  answer?: string | null;
+};
+
 function isPlainObject(value: unknown): value is Record<string, JsonLdValue> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value) && !(value instanceof Date);
 }
@@ -220,6 +225,77 @@ function productImages(product: ProductJsonLdInput, siteUrl: string) {
     .map((url) => absoluteUrl(url, siteUrl))
     .filter((url): url is string => Boolean(url))
     .slice(0, 8);
+}
+
+function decodeHtmlEntities(value: string) {
+  const namedEntities: Record<string, string> = {
+    amp: "&",
+    lt: "<",
+    gt: ">",
+    quot: "\"",
+    apos: "'",
+    nbsp: " "
+  };
+
+  return value.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, entity: string) => {
+    const lowerEntity = entity.toLowerCase();
+
+    if (lowerEntity.startsWith("#x")) {
+      const codePoint = Number.parseInt(lowerEntity.slice(2), 16);
+      return Number.isFinite(codePoint) ? String.fromCodePoint(codePoint) : match;
+    }
+
+    if (lowerEntity.startsWith("#")) {
+      const codePoint = Number.parseInt(lowerEntity.slice(1), 10);
+      return Number.isFinite(codePoint) ? String.fromCodePoint(codePoint) : match;
+    }
+
+    return namedEntities[lowerEntity] ?? match;
+  });
+}
+
+function stripHtmlToText(value: string | null | undefined) {
+  return decodeHtmlEntities(
+    String(value ?? "")
+      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
+      .replace(/<[^>]+>/g, " ")
+  )
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function buildFaqPageJsonLd(faqs: FaqJsonLdInput[] | null | undefined) {
+  const mainEntity = (faqs || [])
+    .map((faq) => {
+      const question = stripHtmlToText(faq.question);
+      const answer = stripHtmlToText(faq.answer);
+
+      if (!question || !answer) {
+        return null;
+      }
+
+      return {
+        "@type": "Question",
+        name: question,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: answer
+        }
+      };
+    })
+    .filter((faq): faq is NonNullable<typeof faq> => Boolean(faq))
+    .slice(0, 10);
+
+  if (!mainEntity.length) {
+    return undefined;
+  }
+
+  return cleanJsonLd({
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity
+  });
 }
 
 export function buildProductJsonLd({

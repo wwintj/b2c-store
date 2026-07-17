@@ -13,7 +13,7 @@ import type { Locale } from "@/i18n/routing";
 import { getActiveProductBySlug, getRelatedActiveProducts } from "@/lib/catalog";
 import { sanitizeHtml } from "@/lib/html-sanitize";
 import { prisma } from "@/lib/prisma";
-import { buildBreadcrumbJsonLd, buildProductJsonLd } from "@/lib/seo/json-ld";
+import { buildBreadcrumbJsonLd, buildFaqPageJsonLd, buildProductJsonLd } from "@/lib/seo/json-ld";
 import { handleUrlLifecycleMiss } from "@/lib/seo/url-lifecycle-navigation";
 import { getSeoSiteDefaults } from "@/lib/seo/metadata";
 import { visibleProductDetailSections } from "@/lib/product-detail-sections";
@@ -121,7 +121,8 @@ export async function ProductDetailContent({
       locale,
       siteUrl: seoDefaults.siteUrl,
       items: productBreadcrumbItems
-    })
+    }),
+    buildFaqPageJsonLd(detailSections.faqs)
   ];
 
   return (
