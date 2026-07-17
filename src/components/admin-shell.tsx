@@ -209,7 +209,10 @@ export async function AdminShell({
         <Link href="/" className="mb-6 block shrink-0 text-lg font-semibold hover:text-primary">
           {settings.adminSiteName}
         </Link>
-        <AdminSidebarScroll className="min-h-0 flex-1 overflow-y-auto pr-1 text-sm [scrollbar-gutter:stable]">
+        <AdminSidebarScroll
+          data-admin-sidebar-scroll-container="true"
+          className="min-h-0 flex-1 overflow-y-auto pr-1 text-sm [scrollbar-gutter:stable]"
+        >
           <AdminSidebarNav
             sections={adminNav}
             counts={menuCounts}
