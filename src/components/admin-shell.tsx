@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { AdminSidebarNav, type AdminNavSection } from "@/components/admin-sidebar-nav";
 import { AdminSidebarScroll } from "@/components/admin-sidebar-scroll";
 import { LogoutButton } from "@/components/admin/logout-button";
@@ -152,6 +153,31 @@ const adminNav: AdminNavSection[] = [
   }
 ];
 
+const sidebarOpenGroupsCookieName = "b2c_admin_sidebar_open_groups";
+
+function parseSidebarOpenGroups(rawValue: string | undefined, validIds: Set<string>) {
+  if (!rawValue) {
+    return [];
+  }
+
+  let decodedValue = rawValue;
+  try {
+    decodedValue = decodeURIComponent(rawValue);
+  } catch {
+    decodedValue = rawValue;
+  }
+
+  const uniqueIds = new Set<string>();
+  decodedValue.split(",").forEach((item) => {
+    const id = item.trim();
+    if (validIds.has(id)) {
+      uniqueIds.add(id);
+    }
+  });
+
+  return Array.from(uniqueIds).slice(0, validIds.size);
+}
+
 export async function AdminShell({
   title,
   description,
@@ -164,6 +190,12 @@ export async function AdminShell({
   callbackUrl?: string;
 }) {
   const session = await requireSuperAdmin(callbackUrl);
+  const cookieStore = await cookies();
+  const validSidebarGroupIds = new Set(adminNav.map((section) => section.id));
+  const initialOpenSidebarGroupIds = parseSidebarOpenGroups(
+    cookieStore.get(sidebarOpenGroupsCookieName)?.value,
+    validSidebarGroupIds
+  );
   const [settings, menuCounts] = await Promise.all([
     getSiteSettings(),
     getAdminMenuCounts()
@@ -177,8 +209,12 @@ export async function AdminShell({
         <Link href="/" className="mb-6 block shrink-0 text-lg font-semibold hover:text-primary">
           {settings.adminSiteName}
         </Link>
-        <AdminSidebarScroll className="min-h-0 flex-1 overflow-y-auto pr-1 text-sm">
-          <AdminSidebarNav sections={adminNav} counts={menuCounts} />
+        <AdminSidebarScroll className="min-h-0 flex-1 overflow-y-auto pr-1 text-sm [scrollbar-gutter:stable]">
+          <AdminSidebarNav
+            sections={adminNav}
+            counts={menuCounts}
+            initialOpenGroupIds={initialOpenSidebarGroupIds}
+          />
         </AdminSidebarScroll>
       </aside>
       <main className="p-5 md:ml-56 md:p-8">
