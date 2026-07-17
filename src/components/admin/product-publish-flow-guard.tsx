@@ -95,42 +95,42 @@ export function ProductPublishFlowGuard(props: ProductPublishFlowGuardProps) {
 
   return (
     <>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2 xl:flex-nowrap" aria-label="产品主要操作">
         {props.currentStatus === "DRAFT" ? (
           <>
-            <Button type="button" onClick={() => submitFormWithStatus("DRAFT")}>
+            <Button type="button" className="shrink-0 whitespace-nowrap" onClick={() => submitFormWithStatus("DRAFT")}>
               保存草稿
             </Button>
-            <Button type="button" variant="default" onClick={() => submitFormWithStatus("ACTIVE")}>
+            <Button type="button" variant="default" className="shrink-0 whitespace-nowrap" onClick={() => submitFormWithStatus("ACTIVE")}>
               发布产品
             </Button>
           </>
         ) : (
-          <Button type="submit" form="product-form">
+          <Button type="submit" form="product-form" className="shrink-0 whitespace-nowrap">
             {saveLabel}
           </Button>
         )}
         {props.currentStatus === "ACTIVE" && props.publicHref ? (
-          <Button asChild type="button" variant="outline">
+          <Button asChild type="button" variant="outline" className="shrink-0 whitespace-nowrap">
             <Link href={props.publicHref} target="_blank" rel="noopener noreferrer">
               查看前台
             </Link>
           </Button>
         ) : props.currentStatus === "DRAFT" ? (
-          <Button type="button" variant="outline" disabled>
+          <Button type="button" variant="outline" className="shrink-0 whitespace-nowrap" disabled>
             发布后可查看前台
           </Button>
         ) : (
-          <Button type="button" variant="outline" disabled>
+          <Button type="button" variant="outline" className="shrink-0 whitespace-nowrap" disabled>
             封存产品不建议预览
           </Button>
         )}
         {props.currentStatus === "ACTIVE" ? (
-          <Button type="button" variant="outline" onClick={() => submitFormWithStatus("DRAFT")}>
+          <Button type="button" variant="outline" className="shrink-0 whitespace-nowrap" onClick={() => submitFormWithStatus("DRAFT")}>
             下架为草稿
           </Button>
         ) : props.currentStatus === "ARCHIVED" ? (
-          <Button type="button" variant="outline" onClick={() => submitFormWithStatus("DRAFT")}>
+          <Button type="button" variant="outline" className="shrink-0 whitespace-nowrap" onClick={() => submitFormWithStatus("DRAFT")}>
             恢复为草稿
           </Button>
         ) : null}

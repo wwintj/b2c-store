@@ -261,11 +261,18 @@ export function ProductForm({
               <p className="text-xs text-muted-foreground">草稿产品尚未公开，发布后可在前台查看。</p>
             ) : null}
           </div>
-          <ProductPublishFlowGuard
-            {...publishInputOptions}
-            currentStatus={currentStatus}
-            publicHref={currentStatus === "ACTIVE" ? publicHref : undefined}
-          />
+          <aside className="shrink-0 rounded-md border bg-card p-3 xl:min-w-[420px]" aria-labelledby="product-edit-actions-title">
+            <p id="product-edit-actions-title" className="text-xs font-semibold tracking-wide text-muted-foreground">
+              产品操作
+            </p>
+            <div className="mt-3">
+              <ProductPublishFlowGuard
+                {...publishInputOptions}
+                currentStatus={currentStatus}
+                publicHref={currentStatus === "ACTIVE" ? publicHref : undefined}
+              />
+            </div>
+          </aside>
         </div>
         <nav className="mt-4 flex gap-2 overflow-x-auto pb-1 text-sm" aria-label="产品表单区块导航">
           {sectionNavItems.map(([id, label]) => (
@@ -460,9 +467,9 @@ export function ProductForm({
         </ProductEditSection>
 
         <div className="rounded-md border bg-card p-5">
-          <p className="text-sm font-medium">底部保存区</p>
+          <p className="text-sm font-medium">页面底部快捷保存</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            产品标题、内容、价格、库存、SEO、询盘设置等修改后，请点击保存修改；发布为上架时仍会经过发布保护。
+            顶部和底部保存按钮效果一致，用于保存产品标题、内容、价格、库存、SEO、询盘设置等主产品字段；发布为上架时仍会经过发布保护。
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
             图片上传、删除、设为主图和排序会立即保存，不会等待底部保存按钮；本页图片 SEO 信息为展示用途，编辑请到媒体 SEO Audit，单张图片独立保存。
