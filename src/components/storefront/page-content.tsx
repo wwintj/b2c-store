@@ -210,6 +210,9 @@ export async function ContactUsContent({
   const contactPhone = settings.phoneNumber
     ? `${settings.phoneCountryCode} ${settings.phoneNumber}`
     : settings.phone;
+  const sourcePath = productContext?.productSlug
+    ? localePathFor(`/products/${productContext.productSlug}`, locale)
+    : localePathFor("/contact-us", locale);
   const jsonLd = [
     buildBreadcrumbJsonLd({
       locale,
@@ -269,7 +272,7 @@ export async function ContactUsContent({
         <section className="rounded-md border bg-card p-5">
           <h2 className="text-xl font-semibold">{t("sendMessage")}</h2>
           {settings.formEnabled ? (
-            <ContactForm locale={locale} productContext={productContext} />
+            <ContactForm locale={locale} productContext={productContext} sourcePath={sourcePath} />
           ) : (
             <p className="mt-5 text-sm text-muted-foreground">
               {t("formDisabled")}

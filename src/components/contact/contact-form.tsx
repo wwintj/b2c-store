@@ -28,10 +28,12 @@ function initialFormState(productContext?: ContactProductContext | null) {
 
 export function ContactForm({
   locale = "zh",
-  productContext = null
+  productContext = null,
+  sourcePath = "/contact-us"
 }: {
   locale?: Locale;
   productContext?: ContactProductContext | null;
+  sourcePath?: string;
 }) {
   const t = useTranslations("contact");
   const [formState, setFormState] = useState(() => initialFormState(productContext));
@@ -93,6 +95,8 @@ export function ContactForm({
             formData.append(key, value);
           });
           formData.append("locale", locale);
+          formData.append("sourceLocale", locale);
+          formData.append("sourcePath", sourcePath);
           formData.append(
             "phoneCountryName",
             getCountryNameByCallingCode(formState.phoneCountryCode)
@@ -143,6 +147,8 @@ export function ContactForm({
           className="hidden"
           aria-hidden="true"
         />
+        <input type="hidden" name="sourceLocale" value={locale} />
+        <input type="hidden" name="sourcePath" value={sourcePath} />
         {productContext ? (
           <>
             <input type="hidden" name="source" value="product" />

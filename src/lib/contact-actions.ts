@@ -12,7 +12,12 @@ import { contactAutoReplyEmail } from "@/lib/notifications/email-templates";
 import { sendLeadNotificationIfEnabled } from "@/lib/notifications/lead-notifications";
 import { writeAuditLog } from "@/lib/admin/audit-log";
 import { prisma } from "@/lib/prisma";
-import { buildProductInquiryMessage, readProductContextFromFormData } from "@/lib/contact-product-context";
+import {
+  buildContactSourceMessage,
+  buildProductInquiryMessage,
+  readContactSourceContextFromFormData,
+  readProductContextFromFormData
+} from "@/lib/contact-product-context";
 import {
   contactPriorityLabels,
   contactStatusLabels,
@@ -25,6 +30,7 @@ import { validateContactPhone } from "@/lib/contact-phone-validation";
 import { getContactSettings } from "@/lib/settings/contact-settings";
 import { getNotificationSettings } from "@/lib/settings/notification-settings";
 import type { Locale } from "@/i18n/routing";
+import { localePathFor } from "@/i18n/locale-detection";
 
 const defaultSuccessMessage = "您的留言已提交，我們會盡快聯絡您。";
 
@@ -311,7 +317,14 @@ export async function submitContactMessage(formData: FormData) {
   const subject = readString(formData.get("subject"));
   const message = readString(formData.get("message"));
   const productContext = readProductContextFromFormData(formData);
-  const storedMessage = buildProductInquiryMessage(message, productContext);
+  const sourceContext = readContactSourceContextFromFormData(
+    formData,
+    locale,
+    localePathFor("/contact-us", locale)
+  );
+  const storedMessage = productContext
+    ? buildProductInquiryMessage(message, productContext)
+    : buildContactSourceMessage(message, sourceContext);
 
   if (!name || !email || !phoneCountryCode || !phoneNumber || !message) {
     return {

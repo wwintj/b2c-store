@@ -121,18 +121,28 @@ function productContextLines(productTitle: string | undefined, productSlug: stri
   ].filter(Boolean);
 }
 
+function sourceContextLines(sourceLocaleLabel: string | undefined, sourcePath: string | undefined) {
+  return [
+    sourceLocaleLabel ? `语言版本：${sourceLocaleLabel}` : "",
+    sourcePath ? `来源页面：${sourcePath}` : ""
+  ].filter(Boolean);
+}
+
 function buildLeadNotification(event: LeadNotificationEvent, payload: LeadNotificationPayload) {
   const link = leadLink(payload);
   const actor = valueOrDash(payload.actorName || "管理员");
   const inquiryContext = parseProductInquiryNotificationContext(payload.contextMessage || payload.message || "");
-  const messageSource = event === "new_message" && inquiryContext.isProductInquiry
+  const hasStructuredContext = inquiryContext.isProductInquiry || Boolean(inquiryContext.sourceLocale || inquiryContext.sourcePath);
+  const messageSource = (event === "new_message" || event === "message_deleted") && hasStructuredContext
     ? inquiryContext.customerMessage
     : payload.message;
   const messageExcerpt = truncateText(messageSource);
   const productLines = inquiryContext.isProductInquiry
     ? productContextLines(inquiryContext.productTitle, inquiryContext.productSlug)
     : [];
+  const sourceLines = sourceContextLines(inquiryContext.sourceLocaleLabel, inquiryContext.sourcePath);
   const productBlock = productLines.length ? [...productLines, ""] : [];
+  const sourceBlock = sourceLines.length ? [...sourceLines, ""] : [];
 
   if (event === "new_message") {
     const subject = inquiryContext.isProductInquiry
@@ -141,6 +151,7 @@ function buildLeadNotification(event: LeadNotificationEvent, payload: LeadNotifi
     const lines = [
       subject,
       "",
+      ...sourceBlock,
       ...productBlock,
       `姓名：${valueOrDash(payload.name)}`,
       `公司：${valueOrDash(payload.companyName)}`,
@@ -163,6 +174,7 @@ function buildLeadNotification(event: LeadNotificationEvent, payload: LeadNotifi
     const lines = [
       subject,
       "",
+      ...sourceBlock,
       ...productBlock,
       `客户：${valueOrDash(payload.name)}`,
       `邮箱：${valueOrDash(payload.email)}`,
@@ -204,6 +216,7 @@ function buildLeadNotification(event: LeadNotificationEvent, payload: LeadNotifi
     const lines = [
       subject,
       "",
+      ...sourceBlock,
       ...productBlock,
       `客户：${valueOrDash(payload.name)}`,
       `邮箱：${valueOrDash(payload.email)}`,
@@ -222,6 +235,7 @@ function buildLeadNotification(event: LeadNotificationEvent, payload: LeadNotifi
     const lines = [
       subject,
       "",
+      ...sourceBlock,
       ...productBlock,
       `客户：${valueOrDash(payload.name)}`,
       `邮箱：${valueOrDash(payload.email)}`,
@@ -240,6 +254,7 @@ function buildLeadNotification(event: LeadNotificationEvent, payload: LeadNotifi
     const lines = [
       subject,
       "",
+      ...sourceBlock,
       ...productBlock,
       `客户：${valueOrDash(payload.name)}`,
       `邮箱：${valueOrDash(payload.email)}`,
@@ -260,6 +275,7 @@ function buildLeadNotification(event: LeadNotificationEvent, payload: LeadNotifi
     const lines = [
       subject,
       "",
+      ...sourceBlock,
       ...productBlock,
       `客户：${valueOrDash(payload.name)}`,
       `邮箱：${valueOrDash(payload.email)}`,
@@ -280,6 +296,7 @@ function buildLeadNotification(event: LeadNotificationEvent, payload: LeadNotifi
     const lines = [
       subject,
       "",
+      ...sourceBlock,
       ...productBlock,
       `客户：${valueOrDash(payload.name)}`,
       `邮箱：${valueOrDash(payload.email)}`,
@@ -322,6 +339,7 @@ function buildLeadNotification(event: LeadNotificationEvent, payload: LeadNotifi
     const lines = [
       subject,
       "",
+      ...sourceBlock,
       ...productBlock,
       `客户：${valueOrDash(payload.name)}`,
       `邮箱：${valueOrDash(payload.email)}`,
@@ -366,6 +384,7 @@ function buildLeadNotification(event: LeadNotificationEvent, payload: LeadNotifi
     const lines = [
       subject,
       "",
+      ...sourceBlock,
       ...productBlock,
       `客户：${valueOrDash(payload.name)}`,
       `邮箱：${valueOrDash(payload.email)}`,

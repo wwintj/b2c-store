@@ -210,6 +210,8 @@ function diagnosticPayload(event: DiagnosticLeadEvent, formData: FormData) {
     "[Product Inquiry]",
     "Product: B2C Store Standard Plan",
     "Slug: b2c-store-standard-plan",
+    "Locale: en",
+    "Source Path: /en/products/b2c-store-standard-plan",
     "",
     "Customer message:",
     "I would like to know the setup time and payment options."
