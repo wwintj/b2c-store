@@ -8,6 +8,7 @@ import { ProductMediaFields } from "@/components/admin/product-media-fields";
 import { ProductPublishFlowGuard } from "@/components/admin/product-publish-flow-guard";
 import { ProductPublishCheckSummary } from "@/components/admin/product-publish-check-summary";
 import { ProductPricingFields } from "@/components/admin/product-pricing-fields";
+import { ProductSeoAuditCard } from "@/components/admin/product-seo-audit-card";
 import { Button } from "@/components/ui/button";
 import {
   deleteProductMedia,
@@ -224,6 +225,7 @@ export function ProductForm({
   const sectionOpen = (id: string, defaultOpen: boolean) => defaultOpen || issueTargetIds.has(id);
   const publishCheckHref = product?.id ? `/admin/products/${product.id}/publish-check` : undefined;
   const sectionNavItems = [
+    ["seo-audit", "SEO 质量检查"],
     ["basic", "基础信息"],
     ["content", "产品内容"],
     ["images", "产品图片"],
@@ -275,6 +277,9 @@ export function ProductForm({
 
       <form id="product-form" action={saveProduct} className="space-y-8" encType="multipart/form-data">
         {product?.id ? <input type="hidden" name="id" value={product.id} /> : null}
+        <div id="seo-audit" className="scroll-mt-28">
+          <ProductSeoAuditCard {...publishInputOptions} />
+        </div>
         <ProductEditSection
           id="basic"
           title="基础信息"
