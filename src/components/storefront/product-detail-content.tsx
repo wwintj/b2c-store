@@ -22,6 +22,10 @@ import { getGoogleIntegrationsSettings } from "@/lib/settings/google-integration
 
 const htmlContentClassName =
   "product-html-content prose prose-sm max-w-none overflow-x-auto text-muted-foreground [&_figcaption]:mt-2 [&_figcaption]:text-center [&_figcaption]:text-xs [&_figure]:my-4 [&_img]:mx-auto [&_img]:h-auto [&_img]:max-w-full [&_table]:my-4 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:px-3 [&_td]:py-2 [&_th]:border [&_th]:px-3 [&_th]:py-2";
+const detailCtaButtonClassName =
+  "h-14 min-h-14 w-full flex-1 items-center justify-center px-4 text-sm font-medium";
+const singleInquiryCtaClassName =
+  "h-14 min-h-14 w-full items-center justify-center px-6 text-sm font-medium sm:w-auto sm:min-w-56";
 
 export async function ProductDetailContent({
   locale = "zh",
@@ -191,9 +195,9 @@ export async function ProductDetailContent({
                 controlsClassName="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
                 actionRowClassName="flex flex-col gap-3 sm:flex-row"
                 inputClassName="h-12"
-                buttonClassName="h-14 w-full flex-1 px-4 text-sm font-medium"
+                buttonClassName={detailCtaButtonClassName}
                 secondaryAction={
-                  <Button asChild variant="outline" className="h-14 w-full flex-1 px-4 text-sm font-medium">
+                  <Button asChild variant="secondary" className={detailCtaButtonClassName}>
                     <Link href={contactHref}>{contactButtonText}</Link>
                   </Button>
                 }
@@ -228,7 +232,7 @@ export async function ProductDetailContent({
               ) : null}
             </div>
           ) : (
-            <Button asChild className="h-14 w-full px-6 text-sm font-medium sm:w-auto sm:min-w-56">
+            <Button asChild className={singleInquiryCtaClassName}>
               <Link href={inquiryHref}>{inquiryButtonText}</Link>
             </Button>
           )}
