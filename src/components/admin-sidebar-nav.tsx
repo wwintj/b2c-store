@@ -168,7 +168,6 @@ export function AdminSidebarNav({
     [...initialOpenGroupIds, ...activeGroupIds],
     validGroupIds
   ));
-  const [isSidebarScrollRestored, setIsSidebarScrollRestored] = useState(false);
   const openGroups = useMemo(() => uniqueValidGroupIds(
     [...openGroupIds, ...activeGroupIds],
     validGroupIds
@@ -199,12 +198,10 @@ export function AdminSidebarNav({
     const storedScrollTop = readStoredSidebarScrollTop();
 
     if (!container || storedScrollTop === null) {
-      setIsSidebarScrollRestored(true);
       return;
     }
 
     container.scrollTop = clampSidebarScrollTop(container, storedScrollTop);
-    setIsSidebarScrollRestored(true);
   }, []);
 
   useEffect(() => {
@@ -236,13 +233,7 @@ export function AdminSidebarNav({
   }, []);
 
   return (
-    <div
-      onClickCapture={persistCurrentSidebarScrollTop}
-      className={[
-        "space-y-2 transition-opacity duration-75",
-        isSidebarScrollRestored ? "opacity-100" : "opacity-0"
-      ].join(" ")}
-    >
+    <div onClickCapture={persistCurrentSidebarScrollTop} className="space-y-2">
       {sections.map((section) => {
         const isActiveSection = activeGroupIds.includes(section.id);
         const isOpen = openGroups.has(section.id);
