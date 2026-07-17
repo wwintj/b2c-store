@@ -1,4 +1,5 @@
 import { ContactUsContent } from "@/components/storefront/page-content";
+import { readProductContextFromSearchParams } from "@/lib/contact-product-context";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 
 export function generateMetadata() {
@@ -10,6 +11,11 @@ export function generateMetadata() {
   });
 }
 
-export default function ContactUsPage() {
-  return <ContactUsContent />;
+export default async function ContactUsPage({
+  searchParams
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const productContext = readProductContextFromSearchParams(await searchParams);
+  return <ContactUsContent productContext={productContext} />;
 }

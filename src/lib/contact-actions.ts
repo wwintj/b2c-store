@@ -12,6 +12,7 @@ import { contactAutoReplyEmail } from "@/lib/notifications/email-templates";
 import { sendLeadNotificationIfEnabled } from "@/lib/notifications/lead-notifications";
 import { writeAuditLog } from "@/lib/admin/audit-log";
 import { prisma } from "@/lib/prisma";
+import { buildProductInquiryMessage, readProductContextFromFormData } from "@/lib/contact-product-context";
 import {
   contactPriorityLabels,
   contactStatusLabels,
@@ -303,6 +304,8 @@ export async function submitContactMessage(formData: FormData) {
   const category = normalizeContactCategory(readString(formData.get("category")));
   const subject = readString(formData.get("subject"));
   const message = readString(formData.get("message"));
+  const productContext = readProductContextFromFormData(formData);
+  const storedMessage = buildProductInquiryMessage(message, productContext);
 
   if (!name || !email || !phoneCountryCode || !phoneNumber || !message) {
     return {
@@ -349,7 +352,7 @@ export async function submitContactMessage(formData: FormData) {
         category,
         priority: "normal",
         subject: subject || null,
-        message,
+        message: storedMessage,
         status: "new",
         ipAddress: ipAddress === "unknown" ? null : ipAddress,
         userAgent,

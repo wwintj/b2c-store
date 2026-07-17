@@ -9,23 +9,32 @@ import {
 import { Button } from "@/components/ui/button";
 import type { Locale } from "@/i18n/routing";
 import { submitContactMessage } from "@/lib/contact-actions";
+import type { ContactProductContext } from "@/lib/contact-product-context";
 import { validateContactPhone } from "@/lib/contact-phone-validation";
 
-const initialFormState = {
-  name: "",
-  companyName: "",
-  email: "",
-  phoneCountryCode: "+86",
-  phoneNumber: "",
-  category: "general",
-  subject: "",
-  message: "",
-  website: ""
-};
+function initialFormState(productContext?: ContactProductContext | null) {
+  return {
+    name: "",
+    companyName: "",
+    email: "",
+    phoneCountryCode: "+86",
+    phoneNumber: "",
+    category: productContext ? "product" : "general",
+    subject: "",
+    message: "",
+    website: ""
+  };
+}
 
-export function ContactForm({ locale = "zh" }: { locale?: Locale }) {
+export function ContactForm({
+  locale = "zh",
+  productContext = null
+}: {
+  locale?: Locale;
+  productContext?: ContactProductContext | null;
+}) {
   const t = useTranslations("contact");
-  const [formState, setFormState] = useState(initialFormState);
+  const [formState, setFormState] = useState(() => initialFormState(productContext));
   const [feedback, setFeedback] = useState<{
     type: "idle" | "success" | "error";
     message: string;
@@ -88,12 +97,17 @@ export function ContactForm({ locale = "zh" }: { locale?: Locale }) {
             "phoneCountryName",
             getCountryNameByCallingCode(formState.phoneCountryCode)
           );
+          if (productContext) {
+            formData.append("source", "product");
+            formData.append("productSlug", productContext.productSlug);
+            formData.append("productTitle", productContext.productTitle);
+          }
 
           startTransition(async () => {
             try {
               const result = await submitContactMessage(formData);
               if (result.ok) {
-                setFormState(initialFormState);
+                setFormState(initialFormState(productContext));
                 setFeedback({
                   type: "success",
                   message: result.message
@@ -129,6 +143,21 @@ export function ContactForm({ locale = "zh" }: { locale?: Locale }) {
           className="hidden"
           aria-hidden="true"
         />
+        {productContext ? (
+          <>
+            <input type="hidden" name="source" value="product" />
+            <input type="hidden" name="productSlug" value={productContext.productSlug} />
+            <input type="hidden" name="productTitle" value={productContext.productTitle} />
+            <div className="rounded-lg border bg-primary/5 p-4 text-sm">
+              <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+                {t("productInquiryLabel")}
+              </p>
+              <p className="mt-2 text-muted-foreground">{t("productInquiryTitle")}：</p>
+              <p className="mt-1 break-words font-semibold">{productContext.productTitle}</p>
+              <p className="mt-2 text-muted-foreground">{t("productInquiryDescription")}</p>
+            </div>
+          </>
+        ) : null}
 
         <div className="grid gap-4 md:grid-cols-2">
           <label className="block space-y-1 text-sm">
@@ -307,7 +336,7 @@ export function ContactForm({ locale = "zh" }: { locale?: Locale }) {
               }));
             }}
             className="min-h-36 w-full rounded-md border bg-background px-3 py-2"
-            placeholder={t("messagePlaceholder")}
+            placeholder={productContext ? t("productInquiryMessagePlaceholder") : t("messagePlaceholder")}
             required
           />
         </label>

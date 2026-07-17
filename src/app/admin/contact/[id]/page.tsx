@@ -15,6 +15,7 @@ import {
   normalizeContactPriority,
   normalizeContactStatus
 } from "@/lib/contact";
+import { parseProductInquiryMessage } from "@/lib/contact-product-context";
 import { prisma } from "@/lib/prisma";
 import { getNotificationSettings } from "@/lib/settings/notification-settings";
 
@@ -92,6 +93,7 @@ export default async function AdminContactDetailPage({
   const normalizedStatus = normalizeContactStatus(message.status);
   const normalizedCategory = normalizeContactCategory(message.category);
   const normalizedPriority = normalizeContactPriority(message.priority);
+  const productInquiry = parseProductInquiryMessage(message.message);
 
   await prisma.contactMessageReply.updateMany({
     where: {
@@ -144,11 +146,30 @@ export default async function AdminContactDetailPage({
                 <tr className="border-b">
                   <th className="bg-muted/50 px-3 py-2 font-medium">來源</th>
                   <td className="px-3 py-2">
-                    <span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">
-                      联系我们
-                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      <span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">
+                        联系我们
+                      </span>
+                      {productInquiry.context ? (
+                        <span className="rounded-full bg-blue-100 px-2 py-1 text-xs font-medium text-blue-700">
+                          产品咨询
+                        </span>
+                      ) : null}
+                    </div>
                   </td>
                 </tr>
+                {productInquiry.context ? (
+                  <>
+                    <tr className="border-b">
+                      <th className="bg-muted/50 px-3 py-2 font-medium">咨询产品</th>
+                      <td className="px-3 py-2">{productInquiry.context.productTitle}</td>
+                    </tr>
+                    <tr className="border-b">
+                      <th className="bg-muted/50 px-3 py-2 font-medium">产品 Slug</th>
+                      <td className="px-3 py-2 break-all">{productInquiry.context.productSlug}</td>
+                    </tr>
+                  </>
+                ) : null}
                 <tr className="border-b">
                   <th className="bg-muted/50 px-3 py-2 font-medium">留言狀態</th>
                   <td className="px-3 py-2">{contactStatusLabels[normalizedStatus]}</td>
@@ -192,7 +213,7 @@ export default async function AdminContactDetailPage({
           <div className="rounded-md border bg-card p-4">
             <h2 className="text-base font-semibold">留言內容</h2>
             <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">
-              {message.message}
+              {productInquiry.customerMessage}
             </p>
           </div>
 

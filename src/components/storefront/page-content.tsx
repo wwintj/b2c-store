@@ -13,6 +13,7 @@ import { JsonLd } from "@/components/seo/json-ld";
 import { Button } from "@/components/ui/button";
 import { localePathFor } from "@/i18n/locale-detection";
 import { routing, type Locale } from "@/i18n/routing";
+import type { ContactProductContext } from "@/lib/contact-product-context";
 import {
   formatBlogDate,
   extractBlogTableOfContents,
@@ -183,7 +184,13 @@ export async function AboutUsContent({ locale = "zh" }: { locale?: Locale }) {
   );
 }
 
-export async function ContactUsContent({ locale = "zh" }: { locale?: Locale }) {
+export async function ContactUsContent({
+  locale = "zh",
+  productContext = null
+}: {
+  locale?: Locale;
+  productContext?: ContactProductContext | null;
+}) {
   const [settings, seoDefaults, t, commonT, navT] = await Promise.all([
     getContactSettings(),
     getSeoSiteDefaults(),
@@ -262,7 +269,7 @@ export async function ContactUsContent({ locale = "zh" }: { locale?: Locale }) {
         <section className="rounded-md border bg-card p-5">
           <h2 className="text-xl font-semibold">{t("sendMessage")}</h2>
           {settings.formEnabled ? (
-            <ContactForm locale={locale} />
+            <ContactForm locale={locale} productContext={productContext} />
           ) : (
             <p className="mt-5 text-sm text-muted-foreground">
               {t("formDisabled")}

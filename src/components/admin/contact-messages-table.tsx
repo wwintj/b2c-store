@@ -8,6 +8,7 @@ import { AdminToast } from "@/components/admin/admin-toast";
 import { ContactFollowUpNotesPanel } from "@/components/admin/contact-follow-up-notes-panel";
 import { Button } from "@/components/ui/button";
 import { bulkUpdateContactMessages, deleteContactMessage, updateContactMessageLeadFields } from "@/lib/contact-actions";
+import { parseProductInquiryMessage } from "@/lib/contact-product-context";
 import {
   contactCategoryLabels,
   contactMessagePhone,
@@ -106,17 +107,21 @@ function priorityBadgeClass(priority: string | null) {
 
 function buildFullMessage(message: ContactTableMessage) {
   const phone = contactMessagePhone(message);
+  const productInquiry = parseProductInquiryMessage(message.message);
   return [
     `姓名：${displayValue(message.name)}`,
     `邮箱：${displayValue(message.email)}`,
     `电话：${displayValue(phone)}`,
     `公司：${displayValue(message.companyName)}`,
     `主题：${displayValue(message.subject)}`,
+    productInquiry.context ? `来源：产品咨询` : null,
+    productInquiry.context ? `产品：${productInquiry.context.productTitle}` : null,
+    productInquiry.context ? `Slug：${productInquiry.context.productSlug}` : null,
     `提交时间：${formatDateTime(message.createdAt)}`,
     "",
     "留言：",
-    message.message
-  ].join("\n");
+    productInquiry.customerMessage
+  ].filter((item): item is string => item !== null).join("\n");
 }
 
 function getNextLeadAction(message: ContactTableMessage) {
@@ -395,6 +400,8 @@ export function ContactMessagesTable({
             {messages.map((message) => {
               const phone = contactMessagePhone(message);
               const nextAction = getNextLeadAction(message);
+              const productInquiry = parseProductInquiryMessage(message.message);
+              const messagePreview = productInquiry.customerMessage;
 
               return (
                 <tr
@@ -435,8 +442,16 @@ export function ContactMessagesTable({
                       <span className="w-fit rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">
                         {contactUsSourceLabel}
                       </span>
+                      {productInquiry.context ? (
+                        <span className="w-fit rounded-full bg-blue-100 px-2 py-1 text-xs font-medium text-blue-700">产品咨询</span>
+                      ) : null}
                       {message.status === "new" || message.replies.length ? (
                         <span className="w-fit rounded-full bg-red-600 px-2 py-1 text-xs font-medium text-white">未讀</span>
+                      ) : null}
+                      {productInquiry.context ? (
+                        <span className="max-w-[160px] truncate text-xs text-muted-foreground" title={productInquiry.context.productTitle}>
+                          {productInquiry.context.productTitle}
+                        </span>
                       ) : null}
                     </div>
                   </td>
@@ -459,7 +474,7 @@ export function ContactMessagesTable({
                     </span>
                   </td>
                   <td className="max-w-sm px-3 py-3 text-muted-foreground">
-                    <p className="line-clamp-3 whitespace-pre-wrap leading-5">{message.message}</p>
+                    <p className="line-clamp-3 whitespace-pre-wrap leading-5">{messagePreview}</p>
                   </td>
                   <td className="px-3 py-3">
                     <div className="flex min-w-[220px] flex-wrap gap-2">
@@ -489,6 +504,11 @@ export function ContactMessagesTable({
       </div>
 
       {detailsMessage ? (
+        (() => {
+          const productInquiry = parseProductInquiryMessage(detailsMessage.message);
+          const detailsCustomerMessage = productInquiry.customerMessage;
+
+          return (
         <div className="fixed inset-0 z-50 flex items-center justify-center overscroll-contain bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="contact-message-details-title">
           <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border bg-background shadow-xl">
             <div className="shrink-0 border-b p-5">
@@ -520,6 +540,13 @@ export function ContactMessagesTable({
                 <DetailItem label="郵箱" value={detailsMessage.email} />
                 <DetailItem label="電話" value={contactMessagePhone(detailsMessage)} />
                 <DetailItem label="来源" value={contactUsSourceLabel} />
+                {productInquiry.context ? (
+                  <>
+                    <DetailItem label="来源类型" value="产品咨询" />
+                    <DetailItem label="产品" value={productInquiry.context.productTitle} />
+                    <DetailItem label="产品 Slug" value={productInquiry.context.productSlug} />
+                  </>
+                ) : null}
                 <DetailItem label="主題" value={detailsMessage.subject} />
                 <DetailItem label="提交時間" value={formatDateTime(detailsMessage.createdAt)} />
                 <DetailItem label="分類" value={contactCategoryLabels[normalizeContactCategory(detailsMessage.category)]} />
@@ -530,7 +557,7 @@ export function ContactMessagesTable({
               <div>
                 <p className="text-sm font-medium">留言內容</p>
                 <p className="mt-2 whitespace-pre-wrap rounded-md bg-muted/30 p-4 text-sm leading-6 text-muted-foreground">
-                  {detailsMessage.message}
+                  {detailsCustomerMessage}
                 </p>
               </div>
               <ContactFollowUpNotesPanel
@@ -653,6 +680,8 @@ export function ContactMessagesTable({
             </div>
           </div>
         </div>
+          );
+        })()
       ) : null}
     </div>
   );

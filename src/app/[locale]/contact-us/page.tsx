@@ -1,5 +1,6 @@
 import { ContactUsContent } from "@/components/storefront/page-content";
 import type { Locale } from "@/i18n/routing";
+import { readProductContextFromSearchParams } from "@/lib/contact-product-context";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 
 const copy: Record<Locale, { title: string; description: string }> = {
@@ -29,10 +30,13 @@ export async function generateMetadata({
 }
 
 export default async function LocalizedContactUsPage({
-  params
+  params,
+  searchParams
 }: {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { locale } = await params;
-  return <ContactUsContent locale={locale as Locale} />;
+  const productContext = readProductContextFromSearchParams(await searchParams);
+  return <ContactUsContent locale={locale as Locale} productContext={productContext} />;
 }
