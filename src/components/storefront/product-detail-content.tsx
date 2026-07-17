@@ -69,7 +69,7 @@ export async function ProductDetailContent({
   const contactHref = productContactHref(locale, product.slug, product.title);
   const inquiryHref = localizedInquiryHref(detailSections.inquiry.buttonLink, locale, product.slug, product.title);
   const inquiryButtonText = detailSections.inquiry.enabled && detailSections.inquiry.buttonText ? detailSections.inquiry.buttonText : primaryInquiryLabel(productType, detailT);
-  const contactButtonText = secondaryContactLabel(productType, detailT);
+  const contactButtonText = secondaryContactLabel(detailT);
   const structuredDataMode =
     googleSettings.productStructuredData.mode === "auto"
       ? cartSettings.enabled
@@ -189,8 +189,14 @@ export async function ProductDetailContent({
                 }
                 className="w-full space-y-4"
                 controlsClassName="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
+                actionRowClassName="flex flex-col gap-3 sm:flex-row"
                 inputClassName="h-12"
-                buttonClassName="h-14 w-full"
+                buttonClassName="h-14 w-full flex-1 px-4 text-sm font-medium"
+                secondaryAction={
+                  <Button asChild variant="outline" className="h-14 w-full flex-1 px-4 text-sm font-medium">
+                    <Link href={contactHref}>{contactButtonText}</Link>
+                  </Button>
+                }
               />
               {stockLabel ? (
                 <div>
@@ -220,12 +226,9 @@ export async function ProductDetailContent({
                   {productsT("backorderNotice")}
                 </p>
               ) : null}
-              <Button asChild variant="outline" className="w-full">
-                <Link href={contactHref}>{contactButtonText}</Link>
-              </Button>
             </div>
           ) : (
-            <Button asChild className="w-full">
+            <Button asChild className="h-14 w-full px-6 text-sm font-medium sm:w-auto sm:min-w-56">
               <Link href={inquiryHref}>{inquiryButtonText}</Link>
             </Button>
           )}
@@ -358,24 +361,16 @@ function normalizeProductType(type: string): StorefrontProductType {
 
 function primaryInquiryLabel(productType: StorefrontProductType, t: Awaited<ReturnType<typeof getTranslations>>) {
   if (productType === "DIGITAL") {
-    return t("askAboutDigitalProduct");
+    return t("requestDetails");
   }
 
   if (productType === "SERVICE") {
-    return t("sendServiceInquiry");
+    return t("requestConsultation");
   }
 
   return t("requestQuote");
 }
 
-function secondaryContactLabel(productType: StorefrontProductType, t: Awaited<ReturnType<typeof getTranslations>>) {
-  if (productType === "DIGITAL") {
-    return t("askAboutDigitalProduct");
-  }
-
-  if (productType === "SERVICE") {
-    return t("contactAboutService");
-  }
-
-  return t("contactAboutProduct");
+function secondaryContactLabel(t: Awaited<ReturnType<typeof getTranslations>>) {
+  return t("askQuestion");
 }

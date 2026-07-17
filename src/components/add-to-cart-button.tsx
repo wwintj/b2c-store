@@ -22,8 +22,10 @@ export function AddToCartButton({
   disabledLabel,
   maxQuantity = 99,
   leadingContent,
+  secondaryAction,
   className = "",
   controlsClassName = "",
+  actionRowClassName = "",
   buttonClassName = "",
   inputClassName = ""
 }: {
@@ -40,8 +42,10 @@ export function AddToCartButton({
   disabledLabel?: string;
   maxQuantity?: number;
   leadingContent?: ReactNode;
+  secondaryAction?: ReactNode;
   className?: string;
   controlsClassName?: string;
+  actionRowClassName?: string;
   buttonClassName?: string;
   inputClassName?: string;
 }) {
@@ -155,7 +159,14 @@ export function AddToCartButton({
           {leadingContent}
           {quantityControl}
         </div>
-        {button}
+        {secondaryAction ? (
+          <div className={actionRowClassName || "flex flex-col gap-3 sm:flex-row"}>
+            {button}
+            {secondaryAction}
+          </div>
+        ) : (
+          button
+        )}
       </div>
     );
   }
