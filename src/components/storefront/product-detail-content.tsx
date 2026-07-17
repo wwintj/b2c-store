@@ -69,10 +69,7 @@ export async function ProductDetailContent({
   const contactHref = productContactHref(locale, product.slug, product.title);
   const inquiryHref = localizedInquiryHref(detailSections.inquiry.buttonLink, locale, product.slug, product.title);
   const inquiryButtonText = detailSections.inquiry.enabled && detailSections.inquiry.buttonText ? detailSections.inquiry.buttonText : primaryInquiryLabel(productType, detailT);
-  const inquiryTitle = detailSections.inquiry.enabled && detailSections.inquiry.title ? detailSections.inquiry.title : detailT("stillHaveQuestions");
-  const inquiryDescription = detailSections.inquiry.enabled && detailSections.inquiry.description ? detailSections.inquiry.description : detailT("stillHaveQuestionsDescription");
-  const contactButtonText = productType === "SERVICE" ? detailT("contactAboutService") : detailT("contactAboutProduct");
-  const trustContent = productTrustContent(productType, cartSettings.enabled, detailT);
+  const contactButtonText = secondaryContactLabel(productType, detailT);
   const structuredDataMode =
     googleSettings.productStructuredData.mode === "auto"
       ? cartSettings.enabled
@@ -223,25 +220,14 @@ export async function ProductDetailContent({
                   {productsT("backorderNotice")}
                 </p>
               ) : null}
-              <ProductContactPrompt
-                title={detailT("stillHaveQuestions")}
-                description={detailT("stillHaveQuestionsDescription")}
-                buttonText={contactButtonText}
-                href={contactHref}
-              />
-              <ProductTrustPanel title={trustContent.title} items={trustContent.items} />
+              <Button asChild variant="outline" className="w-full">
+                <Link href={contactHref}>{contactButtonText}</Link>
+              </Button>
             </div>
           ) : (
-            <div className="space-y-4">
-              <InquiryCta
-                title={inquiryTitle}
-                description={inquiryDescription}
-                buttonText={inquiryButtonText}
-                href={inquiryHref}
-                visible
-              />
-              <ProductTrustPanel title={trustContent.title} items={trustContent.items} />
-            </div>
+            <Button asChild className="w-full">
+              <Link href={inquiryHref}>{inquiryButtonText}</Link>
+            </Button>
           )}
         </div>
       </section>
@@ -382,113 +368,14 @@ function primaryInquiryLabel(productType: StorefrontProductType, t: Awaited<Retu
   return t("requestQuote");
 }
 
-function productTrustContent(
-  productType: StorefrontProductType,
-  cartEnabled: boolean,
-  t: Awaited<ReturnType<typeof getTranslations>>
-) {
+function secondaryContactLabel(productType: StorefrontProductType, t: Awaited<ReturnType<typeof getTranslations>>) {
   if (productType === "DIGITAL") {
-    return {
-      title: t("digitalProductSupport"),
-      items: [
-        t("trustDigitalDelivery"),
-        t("trustClearUsageInstructions"),
-        cartEnabled ? t("trustSecureCheckout") : t("trustPreSaleConsultation")
-      ]
-    };
+    return t("askAboutDigitalProduct");
   }
 
   if (productType === "SERVICE") {
-    return {
-      title: t("serviceSupport"),
-      items: [
-        t("trustOneOnOneSupport"),
-        t("trustFlexibleCommunication"),
-        t("trustClearDeliverables")
-      ]
-    };
+    return t("contactAboutService");
   }
 
-  return {
-    title: t("physicalProductSupport"),
-    items: [
-      t("trustCarefullyPackaged"),
-      t("trustShippingSupport"),
-      t("trustAfterSalesAssistance")
-    ]
-  };
-}
-
-function ProductContactPrompt({
-  title,
-  description,
-  buttonText,
-  href
-}: {
-  title: string;
-  description: string;
-  buttonText: string;
-  href: string;
-}) {
-  return (
-    <section className="rounded-xl border bg-card p-4">
-      <div className="space-y-3">
-        <div>
-          <h2 className="text-base font-semibold">{title}</h2>
-          <p className="mt-1 text-sm leading-6 text-muted-foreground">{description}</p>
-        </div>
-        <Button asChild variant="outline" className="w-full">
-          <Link href={href}>{buttonText}</Link>
-        </Button>
-      </div>
-    </section>
-  );
-}
-
-function ProductTrustPanel({ title, items }: { title: string; items: string[] }) {
-  return (
-    <section className="rounded-xl border bg-muted/20 p-4">
-      <h2 className="text-sm font-semibold">{title}</h2>
-      <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
-        {items.map((item) => (
-          <li key={item} className="flex gap-2">
-            <span className="mt-1 inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
-            <span>{item}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function InquiryCta({
-  title,
-  description,
-  buttonText,
-  href,
-  visible,
-  compact = false
-}: {
-  title: string;
-  description: string;
-  buttonText: string;
-  href: string;
-  visible: boolean;
-  compact?: boolean;
-}) {
-  if (!visible) return null;
-
-  return (
-    <section className={`rounded-xl border bg-muted/30 ${compact ? "p-4" : "p-5"}`}>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className={compact ? "font-semibold" : "text-2xl font-semibold"}>{title}</h2>
-          {description ? <p className="mt-1 text-sm leading-6 text-muted-foreground">{description}</p> : null}
-        </div>
-        <Button asChild className="shrink-0">
-          <Link href={href}>{buttonText}</Link>
-        </Button>
-      </div>
-    </section>
-  );
+  return t("contactAboutProduct");
 }
