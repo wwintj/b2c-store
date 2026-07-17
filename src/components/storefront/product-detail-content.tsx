@@ -27,7 +27,9 @@ const detailCtaButtonClassName =
 const detailSecondaryCtaButtonClassName = [
   detailCtaButtonClassName,
   "border border-primary/20 bg-primary/10 text-primary",
-  "transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground",
+  "transition-colors duration-200 ease-out",
+  "hover:border-primary/35 hover:bg-primary/15 hover:text-primary",
+  "active:border-primary/40 active:bg-primary/20",
   "focus-visible:ring-primary/30"
 ].join(" ");
 const singleInquiryCtaClassName =
