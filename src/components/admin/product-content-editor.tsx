@@ -2,8 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { MarkdownEditor } from "@/components/admin/blog/markdown-editor";
+import {
+  ProductAiLocalizationPanel,
+  type ProductAiApplyOptions
+} from "@/components/admin/product-ai-localization-panel";
 import { ProductEditSection } from "@/components/admin/product-edit-section";
 import type { Locale } from "@/i18n/routing";
+import type { ProductLocalizationDraft } from "@/lib/ai/deepseek-product-localization";
 
 type LocalizedValue = { name: string; shortDescription: string; description: string };
 
@@ -90,12 +95,32 @@ export function ProductContentEditor({
     setContent((current) => ({ ...current, [locale]: { ...current[locale], [field]: value } }));
   }
 
+  function applyAiDraft(draft: ProductLocalizationDraft, options: ProductAiApplyOptions) {
+    setContent((current) => {
+      const next = { ...current };
+      const shouldFill = (value: string) => options.overwriteExisting || !value.trim();
+
+      for (const translation of draft.translations) {
+        const currentValue = next[translation.locale] ?? { name: "", shortDescription: "", description: "" };
+        next[translation.locale] = {
+          name: shouldFill(currentValue.name) ? translation.name : currentValue.name,
+          shortDescription: shouldFill(currentValue.shortDescription) ? translation.shortDescription : currentValue.shortDescription,
+          description: shouldFill(currentValue.description) ? translation.description : currentValue.description
+        };
+      }
+
+      return next;
+    });
+    setActiveLocale("en");
+  }
+
   return <ProductEditSection
     id="content"
     title="产品内容"
     description={`编辑产品标题、短描述和详情描述，支持多语言内容。${Object.values(status).filter((item) => item === "complete").length}/6 已完成。`}
     defaultOpen={defaultOpen}
   >
+      <ProductAiLocalizationPanel values={content} productType={productType} onApply={applyAiDraft} />
       <div className="mb-5 flex gap-1 overflow-x-auto pb-1" role="tablist">{localeOptions.map(({ locale, label }) => <button key={locale} type="button" role="tab" aria-selected={activeLocale === locale} onClick={() => setActiveLocale(locale)} className={activeLocale === locale ? "whitespace-nowrap rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground" : "whitespace-nowrap rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted"}>{label} {status[locale] === "complete" ? "✓" : status[locale] === "missingTitle" ? "· 缺标题" : "· 缺详情"}</button>)}</div>
       {localeOptions.map(({ locale, label }) => {
         const value = content[locale];
