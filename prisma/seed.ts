@@ -190,6 +190,7 @@ async function upsertProduct({
     },
     update: {
       name: title,
+      slug,
       shortDescription,
       description
     },
@@ -197,6 +198,7 @@ async function upsertProduct({
       productId: product.id,
       locale: "en",
       name: title,
+      slug,
       shortDescription,
       description
     }

@@ -106,14 +106,20 @@ function translatedValue(input: ProductPublishChecklistInput, locale: Locale) {
     return {
       name: input.title,
       shortDescription: input.shortDescription,
-      description: input.description
+      description: input.description,
+      slug: input.slug,
+      seoTitle: input.seoTitle,
+      metaDescription: input.seoDescription
     };
   }
 
   return {
     name: input.translations[locale]?.name ?? "",
     shortDescription: input.translations[locale]?.shortDescription ?? "",
-    description: input.translations[locale]?.description ?? ""
+    description: input.translations[locale]?.description ?? "",
+    slug: input.translations[locale]?.slug ?? "",
+    seoTitle: input.translations[locale]?.seoTitle ?? "",
+    metaDescription: input.translations[locale]?.metaDescription ?? ""
   };
 }
 
@@ -628,7 +634,16 @@ function buildLanguageItems(input: ProductPublishChecklistInput): WeightedAuditI
             message: "详情描述缺失。",
             suggestion: "启用语言建议补齐详情描述。",
             weight: 1
-          })
+          }),
+      hasText(value.slug)
+        ? item({ id: `language-${locale}-slug`, title: `${label} slug`, status: "pass", severity: "recommended", category: "多语言 SEO", message: "本地化 Slug 已填写。", weight: 1 })
+        : item({ id: `language-${locale}-slug`, title: `${label} slug`, status: "warning", severity: "recommended", category: "多语言 SEO", message: "本地化 Slug 缺失。", suggestion: "建议填写当前语言的自然 ASCII Slug。", weight: 1 }),
+      hasText(value.seoTitle)
+        ? item({ id: `language-${locale}-seo-title`, title: `${label} SEO title`, status: "pass", severity: "recommended", category: "多语言 SEO", message: "SEO Title 已填写。", weight: 1 })
+        : item({ id: `language-${locale}-seo-title`, title: `${label} SEO title`, status: "warning", severity: "recommended", category: "多语言 SEO", message: "SEO Title 缺失。", weight: 1 }),
+      hasText(value.metaDescription)
+        ? item({ id: `language-${locale}-meta-description`, title: `${label} meta description`, status: "pass", severity: "recommended", category: "多语言 SEO", message: "Meta Description 已填写。", weight: 1 })
+        : item({ id: `language-${locale}-meta-description`, title: `${label} meta description`, status: "warning", severity: "recommended", category: "多语言 SEO", message: "Meta Description 缺失。", weight: 1 })
     ];
   });
 

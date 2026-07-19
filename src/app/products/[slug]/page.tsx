@@ -1,6 +1,7 @@
 import { ProductDetailContent } from "@/components/storefront/product-detail-content";
 import { StorefrontShell } from "@/components/storefront-shell";
-import { getActiveProductBySlug } from "@/lib/catalog";
+import { permanentRedirect } from "next/navigation";
+import { resolveActiveProductBySlug } from "@/lib/catalog";
 import { buildPageMetadata, getSeoSiteDefaults, truncateSeoDescription } from "@/lib/seo/metadata";
 
 export const dynamic = "force-dynamic";
@@ -12,12 +13,12 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const [product, defaults] = await Promise.all([
-    getActiveProductBySlug(slug, "zh"),
+  const [resolution, defaults] = await Promise.all([
+    resolveActiveProductBySlug(slug, "zh"),
     getSeoSiteDefaults()
   ]);
 
-  if (!product) {
+  if (!resolution) {
     return buildPageMetadata({
       locale: "zh",
       path: `/products/${slug}`,
@@ -25,13 +26,17 @@ export async function generateMetadata({
       description: defaults.description
     });
   }
+  const product = resolution.product;
 
   return buildPageMetadata({
     locale: "zh",
     path: `/products/${product.slug}`,
     title: product.seoTitle || product.title || "產品",
     description: truncateSeoDescription(product.seoDescription || product.shortDescription || product.description || defaults.description),
-    image: product.seoOgImage || product.imageUrl
+    image: product.seoOgImage || product.imageUrl,
+    localizedPaths: resolution.localizedPaths,
+    hrefLangByLocale: { zh: "zh-CN" },
+    noIndex: !resolution.indexable
   });
 }
 
@@ -41,10 +46,14 @@ export default async function ProductDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+  const resolution = await resolveActiveProductBySlug(slug, "zh");
+  if (resolution?.shouldRedirect) {
+    permanentRedirect(`/products/${resolution.canonicalSlug}`);
+  }
 
   return (
     <StorefrontShell locale="zh">
-      <ProductDetailContent locale="zh" slug={slug} />
+      <ProductDetailContent locale="zh" slug={resolution?.canonicalSlug ?? slug} />
     </StorefrontShell>
   );
 }

@@ -414,7 +414,7 @@ export async function runSeoHealthCheck() {
       !translation?.shortDescription ? "缺少商品短描述" : "",
       !translation?.description ? "缺少商品描述" : "",
       !product.images[0]?.url ? "缺少商品主圖 / OG 圖片" : "",
-      !product.slug ? "缺少 slug" : "",
+      !translation?.slug ? "缺少本地化 slug" : "",
       product.basePriceCents <= BigInt(0) ? "商品價格不理想" : "",
       locales.some((locale) => !product.translations.some((item) => item.locale === locale)) ? "部分語言缺少商品翻譯" : ""
     ].filter(Boolean);
@@ -422,11 +422,11 @@ export async function runSeoHealthCheck() {
     return {
       id: product.id,
       title: translation?.name || product.slug,
-      slug: product.slug,
-      status: entityStatus(suggestions.length, !translation?.name || !product.slug),
+      slug: translation?.slug || product.slug,
+      status: entityStatus(suggestions.length, !translation?.name || !translation?.slug),
       issueCount: suggestions.length,
       suggestions,
-      viewHref: buildLocalizedPath(`/products/${product.slug}`, defaultLocale),
+      viewHref: buildLocalizedPath(`/products/${translation?.slug || product.slug}`, defaultLocale),
       editHref: `/admin/products/${product.id}/edit`
     };
   });

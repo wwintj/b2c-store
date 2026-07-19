@@ -606,6 +606,7 @@ model Product {
   metadata       Json?
   category       Category?            @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   translations   ProductTranslation[]
+  slugRedirects  ProductSlugRedirect[]
   variants       ProductVariant[]
   images         ProductImage[]
   cartItems      CartItem[]
@@ -627,15 +628,36 @@ model ProductTranslation {
   productId        String
   locale           String
   name             String
+  slug             String   @db.VarChar(191)
   shortDescription String?  @db.Text
   description      String?  @db.LongText
+  seoTitle         String?  @map("seo_title")
+  metaDescription  String?  @db.Text @map("meta_description")
+  focusKeyword     String?  @map("focus_keyword")
+  seoTags          Json?    @map("seo_tags")
   product          Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
   @@unique([productId, locale])
+  @@unique([locale, slug])
   @@index([locale])
+  @@index([slug])
   @@map("product_translations")
+}
+
+model ProductSlugRedirect {
+  id        String   @id @default(cuid())
+  productId String   @map("product_id")
+  locale    String
+  oldSlug   String   @map("old_slug") @db.VarChar(191)
+  createdAt DateTime @default(now()) @map("created_at")
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([locale, oldSlug])
+  @@index([productId])
+  @@index([locale])
+  @@map("product_slug_redirects")
 }
 
 model ProductVariant {

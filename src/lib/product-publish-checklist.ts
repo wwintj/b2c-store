@@ -87,7 +87,16 @@ export type ProductPublishChecklistInput = {
   imageUrl: string;
   images: ProductPublishChecklistImage[];
   media: ProductPublishChecklistMedia[];
-  translations: Partial<Record<Locale, { name?: string; shortDescription?: string; description?: string }>>;
+  translations: Partial<Record<Locale, {
+    name?: string;
+    shortDescription?: string;
+    description?: string;
+    slug?: string;
+    seoTitle?: string;
+    metaDescription?: string;
+    focusKeyword?: string;
+    seoTags?: string;
+  }>>;
   detailSections: ProductDetailSections;
   enabledLocales: Locale[];
   defaultLocale: Locale;
@@ -132,10 +141,9 @@ function item(
 }
 
 function targetIdForChecklistItem(id: string) {
-  if (id.startsWith("basic-slug") || id.startsWith("basic-category") || id.startsWith("basic-status")) return "basic";
-  if (id.startsWith("basic-title") || id.startsWith("content-")) return "content";
+  if (id.startsWith("basic-category") || id.startsWith("basic-status")) return "basic";
+  if (id.startsWith("basic-title") || id.startsWith("basic-slug") || id.startsWith("content-") || id.startsWith("seo-")) return "content";
   if (id.startsWith("media-")) return "images";
-  if (id.startsWith("seo-")) return "seo";
   if (id.startsWith("commerce-price") || id.startsWith("commerce-payment")) return "pricing";
   if (id.startsWith("commerce-stock") || id.startsWith("type-physical-inventory")) return "inventory";
   if (id.startsWith("commerce-inquiry") || id.startsWith("landing-") || id.startsWith("type-service")) return "conversion";
@@ -172,14 +180,24 @@ function translatedValue(input: ProductPublishChecklistInput, locale: Locale) {
     return {
       name: input.title,
       shortDescription: input.shortDescription,
-      description: input.description
+      description: input.description,
+      slug: input.slug,
+      seoTitle: input.seoTitle,
+      metaDescription: input.seoDescription,
+      focusKeyword: input.seoFocusKeyword,
+      seoTags: input.seoTags
     };
   }
 
   return {
     name: input.translations[locale]?.name ?? "",
     shortDescription: input.translations[locale]?.shortDescription ?? "",
-    description: input.translations[locale]?.description ?? ""
+    description: input.translations[locale]?.description ?? "",
+    slug: input.translations[locale]?.slug ?? "",
+    seoTitle: input.translations[locale]?.seoTitle ?? "",
+    metaDescription: input.translations[locale]?.metaDescription ?? "",
+    focusKeyword: input.translations[locale]?.focusKeyword ?? "",
+    seoTags: input.translations[locale]?.seoTags ?? ""
   };
 }
 
@@ -197,9 +215,9 @@ function buildBasicGroup(input: ProductPublishChecklistInput) {
         : item("basic-title", "产品标题", activeMissingStatus(isActive), activeBlocker(isActive), "主语言标题为空。", "请先填写 English 产品标题。"),
       hasText(input.slug)
         ? slugPattern.test(input.slug)
-          ? item("basic-slug", "全局 Slug", "passed", "blocker", "URL slug 格式正常。")
-          : item("basic-slug", "全局 Slug", "warning", "warning", "Slug 已填写，但包含不推荐字符。", "建议只使用小写英文、数字和短横线。")
-        : item("basic-slug", "全局 Slug", activeMissingStatus(isActive), activeBlocker(isActive), "产品 URL slug 为空。", "Product.slug 是全局字段，请填写唯一 slug。"),
+          ? item("basic-slug", "English Slug", "passed", "blocker", "英语 URL slug 格式正常，并会同步到 Product.slug。")
+          : item("basic-slug", "English Slug", "warning", "warning", "英语 Slug 已填写，但包含不推荐字符。", "建议只使用小写英文、数字和短横线。")
+        : item("basic-slug", "English Slug", activeMissingStatus(isActive), activeBlocker(isActive), "英语产品 URL slug 为空。", "请在 English 产品内容的 SEO 设置中填写 slug。"),
       hasText(input.categoryId)
         ? item("basic-category", "产品分类", "passed", "warning", "已选择产品分类。")
         : item("basic-category", "产品分类", "warning", "warning", "产品未选择分类。", "建议为前台分类页和导航筛选选择一个分类。"),
@@ -291,11 +309,28 @@ function buildSeoGroup(input: ProductPublishChecklistInput) {
   const titleStatus = lengthStatus(input.seoTitle, 20, 70);
   const descriptionStatus = lengthStatus(input.seoDescription, 80, 160);
   const isActive = input.status === "ACTIVE";
+  const localeWarnings = enabledLocaleList(input).filter((locale) => locale !== "en").flatMap((locale) => {
+    const value = translatedValue(input, locale);
+    if (!hasText(value.name)) return [];
+    return [
+      hasText(value.slug)
+        ? value.slug === input.slug
+          ? item(`seo-${locale}-slug`, `${locale} 本地化 Slug`, "warning", "warning", "当前仍与 English Slug 相同，兼容可用但尚未真正本地化。", "建议生成或填写当前语言的自然 ASCII Slug。")
+          : item(`seo-${locale}-slug`, `${locale} 本地化 Slug`, "passed", "info", "本地化 Slug 已填写。")
+        : item(`seo-${locale}-slug`, `${locale} 本地化 Slug`, "warning", "warning", "缺少本地化 Slug，将使用英语兼容值。", "建议生成或填写当前语言的自然 ASCII Slug。"),
+      hasText(value.seoTitle)
+        ? item(`seo-${locale}-title`, `${locale} SEO Title`, "passed", "info", "SEO Title 已填写。")
+        : item(`seo-${locale}-title`, `${locale} SEO Title`, "warning", "warning", "SEO Title 为空，该语言不会进入产品 Sitemap。"),
+      hasText(value.metaDescription)
+        ? item(`seo-${locale}-description`, `${locale} Meta Description`, "passed", "info", "Meta Description 已填写。")
+        : item(`seo-${locale}-description`, `${locale} Meta Description`, "warning", "warning", "Meta Description 为空，该语言不会进入产品 Sitemap。")
+    ];
+  });
 
   return {
     id: "seo",
     title: "SEO 基础字段",
-    description: "检查产品级 metadata.seo.title / description / focusKeyword / tags。",
+    description: "检查 English 主 SEO 与已启用语言的本地化 SEO 完整度。",
     items: [
       titleStatus === "ok"
         ? item("seo-title", "SEO Title", "passed", "warning", "SEO 标题长度较合适。")
@@ -312,7 +347,8 @@ function buildSeoGroup(input: ProductPublishChecklistInput) {
         : item("seo-focus-keyword", "Focus Keyword", "warning", "warning", "Focus Keyword 为空。", "建议填写一个核心关键词，便于后续 SEO 质检。"),
       hasText(input.seoTags)
         ? item("seo-tags", "SEO Tags", "passed", "info", "SEO tags 已填写。")
-        : item("seo-tags", "SEO Tags", "warning", "info", "SEO tags 为空。", "可填写若干逗号分隔标签，帮助后台管理和内容规划。")
+        : item("seo-tags", "SEO Tags", "warning", "info", "SEO tags 为空。", "可填写若干逗号分隔标签，帮助后台管理和内容规划。"),
+      ...localeWarnings
     ]
   };
 }

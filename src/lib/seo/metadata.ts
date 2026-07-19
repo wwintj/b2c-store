@@ -83,6 +83,7 @@ export async function buildPageMetadata({
   twitterDescription,
   twitterImage,
   localizedPaths,
+  hrefLangByLocale,
   type = "website",
   noIndex = false
 }: {
@@ -99,11 +100,12 @@ export async function buildPageMetadata({
   twitterDescription?: string;
   twitterImage?: string | null;
   localizedPaths?: Partial<Record<Locale, string>>;
+  hrefLangByLocale?: Partial<Record<Locale, string>>;
   type?: "website" | "article";
   noIndex?: boolean;
 }): Promise<Metadata> {
   const [defaults, languageSettings] = await Promise.all([getSeoSiteDefaults(), getSiteLanguageSettings()]);
-  const alternates = buildMetadataAlternates(path, locale, defaults.siteUrl, localizedPaths, languageSettings);
+  const alternates = buildMetadataAlternates(path, locale, defaults.siteUrl, localizedPaths, languageSettings, hrefLangByLocale);
   const canonical = alternates.canonical;
   const pageTitle = titleWithSite(title || defaults.siteName, defaults.siteName);
   const pageDescription = truncateSeoDescription(description || defaults.description);

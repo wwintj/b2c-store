@@ -35,6 +35,10 @@ import {
   ProductSaveTimeoutError,
   withProductSaveTimeout
 } from "@/lib/admin/product-save-runtime";
+import {
+  parseProductSeoTags,
+  productLocalizedSlugError
+} from "@/lib/product-localized-seo";
 
 function text(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -115,13 +119,6 @@ function parseMetadata(value: unknown): ProductMetadata {
   };
 }
 
-function parseTags(value: string) {
-  return value
-    .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean);
-}
-
 function checkbox(formData: FormData, key: string) {
   return text(formData.get(key)) === "on";
 }
@@ -175,12 +172,19 @@ async function nextFirstPinnedSort(client: Prisma.TransactionClient | typeof pri
   return minPinnedSort == null ? 0 : minPinnedSort - 1;
 }
 
-function readLocalizedProductInput(formData: FormData, locale: Locale) {
+function readLocalizedProductInput(formData: FormData, locale: Locale, fallbackSlug = "") {
+  const prefix = `translation_${locale}_`;
+  const name = locale === "en" ? text(formData.get("title")) : text(formData.get(`${prefix}name`));
   return {
     locale,
-    name: text(formData.get(`translation_${locale}_name`)),
-    shortDescription: sanitizeHtml(text(formData.get(`translation_${locale}_shortDescription`))),
-    description: sanitizeHtml(text(formData.get(`translation_${locale}_description`)))
+    name,
+    slug: text(formData.get(`${prefix}slug`)) || (name && locale !== "en" ? fallbackSlug : ""),
+    shortDescription: sanitizeHtml(text(formData.get(locale === "en" ? "shortDescription" : `${prefix}shortDescription`))),
+    description: sanitizeHtml(text(formData.get(locale === "en" ? "description" : `${prefix}description`))),
+    seoTitle: text(formData.get(`${prefix}seoTitle`)),
+    metaDescription: text(formData.get(`${prefix}metaDescription`)),
+    focusKeyword: text(formData.get(`${prefix}focusKeyword`)),
+    seoTags: parseProductSeoTags(formData.get(`${prefix}seoTags`))
   };
 }
 
@@ -262,7 +266,7 @@ export async function saveCategory(formData: FormData) {
 
   const id = text(formData.get("id"));
   const name = text(formData.get("name"));
-  const slug = text(formData.get("slug"));
+  const slug = text(formData.get("translation_en_slug"));
   const description = text(formData.get("description"));
   const sortOrder = parseSortOrder(formData.get("sortOrder"));
   const isActive = text(formData.get("status")) === "active";
@@ -569,25 +573,20 @@ async function saveProductAfterAuth(
   const priceEntryAmount = text(formData.get("priceEntryAmount"));
   const currencyInput = text(formData.get("currency")).toUpperCase();
   const currency = allowedCurrencies.has(currencyInput) ? currencyInput : "USD";
-  const shortDescription = sanitizeHtml(text(formData.get("shortDescription")));
-  const description = sanitizeHtml(text(formData.get("description")));
   const requestedStatus = text(formData.get("status"));
   const imageUrl = text(formData.get("imageUrl"));
   const selectedImageMediaId = text(formData.get("selectedImageMediaId"));
   const selectedVideoMediaId = text(formData.get("selectedVideoMediaId"));
   const selectedAttachmentMediaId = text(formData.get("selectedAttachmentMediaId"));
   const sortOrder = parseSortOrder(formData.get("sortOrder"));
-  const seoTitle = text(formData.get("seoTitle"));
-  const seoDescription = text(formData.get("seoDescription"));
-  const seoFocusKeyword = text(formData.get("seoFocusKeyword"));
-  const seoTags = parseTags(text(formData.get("seoTags")));
   const detailSections = parseProductDetailSections(formData);
   const stockQuantity = parseNonNegativeInt(formData.get("stockQuantity"));
   const trackInventory = text(formData.get("trackInventory")) === "on";
   const allowBackorder = text(formData.get("allowBackorder")) === "on";
   const lowStockThreshold = parseNonNegativeInt(formData.get("lowStockThreshold"), 5);
   const shouldPin = text(formData.get("isPinned")) === "on";
-  const localizedProducts = nonDefaultTranslationLocales.map((locale) => readLocalizedProductInput(formData, locale));
+  const localizedProducts = routing.locales.map((locale) => readLocalizedProductInput(formData, locale, slug));
+  const englishProduct = localizedProducts.find((translation) => translation.locale === "en")!;
   trace.stage("read-form:done");
 
   let savedProductId = id;
@@ -614,7 +613,10 @@ async function saveProductAfterAuth(
           pinnedAt: true,
           pinnedSort: true,
           categoryId: true,
-          metadata: true
+          metadata: true,
+          translations: {
+            select: { locale: true, slug: true }
+          }
         }
       }).then((value) => {
         trace.stage("validation-context:product:done");
@@ -673,23 +675,51 @@ async function saveProductAfterAuth(
     return failedProductSaveState(previousState, intent, "保存失败，请检查标红字段。", fieldErrors);
   }
 
+  for (const translation of localizedProducts) {
+    if (!translation.name) continue;
+    const slugError = productLocalizedSlugError(translation.slug);
+    if (slugError) {
+      fieldErrors[`translation_${translation.locale}_slug`] = slugError;
+    }
+  }
+  if (Object.keys(fieldErrors).length > 0) {
+    return failedProductSaveState(previousState, intent, "保存失败，请检查标红字段。", fieldErrors);
+  }
+
   trace.stage("slug-check:start");
   let slugCheckError: unknown;
-  const conflictingSlug = await withProductSaveTimeout(prisma.product.findFirst({
-    where: {
-      slug,
-      ...(id ? { id: { not: id } } : {})
-    },
-    select: { id: true }
-  }), 8_000, "slug-check", {
+  const activeLocalizedSlugs = localizedProducts.filter((translation) => translation.name).map((translation) => ({
+    locale: translation.locale,
+    slug: translation.slug
+  }));
+  const conflictingSlugs = await withProductSaveTimeout(Promise.all([
+    prisma.product.findFirst({
+      where: { slug, ...(id ? { id: { not: id } } : {}) },
+      select: { id: true }
+    }),
+    prisma.productTranslation.findMany({
+      where: {
+        OR: activeLocalizedSlugs.map((item) => ({ locale: item.locale, slug: item.slug })),
+        ...(id ? { productId: { not: id } } : {})
+      },
+      select: { locale: true, slug: true }
+    }),
+    prisma.productSlugRedirect.findMany({
+      where: {
+        OR: activeLocalizedSlugs.map((item) => ({ locale: item.locale, oldSlug: item.slug })),
+        ...(id ? { productId: { not: id } } : {})
+      },
+      select: { locale: true, oldSlug: true }
+    })
+  ]), 8_000, "slug-check", {
     slowMs: 2_000,
     onSlow: () => trace.warn("slug-check:slow")
   }).catch((error: unknown) => {
     slugCheckError = error;
     trace.error("slug-check:error", error);
-    return "validation_error" as const;
+    return null;
   });
-  if (conflictingSlug === "validation_error") {
+  if (!conflictingSlugs) {
     return failedProductSaveState(
       previousState,
       intent,
@@ -697,13 +727,17 @@ async function saveProductAfterAuth(
     );
   }
   trace.stage("slug-check:done");
-  if (conflictingSlug) {
-    return failedProductSaveState(
-      previousState,
-      intent,
-      productSaveErrorMessage("slug_exists"),
-      { slug: productSaveErrorMessage("slug_exists") }
-    );
+  const [legacyConflict, translationConflicts, redirectConflicts] = conflictingSlugs;
+  const slugFieldErrors: Record<string, string> = {};
+  if (legacyConflict) slugFieldErrors.translation_en_slug = productSaveErrorMessage("slug_exists");
+  for (const conflict of translationConflicts) {
+    slugFieldErrors[`translation_${conflict.locale}_slug`] = `此 ${conflict.locale} Slug 已被其他产品使用，请更换。`;
+  }
+  for (const conflict of redirectConflicts) {
+    slugFieldErrors[`translation_${conflict.locale}_slug`] = `此 ${conflict.locale} Slug 与其他产品的历史 URL 冲突，请更换。`;
+  }
+  if (Object.keys(slugFieldErrors).length) {
+    return failedProductSaveState(previousState, intent, "产品 Slug 冲突，请检查对应语言字段。", slugFieldErrors);
   }
 
   if (!isCurrencyCode(priceEntryCurrencyInput) || !currencySettings.enabledCurrencies.includes(priceEntryCurrencyInput)) {
@@ -861,10 +895,10 @@ async function saveProductAfterAuth(
         sortOrder,
         priceOverridesMinor,
         seo: {
-          title: seoTitle,
-          description: seoDescription,
-          focusKeyword: seoFocusKeyword,
-          tags: seoTags
+          title: englishProduct.seoTitle,
+          description: englishProduct.metaDescription,
+          focusKeyword: englishProduct.focusKeyword,
+          tags: englishProduct.seoTags
         },
         detailSections,
         media
@@ -925,29 +959,19 @@ async function saveProductAfterAuth(
       trace.stage("transaction:product:done");
 
       trace.stage("transaction:translations:start");
-      await tx.productTranslation.upsert({
-        where: {
-          productId_locale: {
-            productId: product.id,
-            locale: "en"
-          }
-        },
-        update: {
-          name: title,
-          shortDescription: shortDescription || null,
-          description: description || null
-        },
-        create: {
-          productId: product.id,
-          locale: "en",
-          name: title,
-          shortDescription: shortDescription || null,
-          description: description || null
-        }
-      });
-
       for (const translation of localizedProducts) {
         if (translation.name) {
+          const oldSlug = beforeProduct?.translations.find((item) => item.locale === translation.locale)?.slug;
+          await tx.productSlugRedirect.deleteMany({
+            where: { productId: product.id, locale: translation.locale, oldSlug: translation.slug }
+          });
+          if (oldSlug && oldSlug !== translation.slug) {
+            await tx.productSlugRedirect.upsert({
+              where: { locale_oldSlug: { locale: translation.locale, oldSlug } },
+              update: { productId: product.id },
+              create: { productId: product.id, locale: translation.locale, oldSlug }
+            });
+          }
           await tx.productTranslation.upsert({
             where: {
               productId_locale: {
@@ -957,24 +981,32 @@ async function saveProductAfterAuth(
             },
             update: {
               name: translation.name,
+              slug: translation.slug,
               shortDescription: translation.shortDescription || null,
-              description: translation.description || null
+              description: translation.description || null,
+              seoTitle: translation.seoTitle || null,
+              metaDescription: translation.metaDescription || null,
+              focusKeyword: translation.focusKeyword || null,
+              seoTags: translation.seoTags.length ? translation.seoTags : Prisma.DbNull
             },
             create: {
               productId: product.id,
               locale: translation.locale,
               name: translation.name,
+              slug: translation.slug,
               shortDescription: translation.shortDescription || null,
-              description: translation.description || null
+              description: translation.description || null,
+              seoTitle: translation.seoTitle || null,
+              metaDescription: translation.metaDescription || null,
+              focusKeyword: translation.focusKeyword || null,
+              seoTags: translation.seoTags.length ? translation.seoTags : Prisma.DbNull
             }
           });
-        } else if (id) {
-          await tx.productTranslation.deleteMany({
-            where: {
-              productId: product.id,
-              locale: translation.locale
-            }
-          });
+        } else if (id && translation.locale !== "en") {
+          await Promise.all([
+            tx.productTranslation.deleteMany({ where: { productId: product.id, locale: translation.locale } }),
+            tx.productSlugRedirect.deleteMany({ where: { productId: product.id, locale: translation.locale } })
+          ]);
         }
       }
       trace.stage("transaction:translations:done");
@@ -1022,7 +1054,7 @@ async function saveProductAfterAuth(
         previousState,
         intent,
         productSaveErrorMessage("slug_exists"),
-        { slug: productSaveErrorMessage("slug_exists") }
+        { translation_en_slug: productSaveErrorMessage("slug_exists") }
       );
     }
     const timedOut = error instanceof Prisma.PrismaClientKnownRequestError && ["P2024", "P2028"].includes(error.code);
@@ -1057,6 +1089,7 @@ async function saveProductAfterAuth(
     after: {
       title,
       slug,
+      localizedSlugs: Object.fromEntries(localizedProducts.filter((item) => item.name).map((item) => [item.locale, item.slug])),
       type,
       status,
       basePriceCents,

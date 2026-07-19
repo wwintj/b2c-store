@@ -10,6 +10,7 @@ import { getCartSettings } from "@/lib/settings/cart-settings";
 import { getContactSettings } from "@/lib/settings/contact-settings";
 import { getCurrencySettings } from "@/lib/settings/currency-settings";
 import { getSiteLanguageSettings } from "@/lib/settings/site-language-settings";
+import { productSeoTagsText } from "@/lib/product-localized-seo";
 
 type ProductMetadata = {
   sortOrder?: number;
@@ -120,7 +121,14 @@ export async function getProductEditData(id: string) {
     : activeCategories;
 
   const translation = readProductAdminTranslation(product.translations);
+  const englishTranslation = product.translations.find((item) => item.locale === "en");
   const metadata = readMetadata(product.metadata);
+  const englishSeo = {
+    title: englishTranslation?.seoTitle || metadata.seo?.title || "",
+    description: englishTranslation?.metaDescription || metadata.seo?.description || "",
+    focusKeyword: englishTranslation?.focusKeyword || metadata.seo?.focusKeyword || "",
+    tags: englishTranslation?.seoTags ? productSeoTagsText(englishTranslation.seoTags) : metadata.seo?.tags?.join(", ") ?? ""
+  };
   const detailSections = normalizeProductDetailSections(metadata.detailSections);
   const formValue: ProductFormValue = {
     id: product.id,
@@ -141,10 +149,10 @@ export async function getProductEditData(id: string) {
     allowBackorder: product.allowBackorder,
     lowStockThreshold: product.lowStockThreshold,
     isPinned: product.isPinned,
-    seoTitle: metadata.seo?.title ?? "",
-    seoDescription: metadata.seo?.description ?? "",
-    seoFocusKeyword: metadata.seo?.focusKeyword ?? "",
-    seoTags: metadata.seo?.tags?.join(", ") ?? "",
+    seoTitle: englishSeo.title,
+    seoDescription: englishSeo.description,
+    seoFocusKeyword: englishSeo.focusKeyword,
+    seoTags: englishSeo.tags,
     detailSections,
     images: product.images.map((image) => ({
       id: image.id,
@@ -169,7 +177,12 @@ export async function getProductEditData(id: string) {
     accumulator[item.locale as Locale] = {
       name: item.name,
       shortDescription: item.shortDescription,
-      description: item.description
+      description: item.description,
+      slug: item.slug,
+      seoTitle: item.seoTitle || (item.locale === "en" ? englishSeo.title : ""),
+      metaDescription: item.metaDescription || (item.locale === "en" ? englishSeo.description : ""),
+      focusKeyword: item.focusKeyword || (item.locale === "en" ? englishSeo.focusKeyword : ""),
+      seoTags: item.seoTags ? productSeoTagsText(item.seoTags) : item.locale === "en" ? englishSeo.tags : ""
     };
     return accumulator;
   }, {});

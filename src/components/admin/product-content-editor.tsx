@@ -9,8 +9,20 @@ import {
 import { ProductEditSection } from "@/components/admin/product-edit-section";
 import type { Locale } from "@/i18n/routing";
 import type { ProductLocalizationDraft } from "@/lib/ai/deepseek-product-localization";
+import { applyProductAiLocalizationDraft } from "@/lib/admin/product-ai-draft-apply";
 
-type LocalizedValue = { name: string; shortDescription: string; description: string };
+export type ProductLocalizedEditorValue = {
+  name: string;
+  shortDescription: string;
+  description: string;
+  slug: string;
+  seoTitle: string;
+  metaDescription: string;
+  focusKeyword: string;
+  seoTags: string;
+};
+
+type LocalizedValue = ProductLocalizedEditorValue;
 
 const localeOptions: Array<{ locale: Locale; label: string }> = [
   { locale: "en", label: "English" }, { locale: "zh", label: "中文" }, { locale: "es", label: "Español" },
@@ -67,7 +79,7 @@ export function ProductContentEditor({
   initialProductType,
   values,
   defaultOpen = true,
-  titleError,
+  fieldErrors = {},
   saveRevision = 0,
   onDirty,
   onAiApplied
@@ -75,7 +87,7 @@ export function ProductContentEditor({
   initialProductType: string;
   values: Record<Locale, LocalizedValue>;
   defaultOpen?: boolean;
-  titleError?: string;
+  fieldErrors?: Record<string, string>;
   saveRevision?: number;
   onDirty?: () => void;
   onAiApplied?: () => void;
@@ -95,8 +107,14 @@ export function ProductContentEditor({
   }, []);
 
   useEffect(() => {
-    if (titleError) setActiveLocale("en");
-  }, [titleError]);
+    const firstLocalizedError = Object.keys(fieldErrors).find((field) => field === "title" || field.startsWith("translation_"));
+    if (!firstLocalizedError || firstLocalizedError === "title") {
+      if (fieldErrors.title) setActiveLocale("en");
+      return;
+    }
+    const locale = firstLocalizedError.match(/^translation_(en|zh|es|fr|ru|ar)_/)?.[1] as Locale | undefined;
+    if (locale) setActiveLocale(locale);
+  }, [fieldErrors]);
 
   const status = useMemo(() => Object.fromEntries(localeOptions.map(({ locale }) => {
     const value = content[locale];
@@ -109,21 +127,7 @@ export function ProductContentEditor({
   }
 
   function applyAiDraft(draft: ProductLocalizationDraft, options: ProductAiApplyOptions) {
-    setContent((current) => {
-      const next = { ...current };
-      const shouldFill = (value: string) => options.overwriteExisting || !value.trim();
-
-      for (const translation of draft.translations) {
-        const currentValue = next[translation.locale] ?? { name: "", shortDescription: "", description: "" };
-        next[translation.locale] = {
-          name: shouldFill(currentValue.name) ? translation.name : currentValue.name,
-          shortDescription: shouldFill(currentValue.shortDescription) ? translation.shortDescription : currentValue.shortDescription,
-          description: shouldFill(currentValue.description) ? translation.description : currentValue.description
-        };
-      }
-
-      return next;
-    });
+    setContent((current) => applyProductAiLocalizationDraft(current, draft, options));
     setActiveLocale("en");
     onAiApplied?.();
   }
@@ -131,19 +135,34 @@ export function ProductContentEditor({
   return <ProductEditSection
     id="content"
     title="产品内容"
-    description={`编辑产品标题、短描述和详情描述，支持多语言内容。${Object.values(status).filter((item) => item === "complete").length}/6 已完成。`}
+    description={`编辑各语言产品内容、URL Slug 与 SEO 设置。${Object.values(status).filter((item) => item === "complete").length}/6 已完成正文。`}
     defaultOpen={defaultOpen}
   >
       <ProductAiLocalizationPanel values={content} productType={productType} onApply={applyAiDraft} saveRevision={saveRevision} />
       <div className="mb-5 flex gap-1 overflow-x-auto pb-1" role="tablist">{localeOptions.map(({ locale, label }) => <button key={locale} type="button" role="tab" aria-selected={activeLocale === locale} onClick={() => setActiveLocale(locale)} className={activeLocale === locale ? "whitespace-nowrap rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground" : "whitespace-nowrap rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted"}>{label} {status[locale] === "complete" ? "✓" : status[locale] === "missingTitle" ? "· 缺标题" : "· 缺详情"}</button>)}</div>
       {localeOptions.map(({ locale, label }) => {
         const value = content[locale];
-        const prefix = locale === "en" ? "" : `translation_${locale}_`;
+        const prefix = `translation_${locale}_`;
+        const titleError = locale === "en" ? fieldErrors.title : fieldErrors[`${prefix}name`];
+        const slugError = fieldErrors[`${prefix}slug`];
         return <div key={locale} role="tabpanel" className={activeLocale === locale ? "space-y-5" : "hidden"} dir={locale === "ar" ? "rtl" : "ltr"}>
           <div><h3 className="font-semibold">{label}</h3><p className="text-sm text-muted-foreground">{status[locale] === "complete" ? "标题与详情描述已填写。" : status[locale] === "missingTitle" ? "请先填写产品标题。" : "建议补充详情描述。"}</p></div>
-          <label className="block space-y-2 text-sm"><span className="font-medium">产品标题{locale === "en" ? " *" : ""}</span><input name={locale === "en" ? "title" : `${prefix}name`} value={value.name} onChange={(event) => update(locale, "name", event.target.value)} aria-invalid={locale === "en" && Boolean(titleError)} aria-describedby={locale === "en" && titleError ? "product-title-error" : undefined} className={`h-11 w-full rounded-md border bg-background px-3 text-lg ${locale === "en" && titleError ? "border-destructive ring-1 ring-destructive" : ""}`} />{locale === "en" && titleError ? <span id="product-title-error" className="block text-xs text-destructive">{titleError}</span> : null}</label>
+          <div className="space-y-4 rounded-md border bg-background p-4">
+            <div><h4 className="font-medium">产品内容</h4><p className="mt-1 text-xs text-muted-foreground">标题、短描述与 Markdown 详情属于当前语言。</p></div>
+          <label className="block space-y-2 text-sm"><span className="font-medium">产品标题{locale === "en" ? " *" : ""}</span><input name={locale === "en" ? "title" : `${prefix}name`} value={value.name} onChange={(event) => update(locale, "name", event.target.value)} aria-invalid={Boolean(titleError)} aria-describedby={titleError ? `product-${locale}-title-error` : undefined} className={`h-11 w-full rounded-md border bg-background px-3 text-lg ${titleError ? "border-destructive ring-1 ring-destructive" : ""}`} />{titleError ? <span id={`product-${locale}-title-error`} className="block text-xs text-destructive">{titleError}</span> : null}</label>
           <label className="block space-y-2 text-sm"><span className="font-medium">短描述</span><textarea name={locale === "en" ? "shortDescription" : `${prefix}shortDescription`} value={value.shortDescription} onChange={(event) => update(locale, "shortDescription", event.target.value)} rows={3} className="w-full rounded-md border bg-background px-3 py-2" /></label>
           <div className="space-y-2 text-sm"><span className="font-medium">产品详情描述</span><ProductDescriptionEditor name={locale === "en" ? "description" : `${prefix}description`} value={value.description} locale={locale} productType={productType} onChange={(nextValue) => update(locale, "description", nextValue)} /></div>
+          </div>
+          <div className="space-y-4 rounded-md border bg-muted/15 p-4" dir={locale === "ar" ? "rtl" : "ltr"}>
+            <div><h4 className="font-medium">当前语言 SEO 设置</h4><p className="mt-1 text-xs text-muted-foreground">Slug 最多 191 字符；SEO Title 建议 30–60 字符；Meta Description 建议 70–160 字符。</p></div>
+            <div className="grid gap-4 md:grid-cols-2">
+              <label className="block space-y-2 text-sm md:col-span-2"><span className="font-medium">URL Slug{locale === "en" || value.name.trim() ? " *" : ""}</span><input name={`${prefix}slug`} value={value.slug} onChange={(event) => update(locale, "slug", event.target.value)} dir="ltr" maxLength={191} aria-invalid={Boolean(slugError)} aria-describedby={slugError ? `product-${locale}-slug-error` : undefined} className={`h-10 w-full rounded-md border bg-background px-3 font-mono ${slugError ? "border-destructive ring-1 ring-destructive" : ""}`} />{slugError ? <span id={`product-${locale}-slug-error`} className="block text-xs text-destructive">{slugError}</span> : null}<span className="block text-xs text-muted-foreground">只允许 a-z、0-9 和单个短横线；中文、俄语、阿拉伯语请使用自然拉丁转写。</span></label>
+              <label className="block space-y-2 text-sm"><span className="font-medium">SEO Title</span><input name={`${prefix}seoTitle`} value={value.seoTitle} onChange={(event) => update(locale, "seoTitle", event.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+              <label className="block space-y-2 text-sm"><span className="font-medium">Focus Keyword</span><input name={`${prefix}focusKeyword`} value={value.focusKeyword} onChange={(event) => update(locale, "focusKeyword", event.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+              <label className="block space-y-2 text-sm md:col-span-2"><span className="font-medium">Meta Description</span><textarea name={`${prefix}metaDescription`} value={value.metaDescription} onChange={(event) => update(locale, "metaDescription", event.target.value)} rows={3} className="w-full rounded-md border bg-background px-3 py-2" /></label>
+              <label className="block space-y-2 text-sm md:col-span-2"><span className="font-medium">SEO Tags</span><input name={`${prefix}seoTags`} value={value.seoTags} onChange={(event) => update(locale, "seoTags", event.target.value)} placeholder="tag1, tag2" className="h-10 w-full rounded-md border bg-background px-3" /><span className="block text-xs text-muted-foreground">使用逗号分隔，仅用于后台与 SEO 辅助，不输出 meta keywords。</span></label>
+            </div>
+          </div>
         </div>;
       })}
   </ProductEditSection>;

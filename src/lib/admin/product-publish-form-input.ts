@@ -29,7 +29,16 @@ export type ProductPublishFormInitialProduct = {
   stockQuantity?: number;
   allowBackorder?: boolean;
   imageUrl?: string;
-  translations?: Partial<Record<Locale, { name?: string | null; shortDescription?: string | null; description?: string | null }>>;
+  translations?: Partial<Record<Locale, {
+    name?: string | null;
+    shortDescription?: string | null;
+    description?: string | null;
+    slug?: string | null;
+    seoTitle?: string | null;
+    metaDescription?: string | null;
+    focusKeyword?: string | null;
+    seoTags?: string | null;
+  }>>;
 };
 
 export type ProductPublishFormInputOptions = {
@@ -92,19 +101,29 @@ function parseDetailSections(formData: FormData): ProductDetailSections {
 
 function initialTranslations(initialProduct: ProductPublishFormInitialProduct) {
   return Object.fromEntries(productPublishFormLocales.map((locale) => {
+    const translation = initialProduct.translations?.[locale];
     if (locale === "en") {
       return [locale, {
         name: initialProduct.title ?? "",
         shortDescription: initialProduct.shortDescription ?? "",
-        description: initialProduct.description ?? ""
+        description: initialProduct.description ?? "",
+        slug: translation?.slug ?? initialProduct.slug ?? "",
+        seoTitle: translation?.seoTitle ?? initialProduct.seoTitle ?? "",
+        metaDescription: translation?.metaDescription ?? initialProduct.seoDescription ?? "",
+        focusKeyword: translation?.focusKeyword ?? initialProduct.seoFocusKeyword ?? "",
+        seoTags: translation?.seoTags ?? initialProduct.seoTags ?? ""
       }];
     }
 
-    const translation = initialProduct.translations?.[locale];
     return [locale, {
       name: translation?.name ?? "",
       shortDescription: translation?.shortDescription ?? "",
-      description: translation?.description ?? ""
+      description: translation?.description ?? "",
+      slug: translation?.slug ?? "",
+      seoTitle: translation?.seoTitle ?? "",
+      metaDescription: translation?.metaDescription ?? "",
+      focusKeyword: translation?.focusKeyword ?? "",
+      seoTags: translation?.seoTags ?? ""
     }];
   })) as ProductPublishChecklistInput["translations"];
 }
@@ -161,14 +180,14 @@ export function buildProductPublishChecklistInputFromForm(
     status: readString(formData, "status", options.initialProduct.status ?? "DRAFT"),
     productType: readString(formData, "productType", options.initialProduct.productType ?? "PHYSICAL"),
     title: readString(formData, "title", options.initialProduct.title ?? ""),
-    slug: readString(formData, "slug", options.initialProduct.slug ?? ""),
+    slug: readString(formData, "translation_en_slug", options.initialProduct.slug ?? ""),
     categoryId: readString(formData, "categoryId", options.initialProduct.categoryId ?? ""),
     shortDescription: readString(formData, "shortDescription", options.initialProduct.shortDescription ?? ""),
     description: readString(formData, "description", options.initialProduct.description ?? ""),
-    seoTitle: readString(formData, "seoTitle", options.initialProduct.seoTitle ?? ""),
-    seoDescription: readString(formData, "seoDescription", options.initialProduct.seoDescription ?? ""),
-    seoFocusKeyword: readString(formData, "seoFocusKeyword", options.initialProduct.seoFocusKeyword ?? ""),
-    seoTags: readString(formData, "seoTags", options.initialProduct.seoTags ?? ""),
+    seoTitle: readString(formData, "translation_en_seoTitle", options.initialProduct.seoTitle ?? ""),
+    seoDescription: readString(formData, "translation_en_metaDescription", options.initialProduct.seoDescription ?? ""),
+    seoFocusKeyword: readString(formData, "translation_en_focusKeyword", options.initialProduct.seoFocusKeyword ?? ""),
+    seoTags: readString(formData, "translation_en_seoTags", options.initialProduct.seoTags ?? ""),
     basePrice: readString(formData, "basePrice", options.initialProduct.basePrice ?? "0.00"),
     trackInventory: readBoolean(formData, "trackInventory", options.initialProduct.trackInventory ?? true),
     stockQuantity: readNumber(formData, "stockQuantity", options.initialProduct.stockQuantity ?? 0),
@@ -181,7 +200,12 @@ export function buildProductPublishChecklistInputFromForm(
         return [locale, {
           name: readString(formData, "title"),
           shortDescription: readString(formData, "shortDescription"),
-          description: readString(formData, "description")
+          description: readString(formData, "description"),
+          slug: readString(formData, "translation_en_slug"),
+          seoTitle: readString(formData, "translation_en_seoTitle"),
+          metaDescription: readString(formData, "translation_en_metaDescription"),
+          focusKeyword: readString(formData, "translation_en_focusKeyword"),
+          seoTags: readString(formData, "translation_en_seoTags")
         }];
       }
 
@@ -189,7 +213,12 @@ export function buildProductPublishChecklistInputFromForm(
       return [locale, {
         name: readString(formData, `${prefix}name`),
         shortDescription: readString(formData, `${prefix}shortDescription`),
-        description: readString(formData, `${prefix}description`)
+        description: readString(formData, `${prefix}description`),
+        slug: readString(formData, `${prefix}slug`),
+        seoTitle: readString(formData, `${prefix}seoTitle`),
+        metaDescription: readString(formData, `${prefix}metaDescription`),
+        focusKeyword: readString(formData, `${prefix}focusKeyword`),
+        seoTags: readString(formData, `${prefix}seoTags`)
       }];
     })) as ProductPublishChecklistInput["translations"],
     detailSections: parseDetailSections(formData),

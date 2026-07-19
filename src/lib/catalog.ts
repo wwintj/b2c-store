@@ -8,6 +8,12 @@ import { normalizeProductDetailSections } from "@/lib/product-detail-sections";
 import { formatMoneyFromMinor, getProductPriceForCurrency } from "@/lib/currency";
 import { getCategorySeoEntry } from "@/lib/category-seo";
 import { getCurrencySettings, getCurrentCurrency } from "@/lib/settings/currency-settings";
+import {
+  isProductLocaleIndexable,
+  productLocalizedPath,
+  readLegacyProductSeo,
+  withLegacyProductSeoFallback
+} from "@/lib/product-localized-seo";
 
 type JsonObject = Record<string, unknown>;
 
@@ -26,6 +32,11 @@ function readTranslation<
     name?: string;
     shortDescription?: string | null;
     description?: string | null;
+    slug?: string;
+    seoTitle?: string | null;
+    metaDescription?: string | null;
+    focusKeyword?: string | null;
+    seoTags?: unknown;
   }
 >(translations: T[], locale: Locale = "zh") {
   return (
@@ -169,7 +180,8 @@ export async function getActiveProducts(limit = 50, locale: Locale = "zh") {
 
       return {
         id: product.id,
-        slug: product.slug,
+        slug: translation?.slug || product.slug,
+        legacySlug: product.slug,
         title: translation?.name ?? product.slug,
         shortDescription: stripHtml(translation?.shortDescription ?? ""),
         description: translation?.description ?? "",
@@ -394,7 +406,8 @@ export async function getProductList({
 
       return {
         id: product.id,
-        slug: product.slug,
+        slug: translation?.slug || product.slug,
+        legacySlug: product.slug,
         title: translation?.name ?? product.slug,
         shortDescription: stripHtml(translation?.shortDescription ?? ""),
         type: product.type,
@@ -444,45 +457,69 @@ export async function getProductList({
   };
 }
 
-export async function getActiveProductBySlug(slug: string, locale: Locale = "zh") {
+export async function resolveActiveProductBySlug(slug: string, locale: Locale = "zh") {
   noStore();
 
   const currencySettings = await getCurrencySettings();
   const selectedCurrency = await getCurrentCurrency(currencySettings);
-
-  const product = await prisma.product.findFirst({
-    where: {
-      slug,
-      status: "ACTIVE",
-      deletedAt: null
-    },
-    include: {
-      translations: true,
-      images: {
-        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }]
-      },
-      category: {
-        include: {
-          translations: true
-        }
-      }
-    }
+  const include = {
+    translations: true,
+    images: { orderBy: [{ sortOrder: "asc" as const }, { createdAt: "asc" as const }] },
+    category: { include: { translations: true } }
+  };
+  const activeWhere = { status: "ACTIVE" as const, deletedAt: null };
+  let matchedBy: "localized" | "redirect" | "legacy" | "other-locale" = "localized";
+  let product = await prisma.product.findFirst({
+    where: { ...activeWhere, translations: { some: { locale, slug } } },
+    include
   });
+
+  if (!product) {
+    const redirect = await prisma.productSlugRedirect.findFirst({
+      where: { locale, oldSlug: slug, product: activeWhere },
+      include: { product: { include } }
+    });
+    product = redirect?.product ?? null;
+    if (product) matchedBy = "redirect";
+  }
+  if (!product) {
+    product = await prisma.product.findFirst({ where: { ...activeWhere, slug }, include });
+    if (product) matchedBy = "legacy";
+  }
+  if (!product) {
+    product = await prisma.product.findFirst({
+      where: { ...activeWhere, translations: { some: { slug } } },
+      include
+    });
+    if (product) matchedBy = "other-locale";
+  }
 
   if (!product) {
     return null;
   }
 
-  const translation = readTranslation(product.translations, locale);
+  const exactTranslation = product.translations.find((item) => item.locale === locale);
+  const englishTranslation = product.translations.find((item) => item.locale === "en");
+  const translation = exactTranslation ?? readTranslation(product.translations, locale);
   const categoryTranslation = product.category
     ? readTranslation(product.category.translations, locale)
     : null;
   const priceResult = getProductPriceForCurrency({ basePriceCents: product.basePriceCents, metadata: product.metadata, currency: selectedCurrency, rates: currencySettings.rates });
   const metadata = product.metadata as { detailSections?: unknown; media?: unknown[]; seo?: unknown } | null;
+  const legacySeo = readLegacyProductSeo(product.metadata);
+  const canonicalSlug = exactTranslation?.slug || product.slug;
+  const localizedPaths = Object.fromEntries(product.translations
+    .map((item) => withLegacyProductSeoFallback({ ...item, locale: item.locale as Locale }, product.metadata))
+    .filter((item) => isProductLocaleIndexable(item))
+    .map((item) => [item.locale, productLocalizedPath(item.slug)])) as Partial<Record<Locale, string>>;
+  const effectiveExactTranslation = exactTranslation
+    ? withLegacyProductSeoFallback({ ...exactTranslation, locale: exactTranslation.locale as Locale }, product.metadata)
+    : null;
 
-  return {
+  const mappedProduct = {
     id: product.id,
-    slug: product.slug,
+    slug: canonicalSlug,
+    legacySlug: product.slug,
     title: translation?.name ?? product.slug,
     shortDescription: translation?.shortDescription ?? "",
     description: translation?.description ?? "",
@@ -492,8 +529,10 @@ export async function getActiveProductBySlug(slug: string, locale: Locale = "zh"
     categoryId: product.categoryId,
     categorySlug: product.category?.slug ?? "",
     imageUrl: product.images[0] ? getOptimizedImageUrl(product.images[0].url, readImageOptimization(product.images[0].metadata), "detail") : "",
-    seoTitle: typeof metadata?.seo === "object" && metadata.seo && "title" in metadata.seo ? String((metadata.seo as { title?: unknown }).title ?? "") : "",
-    seoDescription: typeof metadata?.seo === "object" && metadata.seo && "description" in metadata.seo ? String((metadata.seo as { description?: unknown }).description ?? "") : "",
+    seoTitle: exactTranslation?.seoTitle || englishTranslation?.seoTitle || legacySeo.seoTitle || "",
+    seoDescription: exactTranslation?.metaDescription || englishTranslation?.metaDescription || legacySeo.metaDescription || "",
+    seoFocusKeyword: exactTranslation?.focusKeyword || englishTranslation?.focusKeyword || legacySeo.focusKeyword || "",
+    seoTags: exactTranslation?.seoTags || englishTranslation?.seoTags || legacySeo.seoTags,
     seoOgImage: typeof metadata?.seo === "object" && metadata.seo && "ogImage" in metadata.seo ? String((metadata.seo as { ogImage?: unknown }).ogImage ?? "") : "",
     inventoryStatus: getInventoryStatus({ product }),
     availableStock: getAvailableStock({ product }),
@@ -530,6 +569,21 @@ export async function getActiveProductBySlug(slug: string, locale: Locale = "zh"
     basePriceCents: priceResult.amountMinor,
     priceSource: priceResult.source
   };
+
+  return {
+    product: mappedProduct,
+    canonicalSlug,
+    shouldRedirect: slug !== canonicalSlug || matchedBy === "redirect" || matchedBy === "other-locale",
+    matchedBy,
+    hasLocaleTranslation: Boolean(exactTranslation),
+    indexable: isProductLocaleIndexable(effectiveExactTranslation),
+    localizedPaths
+  };
+}
+
+export async function getActiveProductBySlug(slug: string, locale: Locale = "zh") {
+  const resolution = await resolveActiveProductBySlug(slug, locale);
+  return resolution?.product ?? null;
 }
 
 export async function getRelatedActiveProducts(productId: string, categoryId: string | null, locale: Locale = "zh", limit = 4) {

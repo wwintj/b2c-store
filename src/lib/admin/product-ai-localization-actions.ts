@@ -56,11 +56,11 @@ export async function generateProductLocalizationDraft(formData: FormData) {
         sourceLocale,
         productType: input.productType,
         model: settings.deepseek.model,
-        generatedSlug: draft.slug,
+        generatedSlugs: Object.fromEntries(draft.translations.map((item) => [item.locale, item.slug])),
         generatedLocales: draft.translations.map((item) => item.locale),
         hasSourceShortDescription: Boolean(input.source.shortDescription),
         hasSourceDescription: Boolean(input.source.description),
-        hasSeoSuggestions: draft.seoSuggestions.length > 0,
+        hasSeoSuggestions: draft.translations.every((item) => Boolean(item.seoTitle && item.metaDescription)),
         hasImageAltSuggestions: draft.imageAltSuggestions.length > 0
       }
     });

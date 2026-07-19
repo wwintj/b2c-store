@@ -6,16 +6,12 @@ import { Button } from "@/components/ui/button";
 import { routing, type Locale } from "@/i18n/routing";
 import { generateProductLocalizationDraft } from "@/lib/admin/product-ai-localization-actions";
 import type { ProductLocalizationDraft } from "@/lib/ai/deepseek-product-localization";
+import type {
+  ProductAiApplyOptions,
+  ProductLocalizedContentValue
+} from "@/lib/admin/product-ai-draft-apply";
 
-export type ProductLocalizedContentValue = {
-  name: string;
-  shortDescription: string;
-  description: string;
-};
-
-export type ProductAiApplyOptions = {
-  overwriteExisting: boolean;
-};
+export type { ProductAiApplyOptions, ProductLocalizedContentValue } from "@/lib/admin/product-ai-draft-apply";
 
 const localeLabels: Record<Locale, string> = {
   zh: "中文",
@@ -27,7 +23,10 @@ const localeLabels: Record<Locale, string> = {
 };
 
 function localeValue(values: Record<Locale, ProductLocalizedContentValue>, locale: Locale) {
-  return values[locale] ?? { name: "", shortDescription: "", description: "" };
+  return values[locale] ?? {
+    name: "", shortDescription: "", description: "", slug: "", seoTitle: "",
+    metaDescription: "", focusKeyword: "", seoTags: ""
+  };
 }
 
 export function pickDefaultProductSourceLocale(values: Record<Locale, ProductLocalizedContentValue>) {
@@ -48,7 +47,8 @@ export function ProductAiLocalizationPanel({
 }) {
   const defaultSourceLocale = useMemo(() => pickDefaultProductSourceLocale(values), [values]);
   const [sourceLocale, setSourceLocale] = useState<Locale>(defaultSourceLocale);
-  const [overwriteExisting, setOverwriteExisting] = useState(false);
+  const [overwriteContent, setOverwriteContent] = useState(false);
+  const [overwriteSeo, setOverwriteSeo] = useState(false);
   const [draft, setDraft] = useState<ProductLocalizationDraft | null>(null);
   const [applicationStatus, setApplicationStatus] = useState<"idle" | "applied" | "saved">("idle");
   const [toast, setToast] = useState<{ id: number; type: "success" | "error"; message: string } | null>(null);
@@ -67,7 +67,7 @@ export function ProductAiLocalizationPanel({
   useEffect(() => {
     if (saveRevision > handledSaveRevisionRef.current && applicationStatus === "applied") {
       setApplicationStatus("saved");
-      setMessage({ type: "success", text: "AI 多语言内容已随产品修改保存。" });
+      setMessage({ type: "success", text: "AI 已应用字段已随产品修改保存。" });
     }
     handledSaveRevisionRef.current = saveRevision;
   }, [applicationStatus, saveRevision]);
@@ -111,11 +111,12 @@ export function ProductAiLocalizationPanel({
     });
   }
 
-  function applyDraft() {
+  function applyDraft(mode: ProductAiApplyOptions["mode"]) {
     if (!draft) return;
-    onApply(draft, { overwriteExisting });
+    onApply(draft, { mode, overwriteContent, overwriteSeo });
     setApplicationStatus("applied");
-    const text = "AI 多语言草稿已应用到当前表单，尚未保存。请检查内容后保存产品。";
+    const scope = mode === "content" ? "产品内容" : mode === "seo" ? "SEO 设置" : "产品内容与 SEO";
+    const text = `AI ${scope}已应用到当前表单，尚未保存。请检查后保存产品。`;
     setMessage({ type: "success", text });
     showToast("success", text);
   }
@@ -133,17 +134,19 @@ export function ProductAiLocalizationPanel({
         <div>
           <h3 className="text-sm font-semibold">AI 生成产品多语言草稿</h3>
           <p className="mt-1 text-xs leading-5 text-muted-foreground">
-            使用现有 DeepSeek AI 设置，从当前源语言生成 6 种语言的标题、短描述和 Markdown 详情。AI 只填当前表单，不会自动保存到数据库。
+            使用现有 DeepSeek AI 设置，从当前源语言生成 6 种语言的产品内容、ASCII Slug 与本地化 SEO。AI 只填当前表单，不会自动保存到数据库。
           </p>
         </div>
-        <label className="flex items-center gap-2 rounded-md border bg-background px-3 py-2 text-xs text-muted-foreground">
-          <input
-            type="checkbox"
-            checked={overwriteExisting}
-            onChange={(event) => setOverwriteExisting(event.target.checked)}
-          />
-          允许覆盖已有标题 / 短描述 / 详情
-        </label>
+        <div className="flex flex-wrap gap-2">
+          <label className="flex items-center gap-2 rounded-md border bg-background px-3 py-2 text-xs text-muted-foreground">
+            <input type="checkbox" checked={overwriteContent} onChange={(event) => setOverwriteContent(event.target.checked)} />
+            允许覆盖已有产品内容
+          </label>
+          <label className="flex items-center gap-2 rounded-md border bg-background px-3 py-2 text-xs text-muted-foreground">
+            <input type="checkbox" checked={overwriteSeo} onChange={(event) => setOverwriteSeo(event.target.checked)} />
+            允许覆盖已有 SEO 设置
+          </label>
+        </div>
       </div>
 
       <div className="grid gap-3 md:grid-cols-[180px_1fr]">
@@ -174,11 +177,11 @@ export function ProductAiLocalizationPanel({
         <Button type="button" onClick={generate} disabled={pending}>
           {pending ? "生成中..." : "生成产品多语言草稿"}
         </Button>
-        {draft ? (
-          <Button type="button" variant="outline" onClick={applyDraft}>
-            应用到当前表单
-          </Button>
-        ) : null}
+        {draft ? <>
+          <Button type="button" variant="outline" onClick={() => applyDraft("content")}>应用产品内容</Button>
+          <Button type="button" variant="outline" onClick={() => applyDraft("seo")}>应用 SEO 设置</Button>
+          <Button type="button" variant="outline" onClick={() => applyDraft("all")}>全部应用</Button>
+        </> : null}
         <span className="text-xs text-muted-foreground">应用后不会自动保存，请检查后使用顶部固定操作栏保存产品。</span>
       </div>
 
@@ -191,26 +194,26 @@ export function ProductAiLocalizationPanel({
       {draft ? (
         <div className="space-y-4 rounded-md border bg-background p-3">
           <div className="grid gap-2 text-sm md:grid-cols-[150px_1fr]">
-            <span className="font-medium text-muted-foreground">候选 slug</span>
-            <code className="break-all rounded bg-muted px-2 py-1 text-xs">{draft.slug}</code>
             <span className="font-medium text-muted-foreground">应用状态</span>
             <span className="text-xs text-muted-foreground">
               {applicationStatus === "applied"
                 ? "已应用到表单，尚未保存。"
                 : applicationStatus === "saved"
                   ? "已应用并随产品修改保存。"
-                  : "尚未应用。slug / SEO / 图片 ALT 仅展示建议，不会自动写入。"}
+                  : "尚未应用。可分别应用产品内容或每种语言的 Slug / SEO；图片 ALT 仍只展示建议。"}
             </span>
           </div>
 
           <div className="overflow-x-auto rounded-md border">
-            <table className="w-full min-w-[900px] text-left text-sm">
+            <table className="w-full min-w-[1200px] text-left text-sm">
               <thead className="bg-muted/50">
                 <tr>
                   <th className="px-3 py-2 font-medium">语言</th>
                   <th className="px-3 py-2 font-medium">标题</th>
-                  <th className="px-3 py-2 font-medium">短描述</th>
-                  <th className="px-3 py-2 font-medium">详情预览</th>
+                  <th className="px-3 py-2 font-medium">Slug</th>
+                  <th className="px-3 py-2 font-medium">SEO Title</th>
+                  <th className="px-3 py-2 font-medium">Focus Keyword</th>
+                  <th className="px-3 py-2 font-medium">Meta Description</th>
                 </tr>
               </thead>
               <tbody>
@@ -218,10 +221,10 @@ export function ProductAiLocalizationPanel({
                   <tr key={item.locale} className="border-t align-top">
                     <td className="whitespace-nowrap px-3 py-2">{localeLabels[item.locale]}</td>
                     <td className="px-3 py-2 font-medium">{item.name}</td>
-                    <td className="px-3 py-2 text-muted-foreground">{item.shortDescription || "—"}</td>
-                    <td className="px-3 py-2 text-muted-foreground">
-                      <span className="line-clamp-3 whitespace-pre-line">{item.description}</span>
-                    </td>
+                    <td className="px-3 py-2"><code className="break-all text-xs">{item.slug}</code></td>
+                    <td className="px-3 py-2 text-muted-foreground">{item.seoTitle || "—"}</td>
+                    <td className="px-3 py-2 text-muted-foreground">{item.focusKeyword || "—"}</td>
+                    <td className="px-3 py-2 text-muted-foreground"><span className="line-clamp-3">{item.metaDescription || "—"}</span></td>
                   </tr>
                 ))}
               </tbody>
@@ -230,15 +233,9 @@ export function ProductAiLocalizationPanel({
 
           <div className="grid gap-3 lg:grid-cols-2">
             <div className="rounded-md border p-3">
-              <h4 className="text-sm font-semibold">SEO 建议（仅展示，不自动应用）</h4>
-              <div className="mt-3 space-y-3 text-xs">
-                {draft.seoSuggestions.map((item) => (
-                  <div key={item.locale} className="rounded-md bg-muted/30 p-2">
-                    <p className="font-medium">{localeLabels[item.locale]} · {item.title}</p>
-                    <p className="mt-1 text-muted-foreground">{item.description}</p>
-                    <p className="mt-1 text-muted-foreground">Focus keyword: {item.focusKeyword || "—"}</p>
-                  </div>
-                ))}
+              <h4 className="text-sm font-semibold">SEO Tags 建议</h4>
+              <div className="mt-3 space-y-2 text-xs">
+                {draft.translations.map((item) => <p key={item.locale} className="rounded-md bg-muted/30 p-2"><span className="font-medium">{localeLabels[item.locale]}：</span><span className="text-muted-foreground">{item.seoTags.join(", ") || "—"}</span></p>)}
               </div>
             </div>
             <div className="rounded-md border p-3">

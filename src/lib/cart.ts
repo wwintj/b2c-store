@@ -12,6 +12,7 @@ const cartCookieMaxAge = 60 * 60 * 24 * 30;
 type Translation = {
   locale: string;
   name: string;
+  slug: string;
 };
 
 function readTranslation(translations: Translation[], locale: Locale = "zh") {
@@ -150,7 +151,7 @@ export async function getCartSummary({
     return {
       id: item.id,
       productId: item.productId,
-      slug: item.product.slug,
+      slug: translation?.slug || item.product.slug,
       title: translation?.name ?? item.product.slug,
       productType: item.product.type.toLowerCase(),
       imageUrl: item.product.images[0]?.url ?? "",

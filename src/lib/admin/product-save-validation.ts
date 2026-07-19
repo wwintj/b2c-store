@@ -4,6 +4,8 @@ import {
   supportedCurrencyCodes,
   type CurrencyCode
 } from "@/lib/currency";
+import type { Locale } from "@/i18n/routing";
+import { productLocalizedSlugError } from "@/lib/product-localized-seo";
 
 export type ProductSaveIntent =
   | "create"
@@ -30,7 +32,7 @@ export const initialProductSaveState: ProductSaveState = {
   revision: 0
 };
 
-export const productSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const productSaveLocales: Locale[] = ["en", "zh", "es", "fr", "ru", "ar"];
 
 const productTypes = new Set(["PHYSICAL", "DIGITAL", "SERVICE"]);
 
@@ -114,7 +116,6 @@ export function validateProductSaveForm(
   const fieldErrors: Record<string, string> = {};
   const id = text(formData, "id");
   const title = text(formData, "title");
-  const slug = text(formData, "slug");
   const productType = text(formData, "productType");
   const categoryId = text(formData, "categoryId");
   const entryCurrencyInput = text(formData, "priceEntryCurrency").toUpperCase();
@@ -128,10 +129,17 @@ export function validateProductSaveForm(
   if (!title) {
     fieldErrors.title = "请填写英文主产品标题。";
   }
-  if (!slug) {
-    fieldErrors.slug = "请填写产品 Slug。";
-  } else if (!productSlugPattern.test(slug)) {
-    fieldErrors.slug = productSaveErrorMessage("invalid_slug");
+  const englishSlug = text(formData, "translation_en_slug");
+  const englishSlugError = productLocalizedSlugError(englishSlug);
+  if (englishSlugError) fieldErrors.translation_en_slug = englishSlugError;
+  for (const locale of productSaveLocales) {
+    if (locale === "en") continue;
+    const prefix = `translation_${locale}_`;
+    const localizedTitle = text(formData, `${prefix}name`);
+    const localizedSlug = text(formData, `${prefix}slug`);
+    if (!localizedTitle || !localizedSlug) continue;
+    const slugError = productLocalizedSlugError(localizedSlug);
+    if (slugError) fieldErrors[`${prefix}slug`] = slugError;
   }
   if (!productTypes.has(productType)) {
     fieldErrors.productType = productSaveErrorMessage("invalid_product_type");
@@ -182,7 +190,8 @@ export function firstProductSaveErrorField(fieldErrors: Record<string, string>) 
   const order = [
     "id",
     "title",
-    "slug",
+    "translation_en_slug",
+    ...productSaveLocales.filter((locale) => locale !== "en").map((locale) => `translation_${locale}_slug`),
     "productType",
     "categoryId",
     "priceEntryCurrency",

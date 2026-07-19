@@ -52,7 +52,7 @@ export default async function AccountReviewsPage({
           slug: true,
           translations: {
             where: { locale },
-            select: { name: true },
+            select: { name: true, slug: true },
             take: 1
           }
         }
@@ -153,7 +153,7 @@ export default async function AccountReviewsPage({
 
                   <div className="mt-4 flex flex-wrap gap-3">
                     <Button asChild variant="outline" size="sm">
-                      <Link href={localePathFor(`/products/${review.product.slug}`, currentLocale)}>
+                      <Link href={localePathFor(`/products/${review.product.translations[0]?.slug || review.product.slug}`, currentLocale)}>
                         {t("viewProduct")}
                       </Link>
                     </Button>

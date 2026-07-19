@@ -120,10 +120,10 @@ export function ProductCreateForm({
         <input type="hidden" name="currency" value="USD" />
         <input type="hidden" name="description" value="" />
         <input type="hidden" name="sortOrder" value="0" />
-        <input type="hidden" name="seoTitle" value="" />
-        <input type="hidden" name="seoDescription" value="" />
-        <input type="hidden" name="seoFocusKeyword" value="" />
-        <input type="hidden" name="seoTags" value="" />
+        <input type="hidden" name="translation_en_seoTitle" value="" />
+        <input type="hidden" name="translation_en_metaDescription" value="" />
+        <input type="hidden" name="translation_en_focusKeyword" value="" />
+        <input type="hidden" name="translation_en_seoTags" value="" />
         <input type="hidden" name="inquiryEnabled" value="on" />
         <input type="hidden" name="inquiryTitle" value={defaultProductDetailSections.inquiry.title} />
         <input type="hidden" name="inquiryDescription" value={defaultProductDetailSections.inquiry.description} />
@@ -157,8 +157,8 @@ export function ProductCreateForm({
 
             <label className="space-y-2 text-sm">
               <span className="font-medium">Slug *</span>
-              <input name="slug" aria-invalid={Boolean(errorFor("slug"))} aria-describedby={errorFor("slug") ? "create-slug-error" : "create-slug-help"} className={`h-10 w-full rounded-md border bg-background px-3 font-mono ${errorClass("slug")}`} placeholder="product-url-slug" />
-              {errorFor("slug") ? <span id="create-slug-error" className="block text-xs text-destructive">{errorFor("slug")}</span> : null}
+              <input name="translation_en_slug" aria-invalid={Boolean(errorFor("translation_en_slug"))} aria-describedby={errorFor("translation_en_slug") ? "create-slug-error" : "create-slug-help"} className={`h-10 w-full rounded-md border bg-background px-3 font-mono ${errorClass("translation_en_slug")}`} placeholder="product-url-slug" />
+              {errorFor("translation_en_slug") ? <span id="create-slug-error" className="block text-xs text-destructive">{errorFor("translation_en_slug")}</span> : null}
               <span id="create-slug-help" className="block text-xs text-muted-foreground">产品 URL 只能使用小写英文、数字和单个短横线。</span>
             </label>
 

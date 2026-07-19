@@ -97,6 +97,11 @@ export type ProductFormValue = {
     name?: string | null;
     shortDescription?: string | null;
     description?: string | null;
+    slug?: string | null;
+    seoTitle?: string | null;
+    metaDescription?: string | null;
+    focusKeyword?: string | null;
+    seoTags?: string | null;
   }>>;
 };
 
@@ -244,7 +249,7 @@ export function ProductForm({
   function focusFirstProductError(errors: Record<string, string>) {
     const fieldName = firstProductSaveErrorField(errors);
     if (!fieldName) return;
-    if (fieldName === "title") {
+    if (fieldName === "title" || fieldName.startsWith("translation_")) {
       window.location.hash = "content";
     }
     window.setTimeout(() => {
@@ -255,7 +260,7 @@ export function ProductForm({
         field.scrollIntoView({ behavior: "smooth", block: "center" });
         field.focus({ preventScroll: true });
       }
-    }, fieldName === "title" ? 80 : 0);
+    }, fieldName === "title" || fieldName.startsWith("translation_") ? 120 : 0);
   }
 
   function validateCurrentForm() {
@@ -307,10 +312,18 @@ export function ProductForm({
   }
 
   const localizedValues = Object.fromEntries((["en", "zh", "es", "fr", "ru", "ar"] as Locale[]).map((locale) => {
-    if (locale === "en") return [locale, { name: product?.title ?? "", shortDescription: product?.shortDescription ?? "", description: product?.description ?? "" }];
     const translation = product?.translations?.[locale];
-    return [locale, { name: translation?.name ?? "", shortDescription: translation?.shortDescription ?? "", description: translation?.description ?? "" }];
-  })) as Record<Locale, { name: string; shortDescription: string; description: string }>;
+    return [locale, {
+      name: locale === "en" ? product?.title ?? translation?.name ?? "" : translation?.name ?? "",
+      shortDescription: locale === "en" ? product?.shortDescription ?? translation?.shortDescription ?? "" : translation?.shortDescription ?? "",
+      description: locale === "en" ? product?.description ?? translation?.description ?? "" : translation?.description ?? "",
+      slug: translation?.slug ?? (locale === "en" ? product?.slug ?? "" : ""),
+      seoTitle: translation?.seoTitle ?? (locale === "en" ? product?.seoTitle ?? "" : ""),
+      metaDescription: translation?.metaDescription ?? (locale === "en" ? product?.seoDescription ?? "" : ""),
+      focusKeyword: translation?.focusKeyword ?? (locale === "en" ? product?.seoFocusKeyword ?? "" : ""),
+      seoTags: translation?.seoTags ?? (locale === "en" ? product?.seoTags ?? "" : "")
+    }];
+  })) as Record<Locale, { name: string; shortDescription: string; description: string; slug: string; seoTitle: string; metaDescription: string; focusKeyword: string; seoTags: string }>;
   const detailSections = product?.detailSections ?? defaultProductDetailSections;
   const statusCopy = {
     DRAFT: {
@@ -359,7 +372,8 @@ export function ProductForm({
     contactReadiness
   };
   const initialChecklist = buildProductPublishChecklist(buildInitialProductPublishChecklistInput(publishInputOptions));
-  const publicHref = product?.slug ? localePathFor(`/products/${product.slug}`, defaultLocale) : undefined;
+  const publicSlug = localizedValues[defaultLocale]?.slug || localizedValues.en.slug || product?.slug;
+  const publicHref = publicSlug ? localePathFor(`/products/${publicSlug}`, defaultLocale) : undefined;
   const imageSummary = summarizeProductImages(product?.images ?? []);
   const issueTargetIds = new Set(
     initialChecklist.groups
@@ -375,7 +389,6 @@ export function ProductForm({
     ["images", "产品图片"],
     ["pricing", "价格设置"],
     ["inventory", "库存设置"],
-    ["seo", "SEO 设置"],
     ["seo-audit", "SEO 质量检查"],
     ["conversion", "产品详情与询盘转化"],
     ["media", "视频与附件"]
@@ -492,7 +505,7 @@ export function ProductForm({
         <ProductEditSection
           id="basic"
           title="基础信息"
-          description="设置产品类型、分类、slug、状态等基础资料。"
+          description="设置产品类型、分类、状态等基础资料；各语言 Slug 在产品内容区域维护。"
           defaultOpen={sectionOpen("basic", true)}
         >
           <div className="mt-4 grid gap-4 md:grid-cols-2">
@@ -508,7 +521,6 @@ export function ProductForm({
                 产品类型会推荐对应详情模板。数字产品关注交付，服务产品关注预约，实体产品关注库存和发货。
               </span>
             </label>
-            <label className="space-y-2 text-sm"><span className="font-medium">Permalink / Slug *</span><input name="slug" defaultValue={product?.slug ?? ""} aria-invalid={Boolean(fieldErrors.slug)} aria-describedby={fieldErrors.slug ? "product-slug-error" : "product-slug-help"} className={`h-10 w-full rounded-md border bg-background px-3 font-mono ${fieldErrors.slug ? "border-destructive ring-1 ring-destructive" : ""}`} />{fieldErrors.slug ? <span id="product-slug-error" className="block text-xs text-destructive">{fieldErrors.slug}</span> : null}<span id="product-slug-help" className="block text-xs text-muted-foreground">只能使用小写英文、数字和单个短横线，不能以短横线开头或结尾。</span></label>
             <label className="space-y-2 text-sm">
               <span className="font-medium">分類</span>
               <select name="categoryId" defaultValue={product?.categoryId ?? ""} aria-invalid={Boolean(fieldErrors.categoryId)} aria-describedby={fieldErrors.categoryId ? "product-category-error" : undefined} className={`h-10 w-full rounded-md border bg-background px-3 ${fieldErrors.categoryId ? "border-destructive ring-1 ring-destructive" : ""}`}>
@@ -531,8 +543,8 @@ export function ProductForm({
         <ProductContentEditor
           initialProductType={product?.productType ?? "PHYSICAL"}
           values={localizedValues}
-          defaultOpen={sectionOpen("content", true) || Boolean(fieldErrors.title)}
-          titleError={fieldErrors.title}
+          defaultOpen={sectionOpen("content", true) || Object.keys(fieldErrors).some((field) => field === "title" || field.startsWith("translation_"))}
+          fieldErrors={fieldErrors}
           saveRevision={aiSaveRevision}
           onDirty={markDirty}
           onAiApplied={() => {
@@ -624,33 +636,6 @@ export function ProductForm({
                 className={`h-10 w-full rounded-md border bg-background px-3 ${fieldErrors.lowStockThreshold ? "border-destructive ring-1 ring-destructive" : ""}`}
               />
               {fieldErrors.lowStockThreshold ? <span id="product-low-stock-error" className="block text-xs text-destructive">{fieldErrors.lowStockThreshold}</span> : null}
-            </label>
-          </div>
-        </ProductEditSection>
-
-        <ProductEditSection
-          id="seo"
-          title="SEO 设置"
-          description="设置搜索结果标题、摘要、关键词和标签，帮助搜索引擎理解产品页面。"
-          defaultOpen={sectionOpen("seo", false)}
-        >
-          <p className="text-sm text-muted-foreground">SEO 缺失仅作运营提示，不阻止保存。建议 Meta Description 保持在 80-160 字。</p>
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
-            <label className="space-y-2 text-sm">
-              <span className="font-medium">SEO 標題</span>
-              <input name="seoTitle" defaultValue={product?.seoTitle ?? ""} className="h-10 w-full rounded-md border bg-background px-3" />
-            </label>
-            <label className="space-y-2 text-sm">
-              <span className="font-medium">Focus Keyword</span>
-              <input name="seoFocusKeyword" defaultValue={product?.seoFocusKeyword ?? ""} className="h-10 w-full rounded-md border bg-background px-3" />
-            </label>
-            <label className="space-y-2 text-sm md:col-span-2">
-              <span className="font-medium">Meta Description</span>
-              <textarea name="seoDescription" defaultValue={product?.seoDescription ?? ""} className="min-h-24 w-full rounded-md border bg-background px-3 py-2" />
-            </label>
-            <label className="space-y-2 text-sm md:col-span-2">
-              <span className="font-medium">Tags</span>
-              <input name="seoTags" defaultValue={product?.seoTags ?? ""} placeholder="tag1, tag2" className="h-10 w-full rounded-md border bg-background px-3" />
             </label>
           </div>
         </ProductEditSection>

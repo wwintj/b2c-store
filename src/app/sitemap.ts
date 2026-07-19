@@ -5,7 +5,8 @@ import {
   buildAlternateLanguages,
   buildLocalizedPath,
   buildSitemapAlternates,
-  getDefaultLocale
+  getDefaultLocale,
+  seoHrefLangForLocale
 } from "@/lib/seo/alternate-languages";
 import { getPublishedPolicySitemapPages } from "@/lib/content/policies";
 import { absoluteUrl } from "@/lib/seo/metadata";
@@ -15,6 +16,7 @@ import { normalizeLifecyclePath } from "@/lib/seo/url-lifecycle-types";
 import { buildBlogPublicPath } from "@/lib/blog-public-path";
 import { getAboutLocalizedPaths, getAboutPageSettings } from "@/lib/settings/about-settings";
 import { getSiteLanguageSettings, type SiteLanguageSettings } from "@/lib/settings/site-language-settings";
+import { isProductLocaleIndexable, productLocalizedPath, withLegacyProductSeoFallback } from "@/lib/product-localized-seo";
 
 export const dynamic = "force-dynamic";
 
@@ -142,6 +144,55 @@ function blogPostEntries(post: {
   });
 }
 
+function productEntries(product: {
+  updatedAt: Date;
+  metadata: unknown;
+  translations: Array<{
+    locale: string;
+    name: string;
+    slug: string;
+    shortDescription: string | null;
+    description: string | null;
+    seoTitle: string | null;
+    metaDescription: string | null;
+    focusKeyword: string | null;
+    seoTags: unknown;
+    updatedAt: Date;
+  }>;
+}, siteUrl: string, languageSettings: SiteLanguageSettings): MetadataRoute.Sitemap {
+  const translations = product.translations
+    .map((translation) => withLegacyProductSeoFallback(
+      { ...translation, locale: translation.locale as Locale },
+      product.metadata
+    ))
+    .filter((translation) =>
+      languageSettings.enabledLocales.includes(translation.locale as Locale) &&
+      isProductLocaleIndexable(translation)
+    );
+  const fallback =
+    translations.find((translation) => translation.locale === languageSettings.defaultLocale) ||
+    translations.find((translation) => translation.locale === "en") ||
+    translations[0];
+  const languages = Object.fromEntries(translations.map((translation) => [
+    seoHrefLangForLocale(translation.locale as Locale),
+    absoluteUrl(buildLocalizedPath(productLocalizedPath(translation.slug), translation.locale as Locale), siteUrl)
+  ]).filter((item): item is [string, string] => Boolean(item[1])));
+  if (fallback) {
+    languages["x-default"] = absoluteUrl(
+      buildLocalizedPath(productLocalizedPath(fallback.slug), fallback.locale as Locale),
+      siteUrl
+    ) || siteUrl;
+  }
+
+  return translations.map((translation) => ({
+    url: absoluteUrl(buildLocalizedPath(productLocalizedPath(translation.slug), translation.locale as Locale), siteUrl) || siteUrl,
+    lastModified: translation.updatedAt || product.updatedAt,
+    changeFrequency: "weekly" as const,
+    priority: 0.8,
+    alternates: { languages }
+  }));
+}
+
 function filterLifecycleSourcePaths(entries: MetadataRoute.Sitemap, sourcePaths: Set<string>) {
   if (!sourcePaths.size) {
     return entries;
@@ -208,8 +259,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           deletedAt: null
         },
         select: {
-          slug: true,
-          updatedAt: true
+          updatedAt: true,
+          metadata: true,
+          translations: {
+            select: {
+              locale: true,
+              name: true,
+              slug: true,
+              shortDescription: true,
+              description: true,
+              seoTitle: true,
+              metaDescription: true,
+              focusKeyword: true,
+              seoTags: true,
+              updatedAt: true
+            }
+          }
         },
         orderBy: {
           updatedAt: "desc"
@@ -261,13 +326,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           priority: 0.7
         })
       ) : []),
-      ...(settings.sitemap.includeProductDetails ? products.flatMap((product) =>
-        localizedEntries(`/products/${product.slug}`, siteUrl, languageSettings, {
-          lastModified: product.updatedAt,
-          changeFrequency: "weekly",
-          priority: 0.8
-        })
-      ) : []),
+      ...(settings.sitemap.includeProductDetails ? products.flatMap((product) => productEntries(product, siteUrl, languageSettings)) : []),
       ...(settings.sitemap.includeBlogPosts ? posts.flatMap((post) => blogPostEntries(post, siteUrl, languageSettings)) : []),
       ...(settings.sitemap.includeBlog ? blogCategories.flatMap((category) => blogCategoryEntries(category, siteUrl, languageSettings)) : [])
     ], lifecycleSourcePaths);

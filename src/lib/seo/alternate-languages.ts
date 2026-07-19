@@ -22,6 +22,10 @@ export function getDefaultLocale() {
   return defaultPathLocale;
 }
 
+export function seoHrefLangForLocale(locale: Locale) {
+  return locale === "zh" ? "zh-CN" : locale;
+}
+
 function resolveSeoLocales(settings?: Pick<SiteLanguageSettings, "enabledLocales">) {
   return settings?.enabledLocales?.length ? settings.enabledLocales : getSupportedLocales();
 }
@@ -62,7 +66,8 @@ export function buildAlternateLanguages(
   path: string,
   siteUrl: string,
   localizedPaths?: Partial<Record<Locale, string>>,
-  languageSettings?: Pick<SiteLanguageSettings, "defaultLocale" | "enabledLocales">
+  languageSettings?: Pick<SiteLanguageSettings, "defaultLocale" | "enabledLocales">,
+  hrefLangByLocale?: Partial<Record<Locale, string>>
 ) {
   const normalizedPath = normalizeSeoPath(path);
   if (!isPublicSeoPath(normalizedPath)) {
@@ -82,12 +87,13 @@ export function buildAlternateLanguages(
   }
   const languages = Object.fromEntries(
     localePaths.map(({ locale, path }) => [
-      locale,
+      hrefLangByLocale?.[locale] || locale,
       absoluteSeoUrl(buildLocalizedPath(path, locale), siteUrl)
     ])
   ) as Record<string, string>;
   const defaultPath =
     localePaths.find((item) => item.locale === defaultLocale) ||
+    localePaths.find((item) => item.locale === "en") ||
     localePaths.find((item) => item.locale === getDefaultLocale()) ||
     localePaths[0];
 
@@ -102,16 +108,24 @@ export function buildMetadataAlternates(
   currentLocale: Locale,
   siteUrl: string,
   localizedPaths?: Partial<Record<Locale, string>>,
-  languageSettings?: Pick<SiteLanguageSettings, "defaultLocale" | "enabledLocales">
+  languageSettings?: Pick<SiteLanguageSettings, "defaultLocale" | "enabledLocales">,
+  hrefLangByLocale?: Partial<Record<Locale, string>>
 ) {
   const normalizedPath = normalizeSeoPath(path);
   const defaultLocale = resolveSeoDefaultLocale(languageSettings);
-  const canonicalLocale = languageSettings?.enabledLocales.includes(currentLocale) ? currentLocale : defaultLocale;
-  const canonicalPath = localizedPaths?.[canonicalLocale] || localizedPaths?.[defaultLocale] || normalizedPath;
+  let canonicalLocale = languageSettings?.enabledLocales.includes(currentLocale) ? currentLocale : defaultLocale;
+  if (localizedPaths && !localizedPaths[canonicalLocale]) {
+    canonicalLocale = localizedPaths[defaultLocale]
+      ? defaultLocale
+      : localizedPaths.en
+        ? "en"
+        : (Object.keys(localizedPaths)[0] as Locale | undefined) ?? canonicalLocale;
+  }
+  const canonicalPath = localizedPaths?.[canonicalLocale] || normalizedPath;
 
   return {
     canonical: absoluteSeoUrl(buildLocalizedPath(canonicalPath, canonicalLocale), siteUrl) || siteUrl,
-    languages: buildAlternateLanguages(normalizedPath, siteUrl, localizedPaths, languageSettings)
+    languages: buildAlternateLanguages(normalizedPath, siteUrl, localizedPaths, languageSettings, hrefLangByLocale)
   };
 }
 
