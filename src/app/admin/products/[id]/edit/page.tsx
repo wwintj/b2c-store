@@ -6,7 +6,7 @@ import { ProductForm } from "@/components/admin/product-form";
 import { getProductEditData, readProductAdminTranslation } from "@/lib/admin/product-edit-data";
 
 const savedMessages: Record<string, string> = {
-  product_created: "產品已建立。",
+  product_created: "产品草稿已创建，可以继续完善。",
   product_saved: "產品已保存。",
   image_uploaded: "產品圖片上傳成功。",
   image_deleted: "產品圖片已刪除。",
@@ -55,6 +55,7 @@ export default async function EditProductPage({
     <AdminShell title="編輯產品" description="編輯產品基礎資訊、SEO 設定和媒體檔案。">
       <AdminToast
         type={statusParams.error ? "error" : "success"}
+        clearQueryParams={["saved", "error"]}
         message={
           statusParams.error
             ? productErrorMessage(statusParams.error)
@@ -75,7 +76,9 @@ export default async function EditProductPage({
         categories={data.categories.map((category) => ({
           id: category.id,
           slug: category.slug,
-          name: readProductAdminTranslation(category.translations)?.name ?? category.slug
+          name: `${readProductAdminTranslation(category.translations)?.name ?? category.slug}${
+            category.isActive ? "" : "（已停用，当前使用）"
+          }`
         }))}
       />
     </AdminShell>

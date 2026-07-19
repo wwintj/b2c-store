@@ -1,6 +1,10 @@
+"use client";
+
 /* eslint-disable @next/next/no-img-element */
+import { type FormEvent, type ReactNode, useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { AdminToast } from "@/components/admin/admin-toast";
 import { CopyMediaSnippetButton } from "@/components/admin/copy-media-snippet-button";
-import { PendingSubmitButton } from "@/components/admin/pending-submit-button";
 import { ProductContentEditor } from "@/components/admin/product-content-editor";
 import { ProductEditSection } from "@/components/admin/product-edit-section";
 import { ProductImageUploadForm } from "@/components/admin/product-image-upload-form";
@@ -9,12 +13,14 @@ import { ProductPublishFlowGuard } from "@/components/admin/product-publish-flow
 import { ProductPublishCheckSummary } from "@/components/admin/product-publish-check-summary";
 import { ProductPricingFields } from "@/components/admin/product-pricing-fields";
 import { ProductSeoAuditCard } from "@/components/admin/product-seo-audit-card";
+import { useAdminUnsavedChanges } from "@/components/admin/unsaved-changes-provider";
 import { Button } from "@/components/ui/button";
 import {
   deleteProductMedia,
   moveProductImage,
   saveProduct,
-  setPrimaryProductImage
+  setPrimaryProductImage,
+  type ProductMediaActionResult
 } from "@/lib/admin/catalog-actions";
 import type { Locale } from "@/i18n/routing";
 import type { CurrencyCode } from "@/lib/currency";
@@ -29,6 +35,12 @@ import {
   type ProductPublishFormInputOptions
 } from "@/lib/admin/product-publish-form-input";
 import { localePathFor } from "@/i18n/locale-detection";
+import {
+  firstProductSaveErrorField,
+  initialProductSaveState,
+  validateProductSaveForm,
+  type ProductSaveIntent
+} from "@/lib/admin/product-save-validation";
 
 type CategoryOption = {
   id: string;
@@ -160,13 +172,114 @@ export function ProductForm({
   defaultLocale?: Locale;
   contactReadiness?: ProductPublishChecklistContactReadiness;
 }) {
+  const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
+  const processedSaveRevisionRef = useRef(0);
+  const submitLockRef = useRef(false);
+  const [saveState, formAction, isSubmitting] = useActionState(saveProduct, initialProductSaveState);
+  const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
+  const [dismissedServerRevision, setDismissedServerRevision] = useState(0);
+  const [submittedIntent, setSubmittedIntent] = useState<ProductSaveIntent>("save");
+  const [currentStatus, setCurrentStatus] = useState<"DRAFT" | "ACTIVE" | "ARCHIVED">(
+    product?.status === "ACTIVE" || product?.status === "ARCHIVED" ? product.status : "DRAFT"
+  );
+  const [aiDraftApplied, setAiDraftApplied] = useState(false);
+  const [aiSaveRevision, setAiSaveRevision] = useState(0);
+  const [toast, setToast] = useState<{ id: number; type: "success" | "error"; message: string } | null>(null);
+  const { hasUnsavedChanges, setHasUnsavedChanges } = useAdminUnsavedChanges();
+  const serverErrors = saveState.revision > dismissedServerRevision && !saveState.ok ? saveState.fieldErrors ?? {} : {};
+  const fieldErrors = Object.keys(clientErrors).length ? clientErrors : serverErrors;
+
+  useEffect(() => {
+    if (saveState.revision === 0 || processedSaveRevisionRef.current === saveState.revision) return;
+    processedSaveRevisionRef.current = saveState.revision;
+    if (!saveState.ok) {
+      setHasUnsavedChanges(true);
+      setToast({ id: Date.now(), type: "error", message: saveState.formError || "保存失败，请检查标红字段。" });
+      focusFirstProductError(saveState.fieldErrors ?? {});
+      return;
+    }
+
+    setClientErrors({});
+    setDismissedServerRevision(saveState.revision);
+    setHasUnsavedChanges(false);
+    if (saveState.productStatus) setCurrentStatus(saveState.productStatus);
+    if (aiDraftApplied) setAiSaveRevision((value) => value + 1);
+    setAiDraftApplied(false);
+    setToast({ id: Date.now(), type: "success", message: saveState.message || "产品已保存。" });
+    router.refresh();
+  }, [aiDraftApplied, router, saveState, setHasUnsavedChanges]);
+
+  useEffect(() => {
+    if (!isSubmitting) submitLockRef.current = false;
+  }, [isSubmitting]);
+
+  function markDirty() {
+    setClientErrors({});
+    setDismissedServerRevision(saveState.revision);
+    setHasUnsavedChanges(true);
+  }
+
+  function focusFirstProductError(errors: Record<string, string>) {
+    const fieldName = firstProductSaveErrorField(errors);
+    if (!fieldName) return;
+    if (fieldName === "title") {
+      window.location.hash = "content";
+    }
+    window.setTimeout(() => {
+      const field = formRef.current?.elements.namedItem(fieldName);
+      if (field instanceof HTMLElement) {
+        const section = field.closest("details");
+        if (section instanceof HTMLDetailsElement) section.open = true;
+        field.scrollIntoView({ behavior: "smooth", block: "center" });
+        field.focus({ preventScroll: true });
+      }
+    }, fieldName === "title" ? 80 : 0);
+  }
+
+  function validateCurrentForm() {
+    const form = formRef.current;
+    if (!form) return false;
+    const errors = validateProductSaveForm(new FormData(form), {
+      requireProductId: true,
+      enabledCurrencies,
+      rates: currencyRates,
+      validCategoryIds: new Set(categories.map((category) => category.id))
+    });
+    setClientErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      setHasUnsavedChanges(true);
+      setToast({ id: Date.now(), type: "error", message: "保存失败，请检查标红字段。" });
+      focusFirstProductError(errors);
+      return false;
+    }
+    return true;
+  }
+
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    if (event.defaultPrevented) return;
+    if (submitLockRef.current || isSubmitting) {
+      event.preventDefault();
+      return;
+    }
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const intent = submitter instanceof HTMLButtonElement
+      ? (submitter.value as ProductSaveIntent)
+      : "save";
+    setSubmittedIntent(intent || "save");
+    if (!validateCurrentForm()) {
+      event.preventDefault();
+      return;
+    }
+    submitLockRef.current = true;
+  }
+
   const localizedValues = Object.fromEntries((["en", "zh", "es", "fr", "ru", "ar"] as Locale[]).map((locale) => {
     if (locale === "en") return [locale, { name: product?.title ?? "", shortDescription: product?.shortDescription ?? "", description: product?.description ?? "" }];
     const translation = product?.translations?.[locale];
     return [locale, { name: translation?.name ?? "", shortDescription: translation?.shortDescription ?? "", description: translation?.description ?? "" }];
   })) as Record<Locale, { name: string; shortDescription: string; description: string }>;
   const detailSections = product?.detailSections ?? defaultProductDetailSections;
-  const currentStatus = product?.status === "ACTIVE" || product?.status === "ARCHIVED" ? product.status : "DRAFT";
   const statusCopy = {
     DRAFT: {
       label: "草稿",
@@ -187,7 +300,7 @@ export function ProductForm({
   const publishInputOptions: ProductPublishFormInputOptions = {
     productId: product?.id,
     initialProduct: {
-      status: product?.status,
+      status: currentStatus,
       productType: product?.productType,
       title: product?.title,
       slug: product?.slug,
@@ -235,44 +348,55 @@ export function ProductForm({
     ["conversion", "产品详情与询盘转化"],
     ["media", "视频与附件"]
   ];
+  const pendingLabel: Record<ProductSaveIntent, string> = {
+    create: "正在创建…",
+    save: "正在保存…",
+    publish: "正在发布…",
+    unpublish: "正在下架…",
+    restore: "正在恢复…",
+    archive: "正在封存…"
+  };
+  const saveStatus = isSubmitting
+    ? pendingLabel[submittedIntent]
+    : saveState.revision > dismissedServerRevision && !saveState.ok
+      ? "保存失败，请检查标红字段"
+      : aiDraftApplied && hasUnsavedChanges
+        ? "AI 草稿已应用，尚未保存"
+        : hasUnsavedChanges
+          ? "有未保存修改"
+          : "所有修改已保存";
+  const saveStatusClass = isSubmitting
+    ? "border-blue-200 bg-blue-50 text-blue-800"
+    : saveState.revision > dismissedServerRevision && !saveState.ok
+      ? "border-red-200 bg-red-50 text-red-800"
+      : hasUnsavedChanges
+        ? "border-amber-200 bg-amber-50 text-amber-800"
+        : "border-emerald-200 bg-emerald-50 text-emerald-800";
 
   return (
     <div className="space-y-8">
-      <header className="rounded-lg border bg-background p-4 shadow-sm">
-        <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-          <div className="min-w-0 space-y-3">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Product status</p>
-              <h1 className="mt-1 break-words text-xl font-semibold">{product?.title || "新增产品"}</h1>
+      {toast ? <AdminToast key={toast.id} type={toast.type} message={toast.message} /> : null}
+      <header className="sticky top-3 z-30 rounded-lg border bg-background/95 p-4 shadow-md backdrop-blur supports-[backdrop-filter]:bg-background/90">
+        <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="min-w-0 break-words text-xl font-semibold">{product?.title || "编辑产品"}</h1>
+              <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${statusCopy.badgeClass}`}>
+                {statusCopy.label}
+              </span>
             </div>
-            <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_auto_minmax(220px,300px)]">
-              <div className="rounded-md border bg-card p-3">
-                <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${statusCopy.badgeClass}`}>
-                  当前状态：{statusCopy.label}
-                </span>
-                <p className="mt-2 text-sm text-muted-foreground">{statusCopy.description}</p>
-              </div>
-              <div className="rounded-md border bg-card p-3 text-sm">
-                <ProductPublishCheckSummary result={initialChecklist} href={publishCheckHref} />
-              </div>
-              <ProductSeoAuditCard {...publishInputOptions} variant="summary" />
+            <div className={`mt-2 inline-flex rounded-md border px-2.5 py-1 text-xs font-medium ${saveStatusClass}`} role={saveState.revision > dismissedServerRevision && !saveState.ok ? "alert" : "status"} aria-live="polite">
+              {saveStatus}
             </div>
-            {currentStatus === "DRAFT" ? (
-              <p className="text-xs text-muted-foreground">草稿产品尚未公开，发布后可在前台查看。</p>
-            ) : null}
           </div>
-          <aside className="shrink-0 rounded-md border bg-card p-3 xl:min-w-[420px]" aria-labelledby="product-edit-actions-title">
-            <p id="product-edit-actions-title" className="text-xs font-semibold tracking-wide text-muted-foreground">
-              产品操作
-            </p>
-            <div className="mt-3">
-              <ProductPublishFlowGuard
-                {...publishInputOptions}
-                currentStatus={currentStatus}
-                publicHref={currentStatus === "ACTIVE" ? publicHref : undefined}
-              />
-            </div>
-          </aside>
+          <ProductPublishFlowGuard
+            {...publishInputOptions}
+            currentStatus={currentStatus}
+            publicHref={currentStatus === "ACTIVE" ? publicHref : undefined}
+            pending={isSubmitting}
+            pendingIntent={submittedIntent}
+            validateBeforeSubmit={validateCurrentForm}
+          />
         </div>
         <nav className="mt-4 flex gap-2 overflow-x-auto pb-1 text-sm" aria-label="产品表单区块导航">
           {sectionNavItems.map(([id, label]) => (
@@ -283,8 +407,23 @@ export function ProductForm({
         </nav>
       </header>
 
-      <form id="product-form" action={saveProduct} className="space-y-8" encType="multipart/form-data">
+      <section className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_auto_minmax(220px,300px)]" aria-label="产品状态概览">
+        <div className="rounded-md border bg-card p-3">
+          <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${statusCopy.badgeClass}`}>
+            当前状态：{statusCopy.label}
+          </span>
+          <p className="mt-2 text-sm text-muted-foreground">{statusCopy.description}</p>
+          {currentStatus === "DRAFT" ? <p className="mt-2 text-xs text-muted-foreground">草稿产品尚未公开，发布后才可查看前台。</p> : null}
+        </div>
+        <div className="rounded-md border bg-card p-3 text-sm">
+          <ProductPublishCheckSummary result={initialChecklist} href={publishCheckHref} />
+        </div>
+        <ProductSeoAuditCard {...publishInputOptions} variant="summary" />
+      </section>
+
+      <form ref={formRef} id="product-form" action={formAction} onSubmit={handleSubmit} onChange={markDirty} noValidate className="space-y-8" encType="multipart/form-data">
         {product?.id ? <input type="hidden" name="id" value={product.id} /> : null}
+        <input type="hidden" name="status" value={currentStatus} />
         <ProductEditSection
           id="basic"
           title="基础信息"
@@ -294,19 +433,20 @@ export function ProductForm({
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <label className="space-y-2 text-sm">
               <span className="font-medium">产品类型 *</span>
-              <select name="productType" defaultValue={product?.productType ?? "PHYSICAL"} className="h-10 w-full rounded-md border bg-background px-3">
+              <select name="productType" defaultValue={product?.productType ?? "PHYSICAL"} aria-invalid={Boolean(fieldErrors.productType)} aria-describedby={fieldErrors.productType ? "product-type-error" : undefined} className={`h-10 w-full rounded-md border bg-background px-3 ${fieldErrors.productType ? "border-destructive ring-1 ring-destructive" : ""}`}>
                 <option value="PHYSICAL">實體產品</option>
                 <option value="DIGITAL">數位產品</option>
                 <option value="SERVICE">服務產品</option>
               </select>
+              {fieldErrors.productType ? <span id="product-type-error" className="block text-xs text-destructive">{fieldErrors.productType}</span> : null}
               <span className="block text-xs text-muted-foreground">
                 产品类型会推荐对应详情模板。数字产品关注交付，服务产品关注预约，实体产品关注库存和发货。
               </span>
             </label>
-            <label className="space-y-2 text-sm"><span className="font-medium">Permalink / Slug *</span><input name="slug" defaultValue={product?.slug ?? ""} className="h-10 w-full rounded-md border bg-background px-3 font-mono" required /><span className="block text-xs text-muted-foreground">用于产品 URL，仅建议使用小写英文、数字和短横线。</span></label>
+            <label className="space-y-2 text-sm"><span className="font-medium">Permalink / Slug *</span><input name="slug" defaultValue={product?.slug ?? ""} aria-invalid={Boolean(fieldErrors.slug)} aria-describedby={fieldErrors.slug ? "product-slug-error" : "product-slug-help"} className={`h-10 w-full rounded-md border bg-background px-3 font-mono ${fieldErrors.slug ? "border-destructive ring-1 ring-destructive" : ""}`} />{fieldErrors.slug ? <span id="product-slug-error" className="block text-xs text-destructive">{fieldErrors.slug}</span> : null}<span id="product-slug-help" className="block text-xs text-muted-foreground">只能使用小写英文、数字和单个短横线，不能以短横线开头或结尾。</span></label>
             <label className="space-y-2 text-sm">
               <span className="font-medium">分類</span>
-              <select name="categoryId" defaultValue={product?.categoryId ?? ""} className="h-10 w-full rounded-md border bg-background px-3">
+              <select name="categoryId" defaultValue={product?.categoryId ?? ""} aria-invalid={Boolean(fieldErrors.categoryId)} aria-describedby={fieldErrors.categoryId ? "product-category-error" : undefined} className={`h-10 w-full rounded-md border bg-background px-3 ${fieldErrors.categoryId ? "border-destructive ring-1 ring-destructive" : ""}`}>
                 <option value="">未分類</option>
                 {categories.map((category) => (
                   <option key={category.id} value={category.id}>
@@ -314,14 +454,7 @@ export function ProductForm({
                   </option>
                 ))}
               </select>
-            </label>
-            <label className="space-y-2 text-sm">
-              <span className="font-medium">狀態</span>
-              <select name="status" defaultValue={product?.status ?? "DRAFT"} className="h-10 w-full rounded-md border bg-background px-3">
-                <option value="DRAFT">草稿</option>
-                <option value="ACTIVE">上架</option>
-                <option value="ARCHIVED">封存</option>
-              </select>
+              {fieldErrors.categoryId ? <span id="product-category-error" className="block text-xs text-destructive">{fieldErrors.categoryId}</span> : null}
             </label>
             <label className="space-y-2 text-sm">
               <span className="font-medium">排序 sortOrder</span>
@@ -333,7 +466,14 @@ export function ProductForm({
         <ProductContentEditor
           initialProductType={product?.productType ?? "PHYSICAL"}
           values={localizedValues}
-          defaultOpen={sectionOpen("content", true)}
+          defaultOpen={sectionOpen("content", true) || Boolean(fieldErrors.title)}
+          titleError={fieldErrors.title}
+          saveRevision={aiSaveRevision}
+          onDirty={markDirty}
+          onAiApplied={() => {
+            setAiDraftApplied(true);
+            markDirty();
+          }}
         />
 
         <ProductImageEntryCard summary={imageSummary} />
@@ -345,7 +485,7 @@ export function ProductForm({
           description="设置产品价格、货币和基础销售价格。"
           defaultOpen={sectionOpen("pricing", true)}
         >
-          <ProductPricingFields basePrice={product?.basePrice ?? "0.00"} enabledCurrencies={enabledCurrencies} priceOverrides={product?.priceOverrides} rates={currencyRates} initialEntryCurrency={typeof product?.priceOverrides?.CNY === "bigint" ? "CNY" : product?.id ? "USD" : defaultCurrency} embedded />
+          <ProductPricingFields basePrice={product?.basePrice ?? "0.00"} enabledCurrencies={enabledCurrencies} priceOverrides={product?.priceOverrides} rates={currencyRates} initialEntryCurrency={typeof product?.priceOverrides?.CNY === "bigint" ? "CNY" : product?.id ? "USD" : defaultCurrency} embedded fieldErrors={fieldErrors} />
         </ProductEditSection>
 
         <ProductEditSection
@@ -401,8 +541,11 @@ export function ProductForm({
                 type="number"
                 min="0"
                 defaultValue={product?.stockQuantity ?? 0}
-                className="h-10 w-full rounded-md border bg-background px-3"
+                aria-invalid={Boolean(fieldErrors.stockQuantity)}
+                aria-describedby={fieldErrors.stockQuantity ? "product-stock-error" : undefined}
+                className={`h-10 w-full rounded-md border bg-background px-3 ${fieldErrors.stockQuantity ? "border-destructive ring-1 ring-destructive" : ""}`}
               />
+              {fieldErrors.stockQuantity ? <span id="product-stock-error" className="block text-xs text-destructive">{fieldErrors.stockQuantity}</span> : null}
             </label>
             <label className="space-y-2 text-sm">
               <span className="font-medium">低庫存閾值</span>
@@ -411,8 +554,11 @@ export function ProductForm({
                 type="number"
                 min="0"
                 defaultValue={product?.lowStockThreshold ?? 5}
-                className="h-10 w-full rounded-md border bg-background px-3"
+                aria-invalid={Boolean(fieldErrors.lowStockThreshold)}
+                aria-describedby={fieldErrors.lowStockThreshold ? "product-low-stock-error" : undefined}
+                className={`h-10 w-full rounded-md border bg-background px-3 ${fieldErrors.lowStockThreshold ? "border-destructive ring-1 ring-destructive" : ""}`}
               />
+              {fieldErrors.lowStockThreshold ? <span id="product-low-stock-error" className="block text-xs text-destructive">{fieldErrors.lowStockThreshold}</span> : null}
             </label>
           </div>
         </ProductEditSection>
@@ -444,7 +590,7 @@ export function ProductForm({
           </div>
         </ProductEditSection>
 
-        <div id="seo-audit" className="scroll-mt-28">
+        <div id="seo-audit" className="scroll-mt-44">
           <ProductSeoAuditCard {...publishInputOptions} variant="full" />
         </div>
 
@@ -463,29 +609,15 @@ export function ProductForm({
           description="添加公开展示的视频、资料下载或产品附件。"
           defaultOpen={sectionOpen("media", false)}
         >
-          <ProductMediaFields existingImageUrl={product?.imageUrl} />
+          <ProductMediaFields existingImageUrl={product?.imageUrl} onDirty={markDirty} />
         </ProductEditSection>
 
-        <div className="rounded-md border bg-card p-5">
-          <p className="text-sm font-medium">页面底部快捷保存</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            顶部和底部保存按钮效果一致，用于保存产品标题、内容、价格、库存、SEO、询盘设置等主产品字段；发布为上架时仍会经过发布保护。
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            图片上传、删除、设为主图和排序会立即保存，不会等待底部保存按钮；本页图片 SEO 信息为展示用途，编辑请到媒体 SEO Audit，单张图片独立保存。
-          </p>
-          <div className="mt-4">
-            <Button type="submit" className="w-full sm:w-auto">
-              {currentStatus === "DRAFT" ? "保存草稿" : "保存修改"}
-            </Button>
-          </div>
-        </div>
       </form>
 
       <ProductEditSection
         id="images"
         title="产品图片"
-        description="上传产品主图和详情图片，并补充 ALT、标题、说明等图片 SEO 信息。此区域包含独立上传、设主图、排序和删除表单，因此保持在主产品保存表单外，避免 HTML 嵌套 form。"
+        description="图片上传、设为主图、排序和删除会独立立即保存，不受主产品保存按钮影响。此区域保持在主产品表单外，避免嵌套 form。"
         defaultOpen={sectionOpen("images", true)}
       >
         <ProductImagesManager product={product} summary={imageSummary} />
@@ -589,7 +721,7 @@ function ProductImageSaveSemantics() {
         <li>图片上传、删除、设为主图和排序会立即保存，并刷新当前产品图片列表。</li>
         <li>本页已上传文件列表只展示 ALT、Title、Caption、Description 等图片 SEO 信息。</li>
         <li>如需编辑图片 SEO 信息，请到媒体库 SEO Audit 使用快速编辑；保存后单张图片立即生效。</li>
-        <li>底部“保存修改”用于保存产品标题、内容、价格、库存、SEO、询盘设置等主产品字段。</li>
+        <li>顶部固定操作栏用于保存产品标题、内容、价格、库存、SEO、询盘设置等主产品字段。</li>
       </ul>
     </div>
   );
@@ -780,6 +912,53 @@ function escapeAttribute(value: string) {
   return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 }
 
+function InlineProductMediaActionForm({
+  action,
+  fields,
+  children,
+  pendingLabel,
+  disabled = false,
+  variant = "default"
+}: {
+  action: (formData: FormData) => Promise<ProductMediaActionResult>;
+  fields: Record<string, string>;
+  children: ReactNode;
+  pendingLabel: string;
+  disabled?: boolean;
+  variant?: "default" | "outline";
+}) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [toast, setToast] = useState<{ id: number; type: "success" | "error"; message: string } | null>(null);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    setToast(null);
+    startTransition(async () => {
+      try {
+        const result = await action(formData);
+        setToast({ id: Date.now(), type: result.ok ? "success" : "error", message: result.message });
+        if (result.ok) router.refresh();
+      } catch {
+        setToast({ id: Date.now(), type: "error", message: "图片操作失败，请稍后再试。" });
+      }
+    });
+  }
+
+  return (
+    <form onSubmit={submit}>
+      {toast ? <AdminToast key={toast.id} type={toast.type} message={toast.message} /> : null}
+      {Object.entries(fields).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
+      <Button type="submit" size="sm" variant={variant} disabled={disabled || pending}>
+        {pending ? pendingLabel : children}
+      </Button>
+    </form>
+  );
+}
+
 function MediaDeleteRow({
   productId,
   mediaId,
@@ -858,40 +1037,44 @@ function MediaDeleteRow({
             <CopyMediaSnippetButton text={previewUrl} label="複製 URL" />
             {kind === "image" ? <><CopyMediaSnippetButton text={markdownSnippet} label="复制 Markdown" /><CopyMediaSnippetButton text={htmlSnippet} label="复制 HTML（旧内容）" /></> : null}
             {!isPrimary ? (
-              <form action={setPrimaryProductImage}>
-                <input type="hidden" name="productId" value={productId} />
-                <input type="hidden" name="imageId" value={mediaId} />
-                <PendingSubmitButton pendingLabel="設定中...">設為主圖</PendingSubmitButton>
-              </form>
+              <InlineProductMediaActionForm
+                action={setPrimaryProductImage}
+                fields={{ productId, imageId: mediaId }}
+                pendingLabel="設定中..."
+              >
+                設為主圖
+              </InlineProductMediaActionForm>
             ) : null}
             {imageCount > 3 ? (
               <>
-                <form action={moveProductImage}>
-                  <input type="hidden" name="productId" value={productId} />
-                  <input type="hidden" name="imageId" value={mediaId} />
-                  <input type="hidden" name="direction" value="up" />
-                  <PendingSubmitButton pendingLabel="移動中..." disabled={imageIndex === 0}>
-                    上移
-                  </PendingSubmitButton>
-                </form>
-                <form action={moveProductImage}>
-                  <input type="hidden" name="productId" value={productId} />
-                  <input type="hidden" name="imageId" value={mediaId} />
-                  <input type="hidden" name="direction" value="down" />
-                  <PendingSubmitButton pendingLabel="移動中..." disabled={imageIndex >= imageCount - 1}>
-                    下移
-                  </PendingSubmitButton>
-                </form>
+                <InlineProductMediaActionForm
+                  action={moveProductImage}
+                  fields={{ productId, imageId: mediaId, direction: "up" }}
+                  pendingLabel="移動中..."
+                  disabled={imageIndex === 0}
+                >
+                  上移
+                </InlineProductMediaActionForm>
+                <InlineProductMediaActionForm
+                  action={moveProductImage}
+                  fields={{ productId, imageId: mediaId, direction: "down" }}
+                  pendingLabel="移動中..."
+                  disabled={imageIndex >= imageCount - 1}
+                >
+                  下移
+                </InlineProductMediaActionForm>
               </>
             ) : null}
           </>
         ) : null}
-        <form action={deleteProductMedia}>
-          <input type="hidden" name="productId" value={productId} />
-          <input type="hidden" name="mediaId" value={mediaId} />
-          <input type="hidden" name="kind" value={kind} />
-          <PendingSubmitButton pendingLabel="清除中..." variant="outline">{source === "mediaLibrary" ? "清除引用" : "刪除"}</PendingSubmitButton>
-        </form>
+        <InlineProductMediaActionForm
+          action={deleteProductMedia}
+          fields={{ productId, mediaId, kind }}
+          pendingLabel="清除中..."
+          variant="outline"
+        >
+          {source === "mediaLibrary" ? "清除引用" : "刪除"}
+        </InlineProductMediaActionForm>
       </div>
     </div>
   );

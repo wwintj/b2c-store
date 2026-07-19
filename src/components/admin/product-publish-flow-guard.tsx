@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
   buildProductPublishChecklist,
@@ -12,16 +12,15 @@ import {
   buildProductPublishChecklistInputFromForm,
   type ProductPublishFormInputOptions
 } from "@/lib/admin/product-publish-form-input";
+import type { ProductSaveIntent } from "@/lib/admin/product-save-validation";
 
 type ProductPublishFlowGuardProps = ProductPublishFormInputOptions & {
   currentStatus: string;
   publicHref?: string;
+  pending?: boolean;
+  pendingIntent?: ProductSaveIntent;
+  validateBeforeSubmit?: () => boolean;
 };
-
-function statusSelect(form: HTMLFormElement) {
-  const field = form.elements.namedItem("status");
-  return field instanceof HTMLSelectElement ? field : null;
-}
 
 function blockerItems(result: ReturnType<typeof buildProductPublishChecklist>) {
   return result.groups
@@ -29,55 +28,58 @@ function blockerItems(result: ReturnType<typeof buildProductPublishChecklist>) {
     .filter((item) => item.status === "failed" && item.severity === "blocker");
 }
 
-function submitFormWithStatus(status?: "ACTIVE" | "DRAFT") {
-  const form = document.getElementById("product-form");
-  if (!(form instanceof HTMLFormElement)) return;
-
-  if (status) {
-    const select = statusSelect(form);
-    if (select) {
-      select.value = status;
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    }
-  }
-
-  form.requestSubmit();
-}
-
 export function ProductPublishFlowGuard(props: ProductPublishFlowGuardProps) {
   const confirmedForcePublishRef = useRef(false);
+  const publishButtonRef = useRef<HTMLButtonElement>(null);
   const [dialogState, setDialogState] = useState<{
     blockers: ProductPublishChecklistItem[];
     blockerCount: number;
     warningCount: number;
   } | null>(null);
 
-  const publishIntentResult = useMemo(
-    () => {
-      const input = buildInitialProductPublishChecklistInput(props);
-      return buildProductPublishChecklist({ ...input, status: "ACTIVE" });
-    },
-    [props]
-  );
+  const publishIntentResult = useMemo(() => {
+    const input = buildInitialProductPublishChecklistInput(props);
+    return buildProductPublishChecklist({ ...input, status: "ACTIVE" });
+  }, [props]);
   const hasSoftWarnings =
     props.currentStatus !== "ARCHIVED" &&
     publishIntentResult.summary.blockers === 0 &&
     publishIntentResult.summary.warnings > 0;
-  const saveLabel = props.currentStatus === "DRAFT" ? "保存草稿" : "保存修改";
+  const pendingLabel = props.pendingIntent === "publish"
+    ? "正在发布…"
+    : props.pendingIntent === "unpublish"
+      ? "正在下架…"
+      : props.pendingIntent === "restore"
+        ? "正在恢复…"
+        : props.pendingIntent === "archive"
+          ? "正在封存…"
+          : "正在保存…";
+  const buttonLabel = (intent: ProductSaveIntent, label: string) =>
+    props.pending && props.pendingIntent === intent ? pendingLabel : label;
 
   useEffect(() => {
     const form = document.getElementById("product-form");
     if (!(form instanceof HTMLFormElement)) return;
 
     const handleSubmit = (event: SubmitEvent) => {
+      if (!props.validateBeforeSubmit?.()) {
+        event.preventDefault();
+        return;
+      }
+
       if (confirmedForcePublishRef.current) {
         confirmedForcePublishRef.current = false;
         return;
       }
 
-      const input = buildProductPublishChecklistInputFromForm(props, new FormData(form));
-      if (input.status !== "ACTIVE") return;
+      const submitter = event.submitter;
+      const intent = submitter instanceof HTMLButtonElement ? submitter.value : "save";
+      if (intent !== "publish") return;
 
+      const input = {
+        ...buildProductPublishChecklistInputFromForm(props, new FormData(form)),
+        status: "ACTIVE"
+      };
       const result = buildProductPublishChecklist(input);
       if (result.summary.blockers <= 0) return;
 
@@ -95,46 +97,56 @@ export function ProductPublishFlowGuard(props: ProductPublishFlowGuardProps) {
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2 xl:flex-nowrap" aria-label="产品主要操作">
+      <div className="flex flex-wrap items-center gap-2 xl:justify-end" aria-label="产品主要操作">
         {props.currentStatus === "DRAFT" ? (
           <>
-            <Button type="button" className="shrink-0 whitespace-nowrap" onClick={() => submitFormWithStatus("DRAFT")}>
-              保存草稿
+            <Button type="submit" form="product-form" name="intent" value="save" disabled={props.pending} className="shrink-0 whitespace-nowrap">
+              {buttonLabel("save", "保存草稿")}
             </Button>
-            <Button type="button" variant="default" className="shrink-0 whitespace-nowrap" onClick={() => submitFormWithStatus("ACTIVE")}>
-              发布产品
+            <Button ref={publishButtonRef} type="submit" form="product-form" name="intent" value="publish" disabled={props.pending} className="shrink-0 whitespace-nowrap">
+              {buttonLabel("publish", "发布产品")}
             </Button>
           </>
         ) : (
-          <Button type="submit" form="product-form" className="shrink-0 whitespace-nowrap">
-            {saveLabel}
+          <Button type="submit" form="product-form" name="intent" value="save" disabled={props.pending} className="shrink-0 whitespace-nowrap">
+            {buttonLabel("save", "保存修改")}
           </Button>
         )}
+
         {props.currentStatus === "ACTIVE" && props.publicHref ? (
           <Button asChild type="button" variant="outline" className="shrink-0 whitespace-nowrap">
-            <Link href={props.publicHref} target="_blank" rel="noopener noreferrer">
-              查看前台
-            </Link>
-          </Button>
-        ) : props.currentStatus === "DRAFT" ? (
-          <Button type="button" variant="outline" className="shrink-0 whitespace-nowrap" disabled>
-            发布后可查看前台
-          </Button>
-        ) : (
-          <Button type="button" variant="outline" className="shrink-0 whitespace-nowrap" disabled>
-            封存产品不建议预览
-          </Button>
-        )}
-        {props.currentStatus === "ACTIVE" ? (
-          <Button type="button" variant="outline" className="shrink-0 whitespace-nowrap" onClick={() => submitFormWithStatus("DRAFT")}>
-            下架为草稿
-          </Button>
-        ) : props.currentStatus === "ARCHIVED" ? (
-          <Button type="button" variant="outline" className="shrink-0 whitespace-nowrap" onClick={() => submitFormWithStatus("DRAFT")}>
-            恢复为草稿
+            <a href={props.publicHref} target="_blank" rel="noopener noreferrer">查看前台</a>
           </Button>
         ) : null}
+
+        {props.currentStatus === "ACTIVE" ? (
+          <Button type="submit" form="product-form" name="intent" value="unpublish" disabled={props.pending} variant="outline" className="shrink-0 whitespace-nowrap">
+            {buttonLabel("unpublish", "下架为草稿")}
+          </Button>
+        ) : props.currentStatus === "ARCHIVED" ? (
+          <Button type="submit" form="product-form" name="intent" value="restore" disabled={props.pending} variant="outline" className="shrink-0 whitespace-nowrap">
+            {buttonLabel("restore", "恢复为草稿")}
+          </Button>
+        ) : null}
+
+        <details className="relative">
+          <summary className="flex h-10 cursor-pointer list-none items-center rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            更多操作
+          </summary>
+          <div className="absolute right-0 top-12 z-40 min-w-44 space-y-1 rounded-md border bg-popover p-2 text-popover-foreground shadow-lg">
+            {props.currentStatus !== "ARCHIVED" ? (
+              <button type="submit" form="product-form" name="intent" value="archive" disabled={props.pending} className="block w-full rounded px-3 py-2 text-left text-sm hover:bg-muted disabled:opacity-50">
+                {buttonLabel("archive", "封存产品")}
+              </button>
+            ) : null}
+            <Link href="/admin/products" className="block rounded px-3 py-2 text-sm hover:bg-muted">返回产品列表</Link>
+          </div>
+        </details>
       </div>
+
+      {props.currentStatus === "DRAFT" ? (
+        <p className="mt-2 text-xs text-muted-foreground">发布后才能查看前台产品页。</p>
+      ) : null}
 
       {hasSoftWarnings ? (
         <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
@@ -147,9 +159,7 @@ export function ProductPublishFlowGuard(props: ProductPublishFlowGuardProps) {
           <div className="w-full max-w-lg rounded-lg border bg-background p-5 shadow-xl">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-red-600">Publish Guard</p>
-              <h2 id="product-publish-guard-title" className="mt-1 text-lg font-semibold">
-                这个产品暂不适合上架
-              </h2>
+              <h2 id="product-publish-guard-title" className="mt-1 text-lg font-semibold">这个产品暂不适合上架</h2>
               <p className="mt-2 text-sm text-muted-foreground">
                 当前还有 {dialogState.blockerCount} 个阻塞项和 {dialogState.warningCount} 个建议项。建议先处理后再发布。
               </p>
@@ -157,26 +167,20 @@ export function ProductPublishFlowGuard(props: ProductPublishFlowGuardProps) {
             <div className="mt-4 rounded-md border border-red-200 bg-red-50 p-3">
               <p className="text-sm font-medium text-red-900">主要阻塞项</p>
               <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-red-800">
-                {dialogState.blockers.slice(0, 5).map((item) => (
-                  <li key={item.id}>{item.label}</li>
-                ))}
+                {dialogState.blockers.slice(0, 5).map((item) => <li key={item.id}>{item.label}</li>)}
               </ul>
-              {dialogState.blockerCount > 5 ? (
-                <p className="mt-2 text-xs text-red-700">另有 {dialogState.blockerCount - 5} 项阻塞项。</p>
-              ) : null}
+              {dialogState.blockerCount > 5 ? <p className="mt-2 text-xs text-red-700">另有 {dialogState.blockerCount - 5} 项阻塞项。</p> : null}
             </div>
             <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <Button type="button" variant="outline" onClick={() => setDialogState(null)}>
-                继续编辑
-              </Button>
+              <Button type="button" variant="outline" onClick={() => setDialogState(null)}>继续编辑</Button>
               <Button
                 type="button"
                 onClick={() => {
                   const form = document.getElementById("product-form");
-                  if (!(form instanceof HTMLFormElement)) return;
+                  if (!(form instanceof HTMLFormElement) || !publishButtonRef.current) return;
                   confirmedForcePublishRef.current = true;
                   setDialogState(null);
-                  form.requestSubmit();
+                  form.requestSubmit(publishButtonRef.current);
                 }}
               >
                 确认强制上架

@@ -68,7 +68,7 @@ export function ProductEditSection({
       id={id}
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
-      className="scroll-mt-28 rounded-md border bg-card"
+      className="scroll-mt-44 rounded-md border bg-card"
     >
       <summary className="cursor-pointer px-5 py-4">
         <span className="block text-lg font-semibold">{title}</span>

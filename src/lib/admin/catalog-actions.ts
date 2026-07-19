@@ -21,6 +21,14 @@ import { getCartSettings } from "@/lib/settings/cart-settings";
 import { getContactSettings } from "@/lib/settings/contact-settings";
 import { getCurrencySettings } from "@/lib/settings/currency-settings";
 import { getSiteLanguageSettings } from "@/lib/settings/site-language-settings";
+import {
+  productSaveErrorMessage,
+  productSaveIntent,
+  productSaveSuccessMessage,
+  statusForProductSaveIntent,
+  validateProductSaveForm,
+  type ProductSaveState
+} from "@/lib/admin/product-save-validation";
 
 function text(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -467,10 +475,11 @@ export async function toggleCategoryStatus(formData: FormData) {
   redirectWithSaved("/admin/categories", isActive ? "category_enabled" : "category_disabled");
 }
 
-export async function saveProduct(formData: FormData) {
-  await requireSuperAdmin("/admin/products");
-
+export async function saveProduct(previousState: ProductSaveState, formData: FormData): Promise<ProductSaveState> {
   const id = text(formData.get("id"));
+  const errorPath = id ? `/admin/products/${id}/edit` : "/admin/products/new";
+  await requireSuperAdmin(errorPath);
+
   const title = text(formData.get("title"));
   const slug = text(formData.get("slug"));
   const type = text(formData.get("productType"));
@@ -481,7 +490,7 @@ export async function saveProduct(formData: FormData) {
   const currency = allowedCurrencies.has(currencyInput) ? currencyInput : "USD";
   const shortDescription = sanitizeHtml(text(formData.get("shortDescription")));
   const description = sanitizeHtml(text(formData.get("description")));
-  const status = text(formData.get("status"));
+  const requestedStatus = text(formData.get("status"));
   const imageUrl = text(formData.get("imageUrl"));
   const selectedImageMediaId = text(formData.get("selectedImageMediaId"));
   const selectedVideoMediaId = text(formData.get("selectedVideoMediaId"));
@@ -499,15 +508,12 @@ export async function saveProduct(formData: FormData) {
   const shouldPin = text(formData.get("isPinned")) === "on";
   const localizedProducts = nonDefaultTranslationLocales.map((locale) => readLocalizedProductInput(formData, locale));
 
-  if (!title || !slug || !["PHYSICAL", "DIGITAL", "SERVICE"].includes(type)) {
-    redirectWithError("/admin/products", "missing_required_fields");
-  }
-
   let savedProductId = id;
   let uploadedVideoAdded = false;
   let uploadedAttachmentAdded = false;
-  const beforeProduct = id
-    ? await prisma.product.findUnique({
+  const saveContext = await Promise.all([
+    id
+      ? prisma.product.findUnique({
         where: { id },
         select: {
           id: true,
@@ -527,17 +533,118 @@ export async function saveProduct(formData: FormData) {
           metadata: true
         }
       })
-    : null;
-  const currencySettings = await getCurrencySettings();
-  const errorPath = id ? `/admin/products/${id}/edit` : "/admin/products/new";
+      : Promise.resolve(null),
+    getCurrencySettings(),
+    categoryId
+      ? prisma.category.findUnique({ where: { id: categoryId }, select: { id: true, isActive: true } })
+      : Promise.resolve(null)
+  ]).then(([beforeProduct, currencySettings, selectedCategory]) => ({
+    beforeProduct,
+    currencySettings,
+    selectedCategory
+  })).catch((error: unknown) => {
+    console.error("Product save validation context failed", {
+      name: error instanceof Error ? error.name : "UnknownError",
+      code: error instanceof Prisma.PrismaClientKnownRequestError ? error.code : "unknown_error"
+    });
+    return null;
+  });
+  const intent = productSaveIntent(formData, Boolean(id));
+  if (!saveContext) {
+    return {
+      ok: false,
+      revision: previousState.revision + 1,
+      intent,
+      formError: productSaveErrorMessage("unknown_error")
+    };
+  }
+  const { beforeProduct, currencySettings, selectedCategory } = saveContext;
+  const currentStatus = beforeProduct?.status ?? requestedStatus;
+  const status = statusForProductSaveIntent(intent, currentStatus);
+  const categoryCanBeRetained = Boolean(
+    selectedCategory?.isActive || (beforeProduct?.categoryId && beforeProduct.categoryId === categoryId)
+  );
+  const fieldErrors = validateProductSaveForm(formData, {
+    requireProductId: Boolean(id),
+    enabledCurrencies: currencySettings.enabledCurrencies,
+    rates: currencySettings.rates,
+    validCategoryIds: new Set(categoryCanBeRetained && selectedCategory ? [selectedCategory.id] : [])
+  });
+
+  if (id && !beforeProduct) {
+    fieldErrors.id = productSaveErrorMessage("product_not_found");
+  }
+
+  if (Object.keys(fieldErrors).length > 0) {
+    return {
+      ok: false,
+      revision: previousState.revision + 1,
+      intent,
+      fieldErrors,
+      formError: "保存失败，请检查标红字段。"
+    };
+  }
+
+  const conflictingSlug = await prisma.product.findFirst({
+    where: {
+      slug,
+      ...(id ? { id: { not: id } } : {})
+    },
+    select: { id: true }
+  }).catch((error: unknown) => {
+    console.error("Product slug validation failed", {
+      name: error instanceof Error ? error.name : "UnknownError",
+      code: error instanceof Prisma.PrismaClientKnownRequestError ? error.code : "unknown_error"
+    });
+    return "validation_error" as const;
+  });
+  if (conflictingSlug === "validation_error") {
+    return {
+      ok: false,
+      revision: previousState.revision + 1,
+      intent,
+      formError: productSaveErrorMessage("unknown_error")
+    };
+  }
+  if (conflictingSlug) {
+    return {
+      ok: false,
+      revision: previousState.revision + 1,
+      intent,
+      fieldErrors: { slug: productSaveErrorMessage("slug_exists") },
+      formError: productSaveErrorMessage("slug_exists")
+    };
+  }
+
   if (!isCurrencyCode(priceEntryCurrencyInput) || !currencySettings.enabledCurrencies.includes(priceEntryCurrencyInput)) {
-    redirectWithError(errorPath, "invalid_price_entry");
+    return {
+      ok: false,
+      revision: previousState.revision + 1,
+      intent,
+      fieldErrors: { priceEntryCurrency: productSaveErrorMessage("invalid_price_entry") },
+      formError: productSaveErrorMessage("invalid_price_entry")
+    };
   }
   const entryMinor = parseMoneyToMinor(priceEntryAmount, priceEntryCurrencyInput);
-  if (entryMinor === null) redirectWithError(errorPath, "invalid_price_entry");
+  if (entryMinor === null) {
+    return {
+      ok: false,
+      revision: previousState.revision + 1,
+      intent,
+      fieldErrors: { priceEntryAmount: productSaveErrorMessage("invalid_price_entry") },
+      formError: productSaveErrorMessage("invalid_price_entry")
+    };
+  }
   const entryRate = priceEntryCurrencyInput === "USD" ? 1 : currencySettings.rates[priceEntryCurrencyInput];
   if (typeof entryRate !== "number" || !Number.isFinite(entryRate) || entryRate <= 0) {
-    redirectWithError(errorPath, `missing_exchange_rate_${priceEntryCurrencyInput}`);
+    const errorCode = `missing_exchange_rate_${priceEntryCurrencyInput}`;
+    return {
+      ok: false,
+      revision: previousState.revision + 1,
+      intent,
+      fieldErrors: { priceEntryCurrency: productSaveErrorMessage(errorCode) },
+      formError: productSaveErrorMessage(errorCode)
+    };
   }
   const basePriceCents = priceEntryCurrencyInput === "USD"
     ? entryMinor
@@ -556,19 +663,26 @@ export async function saveProduct(formData: FormData) {
       continue;
     }
     const parsed = parseMoneyToMinor(raw, code);
-    if (parsed === null) redirectWithError(errorPath, "invalid_price_override");
+    if (parsed === null) {
+      return {
+        ok: false,
+        revision: previousState.revision + 1,
+        intent,
+        fieldErrors: { [`priceOverride_${code}`]: productSaveErrorMessage("invalid_price_override") },
+        formError: productSaveErrorMessage("invalid_price_override")
+      };
+    }
     priceOverridesMinor[code] = parsed.toString();
   }
   if (priceEntryCurrencyInput !== "USD") {
     priceOverridesMinor[priceEntryCurrencyInput] = entryMinor.toString();
   }
-  const [selectedImage, selectedVideo, selectedAttachment] = await Promise.all([
-    selectedImageMediaId ? getMediaItem("image", selectedImageMediaId) : null,
-    selectedVideoMediaId ? getMediaItem("video", selectedVideoMediaId) : null,
-    selectedAttachmentMediaId ? getMediaItem("attachment", selectedAttachmentMediaId) : null
-  ]);
-
   try {
+    const [selectedImage, selectedVideo, selectedAttachment] = await Promise.all([
+      selectedImageMediaId ? getMediaItem("image", selectedImageMediaId) : null,
+      selectedVideoMediaId ? getMediaItem("video", selectedVideoMediaId) : null,
+      selectedAttachmentMediaId ? getMediaItem("attachment", selectedAttachmentMediaId) : null
+    ]);
     const [uploadedVideo, uploadedAttachment] = await Promise.all([
       maybeSaveUpload(formData, "videoFile", "videos"),
       maybeSaveUpload(formData, "attachmentFile", "attachments")
@@ -629,7 +743,7 @@ export async function saveProduct(formData: FormData) {
               categoryId,
               slug,
               type: type as "PHYSICAL" | "DIGITAL" | "SERVICE",
-              status: status === "ACTIVE" || status === "ARCHIVED" ? status : "DRAFT",
+              status,
               basePriceCents,
               currency,
               stockQuantity,
@@ -657,7 +771,7 @@ export async function saveProduct(formData: FormData) {
               categoryId,
               slug,
               type: type as "PHYSICAL" | "DIGITAL" | "SERVICE",
-              status: status === "ACTIVE" || status === "ARCHIVED" ? status : "DRAFT",
+              status: "DRAFT",
               basePriceCents,
               currency,
               stockQuantity,
@@ -761,16 +875,35 @@ export async function saveProduct(formData: FormData) {
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      redirectWithError("/admin/products", "slug_exists");
+      return {
+        ok: false,
+        revision: previousState.revision + 1,
+        intent,
+        fieldErrors: { slug: productSaveErrorMessage("slug_exists") },
+        formError: productSaveErrorMessage("slug_exists")
+      };
     }
     if (
       error instanceof Error &&
       ["unsupported_file_type", "file_too_large", "invalid_file_content", "invalid_file_name", "invalid_file_path"].includes(error.message)
     ) {
-      redirectWithError("/admin/products", error.message);
+      return {
+        ok: false,
+        revision: previousState.revision + 1,
+        intent,
+        formError: productSaveErrorMessage(error.message)
+      };
     }
-
-    throw error;
+    console.error("Product save failed", {
+      name: error instanceof Error ? error.name : "UnknownError",
+      code: error instanceof Prisma.PrismaClientKnownRequestError ? error.code : "unknown_error"
+    });
+    return {
+      ok: false,
+      revision: previousState.revision + 1,
+      intent,
+      formError: productSaveErrorMessage("unknown_error")
+    };
   }
 
   revalidatePath("/admin/products");
@@ -789,7 +922,7 @@ export async function saveProduct(formData: FormData) {
       title,
       slug,
       type,
-      status: status === "ACTIVE" || status === "ARCHIVED" ? status : "DRAFT",
+      status,
       basePriceCents,
       currency,
       stockQuantity,
@@ -804,90 +937,14 @@ export async function saveProduct(formData: FormData) {
     }
   });
 
-  redirect(savedProductId ? `/admin/products/${savedProductId}/edit?saved=${id ? "product_saved" : "product_created"}` : "/admin/products");
-}
-
-export async function uploadProductImage(formData: FormData) {
-  const productId = text(formData.get("productId"));
-  await requireSuperAdmin(productId ? `/admin/products/${productId}/edit` : "/admin/products");
-
-  if (!productId) {
-    redirectWithError("/admin/products", "missing_required_fields");
-  }
-
-  const file = formData.get("imageFile");
-  const imageFile = file instanceof File && file.name && file.size > 0 ? file : null;
-  if (!imageFile) {
-    redirectWithError(`/admin/products/${productId}/edit`, "missing_required_fields");
-  }
-
-  try {
-    const uploadedImage = await saveUpload(imageFile, "images");
-    const product = await prisma.product.findUnique({
-      where: {
-        id: productId
-      },
-      select: {
-        translations: true
-      }
-    });
-
-    if (!product) {
-      redirectWithError("/admin/products", "missing_required_fields");
-    }
-
-    const sortOrder = await prisma.productImage.count({
-      where: {
-        productId
-      }
-    });
-    const existingImageCount = sortOrder;
-    const title = product.translations.find((item) => item.locale === "en")?.name ?? uploadedImage.fileName;
-
-    await prisma.productImage.create({
-      data: {
-        productId,
-        url: uploadedImage.url,
-        alt: title,
-        sortOrder,
-        isPrimary: existingImageCount === 0,
-        metadata: {
-          originalFileName: uploadedImage.originalFileName,
-          storedFileName: uploadedImage.storedFileName,
-          mimeType: uploadedImage.mimeType,
-          size: uploadedImage.size,
-          displayName: uploadedImage.originalFileName
-        }
-      }
-    });
-
-    await writeAuditLog({
-      action: "update_product_images",
-      entityType: "product",
-      entityId: productId,
-      entityLabel: title,
-      after: {
-        imageUrl: uploadedImage.url,
-        originalFileName: uploadedImage.originalFileName,
-        mimeType: uploadedImage.mimeType,
-        size: uploadedImage.size
-      }
-    });
-  } catch (error) {
-    if (
-      error instanceof Error &&
-      ["unsupported_file_type", "file_too_large", "invalid_file_content", "invalid_file_name", "invalid_file_path"].includes(error.message)
-    ) {
-      redirectWithError(`/admin/products/${productId}/edit`, error.message);
-    }
-
-    throw error;
-  }
-
-  revalidatePath("/admin/products");
-  revalidatePath(`/admin/products/${productId}/edit`);
-  revalidatePath("/products");
-  redirectWithSaved(`/admin/products/${productId}/edit`, "image_uploaded");
+  return {
+    ok: true,
+    revision: previousState.revision + 1,
+    intent,
+    message: productSaveSuccessMessage(intent, currentStatus),
+    productId: savedProductId,
+    productStatus: status
+  };
 }
 
 export async function deleteProduct(formData: FormData) {
@@ -1217,7 +1274,20 @@ export async function movePinnedProduct(formData: FormData) {
   redirectWithSaved("/admin/products", "product_pinned_sorted");
 }
 
-export async function deleteProductMedia(formData: FormData) {
+export type ProductMediaActionResult = {
+  ok: boolean;
+  message: string;
+};
+
+function productMediaActionError(error: unknown): ProductMediaActionResult {
+  console.error("Product media action failed", {
+    name: error instanceof Error ? error.name : "UnknownError",
+    code: error instanceof Prisma.PrismaClientKnownRequestError ? error.code : "unknown_error"
+  });
+  return { ok: false, message: "图片操作失败，请稍后再试。" };
+}
+
+export async function deleteProductMedia(formData: FormData): Promise<ProductMediaActionResult> {
   await requireSuperAdmin("/admin/products");
 
   const productId = text(formData.get("productId"));
@@ -1225,191 +1295,201 @@ export async function deleteProductMedia(formData: FormData) {
   const kind = text(formData.get("kind"));
 
   if (!productId || !mediaId) {
-    redirectWithError("/admin/products", "missing_required_fields");
+    return { ok: false, message: "缺少产品或媒体资料，请刷新页面后重试。" };
   }
-
-  const editPath = `/admin/products/${productId}/edit`;
 
   if (!["image", "video", "attachment"].includes(kind)) {
-    redirectWithError(editPath, "unsupported_media_type");
+    return { ok: false, message: "不支持的媒体类型。" };
   }
 
-  if (kind === "image") {
-    const image = await prisma.productImage.findFirst({
-      where: {
-        id: mediaId,
-        productId
-      },
-      select: {
-        url: true,
-        isPrimary: true,
-        metadata: true
-      }
-    });
-    if (!image) {
-      redirectWithError(editPath, "media_not_found");
-    }
-
-    await prisma.$transaction(async (tx) => {
-      await tx.productImage.delete({
+  try {
+    if (kind === "image") {
+      const image = await prisma.productImage.findFirst({
         where: {
-          id: mediaId
+          id: mediaId,
+          productId
+        },
+        select: {
+          url: true,
+          isPrimary: true,
+          metadata: true
         }
       });
+      if (!image) {
+        return { ok: false, message: "找不到指定图片，请刷新页面后重试。" };
+      }
 
-      if (image.isPrimary) {
-        const nextPrimary = await tx.productImage.findFirst({
-          where: { productId },
-          orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }]
+      await prisma.$transaction(async (tx) => {
+        await tx.productImage.delete({
+          where: {
+            id: mediaId
+          }
         });
 
-        if (nextPrimary) {
-          await tx.productImage.update({
-            where: { id: nextPrimary.id },
-            data: { isPrimary: true }
+        if (image.isPrimary) {
+          const nextPrimary = await tx.productImage.findFirst({
+            where: { productId },
+            orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }]
           });
+
+          if (nextPrimary) {
+            await tx.productImage.update({
+              where: { id: nextPrimary.id },
+              data: { isPrimary: true }
+            });
+          }
         }
+      });
+      const imageMetadata = parseMetadata(image.metadata);
+      if (imageMetadata.source !== "mediaLibrary") await deletePublicUpload(image.url);
+      await writeAuditLog({
+        action: "update_product_images",
+        entityType: "product",
+        entityId: productId,
+        entityLabel: mediaId,
+        before: { imageUrl: image.url },
+        after: { deleted: true }
+      });
+    } else {
+      const product = await prisma.product.findUnique({
+        where: {
+          id: productId
+        },
+        select: {
+          metadata: true
+        }
+      });
+      if (!product) {
+        return { ok: false, message: "找不到指定产品，请刷新页面后重试。" };
       }
-    });
-    const imageMetadata = parseMetadata(image.metadata);
-    if (imageMetadata.source !== "mediaLibrary") await deletePublicUpload(image.url);
-    await writeAuditLog({
-      action: "update_product_images",
-      entityType: "product",
-      entityId: productId,
-      entityLabel: mediaId,
-      before: { imageUrl: image.url },
-      after: { deleted: true }
-    });
-  } else {
-    const product = await prisma.product.findUnique({
-      where: {
-        id: productId
-      },
-      select: {
-        metadata: true
+      const metadata = parseMetadata(product.metadata);
+      const mediaItem = (metadata.media ?? []).find((item) => item.id === mediaId);
+      await prisma.product.update({
+        where: {
+          id: productId
+        },
+        data: {
+          metadata: {
+            ...metadata,
+            media: (metadata.media ?? []).filter((item) => item.id !== mediaId)
+          } as Prisma.InputJsonValue
+        }
+      });
+      if (mediaItem && mediaItem.source !== "mediaLibrary") {
+        await deletePublicUpload(mediaItem.url);
       }
-    });
-    if (!product) {
-      redirectWithError("/admin/products", "missing_required_fields");
+      await writeAuditLog({
+        action: "update_product_media",
+        entityType: "product",
+        entityId: productId,
+        entityLabel: mediaItem?.fileName ?? mediaId,
+        before: mediaItem,
+        after: { deleted: true }
+      });
     }
-    const metadata = parseMetadata(product?.metadata);
-    const mediaItem = (metadata.media ?? []).find((item) => item.id === mediaId);
-    await prisma.product.update({
-      where: {
-        id: productId
-      },
-      data: {
-        metadata: {
-          ...metadata,
-          media: (metadata.media ?? []).filter((item) => item.id !== mediaId)
-        } as Prisma.InputJsonValue
-      }
-    });
-    if (mediaItem && mediaItem.source !== "mediaLibrary") {
-      await deletePublicUpload(mediaItem.url);
-    }
-    await writeAuditLog({
-      action: "update_product_media",
-      entityType: "product",
-      entityId: productId,
-      entityLabel: mediaItem?.fileName ?? mediaId,
-      before: mediaItem,
-      after: { deleted: true }
-    });
+  } catch (error) {
+    return productMediaActionError(error);
   }
 
   revalidatePath("/admin/products");
   revalidatePath(`/admin/products/${productId}/edit`);
   revalidatePath("/products");
-  redirectWithSaved(`/admin/products/${productId}/edit`, kind === "image" ? "image_deleted" : "media_deleted");
+  return { ok: true, message: kind === "image" ? "产品图片已删除。" : "媒体文件已删除。" };
 }
 
-export async function setPrimaryProductImage(formData: FormData) {
+export async function setPrimaryProductImage(formData: FormData): Promise<ProductMediaActionResult> {
   const productId = text(formData.get("productId"));
   await requireSuperAdmin(productId ? `/admin/products/${productId}/edit` : "/admin/products");
 
   const imageId = text(formData.get("imageId"));
   if (!productId || !imageId) {
-    redirectWithError("/admin/products", "missing_required_fields");
+    return { ok: false, message: "缺少产品或图片资料，请刷新页面后重试。" };
   }
 
-  const image = await prisma.productImage.findFirst({
-    where: { id: imageId, productId },
-    select: { id: true, url: true }
-  });
-  if (!image) {
-    redirectWithError(`/admin/products/${productId}/edit`, "media_not_found");
+  try {
+    const image = await prisma.productImage.findFirst({
+      where: { id: imageId, productId },
+      select: { id: true, url: true }
+    });
+    if (!image) {
+      return { ok: false, message: "找不到指定图片，请刷新页面后重试。" };
+    }
+
+    await prisma.$transaction([
+      prisma.productImage.updateMany({
+        where: { productId },
+        data: { isPrimary: false }
+      }),
+      prisma.productImage.update({
+        where: { id: imageId },
+        data: { isPrimary: true }
+      })
+    ]);
+
+    await writeAuditLog({
+      action: "set_primary_product_image",
+      entityType: "product",
+      entityId: productId,
+      entityLabel: imageId,
+      after: { imageUrl: image.url }
+    });
+  } catch (error) {
+    return productMediaActionError(error);
   }
-
-  await prisma.$transaction([
-    prisma.productImage.updateMany({
-      where: { productId },
-      data: { isPrimary: false }
-    }),
-    prisma.productImage.update({
-      where: { id: imageId },
-      data: { isPrimary: true }
-    })
-  ]);
-
-  await writeAuditLog({
-    action: "set_primary_product_image",
-    entityType: "product",
-    entityId: productId,
-    entityLabel: imageId,
-    after: { imageUrl: image.url }
-  });
 
   revalidatePath("/admin/products");
   revalidatePath(`/admin/products/${productId}/edit`);
   revalidatePath("/products");
-  redirectWithSaved(`/admin/products/${productId}/edit`, "primary_image_saved");
+  return { ok: true, message: "主图已更新。" };
 }
 
-export async function moveProductImage(formData: FormData) {
+export async function moveProductImage(formData: FormData): Promise<ProductMediaActionResult> {
   const productId = text(formData.get("productId"));
   await requireSuperAdmin(productId ? `/admin/products/${productId}/edit` : "/admin/products");
 
   const imageId = text(formData.get("imageId"));
   const direction = text(formData.get("direction"));
   if (!productId || !imageId || !["up", "down"].includes(direction)) {
-    redirectWithError("/admin/products", "missing_required_fields");
+    return { ok: false, message: "缺少图片排序资料，请刷新页面后重试。" };
   }
 
-  const images = await prisma.productImage.findMany({
-    where: { productId },
-    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-    select: { id: true, sortOrder: true }
-  });
-  const currentIndex = images.findIndex((image) => image.id === imageId);
-  const targetIndex = direction === "up" ? currentIndex - 1 : currentIndex + 1;
+  try {
+    const images = await prisma.productImage.findMany({
+      where: { productId },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+      select: { id: true, sortOrder: true }
+    });
+    const currentIndex = images.findIndex((image) => image.id === imageId);
+    const targetIndex = direction === "up" ? currentIndex - 1 : currentIndex + 1;
 
-  if (currentIndex < 0 || targetIndex < 0 || targetIndex >= images.length) {
-    redirectWithError(`/admin/products/${productId}/edit`, "media_not_found");
+    if (currentIndex < 0 || targetIndex < 0 || targetIndex >= images.length) {
+      return { ok: false, message: "当前图片无法继续移动，请刷新页面后重试。" };
+    }
+
+    await prisma.$transaction([
+      prisma.productImage.update({
+        where: { id: images[currentIndex].id },
+        data: { sortOrder: images[targetIndex].sortOrder }
+      }),
+      prisma.productImage.update({
+        where: { id: images[targetIndex].id },
+        data: { sortOrder: images[currentIndex].sortOrder }
+      })
+    ]);
+
+    await writeAuditLog({
+      action: "sort_product_images",
+      entityType: "product",
+      entityId: productId,
+      entityLabel: imageId,
+      after: { direction }
+    });
+  } catch (error) {
+    return productMediaActionError(error);
   }
-
-  await prisma.$transaction([
-    prisma.productImage.update({
-      where: { id: images[currentIndex].id },
-      data: { sortOrder: images[targetIndex].sortOrder }
-    }),
-    prisma.productImage.update({
-      where: { id: images[targetIndex].id },
-      data: { sortOrder: images[currentIndex].sortOrder }
-    })
-  ]);
-
-  await writeAuditLog({
-    action: "sort_product_images",
-    entityType: "product",
-    entityId: productId,
-    entityLabel: imageId,
-    after: { direction }
-  });
 
   revalidatePath("/admin/products");
   revalidatePath(`/admin/products/${productId}/edit`);
   revalidatePath("/products");
-  redirectWithSaved(`/admin/products/${productId}/edit`, "image_sort_saved");
+  return { ok: true, message: "图片排序已保存。" };
 }

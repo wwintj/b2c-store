@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { AdminToast } from "@/components/admin/admin-toast";
 import { Button } from "@/components/ui/button";
 import { routing, type Locale } from "@/i18n/routing";
@@ -38,20 +38,23 @@ export function pickDefaultProductSourceLocale(values: Record<Locale, ProductLoc
 export function ProductAiLocalizationPanel({
   values,
   productType,
-  onApply
+  onApply,
+  saveRevision = 0
 }: {
   values: Record<Locale, ProductLocalizedContentValue>;
   productType: string;
   onApply: (draft: ProductLocalizationDraft, options: ProductAiApplyOptions) => void;
+  saveRevision?: number;
 }) {
   const defaultSourceLocale = useMemo(() => pickDefaultProductSourceLocale(values), [values]);
   const [sourceLocale, setSourceLocale] = useState<Locale>(defaultSourceLocale);
   const [overwriteExisting, setOverwriteExisting] = useState(false);
   const [draft, setDraft] = useState<ProductLocalizationDraft | null>(null);
-  const [hasAppliedDraft, setHasAppliedDraft] = useState(false);
+  const [applicationStatus, setApplicationStatus] = useState<"idle" | "applied" | "saved">("idle");
   const [toast, setToast] = useState<{ id: number; type: "success" | "error"; message: string } | null>(null);
   const [message, setMessage] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
+  const handledSaveRevisionRef = useRef(saveRevision);
   const source = localeValue(values, sourceLocale);
 
   useEffect(() => {
@@ -61,6 +64,14 @@ export function ProductAiLocalizationPanel({
     });
   }, [defaultSourceLocale, values]);
 
+  useEffect(() => {
+    if (saveRevision > handledSaveRevisionRef.current && applicationStatus === "applied") {
+      setApplicationStatus("saved");
+      setMessage({ type: "success", text: "AI 多语言内容已随产品修改保存。" });
+    }
+    handledSaveRevisionRef.current = saveRevision;
+  }, [applicationStatus, saveRevision]);
+
   function showToast(type: "success" | "error", message: string) {
     setToast({ id: Date.now(), type, message });
   }
@@ -68,7 +79,7 @@ export function ProductAiLocalizationPanel({
   function generate() {
     setMessage(null);
     setDraft(null);
-    setHasAppliedDraft(false);
+    setApplicationStatus("idle");
 
     if (!source.name.trim()) {
       const text = "请先选择或填写有产品标题的源语言。";
@@ -94,7 +105,7 @@ export function ProductAiLocalizationPanel({
       }
 
       setDraft(result.draft);
-      const text = "AI 产品多语言草稿已生成，默认只填空字段，不会直接保存。";
+      const text = "AI 产品多语言草稿已生成，尚未应用到产品表单。";
       setMessage({ type: "success", text });
       showToast("success", text);
     });
@@ -103,8 +114,8 @@ export function ProductAiLocalizationPanel({
   function applyDraft() {
     if (!draft) return;
     onApply(draft, { overwriteExisting });
-    setHasAppliedDraft(true);
-    const text = "AI 草稿已应用到当前产品表单，请检查后点击「保存修改」。";
+    setApplicationStatus("applied");
+    const text = "AI 多语言草稿已应用到当前表单，尚未保存。请检查内容后保存产品。";
     setMessage({ type: "success", text });
     showToast("success", text);
   }
@@ -168,7 +179,7 @@ export function ProductAiLocalizationPanel({
             应用到当前表单
           </Button>
         ) : null}
-        <span className="text-xs text-muted-foreground">应用后仍需点击页面底部「保存修改」才会真正保存。</span>
+        <span className="text-xs text-muted-foreground">应用后不会自动保存，请检查后使用顶部固定操作栏保存产品。</span>
       </div>
 
       {message ? (
@@ -184,7 +195,11 @@ export function ProductAiLocalizationPanel({
             <code className="break-all rounded bg-muted px-2 py-1 text-xs">{draft.slug}</code>
             <span className="font-medium text-muted-foreground">应用状态</span>
             <span className="text-xs text-muted-foreground">
-              {hasAppliedDraft ? "已应用到表单，尚未保存。" : "尚未应用。slug / SEO / 图片 ALT 仅展示建议，不会自动写入。"}
+              {applicationStatus === "applied"
+                ? "已应用到表单，尚未保存。"
+                : applicationStatus === "saved"
+                  ? "已应用并随产品修改保存。"
+                  : "尚未应用。slug / SEO / 图片 ALT 仅展示建议，不会自动写入。"}
             </span>
           </div>
 

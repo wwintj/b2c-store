@@ -66,11 +66,19 @@ function ProductDescriptionEditor({ name, value, locale, productType, onChange }
 export function ProductContentEditor({
   initialProductType,
   values,
-  defaultOpen = true
+  defaultOpen = true,
+  titleError,
+  saveRevision = 0,
+  onDirty,
+  onAiApplied
 }: {
   initialProductType: string;
   values: Record<Locale, LocalizedValue>;
   defaultOpen?: boolean;
+  titleError?: string;
+  saveRevision?: number;
+  onDirty?: () => void;
+  onAiApplied?: () => void;
 }) {
   const [activeLocale, setActiveLocale] = useState<Locale>("en");
   const [productType, setProductType] = useState(initialProductType);
@@ -86,12 +94,17 @@ export function ProductContentEditor({
     return () => form?.removeEventListener("change", handleChange);
   }, []);
 
+  useEffect(() => {
+    if (titleError) setActiveLocale("en");
+  }, [titleError]);
+
   const status = useMemo(() => Object.fromEntries(localeOptions.map(({ locale }) => {
     const value = content[locale];
     return [locale, value.name.trim() && value.description.trim() ? "complete" : value.name.trim() ? "missingDescription" : "missingTitle"];
   })) as Record<Locale, "complete" | "missingDescription" | "missingTitle">, [content]);
 
   function update(locale: Locale, field: keyof LocalizedValue, value: string) {
+    onDirty?.();
     setContent((current) => ({ ...current, [locale]: { ...current[locale], [field]: value } }));
   }
 
@@ -112,6 +125,7 @@ export function ProductContentEditor({
       return next;
     });
     setActiveLocale("en");
+    onAiApplied?.();
   }
 
   return <ProductEditSection
@@ -120,14 +134,14 @@ export function ProductContentEditor({
     description={`编辑产品标题、短描述和详情描述，支持多语言内容。${Object.values(status).filter((item) => item === "complete").length}/6 已完成。`}
     defaultOpen={defaultOpen}
   >
-      <ProductAiLocalizationPanel values={content} productType={productType} onApply={applyAiDraft} />
+      <ProductAiLocalizationPanel values={content} productType={productType} onApply={applyAiDraft} saveRevision={saveRevision} />
       <div className="mb-5 flex gap-1 overflow-x-auto pb-1" role="tablist">{localeOptions.map(({ locale, label }) => <button key={locale} type="button" role="tab" aria-selected={activeLocale === locale} onClick={() => setActiveLocale(locale)} className={activeLocale === locale ? "whitespace-nowrap rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground" : "whitespace-nowrap rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted"}>{label} {status[locale] === "complete" ? "✓" : status[locale] === "missingTitle" ? "· 缺标题" : "· 缺详情"}</button>)}</div>
       {localeOptions.map(({ locale, label }) => {
         const value = content[locale];
         const prefix = locale === "en" ? "" : `translation_${locale}_`;
         return <div key={locale} role="tabpanel" className={activeLocale === locale ? "space-y-5" : "hidden"} dir={locale === "ar" ? "rtl" : "ltr"}>
           <div><h3 className="font-semibold">{label}</h3><p className="text-sm text-muted-foreground">{status[locale] === "complete" ? "标题与详情描述已填写。" : status[locale] === "missingTitle" ? "请先填写产品标题。" : "建议补充详情描述。"}</p></div>
-          <label className="block space-y-2 text-sm"><span className="font-medium">产品标题{locale === "en" ? " *" : ""}</span><input name={locale === "en" ? "title" : `${prefix}name`} value={value.name} onChange={(event) => update(locale, "name", event.target.value)} required={locale === "en"} className="h-11 w-full rounded-md border bg-background px-3 text-lg" /></label>
+          <label className="block space-y-2 text-sm"><span className="font-medium">产品标题{locale === "en" ? " *" : ""}</span><input name={locale === "en" ? "title" : `${prefix}name`} value={value.name} onChange={(event) => update(locale, "name", event.target.value)} aria-invalid={locale === "en" && Boolean(titleError)} aria-describedby={locale === "en" && titleError ? "product-title-error" : undefined} className={`h-11 w-full rounded-md border bg-background px-3 text-lg ${locale === "en" && titleError ? "border-destructive ring-1 ring-destructive" : ""}`} />{locale === "en" && titleError ? <span id="product-title-error" className="block text-xs text-destructive">{titleError}</span> : null}</label>
           <label className="block space-y-2 text-sm"><span className="font-medium">短描述</span><textarea name={locale === "en" ? "shortDescription" : `${prefix}shortDescription`} value={value.shortDescription} onChange={(event) => update(locale, "shortDescription", event.target.value)} rows={3} className="w-full rounded-md border bg-background px-3 py-2" /></label>
           <div className="space-y-2 text-sm"><span className="font-medium">产品详情描述</span><ProductDescriptionEditor name={locale === "en" ? "description" : `${prefix}description`} value={value.description} locale={locale} productType={productType} onChange={(nextValue) => update(locale, "description", nextValue)} /></div>
         </div>;

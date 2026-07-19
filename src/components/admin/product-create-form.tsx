@@ -1,9 +1,19 @@
+"use client";
+
 import Link from "next/link";
-import { PendingSubmitButton } from "@/components/admin/pending-submit-button";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { AdminToast } from "@/components/admin/admin-toast";
 import { ProductPricingFields } from "@/components/admin/product-pricing-fields";
+import { useAdminUnsavedChanges } from "@/components/admin/unsaved-changes-provider";
 import { Button } from "@/components/ui/button";
 import type { CurrencyCode } from "@/lib/currency";
 import { saveProduct } from "@/lib/admin/catalog-actions";
+import {
+  firstProductSaveErrorField,
+  initialProductSaveState,
+  validateProductSaveForm
+} from "@/lib/admin/product-save-validation";
 import { defaultProductDetailSections } from "@/lib/product-detail-sections";
 
 type CategoryOption = {
@@ -23,17 +33,90 @@ export function ProductCreateForm({
   currencyRates?: Partial<Record<CurrencyCode, number>>;
   defaultCurrency?: CurrencyCode;
 }) {
+  const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
+  const [state, formAction, pending] = useActionState(saveProduct, initialProductSaveState);
+  const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
+  const [dismissedServerRevision, setDismissedServerRevision] = useState(0);
+  const [toastId, setToastId] = useState(0);
+  const { setHasUnsavedChanges } = useAdminUnsavedChanges();
+  const serverErrorActive = state.revision > dismissedServerRevision && !state.ok;
+  const fieldErrors = serverErrorActive ? state.fieldErrors ?? {} : clientErrors;
+
+  function focusFirstError(errors: Record<string, string>) {
+    const fieldName = firstProductSaveErrorField(errors);
+    if (!fieldName) return;
+    window.setTimeout(() => {
+      const field = formRef.current?.elements.namedItem(fieldName);
+      if (field instanceof HTMLElement) {
+        field.scrollIntoView({ behavior: "smooth", block: "center" });
+        field.focus({ preventScroll: true });
+      }
+    }, 0);
+  }
+
+  useEffect(() => {
+    if (state.revision === 0) return;
+    if (!state.ok) {
+      setHasUnsavedChanges(true);
+      setToastId(Date.now());
+      focusFirstError(state.fieldErrors ?? {});
+      return;
+    }
+    if (state.productId) {
+      setHasUnsavedChanges(false);
+      router.push(`/admin/products/${state.productId}/edit?saved=product_created`);
+    }
+  }, [router, setHasUnsavedChanges, state]);
+
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    const errors = validateProductSaveForm(new FormData(event.currentTarget), {
+      requireProductId: false,
+      enabledCurrencies,
+      rates: currencyRates,
+      validCategoryIds: new Set(categories.map((category) => category.id))
+    });
+    setClientErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      event.preventDefault();
+      setHasUnsavedChanges(true);
+      setToastId(Date.now());
+      focusFirstError(errors);
+    }
+  }
+
+  const errorFor = (field: string) => fieldErrors[field];
+  const errorClass = (field: string) => errorFor(field) ? "border-destructive ring-1 ring-destructive" : "";
+
   return (
     <div className="space-y-6">
+      <AdminToast key={toastId} type="error" message={serverErrorActive ? state.formError : Object.keys(clientErrors).length ? "创建失败，请检查标红字段。" : undefined} />
       <section className="rounded-lg border border-blue-200 bg-blue-50/50 p-5">
         <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">Quick draft</p>
         <h1 className="mt-1 text-2xl font-semibold text-blue-950">快速创建产品草稿</h1>
         <p className="mt-2 max-w-3xl text-sm text-blue-900">
           这里只需要填写最基础的信息。创建成功后，你会进入完整编辑页继续完善产品图片、多语言详情、SEO、外贸落地页、询盘 CTA 和发布检查。
         </p>
+        <p className="mt-2 max-w-3xl text-sm font-medium text-blue-950">
+          此页面只能创建草稿；产品发布必须在完整编辑页通过发布检查后执行。
+        </p>
       </section>
 
-      <form id="product-create-form" action={saveProduct} className="space-y-6">
+      <form
+        ref={formRef}
+        id="product-create-form"
+        action={formAction}
+        onSubmit={handleSubmit}
+        onChange={() => {
+          setClientErrors({});
+          setDismissedServerRevision(state.revision);
+          setHasUnsavedChanges(true);
+        }}
+        noValidate
+        className="space-y-6"
+      >
+        <input type="hidden" name="intent" value="create" />
+        <input type="hidden" name="status" value="DRAFT" />
         <input type="hidden" name="currency" value="USD" />
         <input type="hidden" name="description" value="" />
         <input type="hidden" name="sortOrder" value="0" />
@@ -54,41 +137,34 @@ export function ProductCreateForm({
             先创建草稿，后续再到编辑页补齐图片、完整详情、多语言和 SEO。
           </p>
           <div className="mt-5 grid gap-4 md:grid-cols-2">
-            <label className="space-y-2 text-sm">
+            <label className="space-y-2 text-sm md:col-span-2">
               <span className="font-medium">产品类型 *</span>
-              <select name="productType" defaultValue="PHYSICAL" className="h-10 w-full rounded-md border bg-background px-3">
+              <select name="productType" defaultValue="PHYSICAL" aria-invalid={Boolean(errorFor("productType"))} aria-describedby={errorFor("productType") ? "create-productType-error" : undefined} className={`h-10 w-full rounded-md border bg-background px-3 ${errorClass("productType")}`}>
                 <option value="PHYSICAL">实体产品</option>
                 <option value="DIGITAL">数字产品</option>
                 <option value="SERVICE">服务产品</option>
               </select>
+              {errorFor("productType") ? <span id="create-productType-error" className="block text-xs text-destructive">{errorFor("productType")}</span> : null}
               <span className="block text-xs text-muted-foreground">后续编辑页会根据类型提示不同的详情完善方向。</span>
             </label>
 
             <label className="space-y-2 text-sm">
-              <span className="font-medium">状态</span>
-              <select name="status" defaultValue="DRAFT" className="h-10 w-full rounded-md border bg-background px-3">
-                <option value="DRAFT">草稿</option>
-                <option value="ACTIVE">上架</option>
-                <option value="ARCHIVED">封存</option>
-              </select>
-              <span className="block text-xs text-muted-foreground">建议先创建草稿，完善后再上架。</span>
-            </label>
-
-            <label className="space-y-2 text-sm">
               <span className="font-medium">产品标题 *</span>
-              <input name="title" required className="h-10 w-full rounded-md border bg-background px-3" />
+              <input name="title" aria-invalid={Boolean(errorFor("title"))} aria-describedby={errorFor("title") ? "create-title-error" : undefined} className={`h-10 w-full rounded-md border bg-background px-3 ${errorClass("title")}`} />
+              {errorFor("title") ? <span id="create-title-error" className="block text-xs text-destructive">{errorFor("title")}</span> : null}
               <span className="block text-xs text-muted-foreground">默认英文/主产品标题，后续可在编辑页补充多语言。</span>
             </label>
 
             <label className="space-y-2 text-sm">
               <span className="font-medium">Slug *</span>
-              <input name="slug" required className="h-10 w-full rounded-md border bg-background px-3 font-mono" placeholder="product-url-slug" />
-              <span className="block text-xs text-muted-foreground">产品 URL 使用的小写英文、数字和短横线。</span>
+              <input name="slug" aria-invalid={Boolean(errorFor("slug"))} aria-describedby={errorFor("slug") ? "create-slug-error" : "create-slug-help"} className={`h-10 w-full rounded-md border bg-background px-3 font-mono ${errorClass("slug")}`} placeholder="product-url-slug" />
+              {errorFor("slug") ? <span id="create-slug-error" className="block text-xs text-destructive">{errorFor("slug")}</span> : null}
+              <span id="create-slug-help" className="block text-xs text-muted-foreground">产品 URL 只能使用小写英文、数字和单个短横线。</span>
             </label>
 
             <label className="space-y-2 text-sm md:col-span-2">
               <span className="font-medium">分类</span>
-              <select name="categoryId" defaultValue="" className="h-10 w-full rounded-md border bg-background px-3">
+              <select name="categoryId" defaultValue="" aria-invalid={Boolean(errorFor("categoryId"))} aria-describedby={errorFor("categoryId") ? "create-category-error" : undefined} className={`h-10 w-full rounded-md border bg-background px-3 ${errorClass("categoryId")}`}>
                 <option value="">未分类</option>
                 {categories.map((category) => (
                   <option key={category.id} value={category.id}>
@@ -96,6 +172,7 @@ export function ProductCreateForm({
                   </option>
                 ))}
               </select>
+              {errorFor("categoryId") ? <span id="create-category-error" className="block text-xs text-destructive">{errorFor("categoryId")}</span> : null}
             </label>
           </div>
         </section>
@@ -106,6 +183,7 @@ export function ProductCreateForm({
           priceOverrides={undefined}
           rates={currencyRates}
           initialEntryCurrency={defaultCurrency}
+          fieldErrors={fieldErrors}
         />
 
         <details className="rounded-md border bg-card">
@@ -127,11 +205,13 @@ export function ProductCreateForm({
             </label>
             <label className="space-y-2 text-sm">
               <span className="font-medium">库存数量</span>
-              <input name="stockQuantity" type="number" min="0" defaultValue={0} className="h-10 w-full rounded-md border bg-background px-3" />
+              <input name="stockQuantity" type="number" min="0" defaultValue={0} aria-invalid={Boolean(errorFor("stockQuantity"))} aria-describedby={errorFor("stockQuantity") ? "create-stock-error" : undefined} className={`h-10 w-full rounded-md border bg-background px-3 ${errorClass("stockQuantity")}`} />
+              {errorFor("stockQuantity") ? <span id="create-stock-error" className="block text-xs text-destructive">{errorFor("stockQuantity")}</span> : null}
             </label>
             <label className="space-y-2 text-sm">
               <span className="font-medium">低库存阈值</span>
-              <input name="lowStockThreshold" type="number" min="0" defaultValue={5} className="h-10 w-full rounded-md border bg-background px-3" />
+              <input name="lowStockThreshold" type="number" min="0" defaultValue={5} aria-invalid={Boolean(errorFor("lowStockThreshold"))} aria-describedby={errorFor("lowStockThreshold") ? "create-low-stock-error" : undefined} className={`h-10 w-full rounded-md border bg-background px-3 ${errorClass("lowStockThreshold")}`} />
+              {errorFor("lowStockThreshold") ? <span id="create-low-stock-error" className="block text-xs text-destructive">{errorFor("lowStockThreshold")}</span> : null}
             </label>
           </div>
         </details>
@@ -152,9 +232,9 @@ export function ProductCreateForm({
         </section>
 
         <div className="flex flex-wrap gap-3">
-          <PendingSubmitButton pendingLabel="创建中..." variant="default" size="default">
-            创建产品并继续完善
-          </PendingSubmitButton>
+          <Button type="submit" disabled={pending}>
+            {pending ? "正在创建…" : "创建产品并继续完善"}
+          </Button>
           <Button asChild variant="outline" type="button">
             <Link href="/admin/products">返回全部产品</Link>
           </Button>

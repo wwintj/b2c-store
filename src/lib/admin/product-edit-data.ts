@@ -75,7 +75,7 @@ export function buildProductContactReadiness(settings: ContactSettings): Product
 }
 
 export async function getProductEditData(id: string) {
-  const [product, categories, currencySettings, cartSettings, contactSettings, siteLanguageSettings] = await Promise.all([
+  const [product, activeCategories, currencySettings, cartSettings, contactSettings, siteLanguageSettings] = await Promise.all([
     prisma.product.findUnique({
       where: {
         id
@@ -107,6 +107,17 @@ export async function getProductEditData(id: string) {
   if (!product) {
     return null;
   }
+
+  const currentInactiveCategory =
+    product.categoryId && !activeCategories.some((category) => category.id === product.categoryId)
+      ? await prisma.category.findUnique({
+          where: { id: product.categoryId },
+          include: { translations: true }
+        })
+      : null;
+  const categories = currentInactiveCategory
+    ? [...activeCategories, currentInactiveCategory]
+    : activeCategories;
 
   const translation = readProductAdminTranslation(product.translations);
   const metadata = readMetadata(product.metadata);

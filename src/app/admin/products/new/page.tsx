@@ -35,7 +35,7 @@ export default async function NewProductPage({ searchParams }: { searchParams?: 
 
   return (
     <AdminShell title="新增產品" description="快速创建产品草稿，保存后进入完整编辑页继续完善。">
-      <AdminToast type="error" message={errorMessage} />
+      <AdminToast type="error" message={errorMessage} clearQueryParams={["error"]} />
       <ProductCreateForm
         enabledCurrencies={currencySettings.enabledCurrencies}
         currencyRates={currencySettings.rates}
