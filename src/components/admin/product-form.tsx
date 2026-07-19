@@ -176,6 +176,7 @@ export function ProductForm({
   const formRef = useRef<HTMLFormElement>(null);
   const processedSaveRevisionRef = useRef(0);
   const submitLockRef = useRef(false);
+  const publishValidationPassedRef = useRef(false);
   const [saveState, formAction, isSubmitting] = useActionState(saveProduct, initialProductSaveState);
   const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
   const [dismissedServerRevision, setDismissedServerRevision] = useState(0);
@@ -185,8 +186,9 @@ export function ProductForm({
   );
   const [aiDraftApplied, setAiDraftApplied] = useState(false);
   const [aiSaveRevision, setAiSaveRevision] = useState(0);
+  const [watchdogState, setWatchdogState] = useState<"normal" | "slow" | "timeout">("normal");
   const [toast, setToast] = useState<{ id: number; type: "success" | "error"; message: string } | null>(null);
-  const { hasUnsavedChanges, setHasUnsavedChanges } = useAdminUnsavedChanges();
+  const { hasUnsavedChanges, setHasUnsavedChanges, confirmIfUnsaved } = useAdminUnsavedChanges();
   const serverErrors = saveState.revision > dismissedServerRevision && !saveState.ok ? saveState.fieldErrors ?? {} : {};
   const fieldErrors = Object.keys(clientErrors).length ? clientErrors : serverErrors;
 
@@ -195,7 +197,12 @@ export function ProductForm({
     processedSaveRevisionRef.current = saveState.revision;
     if (!saveState.ok) {
       setHasUnsavedChanges(true);
-      setToast({ id: Date.now(), type: "error", message: saveState.formError || "保存失败，请检查标红字段。" });
+      const requestReference = saveState.requestId ? `（请求 ID：${saveState.requestId}）` : "";
+      setToast({
+        id: Date.now(),
+        type: "error",
+        message: `${saveState.formError || "保存失败，请检查标红字段。"}${requestReference}`
+      });
       focusFirstProductError(saveState.fieldErrors ?? {});
       return;
     }
@@ -212,6 +219,20 @@ export function ProductForm({
 
   useEffect(() => {
     if (!isSubmitting) submitLockRef.current = false;
+  }, [isSubmitting]);
+
+  useEffect(() => {
+    if (!isSubmitting) {
+      setWatchdogState("normal");
+      return;
+    }
+
+    const slowTimer = window.setTimeout(() => setWatchdogState("slow"), 18_000);
+    const timeoutTimer = window.setTimeout(() => setWatchdogState("timeout"), 50_000);
+    return () => {
+      window.clearTimeout(slowTimer);
+      window.clearTimeout(timeoutTimer);
+    };
   }, [isSubmitting]);
 
   function markDirty() {
@@ -257,7 +278,10 @@ export function ProductForm({
   }
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    if (event.defaultPrevented) return;
+    if (event.defaultPrevented) {
+      publishValidationPassedRef.current = false;
+      return;
+    }
     if (submitLockRef.current || isSubmitting) {
       event.preventDefault();
       return;
@@ -267,11 +291,19 @@ export function ProductForm({
       ? (submitter.value as ProductSaveIntent)
       : "save";
     setSubmittedIntent(intent || "save");
-    if (!validateCurrentForm()) {
+    const alreadyValidated = publishValidationPassedRef.current;
+    publishValidationPassedRef.current = false;
+    if (!alreadyValidated && !validateCurrentForm()) {
       event.preventDefault();
       return;
     }
     submitLockRef.current = true;
+  }
+
+  function validateBeforePublish() {
+    const valid = validateCurrentForm();
+    publishValidationPassedRef.current = valid;
+    return valid;
   }
 
   const localizedValues = Object.fromEntries((["en", "zh", "es", "fr", "ru", "ar"] as Locale[]).map((locale) => {
@@ -357,7 +389,11 @@ export function ProductForm({
     archive: "正在封存…"
   };
   const saveStatus = isSubmitting
-    ? pendingLabel[submittedIntent]
+    ? watchdogState === "timeout"
+      ? "保存响应超时。请在新标签页检查数据是否已保存，或重新加载页面后重试。"
+      : watchdogState === "slow"
+        ? "保存时间较长，服务器仍在处理中。请不要重复提交。"
+        : pendingLabel[submittedIntent]
     : saveState.revision > dismissedServerRevision && !saveState.ok
       ? "保存失败，请检查标红字段"
       : aiDraftApplied && hasUnsavedChanges
@@ -366,7 +402,11 @@ export function ProductForm({
           ? "有未保存修改"
           : "所有修改已保存";
   const saveStatusClass = isSubmitting
-    ? "border-blue-200 bg-blue-50 text-blue-800"
+    ? watchdogState === "timeout"
+      ? "border-red-200 bg-red-50 text-red-800"
+      : watchdogState === "slow"
+        ? "border-amber-200 bg-amber-50 text-amber-900"
+        : "border-blue-200 bg-blue-50 text-blue-800"
     : saveState.revision > dismissedServerRevision && !saveState.ok
       ? "border-red-200 bg-red-50 text-red-800"
       : hasUnsavedChanges
@@ -389,6 +429,29 @@ export function ProductForm({
               <div className={`mt-2 inline-flex rounded-md border px-2.5 py-1 text-xs font-medium ${saveStatusClass}`} role={saveState.revision > dismissedServerRevision && !saveState.ok ? "alert" : "status"} aria-live="polite">
                 {saveStatus}
               </div>
+              {isSubmitting && watchdogState === "timeout" ? (
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                  {product?.id ? (
+                    <a
+                      href={`/admin/products/${product.id}/edit`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-medium text-primary underline-offset-4 hover:underline"
+                    >
+                      在新标签页检查当前产品
+                    </a>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="font-medium text-primary underline-offset-4 hover:underline"
+                    onClick={() => {
+                      if (confirmIfUnsaved()) window.location.reload();
+                    }}
+                  >
+                    重新加载检查
+                  </button>
+                </div>
+              ) : null}
             </div>
             <ProductPublishFlowGuard
               {...publishInputOptions}
@@ -396,7 +459,7 @@ export function ProductForm({
               publicHref={currentStatus === "ACTIVE" ? publicHref : undefined}
               pending={isSubmitting}
               pendingIntent={submittedIntent}
-              validateBeforeSubmit={validateCurrentForm}
+              validateBeforePublish={validateBeforePublish}
             />
           </div>
           <nav className="mt-4 flex gap-2 overflow-x-auto pb-1 text-sm" aria-label="产品表单区块导航">
@@ -423,7 +486,7 @@ export function ProductForm({
         <ProductSeoAuditCard {...publishInputOptions} variant="summary" />
       </section>
 
-      <form ref={formRef} id="product-form" action={formAction} onSubmit={handleSubmit} onChange={markDirty} noValidate className="space-y-8" encType="multipart/form-data">
+      <form ref={formRef} id="product-form" action={formAction} onSubmit={handleSubmit} onChange={markDirty} noValidate className="space-y-8">
         {product?.id ? <input type="hidden" name="id" value={product.id} /> : null}
         <input type="hidden" name="status" value={currentStatus} />
         <ProductEditSection

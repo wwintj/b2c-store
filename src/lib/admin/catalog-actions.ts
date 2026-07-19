@@ -29,6 +29,12 @@ import {
   validateProductSaveForm,
   type ProductSaveState
 } from "@/lib/admin/product-save-validation";
+import {
+  createProductSaveTrace,
+  observeProductSavePromise,
+  ProductSaveTimeoutError,
+  withProductSaveTimeout
+} from "@/lib/admin/product-save-runtime";
 
 function text(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -475,10 +481,85 @@ export async function toggleCategoryStatus(formData: FormData) {
   redirectWithSaved("/admin/categories", isActive ? "category_enabled" : "category_disabled");
 }
 
+function isNextRedirectError(error: unknown) {
+  if (!error || typeof error !== "object" || !("digest" in error)) return false;
+  return typeof error.digest === "string" && error.digest.startsWith("NEXT_REDIRECT");
+}
+
+function failedProductSaveState(
+  previousState: ProductSaveState,
+  intent: ReturnType<typeof productSaveIntent>,
+  formError: string,
+  fieldErrors?: Record<string, string>
+): ProductSaveState {
+  return {
+    ok: false,
+    revision: previousState.revision + 1,
+    intent,
+    formError,
+    ...(fieldErrors ? { fieldErrors } : {})
+  };
+}
+
 export async function saveProduct(previousState: ProductSaveState, formData: FormData): Promise<ProductSaveState> {
   const id = text(formData.get("id"));
+  const intent = productSaveIntent(formData, Boolean(id));
+  const requestId = randomUUID();
+  const trace = createProductSaveTrace({ requestId, productId: id, intent });
   const errorPath = id ? `/admin/products/${id}/edit` : "/admin/products/new";
-  await requireSuperAdmin(errorPath);
+  trace.stage("start");
+  trace.stage("auth:start");
+  let actor: { id?: string | null; email?: string | null; role?: string | null };
+  try {
+    const session = await withProductSaveTimeout(requireSuperAdmin(errorPath), 10_000, "auth", {
+      slowMs: 3_000,
+      onSlow: () => trace.warn("auth:slow")
+    });
+    actor = {
+      id: session.user.id,
+      email: session.user.email,
+      role: session.user.role
+    };
+    trace.stage("auth:done");
+  } catch (error) {
+    if (isNextRedirectError(error)) throw error;
+    trace.error("auth:error", error);
+    trace.stage("return-error");
+    return {
+      ...failedProductSaveState(previousState, intent, productSaveErrorMessage(
+        error instanceof ProductSaveTimeoutError ? "save_timeout" : "unknown_error"
+      )),
+      requestId
+    };
+  }
+
+  try {
+    const result = await saveProductAfterAuth(previousState, formData, { id, intent, trace, actor });
+    trace.stage(result.ok ? "return-success" : "return-error");
+    return { ...result, requestId };
+  } catch (error) {
+    trace.error("unknown:error", error);
+    trace.stage("return-error");
+    return {
+      ...failedProductSaveState(previousState, intent, productSaveErrorMessage(
+        error instanceof ProductSaveTimeoutError ? "save_timeout" : "unknown_error"
+      )),
+      requestId
+    };
+  }
+}
+
+async function saveProductAfterAuth(
+  previousState: ProductSaveState,
+  formData: FormData,
+  context: {
+    id: string;
+    intent: ReturnType<typeof productSaveIntent>;
+    trace: ReturnType<typeof createProductSaveTrace>;
+    actor: { id?: string | null; email?: string | null; role?: string | null };
+  }
+): Promise<ProductSaveState> {
+  const { id, intent, trace, actor } = context;
 
   const title = text(formData.get("title"));
   const slug = text(formData.get("slug"));
@@ -507,11 +588,14 @@ export async function saveProduct(previousState: ProductSaveState, formData: For
   const lowStockThreshold = parseNonNegativeInt(formData.get("lowStockThreshold"), 5);
   const shouldPin = text(formData.get("isPinned")) === "on";
   const localizedProducts = nonDefaultTranslationLocales.map((locale) => readLocalizedProductInput(formData, locale));
+  trace.stage("read-form:done");
 
   let savedProductId = id;
   let uploadedVideoAdded = false;
   let uploadedAttachmentAdded = false;
-  const saveContext = await Promise.all([
+  let validationContextError: unknown;
+  trace.stage("validation-context:start");
+  const saveContext = await withProductSaveTimeout(Promise.all([
     id
       ? prisma.product.findUnique({
         where: { id },
@@ -532,32 +616,41 @@ export async function saveProduct(previousState: ProductSaveState, formData: For
           categoryId: true,
           metadata: true
         }
+      }).then((value) => {
+        trace.stage("validation-context:product:done");
+        return value;
       })
       : Promise.resolve(null),
-    getCurrencySettings(),
+    getCurrencySettings().then((value) => {
+      trace.stage("validation-context:currency:done");
+      return value;
+    }),
     categoryId
-      ? prisma.category.findUnique({ where: { id: categoryId }, select: { id: true, isActive: true } })
+      ? prisma.category.findUnique({ where: { id: categoryId }, select: { id: true, isActive: true } }).then((value) => {
+        trace.stage("validation-context:category:done");
+        return value;
+      })
       : Promise.resolve(null)
   ]).then(([beforeProduct, currencySettings, selectedCategory]) => ({
     beforeProduct,
     currencySettings,
     selectedCategory
-  })).catch((error: unknown) => {
-    console.error("Product save validation context failed", {
-      name: error instanceof Error ? error.name : "UnknownError",
-      code: error instanceof Prisma.PrismaClientKnownRequestError ? error.code : "unknown_error"
-    });
+  })), 10_000, "validation-context", {
+    slowMs: 3_000,
+    onSlow: () => trace.warn("validation-context:slow")
+  }).catch((error: unknown) => {
+    validationContextError = error;
+    trace.error("validation-context:error", error);
     return null;
   });
-  const intent = productSaveIntent(formData, Boolean(id));
   if (!saveContext) {
-    return {
-      ok: false,
-      revision: previousState.revision + 1,
+    return failedProductSaveState(
+      previousState,
       intent,
-      formError: productSaveErrorMessage("unknown_error")
-    };
+      productSaveErrorMessage(validationContextError instanceof ProductSaveTimeoutError ? "save_timeout" : "unknown_error")
+    );
   }
+  trace.stage("validation-context:done");
   const { beforeProduct, currencySettings, selectedCategory } = saveContext;
   const currentStatus = beforeProduct?.status ?? requestedStatus;
   const status = statusForProductSaveIntent(intent, currentStatus);
@@ -570,50 +663,47 @@ export async function saveProduct(previousState: ProductSaveState, formData: For
     rates: currencySettings.rates,
     validCategoryIds: new Set(categoryCanBeRetained && selectedCategory ? [selectedCategory.id] : [])
   });
+  trace.stage("client-equivalent-validation:done");
 
   if (id && !beforeProduct) {
     fieldErrors.id = productSaveErrorMessage("product_not_found");
   }
 
   if (Object.keys(fieldErrors).length > 0) {
-    return {
-      ok: false,
-      revision: previousState.revision + 1,
-      intent,
-      fieldErrors,
-      formError: "保存失败，请检查标红字段。"
-    };
+    return failedProductSaveState(previousState, intent, "保存失败，请检查标红字段。", fieldErrors);
   }
 
-  const conflictingSlug = await prisma.product.findFirst({
+  trace.stage("slug-check:start");
+  let slugCheckError: unknown;
+  const conflictingSlug = await withProductSaveTimeout(prisma.product.findFirst({
     where: {
       slug,
       ...(id ? { id: { not: id } } : {})
     },
     select: { id: true }
+  }), 8_000, "slug-check", {
+    slowMs: 2_000,
+    onSlow: () => trace.warn("slug-check:slow")
   }).catch((error: unknown) => {
-    console.error("Product slug validation failed", {
-      name: error instanceof Error ? error.name : "UnknownError",
-      code: error instanceof Prisma.PrismaClientKnownRequestError ? error.code : "unknown_error"
-    });
+    slugCheckError = error;
+    trace.error("slug-check:error", error);
     return "validation_error" as const;
   });
   if (conflictingSlug === "validation_error") {
-    return {
-      ok: false,
-      revision: previousState.revision + 1,
+    return failedProductSaveState(
+      previousState,
       intent,
-      formError: productSaveErrorMessage("unknown_error")
-    };
+      productSaveErrorMessage(slugCheckError instanceof ProductSaveTimeoutError ? "save_timeout" : "unknown_error")
+    );
   }
+  trace.stage("slug-check:done");
   if (conflictingSlug) {
-    return {
-      ok: false,
-      revision: previousState.revision + 1,
+    return failedProductSaveState(
+      previousState,
       intent,
-      fieldErrors: { slug: productSaveErrorMessage("slug_exists") },
-      formError: productSaveErrorMessage("slug_exists")
-    };
+      productSaveErrorMessage("slug_exists"),
+      { slug: productSaveErrorMessage("slug_exists") }
+    );
   }
 
   if (!isCurrencyCode(priceEntryCurrencyInput) || !currencySettings.enabledCurrencies.includes(priceEntryCurrencyInput)) {
@@ -677,19 +767,62 @@ export async function saveProduct(previousState: ProductSaveState, formData: For
   if (priceEntryCurrencyInput !== "USD") {
     priceOverridesMinor[priceEntryCurrencyInput] = entryMinor.toString();
   }
+
+  let selectedImage: Awaited<ReturnType<typeof getMediaItem>> = null;
+  let selectedVideo: Awaited<ReturnType<typeof getMediaItem>> = null;
+  let selectedAttachment: Awaited<ReturnType<typeof getMediaItem>> = null;
+  trace.stage("media-lookup:start");
   try {
-    const [selectedImage, selectedVideo, selectedAttachment] = await Promise.all([
+    [selectedImage, selectedVideo, selectedAttachment] = await withProductSaveTimeout(Promise.all([
       selectedImageMediaId ? getMediaItem("image", selectedImageMediaId) : null,
       selectedVideoMediaId ? getMediaItem("video", selectedVideoMediaId) : null,
       selectedAttachmentMediaId ? getMediaItem("attachment", selectedAttachmentMediaId) : null
-    ]);
-    const [uploadedVideo, uploadedAttachment] = await Promise.all([
+    ]), 10_000, "media-lookup", {
+      slowMs: 3_000,
+      onSlow: () => trace.warn("media-lookup:slow")
+    });
+    trace.stage("media-lookup:done");
+  } catch (error) {
+    trace.error("media-lookup:error", error);
+    return failedProductSaveState(
+      previousState,
+      intent,
+      productSaveErrorMessage(error instanceof ProductSaveTimeoutError ? "save_timeout" : "unknown_error")
+    );
+  }
+
+  let uploadedVideo: Awaited<ReturnType<typeof maybeSaveUpload>> = null;
+  let uploadedAttachment: Awaited<ReturnType<typeof maybeSaveUpload>> = null;
+  trace.stage("upload-processing:start");
+  try {
+    [uploadedVideo, uploadedAttachment] = await withProductSaveTimeout(Promise.all([
       maybeSaveUpload(formData, "videoFile", "videos"),
       maybeSaveUpload(formData, "attachmentFile", "attachments")
-    ]);
+    ]), 10_000, "upload-processing", {
+      slowMs: 3_000,
+      onSlow: () => trace.warn("upload-processing:slow")
+    });
     uploadedVideoAdded = Boolean(uploadedVideo);
     uploadedAttachmentAdded = Boolean(uploadedAttachment);
+    trace.stage("upload-processing:done");
+  } catch (error) {
+    trace.error("upload-processing:error", error);
+    if (
+      error instanceof Error &&
+      ["unsupported_file_type", "file_too_large", "invalid_file_content", "invalid_file_name", "invalid_file_path"].includes(error.message)
+    ) {
+      return failedProductSaveState(previousState, intent, productSaveErrorMessage(error.message));
+    }
+    return failedProductSaveState(
+      previousState,
+      intent,
+      productSaveErrorMessage(error instanceof ProductSaveTimeoutError ? "save_timeout" : "unknown_error")
+    );
+  }
 
+  trace.stage("transaction:start");
+  const transactionSlowTimer = setTimeout(() => trace.warn("transaction:slow"), 5_000);
+  try {
     await prisma.$transaction(async (tx) => {
       const existing = id
         ? await tx.product.findUnique({
@@ -789,7 +922,9 @@ export async function saveProduct(previousState: ProductSaveState, formData: For
             }
           });
       savedProductId = product.id;
+      trace.stage("transaction:product:done");
 
+      trace.stage("transaction:translations:start");
       await tx.productTranslation.upsert({
         where: {
           productId_locale: {
@@ -842,7 +977,9 @@ export async function saveProduct(previousState: ProductSaveState, formData: For
           });
         }
       }
+      trace.stage("transaction:translations:done");
 
+      trace.stage("transaction:images:start");
       const existingImageCount = await tx.productImage.count({
         where: {
           productId: product.id
@@ -872,47 +1009,46 @@ export async function saveProduct(previousState: ProductSaveState, formData: For
             metadata: image.metadata as Prisma.InputJsonValue
           } })));
       }
+      trace.stage("transaction:images:done");
+    }, {
+      maxWait: 5_000,
+      timeout: 20_000
     });
+    trace.stage("transaction:done");
   } catch (error) {
+    trace.error("transaction:error", error);
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      return {
-        ok: false,
-        revision: previousState.revision + 1,
+      return failedProductSaveState(
+        previousState,
         intent,
-        fieldErrors: { slug: productSaveErrorMessage("slug_exists") },
-        formError: productSaveErrorMessage("slug_exists")
-      };
+        productSaveErrorMessage("slug_exists"),
+        { slug: productSaveErrorMessage("slug_exists") }
+      );
     }
-    if (
-      error instanceof Error &&
-      ["unsupported_file_type", "file_too_large", "invalid_file_content", "invalid_file_name", "invalid_file_path"].includes(error.message)
-    ) {
-      return {
-        ok: false,
-        revision: previousState.revision + 1,
-        intent,
-        formError: productSaveErrorMessage(error.message)
-      };
-    }
-    console.error("Product save failed", {
-      name: error instanceof Error ? error.name : "UnknownError",
-      code: error instanceof Prisma.PrismaClientKnownRequestError ? error.code : "unknown_error"
-    });
-    return {
-      ok: false,
-      revision: previousState.revision + 1,
+    const timedOut = error instanceof Prisma.PrismaClientKnownRequestError && ["P2024", "P2028"].includes(error.code);
+    return failedProductSaveState(
+      previousState,
       intent,
-      formError: productSaveErrorMessage("unknown_error")
-    };
+      productSaveErrorMessage(timedOut ? "save_timeout" : "unknown_error")
+    );
+  } finally {
+    clearTimeout(transactionSlowTimer);
   }
 
-  revalidatePath("/admin/products");
-  if (savedProductId) {
-    revalidatePath(`/admin/products/${savedProductId}/edit`);
+  trace.stage("revalidate:start");
+  try {
+    revalidatePath("/admin/products");
+    if (savedProductId) {
+      revalidatePath(`/admin/products/${savedProductId}/edit`);
+    }
+    revalidatePath("/products");
+    trace.stage("revalidate:done");
+  } catch (error) {
+    trace.warn("revalidate:error", error);
   }
-  revalidatePath("/products");
 
-  await writeAuditLog({
+  trace.stage("audit:start");
+  const auditResult = await observeProductSavePromise(writeAuditLog({
     action: id ? "update_product" : "create_product",
     entityType: "product",
     entityId: savedProductId,
@@ -934,8 +1070,18 @@ export async function saveProduct(previousState: ProductSaveState, formData: For
       imageAdded: Boolean(imageUrl),
       uploadedVideo: uploadedVideoAdded,
       uploadedAttachment: uploadedAttachmentAdded
-    }
-  });
+    },
+    actor
+  }), 3_000);
+  if (auditResult.status === "timeout") {
+    trace.warn("audit:timeout");
+  } else if (auditResult.status === "rejected") {
+    trace.error("audit:error", auditResult.error);
+  } else if (!auditResult.value) {
+    trace.warn("audit:error");
+  } else {
+    trace.stage("audit:done");
+  }
 
   return {
     ok: true,

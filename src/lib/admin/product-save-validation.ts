@@ -16,6 +16,7 @@ export type ProductSaveIntent =
 export type ProductSaveState = {
   ok: boolean;
   revision: number;
+  requestId?: string;
   intent?: ProductSaveIntent;
   message?: string;
   fieldErrors?: Record<string, string>;
@@ -49,6 +50,7 @@ const errorMessages: Record<string, string> = {
   invalid_file_content: "上传文件内容验证失败。",
   invalid_file_name: "上传文件名无效。",
   invalid_file_path: "上传文件路径无效。",
+  save_timeout: "保存处理超时，请稍后检查产品是否已保存，再决定是否重试。",
   unknown_error: "保存失败，请稍后重试。"
 };
 

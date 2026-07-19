@@ -60,7 +60,7 @@ function toJson(value: unknown): Prisma.InputJsonValue | undefined {
   return redactSensitive(value) as Prisma.InputJsonValue;
 }
 
-export async function writeAuditLog(payload: AuditPayload) {
+export async function writeAuditLog(payload: AuditPayload): Promise<boolean> {
   try {
     const [session, requestHeaders] = await Promise.all([auth(), headers()]);
     const actor = payload.actor ?? {
@@ -86,7 +86,15 @@ export async function writeAuditLog(payload: AuditPayload) {
         path: payload.path ?? requestHeaders.get("x-invoke-path") ?? null
       }
     });
+    return true;
   } catch (error) {
-    console.warn("Failed to write audit log", error);
+    const candidate = error && typeof error === "object"
+      ? error as { name?: unknown; code?: unknown }
+      : null;
+    console.warn("Failed to write audit log", {
+      name: typeof candidate?.name === "string" ? candidate.name : "UnknownError",
+      code: typeof candidate?.code === "string" ? candidate.code : "unknown_error"
+    });
+    return false;
   }
 }

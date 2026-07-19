@@ -19,7 +19,7 @@ type ProductPublishFlowGuardProps = ProductPublishFormInputOptions & {
   publicHref?: string;
   pending?: boolean;
   pendingIntent?: ProductSaveIntent;
-  validateBeforeSubmit?: () => boolean;
+  validateBeforePublish?: () => boolean;
 };
 
 function blockerItems(result: ReturnType<typeof buildProductPublishChecklist>) {
@@ -62,19 +62,18 @@ export function ProductPublishFlowGuard(props: ProductPublishFlowGuardProps) {
     if (!(form instanceof HTMLFormElement)) return;
 
     const handleSubmit = (event: SubmitEvent) => {
-      if (!props.validateBeforeSubmit?.()) {
+      const submitter = event.submitter;
+      const intent = submitter instanceof HTMLButtonElement ? submitter.value : "save";
+      if (intent !== "publish") return;
+
+      if (!props.validateBeforePublish?.()) {
         event.preventDefault();
         return;
       }
-
       if (confirmedForcePublishRef.current) {
         confirmedForcePublishRef.current = false;
         return;
       }
-
-      const submitter = event.submitter;
-      const intent = submitter instanceof HTMLButtonElement ? submitter.value : "save";
-      if (intent !== "publish") return;
 
       const input = {
         ...buildProductPublishChecklistInputFromForm(props, new FormData(form)),
