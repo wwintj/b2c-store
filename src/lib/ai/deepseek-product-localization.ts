@@ -1,6 +1,8 @@
 import type { Locale } from "@/i18n/routing";
 import { routing } from "@/i18n/routing";
 import type { AiLocalizationSettings } from "@/lib/settings/ai-localization-settings";
+import type { ProductLocalizationTrace } from "@/lib/ai/product-localization-diagnostics";
+import { ProductLocalizationError } from "@/lib/ai/product-localization-result";
 import {
   normalizeProductLocalizedSlug,
   parseProductSeoTags,
@@ -48,6 +50,15 @@ const localeNames: Record<Locale, string> = {
   ar: "Arabic"
 };
 
+const localeLabels: Record<Locale, string> = {
+  zh: "中文",
+  en: "英语",
+  es: "西班牙语",
+  fr: "法语",
+  ru: "俄语",
+  ar: "阿拉伯语"
+};
+
 const maxNameLength = 180;
 const maxShortDescriptionLength = 600;
 const maxDescriptionLength = 12_000;
@@ -78,9 +89,17 @@ function fallbackAltSuggestion(translation: ProductLocaleDraft): ProductImageAlt
   };
 }
 
-function normalizeTranslations(value: unknown) {
+function invalidSchema(message: string): never {
+  throw new ProductLocalizationError({
+    code: "PROVIDER_INVALID_SCHEMA",
+    message,
+    stage: "normalize"
+  });
+}
+
+function normalizeTranslations(value: unknown, trace?: ProductLocalizationTrace) {
   if (!Array.isArray(value)) {
-    throw new Error("AI response is missing product translations.");
+    invalidSchema("AI 返回结果缺少产品多语言内容，请重新生成。");
   }
 
   const byLocale = new Map<Locale, ProductLocaleDraft>();
@@ -94,7 +113,9 @@ function normalizeTranslations(value: unknown) {
     const name = limitText(safeString(record.name), maxNameLength);
     const shortDescription = limitText(safeString(record.shortDescription), maxShortDescriptionLength);
     const description = limitText(safeString(record.description), maxDescriptionLength);
-    const slug = normalizeProductLocalizedSlug(safeString(record.slug));
+    const generatedSlug = normalizeProductLocalizedSlug(safeString(record.slug));
+    const titleSlug = normalizeProductLocalizedSlug(name);
+    const slug = generatedSlug || titleSlug || `${locale}-product`;
     const seoTitle = limitText(safeString(record.seoTitle) || name, maxSeoTitleLength);
     const metaDescription = limitText(
       safeString(record.metaDescription) || shortDescription || description.replace(/[#*_`>|-]/g, " "),
@@ -105,7 +126,10 @@ function normalizeTranslations(value: unknown) {
     if (!name || !description) continue;
     const slugError = productLocalizedSlugError(slug);
     if (slugError) {
-      throw new Error(`AI response contains an invalid ${locale} product slug: ${slugError}`);
+      invalidSchema(`AI 返回的${localeLabels[locale as Locale]} Slug 无法修复，请重新生成。`);
+    }
+    if (!generatedSlug) {
+      trace?.warn("normalize:warning", { warningCode: "slug_fallback", locale });
     }
 
     byLocale.set(locale as Locale, {
@@ -117,13 +141,13 @@ function normalizeTranslations(value: unknown) {
       seoTitle,
       metaDescription,
       focusKeyword,
-      seoTags
+      seoTags: seoTags.length ? seoTags : [focusKeyword]
     });
   }
 
   const missingLocale = routing.locales.find((locale) => !byLocale.has(locale));
   if (missingLocale) {
-    throw new Error(`AI response is missing ${missingLocale} product content.`);
+    invalidSchema(`AI 返回结果缺少${localeLabels[missingLocale]}内容，请重新生成。`);
   }
 
   return routing.locales.map((locale) => byLocale.get(locale)!);
@@ -151,13 +175,13 @@ function normalizeImageAltSuggestions(value: unknown, translations: ProductLocal
   return routing.locales.map((locale) => fallbacks.get(locale)!);
 }
 
-export function normalizeProductLocalizationDraft(raw: unknown): ProductLocalizationDraft {
+export function normalizeProductLocalizationDraft(raw: unknown, trace?: ProductLocalizationTrace): ProductLocalizationDraft {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-    throw new Error("AI returned an invalid JSON object.");
+    invalidSchema("AI 返回结果不是有效的对象结构，请重新生成。");
   }
 
   const record = raw as Record<string, unknown>;
-  const translations = normalizeTranslations(record.translations);
+  const translations = normalizeTranslations(record.translations, trace);
 
   return {
     translations,
@@ -226,75 +250,247 @@ ${JSON.stringify(input.source, null, 2)}
 
 export async function generateDeepSeekProductLocalization(
   settings: AiLocalizationSettings,
-  input: ProductLocalizationInput
+  input: ProductLocalizationInput,
+  options: ProductLocalizationProviderOptions = {}
 ): Promise<ProductLocalizationDraft> {
+  if (!input.source.name.trim()) {
+    throw new ProductLocalizationError({
+      code: "SERVER_ACTION_FAILED",
+      message: "请先填写源产品标题。",
+      stage: "input"
+    });
+  }
+
+  const content = await requestDeepSeekContent(settings, {
+    messages: [
+      {
+        role: "system",
+        content: "You return strict JSON only for ecommerce product localization drafts."
+      },
+      {
+        role: "user",
+        content: buildPrompt(input, settings.deepseek.glossary)
+      }
+    ],
+    temperature: 0.35,
+    timeoutMs: options.timeoutMs,
+    trace: options.trace
+  });
+
+  let parsed: unknown;
+  try {
+    const json = extractJson(content);
+    if (!json) throw new Error("empty_json");
+    parsed = JSON.parse(json);
+  } catch {
+    throw new ProductLocalizationError({
+      code: "PROVIDER_INVALID_JSON",
+      message: "AI 返回内容格式不正确，请重新生成。",
+      stage: "provider:parse"
+    });
+  }
+  options.trace?.stage("provider:parse:done");
+
+  const draft = normalizeProductLocalizationDraft(parsed, options.trace);
+  options.trace?.stage("normalize:done");
+  return draft;
+}
+
+export type ProductLocalizationProviderOptions = {
+  timeoutMs?: number;
+  trace?: ProductLocalizationTrace;
+};
+
+type ProviderMessage = { role: "system" | "user"; content: string };
+type ProviderPayload = {
+  error?: { message?: string };
+  choices?: Array<{ message?: { content?: string } }>;
+};
+
+function providerHttpMessage(status: number, providerMessage: string, model: string) {
+  if (status === 401 || status === 403) return `DeepSeek 请求失败（HTTP ${status}），请检查 API Key。`;
+  if (status === 429) return "DeepSeek 请求失败（HTTP 429），调用频率或账户余额可能受限。";
+  if (status >= 500) return `DeepSeek 服务暂时不可用（HTTP ${status}）。`;
+  if (providerMessage.toLowerCase().includes("model")) return `DeepSeek 当前模型 ${model} 不可用（HTTP ${status}），请检查模型设置。`;
+  return `DeepSeek 请求失败（HTTP ${status}）。`;
+}
+
+function validateProviderSettings(settings: AiLocalizationSettings) {
   if (!settings.deepseek.enabled) {
-    throw new Error("AI 本地化未启用，请先到 AI 设置中配置 DeepSeek。");
+    throw new ProductLocalizationError({
+      code: "AI_DISABLED",
+      message: "AI 本地化尚未启用，请先到 AI 设置中启用 DeepSeek。",
+      stage: "settings"
+    });
   }
   if (!settings.deepseek.apiKey) {
-    throw new Error("DeepSeek API Key 未配置，请先到 AI 设置中配置 API Key。");
+    throw new ProductLocalizationError({
+      code: "API_KEY_MISSING",
+      message: "DeepSeek API Key 尚未配置。",
+      stage: "settings"
+    });
   }
-  if (!input.source.name.trim()) {
-    throw new Error("请先填写源产品标题。");
-  }
-
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 60_000);
-  const endpoint = `${settings.deepseek.baseUrl.replace(/\/+$/, "")}/chat/completions`;
 
   try {
-    const response = await fetch(endpoint, {
-      method: "POST",
-      signal: controller.signal,
-      headers: {
-        Authorization: `Bearer ${settings.deepseek.apiKey}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        model: settings.deepseek.model,
-        response_format: { type: "json_object" },
-        messages: [
-          {
-            role: "system",
-            content: "You return strict JSON only for ecommerce product localization drafts."
-          },
-          {
-            role: "user",
-            content: buildPrompt(input, settings.deepseek.glossary)
-          }
-        ],
-        temperature: 0.35
-      })
+    const url = new URL(settings.deepseek.baseUrl);
+    if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("invalid_protocol");
+    return url;
+  } catch {
+    throw new ProductLocalizationError({
+      code: "INVALID_SETTINGS",
+      message: "DeepSeek Base URL 或模型设置无效，请重新保存 AI 设置。",
+      stage: "settings"
+    });
+  }
+}
+
+async function requestDeepSeekContent(
+  settings: AiLocalizationSettings,
+  {
+    messages,
+    temperature,
+    maxTokens,
+    timeoutMs = 60_000,
+    trace
+  }: {
+    messages: ProviderMessage[];
+    temperature: number;
+    maxTokens?: number;
+    timeoutMs?: number;
+    trace?: ProductLocalizationTrace;
+  }
+) {
+  const baseUrl = validateProviderSettings(settings);
+  const endpoint = `${baseUrl.toString().replace(/\/+$/, "")}/chat/completions`;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+
+  trace?.stage("provider:start", { model: settings.deepseek.model, host: baseUrl.hostname });
+
+  try {
+    let response: Response;
+    try {
+      response = await fetch(endpoint, {
+        method: "POST",
+        signal: controller.signal,
+        headers: {
+          Authorization: `Bearer ${settings.deepseek.apiKey}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          model: settings.deepseek.model,
+          response_format: { type: "json_object" },
+          messages,
+          temperature,
+          ...(maxTokens ? { max_tokens: maxTokens } : {})
+        })
+      });
+    } catch (error) {
+      if (controller.signal.aborted || (error instanceof Error && error.name === "AbortError")) {
+        throw new ProductLocalizationError({
+          code: "PROVIDER_TIMEOUT",
+          message: "DeepSeek 请求超时，请稍后重试。",
+          stage: "provider"
+        });
+      }
+      throw new ProductLocalizationError({
+        code: "PROVIDER_NETWORK_ERROR",
+        message: "无法连接 DeepSeek 服务，请检查网络、DNS 或 Base URL。",
+        stage: "provider"
+      });
+    }
+
+    trace?.stage("provider:response", {
+      model: settings.deepseek.model,
+      host: baseUrl.hostname,
+      httpStatus: response.status
     });
 
-    const payload = await response.json().catch(() => null) as null | {
-      error?: { message?: string };
-      choices?: Array<{ message?: { content?: string } }>;
-    };
+    const responseText = await response.text();
+    let payload: ProviderPayload | null = null;
+    if (responseText) {
+      try {
+        payload = JSON.parse(responseText) as ProviderPayload;
+      } catch {
+        if (response.ok) {
+          throw new ProductLocalizationError({
+            code: "PROVIDER_INVALID_JSON",
+            message: "DeepSeek 返回了无法解析的响应，请稍后重试。",
+            stage: "provider:parse"
+          });
+        }
+      }
+    }
 
     if (!response.ok) {
-      throw new Error(payload?.error?.message || `DeepSeek request failed with HTTP ${response.status}.`);
+      throw new ProductLocalizationError({
+        code: "PROVIDER_HTTP_ERROR",
+        message: providerHttpMessage(response.status, payload?.error?.message ?? "", settings.deepseek.model),
+        stage: "provider",
+        httpStatus: response.status
+      });
     }
 
     const content = payload?.choices?.[0]?.message?.content;
     if (!content) {
-      throw new Error("DeepSeek returned an empty response.");
+      throw new ProductLocalizationError({
+        code: "PROVIDER_EMPTY_RESPONSE",
+        message: "DeepSeek 返回了空内容，请重新生成。",
+        stage: "provider:parse"
+      });
     }
-
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(extractJson(content));
-    } catch {
-      throw new Error("DeepSeek did not return valid JSON.");
-    }
-
-    return normalizeProductLocalizationDraft(parsed);
+    return content;
   } catch (error) {
-    if (error instanceof Error && error.name === "AbortError") {
-      throw new Error("DeepSeek request timed out. Please try again later.");
+    if (error instanceof ProductLocalizationError) throw error;
+    if (controller.signal.aborted || (error instanceof Error && error.name === "AbortError")) {
+      throw new ProductLocalizationError({
+        code: "PROVIDER_TIMEOUT",
+        message: "DeepSeek 请求超时，请稍后重试。",
+        stage: "provider"
+      });
     }
-    throw error;
+    throw new ProductLocalizationError({
+      code: "PROVIDER_NETWORK_ERROR",
+      message: "读取 DeepSeek 响应失败，请检查网络后重试。",
+      stage: "provider"
+    });
   } finally {
     clearTimeout(timeout);
   }
+}
+
+export async function testDeepSeekProductLocalizationConnection(
+  settings: AiLocalizationSettings,
+  options: ProductLocalizationProviderOptions = {}
+) {
+  const content = await requestDeepSeekContent(settings, {
+    messages: [
+      { role: "system", content: "Return strict JSON only." },
+      { role: "user", content: "Return exactly this JSON object: {\"ok\":true}" }
+    ],
+    temperature: 0,
+    maxTokens: 32,
+    timeoutMs: options.timeoutMs,
+    trace: options.trace
+  });
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(extractJson(content));
+  } catch {
+    throw new ProductLocalizationError({
+      code: "PROVIDER_INVALID_JSON",
+      message: "DeepSeek 连接成功，但 JSON 模式返回格式不正确。",
+      stage: "provider:parse"
+    });
+  }
+  options.trace?.stage("provider:parse:done");
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || (parsed as Record<string, unknown>).ok !== true) {
+    throw new ProductLocalizationError({
+      code: "PROVIDER_INVALID_SCHEMA",
+      message: "DeepSeek 连接成功，但当前模型未按预期返回 JSON 对象。",
+      stage: "normalize"
+    });
+  }
+  options.trace?.stage("normalize:done");
 }

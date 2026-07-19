@@ -1,11 +1,22 @@
 "use server";
 
+import { randomUUID } from "crypto";
 import { revalidatePath } from "next/cache";
-import { requireSuperAdmin } from "@/lib/auth/guards";
+import { checkSuperAdminAccess, requireSuperAdmin } from "@/lib/auth/guards";
 import { writeAuditLog } from "@/lib/admin/audit-log";
+import { createProductLocalizationTrace } from "@/lib/ai/product-localization-diagnostics";
+import { testDeepSeekProductLocalizationConnection } from "@/lib/ai/deepseek-product-localization";
+import {
+  asProductLocalizationError,
+  normalizeProductLocalizationRequestId,
+  ProductLocalizationError,
+  type ProductLocalizationConnectionResult
+} from "@/lib/ai/product-localization-result";
 import { prisma } from "@/lib/prisma";
 import {
+  AiLocalizationSettingsError,
   getAiLocalizationSettings,
+  getAiLocalizationSettingsStrict,
   isDeepSeekModel,
   maskDeepSeekApiKey,
   type AiLocalizationSettings
@@ -42,6 +53,23 @@ function finalSecret(newValue: string, currentValue: string, clear: boolean) {
 
 function encryptedOrEmpty(value: string) {
   return value ? encryptSecret(value) : "";
+}
+
+function connectionSettingsFailure(error: AiLocalizationSettingsError) {
+  if (error.reason === "API_KEY_DECRYPT_FAILED") {
+    return new ProductLocalizationError({
+      code: "API_KEY_DECRYPT_FAILED",
+      message: "DeepSeek API Key 无法读取，请重新保存 API Key。",
+      stage: "settings"
+    });
+  }
+  return new ProductLocalizationError({
+    code: "INVALID_SETTINGS",
+    message: error.reason === "SETTINGS_READ_FAILED"
+      ? "AI 设置读取失败，请检查数据库连接后重试。"
+      : "AI 设置格式无效，请重新保存 AI Localization 设置。",
+    stage: "settings"
+  });
 }
 
 function serializeSettings(settings: AiLocalizationSettings) {
@@ -122,4 +150,52 @@ export async function saveAiLocalizationSettings(formData: FormData) {
   });
 
   return { ok: true };
+}
+
+export async function testAiLocalizationConnection(formData: FormData): Promise<ProductLocalizationConnectionResult> {
+  const requestId = normalizeProductLocalizationRequestId(formData.get("clientRequestId")) ?? randomUUID();
+  const trace = createProductLocalizationTrace(requestId);
+  trace.stage("start", { operation: "connection_test" });
+
+  try {
+    trace.stage("auth:start");
+    const access = await checkSuperAdminAccess();
+    if (!access.ok) {
+      throw new ProductLocalizationError({
+        code: access.reason,
+        message: access.reason === "AUTH_REQUIRED"
+          ? "登录状态已失效，请刷新页面并重新登录。"
+          : "当前账号没有测试 AI 连接的权限。",
+        stage: "auth"
+      });
+    }
+    trace.stage("auth:done");
+
+    trace.stage("settings:start");
+    let settings;
+    try {
+      settings = await getAiLocalizationSettingsStrict();
+    } catch (error) {
+      if (error instanceof AiLocalizationSettingsError) throw connectionSettingsFailure(error);
+      throw error;
+    }
+    trace.stage("settings:done", {
+      enabled: settings.deepseek.enabled,
+      hasApiKey: Boolean(settings.deepseek.apiKey),
+      model: settings.deepseek.model
+    });
+
+    await testDeepSeekProductLocalizationConnection(settings, { trace });
+    trace.stage("response:ready", { ok: true, operation: "connection_test" });
+    return {
+      ok: true,
+      requestId,
+      message: "DeepSeek 连接测试成功，当前模型可以正常响应。"
+    };
+  } catch (error) {
+    const failure = asProductLocalizationError(error);
+    trace.error(`${failure.stage}:error`, failure, { operation: "connection_test" });
+    trace.stage("response:ready", { ok: false, errorCode: failure.code, operation: "connection_test" });
+    return { ok: false, requestId, code: failure.code, error: failure.message };
+  }
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AdminToast } from "@/components/admin/admin-toast";
 import { Button } from "@/components/ui/button";
 import { routing, type Locale } from "@/i18n/routing";
@@ -54,11 +54,12 @@ export function ProductAiLocalizationPanel({
   const [draft, setDraft] = useState<ProductLocalizationDraft | null>(null);
   const [pendingApplyMode, setPendingApplyMode] = useState<ProductAiApplyOptions["mode"] | null>(null);
   const [applicationStatus, setApplicationStatus] = useState<"idle" | "applied" | "saved">("idle");
+  const [generationPending, setGenerationPending] = useState(false);
   const [toast, setToast] = useState<{ id: number; type: "success" | "error"; message: string } | null>(null);
   const [message, setMessage] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
-  const [pending, startTransition] = useTransition();
   const handledSaveRevisionRef = useRef(saveRevision);
   const generationLockRef = useRef(false);
+  const activeRequestIdRef = useRef<string | null>(null);
   const source = localeValue(values, sourceLocale);
 
   useEffect(() => {
@@ -80,7 +81,7 @@ export function ProductAiLocalizationPanel({
     setToast({ id: Date.now(), type, message });
   }
 
-  function generate() {
+  async function generate() {
     if (generationLockRef.current) return;
     setMessage(null);
 
@@ -98,33 +99,76 @@ export function ProductAiLocalizationPanel({
     formData.set("sourceShortDescription", source.shortDescription);
     formData.set("sourceDescription", source.description);
 
+    const clientRequestId = crypto.randomUUID();
+    formData.set("clientRequestId", clientRequestId);
     const replacesExistingDraft = Boolean(draft);
     generationLockRef.current = true;
-    startTransition(async () => {
-      try {
-        const result = await generateProductLocalizationDraft(formData);
-        if (!result.ok || !result.draft) {
-          const text = result.error || "AI 产品本地化草稿生成失败，请稍后再试。";
-          setMessage({ type: "error", text });
-          showToast("error", text);
-          return;
-        }
+    activeRequestIdRef.current = clientRequestId;
+    setGenerationPending(true);
 
-        setDraft(result.draft);
-        setApplicationStatus("idle");
-        const text = replacesExistingDraft
-          ? "新的 AI 多语言草稿已生成，尚未应用到产品表单。"
-          : "AI 产品多语言草稿已生成，尚未应用到产品表单。";
-        setMessage({ type: "success", text });
-        showToast("success", text);
-      } catch {
-        const text = "AI 产品本地化草稿生成失败，原草稿和当前表单均已保留。";
+    const slowTimer = window.setTimeout(() => {
+      if (activeRequestIdRef.current !== clientRequestId) return;
+      setMessage({
+        type: "info",
+        text: `AI 正在生成六语言内容，耗时可能较长，请不要重复点击。请求 ID：${clientRequestId}`
+      });
+    }, 15_000);
+    let visualTimeout: number | undefined;
+
+    try {
+      const actionPromise = generateProductLocalizationDraft(formData);
+      const outcome = await Promise.race([
+        actionPromise.then(
+          (result) => ({ type: "result" as const, result }),
+          (error: unknown) => ({ type: "transport-error" as const, error })
+        ),
+        new Promise<{ type: "visual-timeout" }>((resolve) => {
+          visualTimeout = window.setTimeout(() => resolve({ type: "visual-timeout" }), 65_000);
+        })
+      ]);
+
+      if (activeRequestIdRef.current !== clientRequestId) return;
+      if (outcome.type === "visual-timeout") {
+        activeRequestIdRef.current = null;
+        const text = `AI 生成结果尚未返回。请检查请求 ID，或刷新页面后重试。请求 ID：${clientRequestId}`;
         setMessage({ type: "error", text });
         showToast("error", text);
-      } finally {
-        generationLockRef.current = false;
+        return;
       }
-    });
+      if (outcome.type === "transport-error") throw outcome.error;
+
+      const result = outcome.result;
+      if (!result.ok) {
+        const text = `${result.error} 错误码：${result.code}。请求 ID：${result.requestId}`;
+        setMessage({ type: "error", text });
+        showToast("error", text);
+        return;
+      }
+
+      setDraft(result.draft);
+      setApplicationStatus("idle");
+      const text = replacesExistingDraft
+        ? "新的 AI 多语言草稿已生成，尚未应用到产品表单。"
+        : "AI 产品多语言草稿已生成，尚未应用到产品表单。";
+      setMessage({ type: "success", text });
+      showToast("success", text);
+    } catch (error) {
+      if (process.env.NODE_ENV !== "production") {
+        console.error("[product-ai-localization-client] request failed", {
+          requestId: clientRequestId,
+          errorName: error instanceof Error ? error.name : "UnknownError"
+        });
+      }
+      const text = `AI 生成请求未能正常完成。页面版本或登录状态可能已经变化，请刷新页面后重试。请求 ID：${clientRequestId}`;
+      setMessage({ type: "error", text });
+      showToast("error", text);
+    } finally {
+      window.clearTimeout(slowTimer);
+      if (visualTimeout !== undefined) window.clearTimeout(visualTimeout);
+      if (activeRequestIdRef.current === clientRequestId) activeRequestIdRef.current = null;
+      generationLockRef.current = false;
+      setGenerationPending(false);
+    }
   }
 
   function applyMessage(mode: ProductAiApplyOptions["mode"]) {
@@ -224,9 +268,10 @@ export function ProductAiLocalizationPanel({
             </div>
           </div>
         </div>
-        <Button type="button" onClick={generate} disabled={pending}>
-          {pending ? "生成中……" : draft ? "重新生成产品多语言草稿" : "生成产品多语言草稿"}
+        <Button type="button" onClick={generate} disabled={generationPending}>
+          {generationPending ? "生成中……" : draft ? "重新生成产品多语言草稿" : "生成产品多语言草稿"}
         </Button>
+        <p className="text-xs leading-5 text-muted-foreground">覆盖选项只影响草稿应用，不影响 AI 生成。生成失败时，当前产品内容和已有草稿不会被修改。</p>
       </section>
 
       <section className="space-y-3 rounded-md border bg-background p-3" aria-labelledby="product-ai-application-settings">
@@ -259,9 +304,9 @@ export function ProductAiLocalizationPanel({
             <p className="mt-1 text-xs leading-5 text-amber-700">修改 Slug 会改变产品前台 URL。保存后旧地址将自动建立 308 永久重定向。</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="button" variant="outline" disabled={pending} onClick={() => requestApply("content")}>应用产品内容</Button>
-            <Button type="button" variant="outline" disabled={pending} onClick={() => requestApply("seo")}>应用 SEO 设置</Button>
-            <Button type="button" variant="outline" disabled={pending} onClick={() => requestApply("all")}>全部应用</Button>
+            <Button type="button" variant="outline" disabled={generationPending} onClick={() => requestApply("content")}>应用产品内容</Button>
+            <Button type="button" variant="outline" disabled={generationPending} onClick={() => requestApply("seo")}>应用 SEO 设置</Button>
+            <Button type="button" variant="outline" disabled={generationPending} onClick={() => requestApply("all")}>全部应用</Button>
           </div>
           <p className="text-xs text-muted-foreground">应用后不会自动保存，请检查后使用顶部固定操作栏保存产品。</p>
         </section>

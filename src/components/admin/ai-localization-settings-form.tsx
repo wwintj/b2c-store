@@ -3,7 +3,10 @@
 import { useState, useTransition } from "react";
 import { AdminToast } from "@/components/admin/admin-toast";
 import { Button } from "@/components/ui/button";
-import { saveAiLocalizationSettings } from "@/lib/settings/ai-localization-settings-actions";
+import {
+  saveAiLocalizationSettings,
+  testAiLocalizationConnection
+} from "@/lib/settings/ai-localization-settings-actions";
 import type { PublicAiLocalizationSettings } from "@/lib/settings/ai-localization-settings";
 
 export function AiLocalizationSettingsForm({
@@ -12,6 +15,7 @@ export function AiLocalizationSettingsForm({
   settings: PublicAiLocalizationSettings;
 }) {
   const [pending, startTransition] = useTransition();
+  const [testPending, startTestTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [clearKey, setClearKey] = useState(false);
 
@@ -28,13 +32,39 @@ export function AiLocalizationSettingsForm({
     });
   }
 
+  function testConnection() {
+    const requestId = crypto.randomUUID();
+    const formData = new FormData();
+    formData.set("clientRequestId", requestId);
+    setFeedback(null);
+    startTestTransition(async () => {
+      try {
+        const result = await testAiLocalizationConnection(formData);
+        setFeedback(result.ok
+          ? { type: "success", message: `${result.message} 请求 ID：${result.requestId}` }
+          : { type: "error", message: `${result.error} 错误码：${result.code}。请求 ID：${result.requestId}` });
+      } catch (error) {
+        if (process.env.NODE_ENV !== "production") {
+          console.error("[product-ai-localization-client] connection test failed", {
+            requestId,
+            errorName: error instanceof Error ? error.name : "UnknownError"
+          });
+        }
+        setFeedback({
+          type: "error",
+          message: `AI 连接测试未能正常完成，请刷新页面后重试。请求 ID：${requestId}`
+        });
+      }
+    });
+  }
+
   return (
     <form action={onSubmit} className="space-y-6 rounded-md border bg-card p-6">
       <AdminToast type={feedback?.type} message={feedback?.message} />
       <div>
         <h2 className="text-lg font-semibold">DeepSeek AI Localization</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          使用 DeepSeek 为 Blog 文章生成多语言草稿和 SEO 字段。AI 生成结果需要人工确认后再应用，默认不会覆盖已有翻译内容。
+          使用 DeepSeek 为 Blog、产品和分类生成多语言草稿与 SEO 字段。AI 生成结果需要人工确认后再应用，默认不会覆盖已有内容。
         </p>
       </div>
 
@@ -95,9 +125,15 @@ export function AiLocalizationSettingsForm({
         </label>
       ) : null}
 
-      <Button type="submit" disabled={pending}>
-        {pending ? "保存中..." : "保存 AI Localization 设置"}
-      </Button>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" disabled={pending || testPending}>
+          {pending ? "保存中..." : "保存 AI Localization 设置"}
+        </Button>
+        <Button type="button" variant="outline" disabled={pending || testPending} onClick={testConnection}>
+          {testPending ? "测试中..." : "测试 DeepSeek 连接"}
+        </Button>
+        <span className="text-xs text-muted-foreground">连接测试使用已保存设置和最小 JSON 请求，不会发送产品正文。修改配置后请先保存。</span>
+      </div>
     </form>
   );
 }

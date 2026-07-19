@@ -67,6 +67,23 @@ function readSecret(record: Record<string, unknown>, key: string) {
   }
 }
 
+function readSecretStrict(record: Record<string, unknown>, key: string) {
+  const value = readString(record[key]);
+  if (!value) return "";
+  try {
+    return decryptSecret(value);
+  } catch {
+    throw new AiLocalizationSettingsError("API_KEY_DECRYPT_FAILED");
+  }
+}
+
+export class AiLocalizationSettingsError extends Error {
+  constructor(readonly reason: "SETTINGS_READ_FAILED" | "API_KEY_DECRYPT_FAILED" | "INVALID_SETTINGS") {
+    super(reason);
+    this.name = "AiLocalizationSettingsError";
+  }
+}
+
 function normalizeAiLocalizationSettings(value: Prisma.JsonValue | undefined): AiLocalizationSettings {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return defaultAiLocalizationSettings;
@@ -85,6 +102,45 @@ function normalizeAiLocalizationSettings(value: Prisma.JsonValue | undefined): A
       apiKeyPreview: readString(deepseek.apiKeyPreview) || maskDeepSeekApiKey(apiKey),
       model: isDeepSeekModel(deepseek.model) ? deepseek.model : defaultAiLocalizationSettings.deepseek.model,
       baseUrl: readString(deepseek.baseUrl) || defaultAiLocalizationSettings.deepseek.baseUrl,
+      glossary: readString(deepseek.glossary),
+      updatedAt: readString(deepseek.updatedAt)
+    }
+  };
+}
+
+function normalizeAiLocalizationSettingsStrict(value: Prisma.JsonValue | undefined): AiLocalizationSettings {
+  if (value === undefined) return defaultAiLocalizationSettings;
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new AiLocalizationSettingsError("INVALID_SETTINGS");
+  }
+
+  const record = value as Record<string, unknown>;
+  if (record.deepseek !== undefined && (!record.deepseek || typeof record.deepseek !== "object" || Array.isArray(record.deepseek))) {
+    throw new AiLocalizationSettingsError("INVALID_SETTINGS");
+  }
+  const deepseek = (record.deepseek ?? {}) as Record<string, unknown>;
+  if (deepseek.model !== undefined && !isDeepSeekModel(deepseek.model)) {
+    throw new AiLocalizationSettingsError("INVALID_SETTINGS");
+  }
+
+  const baseUrl = readString(deepseek.baseUrl) || defaultAiLocalizationSettings.deepseek.baseUrl;
+  try {
+    const parsed = new URL(baseUrl);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      throw new Error("invalid_protocol");
+    }
+  } catch {
+    throw new AiLocalizationSettingsError("INVALID_SETTINGS");
+  }
+
+  const apiKey = readSecretStrict(deepseek, "apiKeyEncrypted") || readSecretStrict(deepseek, "apiKey");
+  return {
+    deepseek: {
+      enabled: readBoolean(deepseek.enabled, defaultAiLocalizationSettings.deepseek.enabled),
+      apiKey,
+      apiKeyPreview: readString(deepseek.apiKeyPreview) || maskDeepSeekApiKey(apiKey),
+      model: isDeepSeekModel(deepseek.model) ? deepseek.model : defaultAiLocalizationSettings.deepseek.model,
+      baseUrl,
       glossary: readString(deepseek.glossary),
       updatedAt: readString(deepseek.updatedAt)
     }
@@ -114,4 +170,20 @@ export async function getAiLocalizationSettings() {
   } catch {
     return defaultAiLocalizationSettings;
   }
+}
+
+export async function getAiLocalizationSettingsStrict() {
+  noStore();
+
+  let setting: { value: Prisma.JsonValue } | null;
+  try {
+    setting = await prisma.systemSetting.findUnique({
+      where: { key: "ai_provider_settings" },
+      select: { value: true }
+    });
+  } catch {
+    throw new AiLocalizationSettingsError("SETTINGS_READ_FAILED");
+  }
+
+  return normalizeAiLocalizationSettingsStrict(setting?.value);
 }

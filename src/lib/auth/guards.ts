@@ -4,12 +4,22 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 
 export async function requireSuperAdmin(callbackUrl = "/admin") {
+  const result = await checkSuperAdminAccess();
+  if (!result.ok) {
+    redirect(result.reason === "AUTH_REQUIRED"
+      ? `/login?callbackUrl=${encodeURIComponent(callbackUrl)}`
+      : "/login?error=forbidden");
+  }
+  return result.session;
+}
+
+export async function checkSuperAdminAccess() {
   noStore();
 
   const session = await auth();
 
   if (!session?.user) {
-    redirect(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`);
+    return { ok: false as const, reason: "AUTH_REQUIRED" as const };
   }
 
   const currentUser = await prisma.user.findUnique({
@@ -24,18 +34,21 @@ export async function requireSuperAdmin(callbackUrl = "/admin") {
   });
 
   if (!currentUser || currentUser.role !== "super_admin" || currentUser.status !== "active") {
-    redirect("/login?error=forbidden");
+    return { ok: false as const, reason: "FORBIDDEN" as const };
   }
 
   return {
-    ...session,
-    user: {
-      ...session.user,
-      id: currentUser.id,
-      email: currentUser.email,
-      name: currentUser.name,
-      role: currentUser.role,
-      status: currentUser.status
+    ok: true as const,
+    session: {
+      ...session,
+      user: {
+        ...session.user,
+        id: currentUser.id,
+        email: currentUser.email,
+        name: currentUser.name,
+        role: currentUser.role,
+        status: currentUser.status
+      }
     }
   };
 }
