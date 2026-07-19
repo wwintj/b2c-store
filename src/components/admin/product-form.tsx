@@ -376,36 +376,38 @@ export function ProductForm({
   return (
     <div className="space-y-8">
       {toast ? <AdminToast key={toast.id} type={toast.type} message={toast.message} /> : null}
-      <header className="sticky top-3 z-30 rounded-lg border bg-background/95 p-4 shadow-md backdrop-blur supports-[backdrop-filter]:bg-background/90">
-        <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="min-w-0 break-words text-xl font-semibold">{product?.title || "编辑产品"}</h1>
-              <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${statusCopy.badgeClass}`}>
-                {statusCopy.label}
-              </span>
+      <div className="sticky top-0 z-30 -mx-5 bg-background px-5 pb-3 pt-3 md:-mx-8 md:px-8">
+        <header className="relative rounded-lg border bg-background p-4 shadow-md">
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="min-w-0 break-words text-xl font-semibold">{product?.title || "编辑产品"}</h1>
+                <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${statusCopy.badgeClass}`}>
+                  {statusCopy.label}
+                </span>
+              </div>
+              <div className={`mt-2 inline-flex rounded-md border px-2.5 py-1 text-xs font-medium ${saveStatusClass}`} role={saveState.revision > dismissedServerRevision && !saveState.ok ? "alert" : "status"} aria-live="polite">
+                {saveStatus}
+              </div>
             </div>
-            <div className={`mt-2 inline-flex rounded-md border px-2.5 py-1 text-xs font-medium ${saveStatusClass}`} role={saveState.revision > dismissedServerRevision && !saveState.ok ? "alert" : "status"} aria-live="polite">
-              {saveStatus}
-            </div>
+            <ProductPublishFlowGuard
+              {...publishInputOptions}
+              currentStatus={currentStatus}
+              publicHref={currentStatus === "ACTIVE" ? publicHref : undefined}
+              pending={isSubmitting}
+              pendingIntent={submittedIntent}
+              validateBeforeSubmit={validateCurrentForm}
+            />
           </div>
-          <ProductPublishFlowGuard
-            {...publishInputOptions}
-            currentStatus={currentStatus}
-            publicHref={currentStatus === "ACTIVE" ? publicHref : undefined}
-            pending={isSubmitting}
-            pendingIntent={submittedIntent}
-            validateBeforeSubmit={validateCurrentForm}
-          />
-        </div>
-        <nav className="mt-4 flex gap-2 overflow-x-auto pb-1 text-sm" aria-label="产品表单区块导航">
-          {sectionNavItems.map(([id, label]) => (
-            <a key={id} href={`#${id}`} className="whitespace-nowrap rounded-full border px-3 py-1.5 text-muted-foreground hover:border-primary hover:text-primary">
-              {label}
-            </a>
-          ))}
-        </nav>
-      </header>
+          <nav className="mt-4 flex gap-2 overflow-x-auto pb-1 text-sm" aria-label="产品表单区块导航">
+            {sectionNavItems.map(([id, label]) => (
+              <a key={id} href={`#${id}`} className="whitespace-nowrap rounded-full border px-3 py-1.5 text-muted-foreground hover:border-primary hover:text-primary">
+                {label}
+              </a>
+            ))}
+          </nav>
+        </header>
+      </div>
 
       <section className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_auto_minmax(220px,300px)]" aria-label="产品状态概览">
         <div className="rounded-md border bg-card p-3">
@@ -590,7 +592,7 @@ export function ProductForm({
           </div>
         </ProductEditSection>
 
-        <div id="seo-audit" className="scroll-mt-44">
+        <div id="seo-audit" className="scroll-mt-72 xl:scroll-mt-52">
           <ProductSeoAuditCard {...publishInputOptions} variant="full" />
         </div>
 
