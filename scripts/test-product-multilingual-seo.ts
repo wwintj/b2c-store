@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import type { Locale } from "../src/i18n/routing";
-import { applyProductAiLocalizationDraft } from "../src/lib/admin/product-ai-draft-apply";
+import {
+  applyProductAiLocalizationDraft,
+  prepareProductAiLocalizationDraftApplication
+} from "../src/lib/admin/product-ai-draft-apply";
 import { normalizeProductLocalizationDraft } from "../src/lib/ai/deepseek-product-localization";
 import {
   isProductLocaleIndexable,
@@ -51,14 +54,23 @@ const existing = Object.fromEntries(locales.map((locale) => [locale, {
 }])) as Parameters<typeof applyProductAiLocalizationDraft>[0];
 
 const contentOnly = applyProductAiLocalizationDraft(existing, draft, {
-  mode: "content", overwriteContent: false, overwriteSeo: false
+  mode: "content", overwriteContent: false, overwriteSeo: true
 });
 assert.equal(contentOnly.en.name, "Existing name");
 assert.equal(contentOnly.en.description.includes("Useful product details"), true);
 assert.equal(contentOnly.en.slug, "existing-slug");
+assert.equal(contentOnly.en.seoTitle, "");
+
+const overwrittenContentOnly = prepareProductAiLocalizationDraftApplication(existing, draft, {
+  mode: "content", overwriteContent: true, overwriteSeo: true
+});
+assert.equal(overwrittenContentOnly.values.en.name, "en product");
+assert.equal(overwrittenContentOnly.values.en.slug, "existing-slug");
+assert.equal(overwrittenContentOnly.overwritesContent, true);
+assert.equal(overwrittenContentOnly.overwritesSeo, false);
 
 const seoOnly = applyProductAiLocalizationDraft(existing, draft, {
-  mode: "seo", overwriteContent: false, overwriteSeo: true
+  mode: "seo", overwriteContent: true, overwriteSeo: true
 });
 assert.equal(seoOnly.en.name, "Existing name");
 assert.equal(seoOnly.en.slug, "en-product");
@@ -71,6 +83,78 @@ assert.equal(all.en.name, "en product");
 assert.equal(all.en.slug, "en-product");
 assert.equal(isProductLocaleIndexable({ locale: "en", ...all.en }), true);
 assert.equal(isProductLocaleIndexable({ locale: "en", ...all.en, metaDescription: "" }), false);
+
+const independentOverwrite = prepareProductAiLocalizationDraftApplication(existing, draft, {
+  mode: "all", overwriteContent: false, overwriteSeo: true
+});
+assert.equal(independentOverwrite.values.en.name, "Existing name");
+assert.equal(independentOverwrite.values.en.slug, "en-product");
+assert.equal(independentOverwrite.overwritesContent, false);
+assert.equal(independentOverwrite.overwritesSeo, true);
+assert.equal(independentOverwrite.overwritesSlug, true);
+
+const emptyAiDraft = {
+  ...draft,
+  translations: draft.translations.map((translation) => translation.locale === "en" ? {
+    ...translation,
+    name: "",
+    shortDescription: "",
+    description: "",
+    slug: "",
+    seoTitle: "",
+    metaDescription: "",
+    focusKeyword: "",
+    seoTags: []
+  } : translation)
+};
+const emptyAiResult = prepareProductAiLocalizationDraftApplication(existing, emptyAiDraft, {
+  mode: "all", overwriteContent: true, overwriteSeo: true
+});
+assert.deepEqual(emptyAiResult.values.en, existing.en);
+assert.equal(emptyAiResult.overwritesContent, true);
+assert.equal(emptyAiResult.changed, true);
+
+const onlyEmptyLocale = Object.fromEntries(locales.map((locale) => [locale, {
+  ...existing[locale],
+  name: locale === "en" ? existing.en.name : draft.translations.find((item) => item.locale === locale)?.name ?? "",
+  shortDescription: locale === "en" ? existing.en.shortDescription : draft.translations.find((item) => item.locale === locale)?.shortDescription ?? "",
+  description: locale === "en" ? existing.en.description : draft.translations.find((item) => item.locale === locale)?.description ?? "",
+  slug: locale === "en" ? existing.en.slug : draft.translations.find((item) => item.locale === locale)?.slug ?? "",
+  seoTitle: locale === "en" ? existing.en.seoTitle : draft.translations.find((item) => item.locale === locale)?.seoTitle ?? "",
+  metaDescription: locale === "en" ? existing.en.metaDescription : draft.translations.find((item) => item.locale === locale)?.metaDescription ?? "",
+  focusKeyword: locale === "en" ? existing.en.focusKeyword : draft.translations.find((item) => item.locale === locale)?.focusKeyword ?? "",
+  seoTags: locale === "en" ? existing.en.seoTags : draft.translations.find((item) => item.locale === locale)?.seoTags.join(", ") ?? ""
+}])) as Parameters<typeof prepareProductAiLocalizationDraftApplication>[0];
+const emptyOnlyResult = prepareProductAiLocalizationDraftApplication(onlyEmptyLocale, emptyAiDraft, {
+  mode: "all", overwriteContent: true, overwriteSeo: true
+});
+assert.equal(emptyOnlyResult.changed, false);
+assert.equal(emptyOnlyResult.overwritesContent, false);
+assert.equal(emptyOnlyResult.overwritesSeo, false);
+
+const unsafeSlugDraft = {
+  ...draft,
+  translations: draft.translations.map((translation) => translation.locale === "en"
+    ? { ...translation, slug: "中文" }
+    : translation)
+};
+const unsafeSlugResult = prepareProductAiLocalizationDraftApplication(existing, unsafeSlugDraft, {
+  mode: "seo", overwriteContent: false, overwriteSeo: true
+});
+assert.equal(unsafeSlugResult.values.en.slug, "existing-slug");
+assert.match(unsafeSlugResult.slugErrors.en ?? "", /Slug/);
+
+const normalizedSlugDraft = {
+  ...draft,
+  translations: draft.translations.map((translation) => translation.locale === "en"
+    ? { ...translation, slug: "Café---Consulting" }
+    : translation)
+};
+const normalizedSlugResult = prepareProductAiLocalizationDraftApplication(existing, normalizedSlugDraft, {
+  mode: "seo", overwriteContent: false, overwriteSeo: true
+});
+assert.equal(normalizedSlugResult.values.en.slug, "cafe-consulting");
+assert.equal(normalizedSlugResult.slugErrors.en, undefined);
 
 const alternates = buildMetadataAlternates(
   "/products/legacy",

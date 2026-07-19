@@ -8,8 +8,10 @@ import { generateProductLocalizationDraft } from "@/lib/admin/product-ai-localiz
 import type { ProductLocalizationDraft } from "@/lib/ai/deepseek-product-localization";
 import type {
   ProductAiApplyOptions,
+  ProductAiDraftApplicationResult,
   ProductLocalizedContentValue
 } from "@/lib/admin/product-ai-draft-apply";
+import { prepareProductAiLocalizationDraftApplication } from "@/lib/admin/product-ai-draft-apply";
 
 export type { ProductAiApplyOptions, ProductLocalizedContentValue } from "@/lib/admin/product-ai-draft-apply";
 
@@ -42,7 +44,7 @@ export function ProductAiLocalizationPanel({
 }: {
   values: Record<Locale, ProductLocalizedContentValue>;
   productType: string;
-  onApply: (draft: ProductLocalizationDraft, options: ProductAiApplyOptions) => void;
+  onApply: (draft: ProductLocalizationDraft, options: ProductAiApplyOptions) => ProductAiDraftApplicationResult;
   saveRevision?: number;
 }) {
   const defaultSourceLocale = useMemo(() => pickDefaultProductSourceLocale(values), [values]);
@@ -50,11 +52,13 @@ export function ProductAiLocalizationPanel({
   const [overwriteContent, setOverwriteContent] = useState(false);
   const [overwriteSeo, setOverwriteSeo] = useState(false);
   const [draft, setDraft] = useState<ProductLocalizationDraft | null>(null);
+  const [pendingApplyMode, setPendingApplyMode] = useState<ProductAiApplyOptions["mode"] | null>(null);
   const [applicationStatus, setApplicationStatus] = useState<"idle" | "applied" | "saved">("idle");
   const [toast, setToast] = useState<{ id: number; type: "success" | "error"; message: string } | null>(null);
   const [message, setMessage] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
   const handledSaveRevisionRef = useRef(saveRevision);
+  const generationLockRef = useRef(false);
   const source = localeValue(values, sourceLocale);
 
   useEffect(() => {
@@ -77,9 +81,8 @@ export function ProductAiLocalizationPanel({
   }
 
   function generate() {
+    if (generationLockRef.current) return;
     setMessage(null);
-    setDraft(null);
-    setApplicationStatus("idle");
 
     if (!source.name.trim()) {
       const text = "请先选择或填写有产品标题的源语言。";
@@ -95,30 +98,80 @@ export function ProductAiLocalizationPanel({
     formData.set("sourceShortDescription", source.shortDescription);
     formData.set("sourceDescription", source.description);
 
+    const replacesExistingDraft = Boolean(draft);
+    generationLockRef.current = true;
     startTransition(async () => {
-      const result = await generateProductLocalizationDraft(formData);
-      if (!result.ok || !result.draft) {
-        const text = result.error || "AI 产品本地化草稿生成失败，请稍后再试。";
+      try {
+        const result = await generateProductLocalizationDraft(formData);
+        if (!result.ok || !result.draft) {
+          const text = result.error || "AI 产品本地化草稿生成失败，请稍后再试。";
+          setMessage({ type: "error", text });
+          showToast("error", text);
+          return;
+        }
+
+        setDraft(result.draft);
+        setApplicationStatus("idle");
+        const text = replacesExistingDraft
+          ? "新的 AI 多语言草稿已生成，尚未应用到产品表单。"
+          : "AI 产品多语言草稿已生成，尚未应用到产品表单。";
+        setMessage({ type: "success", text });
+        showToast("success", text);
+      } catch {
+        const text = "AI 产品本地化草稿生成失败，原草稿和当前表单均已保留。";
         setMessage({ type: "error", text });
         showToast("error", text);
-        return;
+      } finally {
+        generationLockRef.current = false;
       }
-
-      setDraft(result.draft);
-      const text = "AI 产品多语言草稿已生成，尚未应用到产品表单。";
-      setMessage({ type: "success", text });
-      showToast("success", text);
     });
   }
 
-  function applyDraft(mode: ProductAiApplyOptions["mode"]) {
+  function applyMessage(mode: ProductAiApplyOptions["mode"]) {
+    if (mode === "content") return "AI 产品内容已应用到当前表单，尚未保存。";
+    if (mode === "seo") return "AI SEO 设置已应用到当前表单，尚未保存。请检查各语言 Slug 后保存。";
+    return "AI 产品内容和 SEO 设置已应用到当前表单，尚未保存。";
+  }
+
+  function performApply(mode: ProductAiApplyOptions["mode"]) {
     if (!draft) return;
-    onApply(draft, { mode, overwriteContent, overwriteSeo });
+    const result = onApply(draft, { mode, overwriteContent, overwriteSeo });
+    const slugErrors = Object.entries(result.slugErrors);
+    if (!result.changed) {
+      const text = slugErrors.length
+        ? `AI Slug 未应用：${slugErrors.map(([locale, error]) => `${localeLabels[locale as Locale]}：${error}`).join("；")}`
+        : "当前表单没有可填充或覆盖的字段。";
+      setMessage({ type: slugErrors.length ? "error" : "info", text });
+      if (slugErrors.length) showToast("error", text);
+      return;
+    }
+
     setApplicationStatus("applied");
-    const scope = mode === "content" ? "产品内容" : mode === "seo" ? "SEO 设置" : "产品内容与 SEO";
-    const text = `AI ${scope}已应用到当前表单，尚未保存。请检查后保存产品。`;
-    setMessage({ type: "success", text });
-    showToast("success", text);
+    let text = applyMessage(mode);
+    if (slugErrors.length) {
+      text += ` 以下语言的 Slug 无效，已跳过：${slugErrors.map(([locale, error]) => `${localeLabels[locale as Locale]}：${error}`).join("；")}`;
+    }
+    setMessage({ type: slugErrors.length ? "error" : "success", text });
+    showToast(slugErrors.length ? "error" : "success", text);
+  }
+
+  function requestApply(mode: ProductAiApplyOptions["mode"]) {
+    if (!draft) return;
+    const preview = prepareProductAiLocalizationDraftApplication(values, draft, {
+      mode,
+      overwriteContent,
+      overwriteSeo
+    });
+    const needsConfirmation = mode === "content"
+      ? preview.overwritesContent
+      : mode === "seo"
+        ? preview.overwritesSeo
+        : preview.overwritesContent || preview.overwritesSeo;
+    if (needsConfirmation) {
+      setPendingApplyMode(mode);
+      return;
+    }
+    performApply(mode);
   }
 
   const messageClass = message?.type === "error"
@@ -127,63 +180,92 @@ export function ProductAiLocalizationPanel({
       ? "border-emerald-200 bg-emerald-50 text-emerald-800"
       : "border-blue-200 bg-blue-50 text-blue-800";
 
+  const confirmationCopy = pendingApplyMode === "content"
+    ? "本次操作将使用 AI 草稿覆盖已有的产品标题、短描述或详情。是否继续？"
+    : pendingApplyMode === "seo"
+      ? "本次操作将使用 AI 草稿覆盖已有的 Slug 和 SEO 设置。部分产品 URL 可能发生变化，保存后旧 URL 将建立永久重定向。是否继续？"
+      : "本次操作可能覆盖已有产品内容和 SEO 设置。保存前请检查所有语言，是否继续？";
+
   return (
     <div className="mb-5 space-y-4 rounded-md border bg-muted/20 p-4">
       {toast ? <AdminToast key={toast.id} type={toast.type} message={toast.message} /> : null}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 className="text-sm font-semibold">AI 生成产品多语言草稿</h3>
-          <p className="mt-1 text-xs leading-5 text-muted-foreground">
-            使用现有 DeepSeek AI 设置，从当前源语言生成 6 种语言的产品内容、ASCII Slug 与本地化 SEO。AI 只填当前表单，不会自动保存到数据库。
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <label className="flex items-center gap-2 rounded-md border bg-background px-3 py-2 text-xs text-muted-foreground">
-            <input type="checkbox" checked={overwriteContent} onChange={(event) => setOverwriteContent(event.target.checked)} />
-            允许覆盖已有产品内容
-          </label>
-          <label className="flex items-center gap-2 rounded-md border bg-background px-3 py-2 text-xs text-muted-foreground">
-            <input type="checkbox" checked={overwriteSeo} onChange={(event) => setOverwriteSeo(event.target.checked)} />
-            允许覆盖已有 SEO 设置
-          </label>
-        </div>
+      <div>
+        <h3 className="text-sm font-semibold">AI 生成产品多语言草稿</h3>
+        <p className="mt-1 text-xs leading-5 text-muted-foreground">
+          重新生成只会更新下方 AI 草稿预览，不会修改当前产品。只有点击应用按钮后，草稿才会写入表单。
+        </p>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-[180px_1fr]">
-        <label className="space-y-2 text-sm">
-          <span className="font-medium">源语言</span>
-          <select
-            value={sourceLocale}
-            onChange={(event) => setSourceLocale(event.target.value as Locale)}
-            className="h-10 w-full rounded-md border bg-background px-3"
-          >
-            {routing.locales.map((locale) => (
-              <option key={locale} value={locale}>{localeLabels[locale]}</option>
-            ))}
-          </select>
-        </label>
-        <div className="space-y-2 text-sm">
-          <span className="font-medium">当前源内容</span>
-          <div className="rounded-md border bg-background px-3 py-2">
-            <p className="font-medium">{source.name || "该语言标题为空"}</p>
-            <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
-              {source.shortDescription || source.description || "建议先填写标题和至少一段产品说明，生成效果会更稳定。"}
-            </p>
+      <section className="space-y-3 rounded-md border bg-background p-3" aria-labelledby="product-ai-generation-settings">
+        <div>
+          <h4 id="product-ai-generation-settings" className="text-sm font-semibold">1. 生成设置</h4>
+          <p className="mt-1 text-xs text-muted-foreground">每次生成都会调用 AI；已有草稿时，新结果只会替换草稿预览。</p>
+        </div>
+        <div className="grid gap-3 md:grid-cols-[180px_1fr]">
+          <label className="space-y-2 text-sm">
+            <span className="font-medium">源语言</span>
+            <select
+              value={sourceLocale}
+              onChange={(event) => setSourceLocale(event.target.value as Locale)}
+              className="h-10 w-full rounded-md border bg-background px-3"
+            >
+              {routing.locales.map((locale) => (
+                <option key={locale} value={locale}>{localeLabels[locale]}</option>
+              ))}
+            </select>
+          </label>
+          <div className="space-y-2 text-sm">
+            <span className="font-medium">当前源内容</span>
+            <div className="rounded-md border bg-background px-3 py-2">
+              <p className="font-medium">{source.name || "该语言标题为空"}</p>
+              <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                {source.shortDescription || source.description || "建议先填写标题和至少一段产品说明，生成效果会更稳定。"}
+              </p>
+            </div>
           </div>
         </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3">
         <Button type="button" onClick={generate} disabled={pending}>
-          {pending ? "生成中..." : "生成产品多语言草稿"}
+          {pending ? "生成中……" : draft ? "重新生成产品多语言草稿" : "生成产品多语言草稿"}
         </Button>
-        {draft ? <>
-          <Button type="button" variant="outline" onClick={() => applyDraft("content")}>应用产品内容</Button>
-          <Button type="button" variant="outline" onClick={() => applyDraft("seo")}>应用 SEO 设置</Button>
-          <Button type="button" variant="outline" onClick={() => applyDraft("all")}>全部应用</Button>
-        </> : null}
-        <span className="text-xs text-muted-foreground">应用后不会自动保存，请检查后使用顶部固定操作栏保存产品。</span>
-      </div>
+      </section>
+
+      <section className="space-y-3 rounded-md border bg-background p-3" aria-labelledby="product-ai-application-settings">
+        <div>
+          <h4 id="product-ai-application-settings" className="text-sm font-semibold">2. 应用设置</h4>
+          <p className="mt-1 text-xs text-muted-foreground">覆盖选项仅在点击下方应用按钮时生效，不影响 AI 生成或重新生成。</p>
+        </div>
+        <div className="grid gap-3 lg:grid-cols-2">
+          <label className="flex items-start gap-3 rounded-md border bg-muted/15 p-3 text-sm">
+            <input className="mt-0.5" type="checkbox" checked={overwriteContent} onChange={(event) => setOverwriteContent(event.target.checked)} />
+            <span>
+              <span className="block font-medium">允许覆盖已有产品内容</span>
+              <span className="mt-1 block text-xs leading-5 text-muted-foreground">仅在应用 AI 产品内容时生效。未勾选时，只填充当前为空的标题、短描述和详情。</span>
+            </span>
+          </label>
+          <label className="flex items-start gap-3 rounded-md border bg-muted/15 p-3 text-sm">
+            <input className="mt-0.5" type="checkbox" checked={overwriteSeo} onChange={(event) => setOverwriteSeo(event.target.checked)} />
+            <span>
+              <span className="block font-medium">允许覆盖已有 SEO 设置</span>
+              <span className="mt-1 block text-xs leading-5 text-muted-foreground">仅在应用 AI SEO 设置时生效。未勾选时，只填充当前为空的 Slug 和 SEO 字段。</span>
+            </span>
+          </label>
+        </div>
+      </section>
+
+      {draft ? (
+        <section className="space-y-3 rounded-md border bg-background p-3" aria-labelledby="product-ai-application-actions">
+          <div>
+            <h4 id="product-ai-application-actions" className="text-sm font-semibold">3. 应用草稿</h4>
+            <p className="mt-1 text-xs leading-5 text-amber-700">修改 Slug 会改变产品前台 URL。保存后旧地址将自动建立 308 永久重定向。</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="button" variant="outline" disabled={pending} onClick={() => requestApply("content")}>应用产品内容</Button>
+            <Button type="button" variant="outline" disabled={pending} onClick={() => requestApply("seo")}>应用 SEO 设置</Button>
+            <Button type="button" variant="outline" disabled={pending} onClick={() => requestApply("all")}>全部应用</Button>
+          </div>
+          <p className="text-xs text-muted-foreground">应用后不会自动保存，请检查后使用顶部固定操作栏保存产品。</p>
+        </section>
+      ) : null}
 
       {message ? (
         <div className={`rounded-md border px-3 py-2 text-sm ${messageClass}`} role={message.type === "error" ? "alert" : "status"}>
@@ -193,6 +275,7 @@ export function ProductAiLocalizationPanel({
 
       {draft ? (
         <div className="space-y-4 rounded-md border bg-background p-3">
+          <h4 className="text-sm font-semibold">4. 草稿预览</h4>
           <div className="grid gap-2 text-sm md:grid-cols-[150px_1fr]">
             <span className="font-medium text-muted-foreground">应用状态</span>
             <span className="text-xs text-muted-foreground">
@@ -248,6 +331,23 @@ export function ProductAiLocalizationPanel({
                   </p>
                 ))}
               </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {pendingApplyMode ? (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/50 p-4" role="alertdialog" aria-modal="true" aria-labelledby="product-ai-overwrite-title">
+          <div className="w-full max-w-lg rounded-xl border bg-card p-6 shadow-xl">
+            <h3 id="product-ai-overwrite-title" className="text-lg font-semibold">确认覆盖已有内容？</h3>
+            <p className="mt-3 text-sm leading-6 text-muted-foreground">{confirmationCopy}</p>
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button type="button" variant="outline" onClick={() => setPendingApplyMode(null)}>取消</Button>
+              <Button type="button" onClick={() => {
+                const mode = pendingApplyMode;
+                setPendingApplyMode(null);
+                performApply(mode);
+              }}>确认应用</Button>
             </div>
           </div>
         </div>

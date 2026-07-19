@@ -9,7 +9,10 @@ import {
 import { ProductEditSection } from "@/components/admin/product-edit-section";
 import type { Locale } from "@/i18n/routing";
 import type { ProductLocalizationDraft } from "@/lib/ai/deepseek-product-localization";
-import { applyProductAiLocalizationDraft } from "@/lib/admin/product-ai-draft-apply";
+import {
+  prepareProductAiLocalizationDraftApplication,
+  type ProductAiDraftApplicationResult
+} from "@/lib/admin/product-ai-draft-apply";
 
 export type ProductLocalizedEditorValue = {
   name: string;
@@ -126,10 +129,14 @@ export function ProductContentEditor({
     setContent((current) => ({ ...current, [locale]: { ...current[locale], [field]: value } }));
   }
 
-  function applyAiDraft(draft: ProductLocalizationDraft, options: ProductAiApplyOptions) {
-    setContent((current) => applyProductAiLocalizationDraft(current, draft, options));
-    setActiveLocale("en");
-    onAiApplied?.();
+  function applyAiDraft(draft: ProductLocalizationDraft, options: ProductAiApplyOptions): ProductAiDraftApplicationResult {
+    const result = prepareProductAiLocalizationDraftApplication(content, draft, options);
+    if (result.changed) {
+      setContent(result.values);
+      setActiveLocale("en");
+      onAiApplied?.();
+    }
+    return result;
   }
 
   return <ProductEditSection
