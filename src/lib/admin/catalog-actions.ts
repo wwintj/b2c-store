@@ -6,9 +6,14 @@ import path from "path";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { requireSuperAdmin } from "@/lib/auth/guards";
 import { sanitizeHtml } from "@/lib/html-sanitize";
-import { writeAuditLog } from "@/lib/admin/audit-log";
+import {
+  captureAuditRequestContext,
+  writeAuditLog,
+  type AuditRequestContext
+} from "@/lib/admin/audit-log";
 import { routing, type Locale } from "@/i18n/routing";
 import { mergeCategorySeoMetadata, readCategorySeoInput } from "@/lib/category-seo";
 import { prisma } from "@/lib/prisma";
@@ -25,13 +30,17 @@ import {
   productSaveErrorMessage,
   productSaveIntent,
   productSaveSuccessMessage,
+  productStatusIntent,
+  nextProductStatus,
   statusForProductSaveIntent,
   validateProductSaveForm,
+  type ProductStatus,
+  type ProductStatusActionResult,
   type ProductSaveState
 } from "@/lib/admin/product-save-validation";
 import {
   createProductSaveTrace,
-  observeProductSavePromise,
+  normalizeProductActionRequestId,
   ProductSaveTimeoutError,
   withProductSaveTimeout
 } from "@/lib/admin/product-save-runtime";
@@ -505,17 +514,61 @@ function failedProductSaveState(
   };
 }
 
+function scheduleProductPostResponse({
+  trace,
+  audit,
+  revalidatePaths
+}: {
+  trace: ReturnType<typeof createProductSaveTrace>;
+  audit: Parameters<typeof writeAuditLog>[0];
+  revalidatePaths: string[];
+}) {
+  const task = async () => {
+    trace.stage("post-response:audit:start");
+    try {
+      const written = await withProductSaveTimeout(
+        writeAuditLog(audit),
+        5_000,
+        "post-response-audit"
+      );
+      if (written) trace.stage("post-response:audit:done");
+      else trace.warn("post-response:audit:error");
+    } catch (error) {
+      trace.warn("post-response:audit:error", error);
+    }
+
+    trace.stage("post-response:revalidate:start");
+    try {
+      for (const path of revalidatePaths) revalidatePath(path);
+      trace.stage("post-response:revalidate:done");
+    } catch (error) {
+      trace.warn("post-response:revalidate:error", error);
+    }
+  };
+
+  try {
+    after(task);
+  } catch (error) {
+    trace.warn("post-response:schedule:error", error);
+    void task().catch((taskError: unknown) => trace.warn("post-response:error", taskError));
+  }
+}
+
 export async function saveProduct(previousState: ProductSaveState, formData: FormData): Promise<ProductSaveState> {
   const id = text(formData.get("id"));
   const intent = productSaveIntent(formData, Boolean(id));
-  const requestId = randomUUID();
+  const requestId = normalizeProductActionRequestId(text(formData.get("requestId"))) ?? randomUUID();
   const trace = createProductSaveTrace({ requestId, productId: id, intent });
   const errorPath = id ? `/admin/products/${id}/edit` : "/admin/products/new";
   trace.stage("start");
   trace.stage("auth:start");
   let actor: { id?: string | null; email?: string | null; role?: string | null };
+  let auditRequestContext: AuditRequestContext;
   try {
-    const session = await withProductSaveTimeout(requireSuperAdmin(errorPath), 10_000, "auth", {
+    const [session, requestContext] = await withProductSaveTimeout(Promise.all([
+      requireSuperAdmin(errorPath),
+      captureAuditRequestContext()
+    ]), 10_000, "auth", {
       slowMs: 3_000,
       onSlow: () => trace.warn("auth:slow")
     });
@@ -524,11 +577,12 @@ export async function saveProduct(previousState: ProductSaveState, formData: For
       email: session.user.email,
       role: session.user.role
     };
+    auditRequestContext = requestContext;
     trace.stage("auth:done");
   } catch (error) {
     if (isNextRedirectError(error)) throw error;
     trace.error("auth:error", error);
-    trace.stage("return-error");
+    trace.stage("response:ready");
     return {
       ...failedProductSaveState(previousState, intent, productSaveErrorMessage(
         error instanceof ProductSaveTimeoutError ? "save_timeout" : "unknown_error"
@@ -538,17 +592,199 @@ export async function saveProduct(previousState: ProductSaveState, formData: For
   }
 
   try {
-    const result = await saveProductAfterAuth(previousState, formData, { id, intent, trace, actor });
-    trace.stage(result.ok ? "return-success" : "return-error");
+    const result = await saveProductAfterAuth(previousState, formData, {
+      id,
+      intent,
+      trace,
+      actor,
+      auditRequestContext
+    });
+    trace.stage("response:ready");
     return { ...result, requestId };
   } catch (error) {
     trace.error("unknown:error", error);
-    trace.stage("return-error");
+    trace.stage("response:ready");
     return {
       ...failedProductSaveState(previousState, intent, productSaveErrorMessage(
         error instanceof ProductSaveTimeoutError ? "save_timeout" : "unknown_error"
       )),
       requestId
+    };
+  }
+}
+
+function isProductStatus(value: string): value is ProductStatus {
+  return value === "DRAFT" || value === "ACTIVE" || value === "ARCHIVED";
+}
+
+export async function changeProductStatus(formData: FormData): Promise<ProductStatusActionResult> {
+  const productId = text(formData.get("productId"));
+  const intent = productStatusIntent(text(formData.get("intent")));
+  const expectedStatusValue = text(formData.get("expectedCurrentStatus"));
+  const requestId = normalizeProductActionRequestId(text(formData.get("requestId"))) ?? randomUUID();
+  const trace = createProductSaveTrace({ requestId, productId, intent: intent ?? "invalid-status" });
+  trace.stage("start");
+
+  if (!productId || !intent || !isProductStatus(expectedStatusValue)) {
+    trace.warn("validation:error");
+    trace.stage("response:ready");
+    return {
+      ok: false,
+      requestId,
+      ...(intent ? { intent } : {}),
+      message: "产品状态操作参数无效，请重新加载页面后重试。"
+    };
+  }
+
+  const expectedCurrentStatus = expectedStatusValue;
+  trace.stage("auth:start");
+  let actor: { id?: string | null; email?: string | null; role?: string | null };
+  let auditRequestContext: AuditRequestContext;
+  try {
+    const [session, requestContext] = await withProductSaveTimeout(
+      Promise.all([
+        requireSuperAdmin(`/admin/products/${productId}/edit`),
+        captureAuditRequestContext()
+      ]),
+      10_000,
+      "auth",
+      { slowMs: 3_000, onSlow: () => trace.warn("auth:slow") }
+    );
+    actor = {
+      id: session.user.id,
+      email: session.user.email,
+      role: session.user.role
+    };
+    auditRequestContext = requestContext;
+    trace.stage("auth:done");
+  } catch (error) {
+    if (isNextRedirectError(error)) throw error;
+    trace.error("auth:error", error);
+    trace.stage("response:ready");
+    return {
+      ok: false,
+      requestId,
+      intent,
+      message: error instanceof ProductSaveTimeoutError
+        ? "身份验证超时，请重新加载页面后重试。"
+        : "无法验证管理员权限，请重新登录后重试。"
+    };
+  }
+
+  trace.stage("status-update:start");
+  try {
+    const product = await withProductSaveTimeout(
+      prisma.product.findFirst({
+        where: { id: productId, deletedAt: null },
+        select: {
+          id: true,
+          slug: true,
+          status: true,
+          translations: {
+            where: { locale: "en" },
+            select: { name: true },
+            take: 1
+          }
+        }
+      }),
+      8_000,
+      "status-read",
+      { slowMs: 2_000, onSlow: () => trace.warn("status-read:slow") }
+    );
+    if (!product) {
+      trace.warn("status-update:not-found");
+      trace.stage("response:ready");
+      return { ok: false, requestId, intent, message: "产品不存在或已被删除。" };
+    }
+    if (product.status !== expectedCurrentStatus) {
+      trace.warn("status-update:stale");
+      trace.stage("response:ready");
+      return {
+        ok: false,
+        requestId,
+        intent,
+        productId,
+        productStatus: product.status,
+        message: "产品状态已在其他页面发生变化，请重新加载后再操作。"
+      };
+    }
+
+    const nextStatus = nextProductStatus(intent, product.status);
+    if (!nextStatus) {
+      trace.warn("status-update:invalid-transition");
+      trace.stage("response:ready");
+      return {
+        ok: false,
+        requestId,
+        intent,
+        productId,
+        productStatus: product.status,
+        message: "当前产品状态不支持此操作，请重新加载页面确认。"
+      };
+    }
+
+    const updateResult = await withProductSaveTimeout(
+      prisma.product.updateMany({
+        where: { id: productId, status: expectedCurrentStatus, deletedAt: null },
+        data: { status: nextStatus }
+      }),
+      8_000,
+      "status-update",
+      { slowMs: 2_000, onSlow: () => trace.warn("status-update:slow") }
+    );
+    if (updateResult.count !== 1) {
+      trace.warn("status-update:stale");
+      trace.stage("response:ready");
+      return {
+        ok: false,
+        requestId,
+        intent,
+        productId,
+        message: "产品状态刚刚发生变化，请重新加载后确认结果。"
+      };
+    }
+    trace.stage("status-update:done");
+
+    const message = productSaveSuccessMessage(intent, expectedCurrentStatus);
+    scheduleProductPostResponse({
+      trace,
+      audit: {
+        action: intent === "unpublish" ? "unpublish_product" : intent === "restore" ? "restore_product" : "archive_product",
+        entityType: "product",
+        entityId: productId,
+        entityLabel: product.translations[0]?.name ?? product.slug,
+        before: { status: expectedCurrentStatus },
+        after: { status: nextStatus },
+        metadata: { requestId },
+        actor,
+        requestContext: auditRequestContext
+      },
+      revalidatePaths: ["/admin/products", "/products"]
+    });
+    trace.stage("response:ready");
+    return {
+      ok: true,
+      requestId,
+      intent,
+      message,
+      productId,
+      productStatus: nextStatus
+    };
+  } catch (error) {
+    trace.error("status-update:error", error);
+    trace.stage("response:ready");
+    const updateTimedOut = error instanceof ProductSaveTimeoutError && error.stage === "status-update";
+    return {
+      ok: false,
+      ...(updateTimedOut ? { uncertain: true } : {}),
+      requestId,
+      intent,
+      productId,
+      message: updateTimedOut
+        ? "产品状态操作超时，结果暂时无法确认，请使用请求 ID 检查后再重试。"
+        : error instanceof ProductSaveTimeoutError
+          ? "产品状态读取超时，请稍后重试。"
+          : "产品状态操作失败，请稍后重试。"
     };
   }
 }
@@ -561,9 +797,10 @@ async function saveProductAfterAuth(
     intent: ReturnType<typeof productSaveIntent>;
     trace: ReturnType<typeof createProductSaveTrace>;
     actor: { id?: string | null; email?: string | null; role?: string | null };
+    auditRequestContext: AuditRequestContext;
   }
 ): Promise<ProductSaveState> {
-  const { id, intent, trace, actor } = context;
+  const { id, intent, trace, actor, auditRequestContext } = context;
 
   const title = text(formData.get("title"));
   const slug = text(formData.get("slug"));
@@ -665,7 +902,7 @@ async function saveProductAfterAuth(
     rates: currencySettings.rates,
     validCategoryIds: new Set(categoryCanBeRetained && selectedCategory ? [selectedCategory.id] : [])
   });
-  trace.stage("client-equivalent-validation:done");
+  trace.stage("validation:done");
 
   if (id && !beforeProduct) {
     fieldErrors.id = productSaveErrorMessage("product_not_found");
@@ -1067,54 +1304,42 @@ async function saveProductAfterAuth(
     clearTimeout(transactionSlowTimer);
   }
 
-  trace.stage("revalidate:start");
-  try {
-    revalidatePath("/admin/products");
-    if (savedProductId) {
-      revalidatePath(`/admin/products/${savedProductId}/edit`);
-    }
-    revalidatePath("/products");
-    trace.stage("revalidate:done");
-  } catch (error) {
-    trace.warn("revalidate:error", error);
-  }
-
-  trace.stage("audit:start");
-  const auditResult = await observeProductSavePromise(writeAuditLog({
-    action: id ? "update_product" : "create_product",
-    entityType: "product",
-    entityId: savedProductId,
-    entityLabel: title,
-    before: beforeProduct,
-    after: {
-      title,
-      slug,
-      localizedSlugs: Object.fromEntries(localizedProducts.filter((item) => item.name).map((item) => [item.locale, item.slug])),
-      type,
-      status,
-      basePriceCents,
-      currency,
-      stockQuantity,
-      trackInventory,
-      allowBackorder,
-      lowStockThreshold,
-      isPinned: shouldPin,
-      categoryId,
-      imageAdded: Boolean(imageUrl),
-      uploadedVideo: uploadedVideoAdded,
-      uploadedAttachment: uploadedAttachmentAdded
+  const localizedSlugs = Object.fromEntries(
+    localizedProducts
+      .filter((item) => item.name)
+      .map((item) => [item.locale, item.slug])
+  );
+  scheduleProductPostResponse({
+    trace,
+    audit: {
+      action: id ? "update_product" : "create_product",
+      entityType: "product",
+      entityId: savedProductId,
+      entityLabel: title,
+      before: beforeProduct,
+      after: {
+        title,
+        slug,
+        localizedSlugs,
+        type,
+        status,
+        basePriceCents,
+        currency,
+        stockQuantity,
+        trackInventory,
+        allowBackorder,
+        lowStockThreshold,
+        isPinned: shouldPin,
+        categoryId,
+        imageAdded: Boolean(imageUrl),
+        uploadedVideo: uploadedVideoAdded,
+        uploadedAttachment: uploadedAttachmentAdded
+      },
+      actor,
+      requestContext: auditRequestContext
     },
-    actor
-  }), 3_000);
-  if (auditResult.status === "timeout") {
-    trace.warn("audit:timeout");
-  } else if (auditResult.status === "rejected") {
-    trace.error("audit:error", auditResult.error);
-  } else if (!auditResult.value) {
-    trace.warn("audit:error");
-  } else {
-    trace.stage("audit:done");
-  }
+    revalidatePaths: ["/admin/products", "/products"]
+  });
 
   return {
     ok: true,
@@ -1122,7 +1347,9 @@ async function saveProductAfterAuth(
     intent,
     message: productSaveSuccessMessage(intent, currentStatus),
     productId: savedProductId,
-    productStatus: status
+    productStatus: status,
+    productTitle: title,
+    localizedSlugs
   };
 }
 

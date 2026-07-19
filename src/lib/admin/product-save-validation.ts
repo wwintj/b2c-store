@@ -15,6 +15,9 @@ export type ProductSaveIntent =
   | "restore"
   | "archive";
 
+export type ProductStatus = "DRAFT" | "ACTIVE" | "ARCHIVED";
+export type ProductStatusIntent = Extract<ProductSaveIntent, "unpublish" | "restore" | "archive">;
+
 export type ProductSaveState = {
   ok: boolean;
   revision: number;
@@ -24,7 +27,19 @@ export type ProductSaveState = {
   fieldErrors?: Record<string, string>;
   formError?: string;
   productId?: string;
-  productStatus?: "DRAFT" | "ACTIVE" | "ARCHIVED";
+  productStatus?: ProductStatus;
+  productTitle?: string;
+  localizedSlugs?: Partial<Record<Locale, string>>;
+};
+
+export type ProductStatusActionResult = {
+  ok: boolean;
+  uncertain?: boolean;
+  requestId: string;
+  intent?: ProductStatusIntent;
+  message: string;
+  productId?: string;
+  productStatus?: ProductStatus;
 };
 
 export const initialProductSaveState: ProductSaveState = {
@@ -75,9 +90,22 @@ export function productSaveErrorMessage(code: string) {
 export function productSaveIntent(formData: FormData, hasProductId: boolean): ProductSaveIntent {
   if (!hasProductId) return "create";
   const value = text(formData, "intent");
-  return ["save", "publish", "unpublish", "restore", "archive"].includes(value)
+  return ["save", "publish"].includes(value)
     ? value as ProductSaveIntent
     : "save";
+}
+
+export function productStatusIntent(value: unknown): ProductStatusIntent | null {
+  return value === "unpublish" || value === "restore" || value === "archive" ? value : null;
+}
+
+export function nextProductStatus(
+  intent: ProductStatusIntent,
+  currentStatus: ProductStatus
+): ProductStatus | null {
+  if (intent === "unpublish") return currentStatus === "ACTIVE" ? "DRAFT" : null;
+  if (intent === "restore") return currentStatus === "ARCHIVED" ? "DRAFT" : null;
+  return currentStatus === "ARCHIVED" ? null : "ARCHIVED";
 }
 
 export function statusForProductSaveIntent(

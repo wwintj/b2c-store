@@ -12,14 +12,17 @@ import {
   buildProductPublishChecklistInputFromForm,
   type ProductPublishFormInputOptions
 } from "@/lib/admin/product-publish-form-input";
-import type { ProductSaveIntent } from "@/lib/admin/product-save-validation";
+import type { ProductSaveIntent, ProductStatusIntent } from "@/lib/admin/product-save-validation";
 
 type ProductPublishFlowGuardProps = ProductPublishFormInputOptions & {
   currentStatus: string;
   publicHref?: string;
   pending?: boolean;
+  disabled?: boolean;
   pendingIntent?: ProductSaveIntent;
+  hasUnsavedChanges?: boolean;
   validateBeforePublish?: () => boolean;
+  onStatusChange?: (intent: ProductStatusIntent) => void;
 };
 
 function blockerItems(result: ReturnType<typeof buildProductPublishChecklist>) {
@@ -31,6 +34,7 @@ function blockerItems(result: ReturnType<typeof buildProductPublishChecklist>) {
 export function ProductPublishFlowGuard(props: ProductPublishFlowGuardProps) {
   const confirmedForcePublishRef = useRef(false);
   const publishButtonRef = useRef<HTMLButtonElement>(null);
+  const [pendingStatusIntent, setPendingStatusIntent] = useState<ProductStatusIntent | null>(null);
   const [dialogState, setDialogState] = useState<{
     blockers: ProductPublishChecklistItem[];
     blockerCount: number;
@@ -56,6 +60,15 @@ export function ProductPublishFlowGuard(props: ProductPublishFlowGuardProps) {
           : "正在保存…";
   const buttonLabel = (intent: ProductSaveIntent, label: string) =>
     props.pending && props.pendingIntent === intent ? pendingLabel : label;
+
+  function requestStatusChange(intent: ProductStatusIntent) {
+    if (props.disabled) return;
+    if (props.hasUnsavedChanges) {
+      setPendingStatusIntent(intent);
+      return;
+    }
+    props.onStatusChange?.(intent);
+  }
 
   useEffect(() => {
     const form = document.getElementById("product-form");
@@ -99,15 +112,15 @@ export function ProductPublishFlowGuard(props: ProductPublishFlowGuardProps) {
       <div className="flex flex-wrap items-center gap-2 xl:justify-end" aria-label="产品主要操作">
         {props.currentStatus === "DRAFT" ? (
           <>
-            <Button type="submit" form="product-form" name="intent" value="save" disabled={props.pending} className="shrink-0 whitespace-nowrap">
+            <Button type="submit" form="product-form" name="intent" value="save" disabled={props.disabled} className="shrink-0 whitespace-nowrap">
               {buttonLabel("save", "保存草稿")}
             </Button>
-            <Button ref={publishButtonRef} type="submit" form="product-form" name="intent" value="publish" disabled={props.pending} className="shrink-0 whitespace-nowrap">
+            <Button ref={publishButtonRef} type="submit" form="product-form" name="intent" value="publish" disabled={props.disabled} className="shrink-0 whitespace-nowrap">
               {buttonLabel("publish", "发布产品")}
             </Button>
           </>
         ) : (
-          <Button type="submit" form="product-form" name="intent" value="save" disabled={props.pending} className="shrink-0 whitespace-nowrap">
+          <Button type="submit" form="product-form" name="intent" value="save" disabled={props.disabled} className="shrink-0 whitespace-nowrap">
             {buttonLabel("save", "保存修改")}
           </Button>
         )}
@@ -119,11 +132,11 @@ export function ProductPublishFlowGuard(props: ProductPublishFlowGuardProps) {
         ) : null}
 
         {props.currentStatus === "ACTIVE" ? (
-          <Button type="submit" form="product-form" name="intent" value="unpublish" disabled={props.pending} variant="outline" className="shrink-0 whitespace-nowrap">
+          <Button type="button" disabled={props.disabled} variant="outline" className="shrink-0 whitespace-nowrap" onClick={() => requestStatusChange("unpublish")}>
             {buttonLabel("unpublish", "下架为草稿")}
           </Button>
         ) : props.currentStatus === "ARCHIVED" ? (
-          <Button type="submit" form="product-form" name="intent" value="restore" disabled={props.pending} variant="outline" className="shrink-0 whitespace-nowrap">
+          <Button type="button" disabled={props.disabled} variant="outline" className="shrink-0 whitespace-nowrap" onClick={() => requestStatusChange("restore")}>
             {buttonLabel("restore", "恢复为草稿")}
           </Button>
         ) : null}
@@ -134,7 +147,7 @@ export function ProductPublishFlowGuard(props: ProductPublishFlowGuardProps) {
           </summary>
           <div className="absolute right-0 top-12 z-40 min-w-44 space-y-1 rounded-md border bg-popover p-2 text-popover-foreground shadow-lg">
             {props.currentStatus !== "ARCHIVED" ? (
-              <button type="submit" form="product-form" name="intent" value="archive" disabled={props.pending} className="block w-full rounded px-3 py-2 text-left text-sm hover:bg-muted disabled:opacity-50">
+              <button type="button" disabled={props.disabled} onClick={() => requestStatusChange("archive")} className="block w-full rounded px-3 py-2 text-left text-sm hover:bg-muted disabled:opacity-50">
                 {buttonLabel("archive", "封存产品")}
               </button>
             ) : null}
@@ -183,6 +196,30 @@ export function ProductPublishFlowGuard(props: ProductPublishFlowGuardProps) {
                 }}
               >
                 确认强制上架
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {pendingStatusIntent ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="alertdialog" aria-modal="true" aria-labelledby="product-status-confirm-title">
+          <div className="w-full max-w-md rounded-lg border bg-background p-5 shadow-xl">
+            <h2 id="product-status-confirm-title" className="text-lg font-semibold">确认只改变产品状态？</h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              当前页面还有未保存修改。本次操作只改变产品状态，不会保存这些编辑内容。
+            </p>
+            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button type="button" variant="outline" onClick={() => setPendingStatusIntent(null)}>取消</Button>
+              <Button
+                type="button"
+                onClick={() => {
+                  const intent = pendingStatusIntent;
+                  setPendingStatusIntent(null);
+                  props.onStatusChange?.(intent);
+                }}
+              >
+                继续改变状态
               </Button>
             </div>
           </div>

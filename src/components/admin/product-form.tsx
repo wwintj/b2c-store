@@ -1,7 +1,7 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element */
-import { type FormEvent, type ReactNode, useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { AdminToast } from "@/components/admin/admin-toast";
 import { CopyMediaSnippetButton } from "@/components/admin/copy-media-snippet-button";
@@ -16,6 +16,7 @@ import { ProductSeoAuditCard } from "@/components/admin/product-seo-audit-card";
 import { useAdminUnsavedChanges } from "@/components/admin/unsaved-changes-provider";
 import { Button } from "@/components/ui/button";
 import {
+  changeProductStatus,
   deleteProductMedia,
   moveProductImage,
   saveProduct,
@@ -39,8 +40,18 @@ import {
   firstProductSaveErrorField,
   initialProductSaveState,
   validateProductSaveForm,
-  type ProductSaveIntent
+  type ProductSaveIntent,
+  type ProductSaveState,
+  type ProductStatusIntent
 } from "@/lib/admin/product-save-validation";
+import {
+  advanceProductOperation,
+  beginProductOperation,
+  completeProductOperation,
+  isProductOperationActivelyPending,
+  isProductOperationLocked,
+  type ProductOperationState
+} from "@/lib/admin/product-operation-state";
 
 type CategoryOption = {
   id: string;
@@ -177,72 +188,92 @@ export function ProductForm({
   defaultLocale?: Locale;
   contactReadiness?: ProductPublishChecklistContactReadiness;
 }) {
-  const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
-  const processedSaveRevisionRef = useRef(0);
   const submitLockRef = useRef(false);
   const publishValidationPassedRef = useRef(false);
-  const [saveState, formAction, isSubmitting] = useActionState(saveProduct, initialProductSaveState);
+  const saveStateRef = useRef<ProductSaveState>(initialProductSaveState);
+  const activeRequestIdRef = useRef<string | null>(null);
+  const slowTimerRef = useRef<number | null>(null);
+  const uncertainTimerRef = useRef<number | null>(null);
+  const [, startOperationTransition] = useTransition();
+  const [saveState, setSaveState] = useState<ProductSaveState>(initialProductSaveState);
+  const [operation, setOperation] = useState<ProductOperationState>({ status: "idle" });
   const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
   const [dismissedServerRevision, setDismissedServerRevision] = useState(0);
-  const [submittedIntent, setSubmittedIntent] = useState<ProductSaveIntent>("save");
   const [currentStatus, setCurrentStatus] = useState<"DRAFT" | "ACTIVE" | "ARCHIVED">(
     product?.status === "ACTIVE" || product?.status === "ARCHIVED" ? product.status : "DRAFT"
   );
+  const [currentTitle, setCurrentTitle] = useState(product?.title || "编辑产品");
+  const [currentPublicSlug, setCurrentPublicSlug] = useState<string | undefined>(
+    product?.translations?.[defaultLocale]?.slug || product?.translations?.en?.slug || product?.slug
+  );
   const [aiDraftApplied, setAiDraftApplied] = useState(false);
   const [aiSaveRevision, setAiSaveRevision] = useState(0);
-  const [watchdogState, setWatchdogState] = useState<"normal" | "slow" | "timeout">("normal");
   const [toast, setToast] = useState<{ id: number; type: "success" | "error"; message: string } | null>(null);
   const { hasUnsavedChanges, setHasUnsavedChanges, confirmIfUnsaved } = useAdminUnsavedChanges();
   const serverErrors = saveState.revision > dismissedServerRevision && !saveState.ok ? saveState.fieldErrors ?? {} : {};
   const fieldErrors = Object.keys(clientErrors).length ? clientErrors : serverErrors;
 
-  useEffect(() => {
-    if (saveState.revision === 0 || processedSaveRevisionRef.current === saveState.revision) return;
-    processedSaveRevisionRef.current = saveState.revision;
-    if (!saveState.ok) {
-      setHasUnsavedChanges(true);
-      const requestReference = saveState.requestId ? `（请求 ID：${saveState.requestId}）` : "";
-      setToast({
-        id: Date.now(),
-        type: "error",
-        message: `${saveState.formError || "保存失败，请检查标红字段。"}${requestReference}`
-      });
-      focusFirstProductError(saveState.fieldErrors ?? {});
-      return;
+  function clearOperationTimers() {
+    if (slowTimerRef.current !== null) window.clearTimeout(slowTimerRef.current);
+    if (uncertainTimerRef.current !== null) window.clearTimeout(uncertainTimerRef.current);
+    slowTimerRef.current = null;
+    uncertainTimerRef.current = null;
+  }
+
+  function createRequestId() {
+    return window.crypto?.randomUUID?.() ?? `product-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  }
+
+  function beginOperation(intent: ProductSaveIntent) {
+    const requestId = createRequestId();
+    clearOperationTimers();
+    submitLockRef.current = true;
+    activeRequestIdRef.current = requestId;
+    setOperation(beginProductOperation(intent, requestId));
+    if (process.env.NODE_ENV === "development") {
+      console.info(`[product-action] request=${requestId} intent=${intent} stage=request:start`);
     }
+    slowTimerRef.current = window.setTimeout(() => {
+      setOperation((state) => advanceProductOperation(state, requestId, "slow"));
+    }, 18_000);
+    uncertainTimerRef.current = window.setTimeout(() => {
+      setOperation((state) => advanceProductOperation(state, requestId, "uncertain"));
+      if (process.env.NODE_ENV === "development") {
+        console.warn(`[product-action] request=${requestId} intent=${intent} stage=state:uncertain`);
+      }
+    }, 50_000);
+    return requestId;
+  }
 
-    setClientErrors({});
-    setDismissedServerRevision(saveState.revision);
-    setHasUnsavedChanges(false);
-    if (saveState.productStatus) setCurrentStatus(saveState.productStatus);
-    if (aiDraftApplied) setAiSaveRevision((value) => value + 1);
-    setAiDraftApplied(false);
-    setToast({ id: Date.now(), type: "success", message: saveState.message || "产品已保存。" });
-    router.refresh();
-  }, [aiDraftApplied, router, saveState, setHasUnsavedChanges]);
-
-  useEffect(() => {
-    if (!isSubmitting) submitLockRef.current = false;
-  }, [isSubmitting]);
-
-  useEffect(() => {
-    if (!isSubmitting) {
-      setWatchdogState("normal");
-      return;
+  function finishOperation(requestId: string, ok: boolean, message: string) {
+    if (activeRequestIdRef.current !== requestId) return false;
+    clearOperationTimers();
+    submitLockRef.current = false;
+    activeRequestIdRef.current = null;
+    setOperation((state) => completeProductOperation(state, { requestId, ok, message }));
+    if (process.env.NODE_ENV === "development") {
+      console.info(`[product-action] request=${requestId} stage=${ok ? "state:success" : "state:error"}`);
     }
+    return true;
+  }
 
-    const slowTimer = window.setTimeout(() => setWatchdogState("slow"), 18_000);
-    const timeoutTimer = window.setTimeout(() => setWatchdogState("timeout"), 50_000);
-    return () => {
-      window.clearTimeout(slowTimer);
-      window.clearTimeout(timeoutTimer);
-    };
-  }, [isSubmitting]);
+  function markOperationUncertain(requestId: string) {
+    if (activeRequestIdRef.current !== requestId) return false;
+    clearOperationTimers();
+    setOperation((state) => advanceProductOperation(state, requestId, "uncertain"));
+    return true;
+  }
+
+  useEffect(() => () => {
+    if (slowTimerRef.current !== null) window.clearTimeout(slowTimerRef.current);
+    if (uncertainTimerRef.current !== null) window.clearTimeout(uncertainTimerRef.current);
+  }, []);
 
   function markDirty() {
     setClientErrors({});
     setDismissedServerRevision(saveState.revision);
+    setOperation((state) => state.status === "success" || state.status === "error" ? { status: "idle" } : state);
     setHasUnsavedChanges(true);
   }
 
@@ -287,22 +318,106 @@ export function ProductForm({
       publishValidationPassedRef.current = false;
       return;
     }
-    if (submitLockRef.current || isSubmitting) {
-      event.preventDefault();
+    event.preventDefault();
+    if (submitLockRef.current) {
       return;
     }
     const submitter = (event.nativeEvent as SubmitEvent).submitter;
     const intent = submitter instanceof HTMLButtonElement
       ? (submitter.value as ProductSaveIntent)
       : "save";
-    setSubmittedIntent(intent || "save");
     const alreadyValidated = publishValidationPassedRef.current;
     publishValidationPassedRef.current = false;
     if (!alreadyValidated && !validateCurrentForm()) {
-      event.preventDefault();
       return;
     }
-    submitLockRef.current = true;
+
+    const formData = new FormData(event.currentTarget);
+    const requestId = beginOperation(intent || "save");
+    const appliedAiDraft = aiDraftApplied;
+    formData.set("intent", intent || "save");
+    formData.set("requestId", requestId);
+    startOperationTransition(async () => {
+      try {
+        const result = await saveProduct(saveStateRef.current, formData);
+        if (process.env.NODE_ENV === "development") {
+          console.info(`[product-action] request=${requestId} intent=${intent} stage=response:received`);
+        }
+        if (result.requestId !== requestId) {
+          if (!finishOperation(requestId, false, "服务器响应标识不匹配。")) return;
+          setHasUnsavedChanges(true);
+          setToast({ id: Date.now(), type: "error", message: `服务器响应无法确认，请重新加载检查。（请求 ID：${requestId}）` });
+          return;
+        }
+        if (!finishOperation(requestId, result.ok, result.formError || result.message || "产品操作已完成。")) return;
+        saveStateRef.current = result;
+        setSaveState(result);
+        if (!result.ok) {
+          setHasUnsavedChanges(true);
+          setToast({
+            id: Date.now(),
+            type: "error",
+            message: `${result.formError || "保存失败，请检查标红字段。"}（请求 ID：${requestId}）`
+          });
+          focusFirstProductError(result.fieldErrors ?? {});
+          return;
+        }
+
+        setClientErrors({});
+        setDismissedServerRevision(result.revision);
+        setHasUnsavedChanges(false);
+        if (result.productStatus) setCurrentStatus(result.productStatus);
+        if (result.productTitle) setCurrentTitle(result.productTitle);
+        const savedSlug = result.localizedSlugs?.[defaultLocale] || result.localizedSlugs?.en;
+        if (savedSlug) setCurrentPublicSlug(savedSlug);
+        if (appliedAiDraft) setAiSaveRevision((value) => value + 1);
+        setAiDraftApplied(false);
+        setToast({ id: Date.now(), type: "success", message: result.message || "产品已保存。" });
+      } catch {
+        if (!finishOperation(requestId, false, "产品保存请求失败。")) return;
+        setHasUnsavedChanges(true);
+        setToast({ id: Date.now(), type: "error", message: `产品保存请求失败，请稍后重试。（请求 ID：${requestId}）` });
+      }
+    });
+  }
+
+  function runStatusChange(intent: ProductStatusIntent) {
+    if (!product?.id || submitLockRef.current) return;
+    const expectedCurrentStatus = currentStatus;
+    const requestId = beginOperation(intent);
+    const formData = new FormData();
+    formData.set("productId", product.id);
+    formData.set("intent", intent);
+    formData.set("expectedCurrentStatus", expectedCurrentStatus);
+    formData.set("requestId", requestId);
+    startOperationTransition(async () => {
+      try {
+        const result = await changeProductStatus(formData);
+        if (process.env.NODE_ENV === "development") {
+          console.info(`[product-action] request=${requestId} intent=${intent} stage=response:received`);
+        }
+        if (result.requestId !== requestId) {
+          if (!finishOperation(requestId, false, "服务器响应标识不匹配。")) return;
+          setToast({ id: Date.now(), type: "error", message: `状态操作结果无法确认，请重新加载检查。（请求 ID：${requestId}）` });
+          return;
+        }
+        if (result.uncertain) {
+          if (!markOperationUncertain(requestId)) return;
+          setToast({ id: Date.now(), type: "error", message: `${result.message}（请求 ID：${requestId}）` });
+          return;
+        }
+        if (!finishOperation(requestId, result.ok, result.message)) return;
+        if (!result.ok) {
+          setToast({ id: Date.now(), type: "error", message: `${result.message}（请求 ID：${requestId}）` });
+          return;
+        }
+        if (result.productStatus) setCurrentStatus(result.productStatus);
+        setToast({ id: Date.now(), type: "success", message: result.message });
+      } catch {
+        if (!finishOperation(requestId, false, "产品状态请求失败。")) return;
+        setToast({ id: Date.now(), type: "error", message: `产品状态请求失败，请稍后重试。（请求 ID：${requestId}）` });
+      }
+    });
   }
 
   function validateBeforePublish() {
@@ -372,8 +487,7 @@ export function ProductForm({
     contactReadiness
   };
   const initialChecklist = buildProductPublishChecklist(buildInitialProductPublishChecklistInput(publishInputOptions));
-  const publicSlug = localizedValues[defaultLocale]?.slug || localizedValues.en.slug || product?.slug;
-  const publicHref = publicSlug ? localePathFor(`/products/${publicSlug}`, defaultLocale) : undefined;
+  const publicHref = currentPublicSlug ? localePathFor(`/products/${currentPublicSlug}`, defaultLocale) : undefined;
   const imageSummary = summarizeProductImages(product?.images ?? []);
   const issueTargetIds = new Set(
     initialChecklist.groups
@@ -401,25 +515,32 @@ export function ProductForm({
     restore: "正在恢复…",
     archive: "正在封存…"
   };
-  const saveStatus = isSubmitting
-    ? watchdogState === "timeout"
-      ? "保存响应超时。请在新标签页检查数据是否已保存，或重新加载页面后重试。"
-      : watchdogState === "slow"
-        ? "保存时间较长，服务器仍在处理中。请不要重复提交。"
-        : pendingLabel[submittedIntent]
-    : saveState.revision > dismissedServerRevision && !saveState.ok
+  const operationPending = isProductOperationActivelyPending(operation);
+  const operationLocked = isProductOperationLocked(operation);
+  const operationIntent = operation.status === "idle" ? "save" : operation.intent;
+  const saveStatus = operation.status === "pending"
+    ? pendingLabel[operation.intent]
+    : operation.status === "slow"
+      ? "操作时间较长，服务器仍在处理中。请不要重复提交。"
+      : operation.status === "uncertain"
+        ? `操作结果待确认（请求 ID：${operation.requestId}）`
+        : operation.status === "error"
+          ? operation.message
+          : saveState.revision > dismissedServerRevision && !saveState.ok
       ? "保存失败，请检查标红字段"
       : aiDraftApplied && hasUnsavedChanges
         ? "AI 草稿已应用，尚未保存"
         : hasUnsavedChanges
           ? "有未保存修改"
           : "所有修改已保存";
-  const saveStatusClass = isSubmitting
-    ? watchdogState === "timeout"
-      ? "border-red-200 bg-red-50 text-red-800"
-      : watchdogState === "slow"
+  const saveStatusClass = operation.status === "uncertain"
+    ? "border-amber-300 bg-amber-50 text-amber-900"
+    : operation.status === "pending" || operation.status === "slow"
+      ? operation.status === "slow"
         ? "border-amber-200 bg-amber-50 text-amber-900"
         : "border-blue-200 bg-blue-50 text-blue-800"
+    : operation.status === "error"
+      ? "border-red-200 bg-red-50 text-red-800"
     : saveState.revision > dismissedServerRevision && !saveState.ok
       ? "border-red-200 bg-red-50 text-red-800"
       : hasUnsavedChanges
@@ -434,15 +555,15 @@ export function ProductForm({
           <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="min-w-0 break-words text-xl font-semibold">{product?.title || "编辑产品"}</h1>
+                <h1 className="min-w-0 break-words text-xl font-semibold">{currentTitle}</h1>
                 <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${statusCopy.badgeClass}`}>
                   {statusCopy.label}
                 </span>
               </div>
-              <div className={`mt-2 inline-flex rounded-md border px-2.5 py-1 text-xs font-medium ${saveStatusClass}`} role={saveState.revision > dismissedServerRevision && !saveState.ok ? "alert" : "status"} aria-live="polite">
+              <div className={`mt-2 inline-flex rounded-md border px-2.5 py-1 text-xs font-medium ${saveStatusClass}`} role={operation.status === "error" || operation.status === "uncertain" || saveState.revision > dismissedServerRevision && !saveState.ok ? "alert" : "status"} aria-live="polite">
                 {saveStatus}
               </div>
-              {isSubmitting && watchdogState === "timeout" ? (
+              {operation.status === "uncertain" ? (
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
                   {product?.id ? (
                     <a
@@ -470,9 +591,12 @@ export function ProductForm({
               {...publishInputOptions}
               currentStatus={currentStatus}
               publicHref={currentStatus === "ACTIVE" ? publicHref : undefined}
-              pending={isSubmitting}
-              pendingIntent={submittedIntent}
+              pending={operationPending}
+              disabled={operationLocked}
+              pendingIntent={operationIntent}
+              hasUnsavedChanges={hasUnsavedChanges}
               validateBeforePublish={validateBeforePublish}
+              onStatusChange={runStatusChange}
             />
           </div>
           <nav className="mt-4 flex gap-2 overflow-x-auto pb-1 text-sm" aria-label="产品表单区块导航">
@@ -499,7 +623,7 @@ export function ProductForm({
         <ProductSeoAuditCard {...publishInputOptions} variant="summary" />
       </section>
 
-      <form ref={formRef} id="product-form" action={formAction} onSubmit={handleSubmit} onChange={markDirty} noValidate className="space-y-8">
+      <form ref={formRef} id="product-form" onSubmit={handleSubmit} onChange={markDirty} noValidate className="space-y-8">
         {product?.id ? <input type="hidden" name="id" value={product.id} /> : null}
         <input type="hidden" name="status" value={currentStatus} />
         <ProductEditSection

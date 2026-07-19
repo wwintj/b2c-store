@@ -36,6 +36,12 @@ export const highRiskAuditActions = new Set([
   "reset_user_password"
 ]);
 
+export type AuditRequestContext = {
+  ipAddress: string | null;
+  userAgent: string | null;
+  path: string | null;
+};
+
 type AuditPayload = {
   action: string;
   entityType: string;
@@ -50,6 +56,7 @@ type AuditPayload = {
     email?: string | null;
     role?: string | null;
   };
+  requestContext?: AuditRequestContext;
 };
 
 function toJson(value: unknown): Prisma.InputJsonValue | undefined {
@@ -62,7 +69,10 @@ function toJson(value: unknown): Prisma.InputJsonValue | undefined {
 
 export async function writeAuditLog(payload: AuditPayload): Promise<boolean> {
   try {
-    const [session, requestHeaders] = await Promise.all([auth(), headers()]);
+    const [session, requestHeaders] = await Promise.all([
+      payload.actor ? Promise.resolve(null) : auth(),
+      payload.requestContext ? Promise.resolve(null) : headers()
+    ]);
     const actor = payload.actor ?? {
       id: session?.user?.id,
       email: session?.user?.email,
@@ -81,9 +91,9 @@ export async function writeAuditLog(payload: AuditPayload): Promise<boolean> {
         beforeJson: toJson(payload.before),
         afterJson: toJson(payload.after),
         metadata: toJson(payload.metadata),
-        ipAddress: getClientIp(requestHeaders),
-        userAgent: getUserAgent(requestHeaders),
-        path: payload.path ?? requestHeaders.get("x-invoke-path") ?? null
+        ipAddress: payload.requestContext?.ipAddress ?? (requestHeaders ? getClientIp(requestHeaders) : null),
+        userAgent: payload.requestContext?.userAgent ?? (requestHeaders ? getUserAgent(requestHeaders) : null),
+        path: payload.path ?? payload.requestContext?.path ?? requestHeaders?.get("x-invoke-path") ?? null
       }
     });
     return true;
@@ -97,4 +107,13 @@ export async function writeAuditLog(payload: AuditPayload): Promise<boolean> {
     });
     return false;
   }
+}
+
+export async function captureAuditRequestContext(): Promise<AuditRequestContext> {
+  const requestHeaders = await headers();
+  return {
+    ipAddress: getClientIp(requestHeaders),
+    userAgent: getUserAgent(requestHeaders),
+    path: requestHeaders.get("x-invoke-path") ?? null
+  };
 }

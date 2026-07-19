@@ -42,7 +42,7 @@ export function createProductSaveTrace({
   intent: string;
 }) {
   const startedAt = Date.now();
-  const prefix = `[product-save] request=${safeLogValue(requestId, "unknown")} product=${safeLogValue(productId, "new")} intent=${safeLogValue(intent, "save")}`;
+  const prefix = `[product-action] request=${safeLogValue(requestId, "unknown")} product=${safeLogValue(productId, "new")} intent=${safeLogValue(intent, "save")}`;
 
   function line(stage: string) {
     return `${prefix} stage=${safeLogValue(stage, "unknown")} elapsedMs=${Date.now() - startedAt}`;
@@ -61,6 +61,12 @@ export function createProductSaveTrace({
       console.error(`${line(stage)} errorName=${details.name} errorCode=${details.code}`);
     }
   };
+}
+
+export function normalizeProductActionRequestId(value: unknown) {
+  if (typeof value !== "string") return null;
+  const normalized = value.trim();
+  return /^[a-zA-Z0-9_-]{8,80}$/.test(normalized) ? normalized : null;
 }
 
 export async function withProductSaveTimeout<T>(
@@ -83,25 +89,5 @@ export async function withProductSaveTimeout<T>(
   } finally {
     if (timer) clearTimeout(timer);
     if (slowTimer) clearTimeout(slowTimer);
-  }
-}
-
-export async function observeProductSavePromise<T>(
-  promise: Promise<T>,
-  timeoutMs: number
-): Promise<{ status: "settled"; value: T } | { status: "rejected"; error: unknown } | { status: "timeout" }> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const observed = promise.then(
-    (value) => ({ status: "settled" as const, value }),
-    (error: unknown) => ({ status: "rejected" as const, error })
-  );
-  const timeout = new Promise<{ status: "timeout" }>((resolve) => {
-    timer = setTimeout(() => resolve({ status: "timeout" }), timeoutMs);
-  });
-
-  try {
-    return await Promise.race([observed, timeout]);
-  } finally {
-    if (timer) clearTimeout(timer);
   }
 }
