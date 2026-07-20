@@ -67,6 +67,7 @@ export function CategoryAiLocalizationPanel({
   defaultOpen,
   compact = false,
   enabledLocales,
+  embedded = false,
   className = ""
 }: {
   mode: "create" | "edit";
@@ -78,6 +79,7 @@ export function CategoryAiLocalizationPanel({
   defaultOpen?: boolean;
   compact?: boolean;
   enabledLocales?: readonly Locale[];
+  embedded?: boolean;
   className?: string;
 }) {
   const [sourceLocale, setSourceLocale] = useState<Locale>(defaultSourceLocale ?? "zh");
@@ -141,21 +143,14 @@ export function CategoryAiLocalizationPanel({
       ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"
       : "border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-200";
 
-  return (
-    <details className={`rounded-lg border bg-muted/20 ${className}`} open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary className="cursor-pointer list-none p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+  const panelContent = (
+      <div className={`${embedded ? "p-4" : compact ? "px-4 pb-4" : "border-t p-4"} space-y-4`}>
+        {embedded ? (
           <div>
-            <h3 className="text-sm font-semibold">AI 多语言补全</h3>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground">根据已有语言补全缺失内容，默认不覆盖现有字段。</p>
+            <h3 className="text-sm font-semibold">AI 多语言内容</h3>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">根据已有语言补全其他语言名称和描述，默认不覆盖现有字段。</p>
           </div>
-          <span className="rounded-md border bg-background px-2.5 py-1 text-xs text-muted-foreground">
-            {missingCount ? `缺少 ${missingCount} 种已启用语言 · 展开使用` : "已完成 · 展开使用"}
-          </span>
-        </div>
-      </summary>
-
-      <div className={`${compact ? "px-4 pb-4" : "border-t p-4"} space-y-4`}>
+        ) : null}
         <div className="grid gap-3 md:grid-cols-[180px_1fr]">
           <label className="space-y-2 text-sm">
             <span className="font-medium">源语言</span>
@@ -229,7 +224,9 @@ export function CategoryAiLocalizationPanel({
         ) : null}
       </div>
 
-      {confirmOverwrite ? (
+  );
+
+  const overwriteDialog = confirmOverwrite ? (
         <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/50 p-4" role="alertdialog" aria-modal="true" aria-labelledby="category-ai-overwrite-title">
           <div className="w-full max-w-md rounded-xl border bg-background p-5 shadow-2xl">
             <h3 id="category-ai-overwrite-title" className="text-lg font-semibold">覆盖已有多语言内容？</h3>
@@ -240,7 +237,27 @@ export function CategoryAiLocalizationPanel({
             </div>
           </div>
         </div>
-      ) : null}
+      ) : null;
+
+  if (embedded) {
+    return <div className={`rounded-md border bg-background ${className}`}>{panelContent}{overwriteDialog}</div>;
+  }
+
+  return (
+    <details className={`rounded-lg border bg-muted/20 ${className}`} open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary className="cursor-pointer list-none p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-semibold">AI 多语言补全</h3>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">根据已有语言补全缺失内容，默认不覆盖现有字段。</p>
+          </div>
+          <span className="rounded-md border bg-background px-2.5 py-1 text-xs text-muted-foreground">
+            {missingCount ? `缺少 ${missingCount} 种已启用语言 · 展开使用` : "已完成 · 展开使用"}
+          </span>
+        </div>
+      </summary>
+      {panelContent}
+      {overwriteDialog}
     </details>
   );
 }

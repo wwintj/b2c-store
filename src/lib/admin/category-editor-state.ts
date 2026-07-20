@@ -30,6 +30,14 @@ export function categoryEditorPanelClass(active: boolean, visibleClassName = "gr
   return active ? visibleClassName : "hidden";
 }
 
+export function categoryTranslationInputName(locale: Locale, field: "name" | "description") {
+  return `translation_${locale}_${field}`;
+}
+
+export function categorySeoInputName(locale: Locale, field: "title" | "focusKeyword" | "description") {
+  return `seo_${locale}_${field}`;
+}
+
 export function normalizeCategoryEnabledLocales(enabledLocales?: readonly Locale[]) {
   const locales = (enabledLocales ?? routing.locales).filter((locale, index, values) => (
     routing.locales.includes(locale) && values.indexOf(locale) === index
@@ -59,7 +67,8 @@ export function getCategoryTranslationCompletion(values: CategoryEditorValues, e
     total: locales.length,
     completedNames,
     completedDescriptions,
-    missingNameLocales: locales.filter((locale) => !getCategoryLocaleContent(values, locale).name.trim())
+    missingNameLocales: locales.filter((locale) => !getCategoryLocaleContent(values, locale).name.trim()),
+    missingDescriptionLocales: locales.filter((locale) => !getCategoryLocaleContent(values, locale).description.trim())
   };
 }
 
@@ -97,6 +106,20 @@ export function resolveInitialSeoLocale(
   const enabled = normalizeCategoryEnabledLocales(enabledLocales);
   return enabled.find((locale) => !isCategorySeoLocaleComplete(values, locale))
     ?? defaultLocale;
+}
+
+export function resolveInitialCategoryEditorLocale(
+  values: CategoryEditorValues,
+  defaultLocale: Locale,
+  enabledLocales?: readonly Locale[]
+) {
+  const enabled = normalizeCategoryEnabledLocales(enabledLocales);
+  const incompleteLocale = enabled.find((locale) => !getCategoryLocaleContent(values, locale).name.trim())
+    ?? enabled.find((locale) => !isCategorySeoLocaleComplete(values, locale))
+  if (incompleteLocale) return incompleteLocale;
+  return [defaultLocale, "en", "zh", ...enabled, ...routing.locales]
+    .find((locale): locale is Locale => routing.locales.includes(locale as Locale))
+    ?? routing.defaultLocale;
 }
 
 export function applyCategoryLocalizationDraft<T extends CategoryEditorValues>(

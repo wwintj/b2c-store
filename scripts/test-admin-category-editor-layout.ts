@@ -1,14 +1,17 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
+  applyCategoryLocalizationDraft,
+  applyCategorySeoDraft,
+  categoryEditorPanelClass,
+  categorySeoInputName,
+  categoryTranslationInputName,
   getCategorySeoCompletion,
   getCategoryTranslationCompletion,
   orderCategoryLocales,
+  resolveInitialCategoryEditorLocale,
   resolveInitialSeoLocale,
-  resolveInitialTranslationLocale,
-  applyCategoryLocalizationDraft,
-  applyCategorySeoDraft,
-  categoryEditorPanelClass
+  resolveInitialTranslationLocale
 } from "../src/lib/admin/category-editor-state";
 import { routing, type Locale } from "../src/i18n/routing";
 
@@ -41,7 +44,8 @@ assert.deepEqual(getCategoryTranslationCompletion(values, ["en", "zh", "fr"]), {
   total: 3,
   completedNames: 2,
   completedDescriptions: 2,
-  missingNameLocales: ["fr"]
+  missingNameLocales: ["fr"],
+  missingDescriptionLocales: ["fr"]
 });
 assert.equal(resolveInitialTranslationLocale(values, "zh", ["en", "zh", "fr"]), "fr");
 assert.deepEqual(getCategorySeoCompletion(values, ["en", "zh", "fr"]), {
@@ -50,6 +54,13 @@ assert.deepEqual(getCategorySeoCompletion(values, ["en", "zh", "fr"]), {
   missingLocales: ["fr"]
 });
 assert.equal(resolveInitialSeoLocale(values, "zh", ["en", "zh", "fr"]), "fr");
+assert.equal(resolveInitialCategoryEditorLocale(values, "zh", ["en", "zh", "fr"]), "fr", "missing names take priority");
+
+const seoIncompleteValues = structuredClone(values);
+seoIncompleteValues.translations.fr = { name: "Produits", description: "Description" };
+assert.equal(resolveInitialCategoryEditorLocale(seoIncompleteValues, "zh", ["en", "zh", "fr"]), "fr", "missing SEO is the second priority");
+seoIncompleteValues.seo.fr = { title: "SEO français", focusKeyword: "produits", description: "Description SEO" };
+assert.equal(resolveInitialCategoryEditorLocale(seoIncompleteValues, "zh", ["en", "zh", "fr"]), "zh", "default locale is used when enabled content is complete");
 
 const localizationDraft = {
   slug: "new-slug",
@@ -73,6 +84,26 @@ assert.equal(applyCategorySeoDraft(values, seoDraft, false).seo.en.title, "Engli
 assert.equal(applyCategorySeoDraft(values, seoDraft, false).seo.fr.title, "SEO français");
 assert.equal(applyCategorySeoDraft(values, seoDraft, true).seo.en.title, "Replacement SEO");
 
+const submittedLocaleFields = [
+  "name",
+  "description",
+  "slug",
+  "translation_en_slug",
+  ...routing.locales.filter((locale) => locale !== "en").flatMap((locale) => [
+    categoryTranslationInputName(locale, "name"),
+    categoryTranslationInputName(locale, "description")
+  ]),
+  ...routing.locales.flatMap((locale) => [
+    categorySeoInputName(locale, "title"),
+    categorySeoInputName(locale, "focusKeyword"),
+    categorySeoInputName(locale, "description")
+  ])
+];
+assert.equal(new Set(submittedLocaleFields).size, submittedLocaleFields.length, "all content and SEO field names must be unique");
+assert.deepEqual(submittedLocaleFields.filter((field) => field.startsWith("seo_en_")), ["seo_en_title", "seo_en_focusKeyword", "seo_en_description"]);
+assert.deepEqual(submittedLocaleFields.filter((field) => field.startsWith("translation_zh_")), ["translation_zh_name", "translation_zh_description"]);
+assert.deepEqual(submittedLocaleFields.filter((field) => field.startsWith("seo_zh_")), ["seo_zh_title", "seo_zh_focusKeyword", "seo_zh_description"]);
+
 const visiblePanelClass = categoryEditorPanelClass(true);
 assert.match(visiblePanelClass, /\bgrid\b/);
 assert.doesNotMatch(visiblePanelClass, /\bhidden\b/);
@@ -87,62 +118,72 @@ const seoSource = readFileSync("src/components/admin/category-seo-fields.tsx", "
 const editPageSource = readFileSync("src/app/admin/categories/[id]/edit/page.tsx", "utf8");
 const createFormSource = readFileSync("src/components/admin/category-create-form.tsx", "utf8");
 
-for (const tab of ["分类内容", "SEO 设置", "链接与发布"]) assert.match(editFormSource, new RegExp(tab));
-assert.doesNotMatch(editFormSource, /基础信息/);
-assert.doesNotMatch(editFormSource, /分类设置/);
+assert.doesNotMatch(editFormSource, /type CategoryEditorTab/);
+assert.doesNotMatch(editFormSource, /const \[activeTab, setActiveTab\]/);
+assert.doesNotMatch(editFormSource, /const mainTabs/);
+assert.equal((editFormSource.match(/<CategoryEditorTabs\b/g) ?? []).length, 1, "the editor should render one language tab list only");
+assert.match(editFormSource, /activeTab=\{activeLocale\} onChange=\{setActiveLocale\}/);
+for (const label of ["分类链接与发布", "AI 分类助手", "分类内容完成度", "高级设置"]) assert.match(editFormSource, new RegExp(label));
+
 assert.match(tabsSource, /role="tablist"/);
 assert.match(tabsSource, /role="tab"/);
 assert.match(tabsSource, /ArrowLeft/);
 assert.match(tabsSource, /ArrowRight/);
-assert.match(tabsSource, /event\.key === "Home"/);
-assert.match(tabsSource, /event\.key === "End"/);
-assert.match(editFormSource, /role="tabpanel"/);
-assert.match(editFormSource, /aria-hidden=\{activeTab !== "content"\}/);
+assert.match(editFormSource, /orderedLocales\.map/);
 assert.match(editFormSource, /aria-hidden=\{!active\}/);
 assert.match(editFormSource, /categoryEditorPanelClass\(active/);
-assert.match(seoSource, /categoryEditorPanelClass\(active/);
+assert.match(editFormSource, /categoryEditorPanelClass\(active, "grid gap-6/);
 assert.doesNotMatch(editFormSource, /\shidden=\{/);
 assert.doesNotMatch(seoSource, /\shidden=\{/);
-assert.doesNotMatch(editFormSource, /\shidden=\{!active\}[^>]*className="grid/);
-assert.doesNotMatch(seoSource, /\shidden=\{!active\}[^>]*className="grid/);
-assert.doesNotMatch(editFormSource, /disabled=\{activeTab/);
-assert.match(editFormSource, /sticky top-0 z-20/);
-assert.match(editFormSource, /fixed inset-x-0 bottom-0/);
-assert.match(editFormSource, /safe-area-inset-bottom/);
+assert.doesNotMatch(editFormSource, /disabled=\{active/);
+
 assert.match(editFormSource, /正在编辑：\{categoryLocaleLabels\[locale\]\}/);
+assert.match(editFormSource, /CategorySeoLocaleFields locale=\{locale\}/);
 assert.match(editFormSource, /英文名称 \*/);
 assert.match(editFormSource, /英文描述/);
-for (const label of ["中文", "英文", "西班牙语", "法语", "俄语", "阿拉伯语"]) assert.match(editFormSource, new RegExp(`${label}\\"?`));
-assert.match(editFormSource, /defaultOpen=\{false\}/);
-assert.match(editFormSource, /aiDefaultOpen=\{false\}/);
-assert.match(editFormSource, /setIsDirty\(true\)/);
-assert.match(editFormSource, /productCount/);
+assert.match(editFormSource, /name=\{categoryTranslationInputName\(locale, "name"\)\}/);
+assert.match(editFormSource, /name=\{categoryTranslationInputName\(locale, "description"\)\}/);
+assert.match(seoSource, /name=\{categorySeoInputName\(locale, "title"\)\}/);
+assert.match(seoSource, /name=\{categorySeoInputName\(locale, "focusKeyword"\)\}/);
+assert.match(seoSource, /name=\{categorySeoInputName\(locale, "description"\)\}/);
+
 assert.equal((editFormSource.match(/name="name"/g) ?? []).length, 1, "English name must have one submitted field");
 assert.equal((editFormSource.match(/name="description"/g) ?? []).length, 1, "English description must have one submitted field");
 assert.equal((editFormSource.match(/name="slug"/g) ?? []).length, 1, "category slug must have one submitted field");
+assert.equal((seoSource.match(/name=\{categorySeoInputName\(locale, "title"\)\}/g) ?? []).length, 1, "SEO title should have one renderer");
+assert.equal((seoSource.match(/name=\{categorySeoInputName\(locale, "focusKeyword"\)\}/g) ?? []).length, 1, "SEO keyword should have one renderer");
+assert.equal((seoSource.match(/name=\{categorySeoInputName\(locale, "description"\)\}/g) ?? []).length, 1, "SEO description should have one renderer");
 assert.equal((editFormSource.match(/<form\b/g) ?? []).length, 1, "the editor should contain one form only");
+assert.doesNotMatch(editFormSource, /<CategorySeoFields\b/);
+
+assert.equal((editFormSource.match(/AI 分类助手/g) ?? []).length, 1);
+assert.match(editFormSource, /CategoryAiLocalizationPanel[^>]*embedded/);
+assert.match(editFormSource, /CategorySeoAiPanel[^>]*embedded/);
+assert.doesNotMatch(editFormSource, /<details[^>]*open/);
+assert.match(aiSource, /generateCategoryLocalizationDraft/);
+assert.match(seoSource, /generateCategorySeoDraft/);
+assert.match(aiSource, /embedded \? \(/);
+assert.match(seoSource, /if \(embedded\)/);
+assert.match(editFormSource, /updateValues\(\(current\) => applyCategoryLocalizationDraft/);
+assert.match(seoSource, /onChange\(\(current\) => applyCategorySeoDraft/);
+
+assert.match(editFormSource, /sticky top-0 z-20/);
+assert.match(editFormSource, /fixed inset-x-0 bottom-0/);
+assert.match(editFormSource, /safe-area-inset-bottom/);
+assert.match(editFormSource, /setIsDirty\(true\)/);
 assert.doesNotMatch(editFormSource, /CategoryStatusToggle/);
-assert.match(editFormSource, /<span className="text-muted-foreground">关联产品：\{category\.productCount\}<\/span>/);
 assert.equal((editFormSource.match(/关联产品：/g) ?? []).length, 1, "product count should only appear in the sticky summary");
 assert.doesNotMatch(editFormSource, /分类 ID/);
-assert.match(editFormSource, /发布状态/);
-assert.match(editFormSource, /分类链接 Slug/);
-assert.match(editFormSource, /<details className="rounded-lg border bg-muted\/20">/);
+assert.equal((editFormSource.match(/发布状态/g) ?? []).length, 1);
 assert.match(editFormSource, /精确排序值/);
-assert.doesNotMatch(editFormSource, /<details[^>]*open/);
-assert.match(editFormSource, /orderedLocales\.map/);
-assert.match(editFormSource, /onChange=\{setActiveTranslationLocale\}/);
-assert.match(seoSource, /orderedLocales\.map/);
-assert.match(seoSource, /onChange=\{setActiveLocale\}/);
 assert.doesNotMatch(aiSource, /min-w-\[720px\]/);
 assert.doesNotMatch(seoSource, /min-w-\[760px\]/);
-assert.match(aiSource, /grid gap-3 md:grid-cols-2/);
-assert.match(seoSource, /grid gap-3 md:grid-cols-2/);
-assert.match(aiSource, /覆盖已有内容并应用/);
-assert.match(seoSource, /覆盖已有 SEO 并应用/);
+
 assert.match(editPageSource, /<details className="rounded-lg border border-destructive/);
 assert.doesNotMatch(editPageSource, /<details[^>]*open/);
 assert.match(createFormSource, /mode="create"/);
+assert.match(createFormSource, /<CategorySeoFields/);
 assert.doesNotMatch(createFormSource, /defaultOpen=\{false\}/);
+assert.match(aiSource, /defaultOpen \?\? mode === "create"/);
 
-console.log("Admin category editor layout checks passed.");
+console.log("Admin category editor language-centric layout checks passed.");
