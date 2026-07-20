@@ -417,7 +417,6 @@ export default async function AdminMediaSeoAuditPage({
                         recommendedFileName={item.recommendedFileName || item.audit.suggestedFileName}
                         enabledLocales={data.enabledLocales}
                         defaultLocale={data.defaultLocale}
-                        refreshAfterSave
                       />
                     ) : (
                       <MediaSeoQuickEditCard

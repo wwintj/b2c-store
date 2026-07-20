@@ -15,7 +15,9 @@ import { getMediaLibrary } from "@/lib/admin/media-library";
 import {
   isMediaSeoLocale,
   mergeMediaLocalizedSeo,
+  mergeMediaLocalizedSeoEntries,
   mediaSeoLocaleStatus,
+  validateMediaSeoEntries,
   validateMediaSeoEntry
 } from "@/lib/media-localized-seo";
 import { getSiteLanguageSettings } from "@/lib/settings/site-language-settings";
@@ -79,6 +81,28 @@ function mediaRouteKind(value: string) {
   return "attachments";
 }
 
+function revalidateLocalizedMediaSeoPaths({
+  id,
+  productId,
+  product
+}: {
+  id: string;
+  productId?: string;
+  product?: { slug: string; translations: Array<{ locale: string; slug: string }> };
+}) {
+  revalidatePath("/admin/media");
+  revalidatePath("/admin/media/seo-audit");
+  revalidatePath(`/admin/media/images/${id}`);
+  if (!productId || !product) return;
+  revalidatePath(`/admin/products/${productId}/edit`);
+  revalidatePath("/products");
+  revalidatePath(`/products/${product.slug}`);
+  for (const translation of product.translations) {
+    revalidatePath(`/${translation.locale}/products`);
+    revalidatePath(`/${translation.locale}/products/${translation.slug}`);
+  }
+}
+
 export async function updateMedia(formData: FormData) {
   const kind = text(formData.get("kind"));
   const id = text(formData.get("id"));
@@ -132,6 +156,68 @@ export async function updateMedia(formData: FormData) {
   revalidatePath("/admin/media");
   revalidatePath(`/admin/media/${mediaRouteKind(kind)}/${id}`);
   redirect(`/admin/media/${mediaRouteKind(kind)}/${id}?saved=1`);
+}
+
+export async function updateMediaFileInfo(formData: FormData) {
+  const id = text(formData.get("id"));
+  const productId = text(formData.get("productId"));
+  const source = text(formData.get("source"));
+  const displayName = text(formData.get("displayName"));
+  const recommendedFileName = text(formData.get("recommendedFileName"));
+
+  await requireSuperAdmin(`/admin/media/images/${id}`);
+  if (!id || !["library", "productImage", "productMetadata"].includes(source)) {
+    return { ok: false, error: "invalid_media" } as const;
+  }
+  const fieldErrors: Record<string, string> = {};
+  if (displayName.length > 1000) fieldErrors.displayName = "Display Name 不能超过 1000 个字符。";
+  if (recommendedFileName.length > 1000) fieldErrors.recommendedFileName = "Recommended File Name 不能超过 1000 个字符。";
+  if (Object.keys(fieldErrors).length) return { ok: false, error: "validation_failed", fieldErrors } as const;
+
+  try {
+    if (source === "library") {
+      const updated = await updateLibraryMediaAsset(id, { displayName, recommendedFileName });
+      if (!updated) return { ok: false, error: "not_found" } as const;
+    } else if (source === "productImage") {
+      if (!productId) return { ok: false, error: "invalid_media" } as const;
+      const image = await prisma.productImage.findFirst({ where: { id, productId }, select: { metadata: true } });
+      if (!image) return { ok: false, error: "not_found" } as const;
+      const metadata = readMetadata(image.metadata);
+      await prisma.productImage.update({
+        where: { id },
+        data: { metadata: { ...metadata, displayName, recommendedFileName } as Prisma.InputJsonValue }
+      });
+    } else {
+      if (!productId) return { ok: false, error: "invalid_media" } as const;
+      const product = await prisma.product.findUnique({ where: { id: productId }, select: { metadata: true } });
+      if (!product) return { ok: false, error: "not_found" } as const;
+      const metadata = readMetadata(product.metadata);
+      const media = Array.isArray(metadata.media) ? metadata.media as Array<Record<string, unknown>> : [];
+      if (!media.some((item) => item.id === id)) return { ok: false, error: "not_found" } as const;
+      await prisma.product.update({
+        where: { id: productId },
+        data: {
+          metadata: {
+            ...metadata,
+            media: media.map((item) => item.id === id ? { ...item, displayName, recommendedFileName } : item)
+          } as Prisma.InputJsonValue
+        }
+      });
+    }
+    await writeAuditLog({
+      action: "update_media_file_info",
+      entityType: source === "library" ? "media" : "product_media",
+      entityId: id,
+      after: { displayName, recommendedFileName }
+    });
+  } catch (error) {
+    console.warn("Media file information update failed", { id, source, error: error instanceof Error ? error.message : "unknown" });
+    return { ok: false, error: "update_failed" } as const;
+  }
+
+  revalidatePath("/admin/media");
+  revalidatePath(`/admin/media/images/${id}`);
+  return { ok: true, displayName, recommendedFileName } as const;
 }
 
 export async function updateMediaSeoMetadata(formData: FormData) {
@@ -215,6 +301,7 @@ export async function updateLocalizedMediaSeoMetadata(formData: FormData) {
   const productId = text(formData.get("productId"));
   const source = text(formData.get("source"));
   const localeValue = text(formData.get("locale"));
+  const hasRecommendedFileName = formData.has("recommendedFileName");
   const recommendedFileName = text(formData.get("recommendedFileName"));
   if (!id || !isMediaSeoLocale(localeValue) || !["library", "productImage"].includes(source)) {
     return { ok: false, error: "invalid_media" } as const;
@@ -239,7 +326,7 @@ export async function updateLocalizedMediaSeoMetadata(formData: FormData) {
       const current = assets.find((asset) => asset.id === id && asset.kind === "image");
       if (!current) return { ok: false, error: "not_found" } as const;
       const localizedSeo = mergeMediaLocalizedSeo(current.localizedSeo, localeValue, validation.entry);
-      const updated = await updateLibraryMediaAsset(id, { localizedSeo, recommendedFileName });
+      const updated = await updateLibraryMediaAsset(id, { localizedSeo, ...(hasRecommendedFileName ? { recommendedFileName } : {}) });
       if (!updated) return { ok: false, error: "not_found" } as const;
       await writeAuditLog({
         action: "update_localized_media_seo",
@@ -280,13 +367,13 @@ export async function updateLocalizedMediaSeoMetadata(formData: FormData) {
           alt: localeValue === languageSettings.defaultLocale ? validation.entry.alt : undefined,
           metadata: {
             ...metadata,
-            recommendedFileName,
+            ...(hasRecommendedFileName ? { recommendedFileName } : {}),
             localizedSeo
           } as Prisma.InputJsonValue
         }
       });
       await writeAuditLog({
-        action: "update_localized_product_image_seo",
+        action: "update_localized_media_seo",
         entityType: "product_image",
         entityId: id,
         entityLabel: image.url,
@@ -300,13 +387,7 @@ export async function updateLocalizedMediaSeoMetadata(formData: FormData) {
           hasDescription: Boolean(validation.entry.description)
         }
       });
-      revalidatePath(`/admin/products/${productId}/edit`);
-      revalidatePath("/products");
-      revalidatePath(`/${localeValue}/products`);
-      revalidatePath(`/products/${image.product.slug}`);
-      for (const translation of image.product.translations) {
-        revalidatePath(`/${translation.locale}/products/${translation.slug}`);
-      }
+      revalidateLocalizedMediaSeoPaths({ id, productId, product: image.product });
     }
   } catch (error) {
     console.warn("Localized media SEO update failed", {
@@ -323,6 +404,117 @@ export async function updateLocalizedMediaSeoMetadata(formData: FormData) {
   revalidatePath("/admin/media/seo-audit");
   revalidatePath(`/admin/media/images/${id}`);
   return { ok: true, locale: localeValue, entry: validation.entry } as const;
+}
+
+export async function updateAllLocalizedMediaSeoMetadata(formData: FormData) {
+  await requireSuperAdmin("/admin/media/seo-audit");
+
+  const id = text(formData.get("id"));
+  const productId = text(formData.get("productId"));
+  const source = text(formData.get("source"));
+  const entriesJson = text(formData.get("entries"));
+  const hasRecommendedFileName = formData.has("recommendedFileName");
+  const recommendedFileName = text(formData.get("recommendedFileName"));
+  const usedAiTranslation = text(formData.get("usedAiTranslation")) === "true";
+  if (!id || !["library", "productImage"].includes(source) || !entriesJson || entriesJson.length > 120_000) {
+    return { ok: false, error: "invalid_media" } as const;
+  }
+  if (recommendedFileName.length > 1000) {
+    return { ok: false, error: "validation_failed", localeErrors: {}, fieldErrors: { recommendedFileName: "Recommended File Name 不能超过 1000 个字符。" } } as const;
+  }
+
+  let parsedEntries: unknown;
+  try {
+    parsedEntries = JSON.parse(entriesJson);
+  } catch {
+    return { ok: false, error: "validation_failed", localeErrors: {} } as const;
+  }
+  const validation = validateMediaSeoEntries(parsedEntries);
+  if (!validation.valid) {
+    return {
+      ok: false,
+      error: "validation_failed",
+      localeErrors: validation.localeErrors,
+      invalidLocales: validation.invalidLocales
+    } as const;
+  }
+
+  const locales = Object.keys(validation.entries).filter(isMediaSeoLocale);
+  const changedFields = Array.from(new Set(locales.flatMap((locale) =>
+    Object.entries(validation.entries[locale] ?? {}).filter(([, value]) => Boolean(value)).map(([field]) => field)
+  )));
+
+  try {
+    if (source === "library") {
+      const assets = await getLibraryMediaAssets();
+      const current = assets.find((asset) => asset.id === id && asset.kind === "image");
+      if (!current) return { ok: false, error: "not_found" } as const;
+      const localizedSeo = mergeMediaLocalizedSeoEntries(current.localizedSeo, validation.entries);
+      const updated = await updateLibraryMediaAsset(id, { localizedSeo, ...(hasRecommendedFileName ? { recommendedFileName } : {}) });
+      if (!updated) return { ok: false, error: "not_found" } as const;
+      await writeAuditLog({
+        action: "update_all_localized_media_seo",
+        entityType: "media",
+        entityId: id,
+        entityLabel: updated.displayName,
+        after: {
+          locales,
+          changedFields,
+          statuses: Object.fromEntries(locales.map((locale) => [locale, mediaSeoLocaleStatus(localizedSeo, locale)])),
+          usedAiTranslation
+        }
+      });
+      revalidateLocalizedMediaSeoPaths({ id });
+      return { ok: true, entries: validation.entries, localizedSeo, locales } as const;
+    }
+
+    if (!productId) return { ok: false, error: "invalid_media" } as const;
+    const image = await prisma.productImage.findFirst({
+      where: { id, productId },
+      select: {
+        alt: true,
+        metadata: true,
+        url: true,
+        product: { select: { slug: true, translations: { select: { locale: true, slug: true } } } }
+      }
+    });
+    if (!image) return { ok: false, error: "not_found" } as const;
+    const metadata = readMetadata(image.metadata);
+    const localizedSeo = mergeMediaLocalizedSeoEntries(metadata.localizedSeo, validation.entries);
+    const languageSettings = await getSiteLanguageSettings();
+    const defaultEntry = validation.entries[languageSettings.defaultLocale];
+    await prisma.productImage.update({
+      where: { id },
+      data: {
+        alt: defaultEntry ? defaultEntry.alt : image.alt,
+        metadata: { ...metadata, ...(hasRecommendedFileName ? { recommendedFileName } : {}), localizedSeo } as Prisma.InputJsonValue
+      }
+    });
+    await writeAuditLog({
+      action: "update_all_localized_media_seo",
+      entityType: "product_image",
+      entityId: id,
+      entityLabel: image.url,
+      after: {
+        productId,
+        locales,
+        changedFields,
+        statuses: Object.fromEntries(locales.map((locale) => [locale, mediaSeoLocaleStatus(localizedSeo, locale)])),
+        usedAiTranslation
+      }
+    });
+    revalidateLocalizedMediaSeoPaths({ id, productId, product: image.product });
+    return { ok: true, entries: validation.entries, localizedSeo, locales } as const;
+  } catch (error) {
+    console.warn("Localized media SEO batch update failed", {
+      id,
+      productId: productId || undefined,
+      source,
+      locales,
+      error: error instanceof Error ? error.message : "unknown"
+    });
+    return { ok: false, error: "update_failed" } as const;
+  }
 }
 
 export async function deleteMedia(formData: FormData) {

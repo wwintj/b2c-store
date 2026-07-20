@@ -17,6 +17,8 @@ export type MediaSeoLegacyValues = Partial<MediaLocalizedSeoEntry>;
 
 export type MediaSeoLocaleStatus = "complete" | "partial" | "empty";
 
+export type MediaSeoLocaleErrors = Partial<Record<MediaSeoField, string>>;
+
 export type ResolvedMediaSeo = MediaLocalizedSeoEntry & {
   sources: Record<MediaSeoField, string>;
   usesFallback: boolean;
@@ -95,6 +97,78 @@ export function mergeMediaLocalizedSeo(
     ...normalizeMediaLocalizedSeo(current),
     [locale]: normalizeMediaSeoEntry(entry)
   };
+}
+
+export function mergeMediaLocalizedSeoEntries(
+  current: unknown,
+  entries: Partial<Record<Locale, MediaLocalizedSeoEntry>>
+): MediaLocalizedSeo {
+  const next = { ...normalizeMediaLocalizedSeo(current) };
+  for (const [locale, entry] of Object.entries(entries)) {
+    if (!isMediaSeoLocale(locale)) continue;
+    next[locale] = normalizeMediaSeoEntry(entry);
+  }
+  return next;
+}
+
+export function validateMediaSeoEntries(value: unknown) {
+  const record = object(value);
+  const entries: Partial<Record<Locale, MediaLocalizedSeoEntry>> = {};
+  const localeErrors: Partial<Record<Locale, MediaSeoLocaleErrors>> = {};
+  const invalidLocales: string[] = [];
+
+  for (const [locale, candidate] of Object.entries(record)) {
+    if (!isMediaSeoLocale(locale)) {
+      invalidLocales.push(locale);
+      continue;
+    }
+    const validation = validateMediaSeoEntry(candidate);
+    entries[locale] = validation.entry;
+    if (!validation.valid) localeErrors[locale] = validation.errors;
+  }
+
+  return {
+    entries,
+    localeErrors,
+    invalidLocales,
+    valid: invalidLocales.length === 0 && Object.keys(entries).length > 0 && Object.keys(localeErrors).length === 0
+  };
+}
+
+export function getDirtyMediaSeoLocales(
+  drafts: unknown,
+  saved: unknown,
+  locales: Locale[]
+) {
+  const normalizedDrafts = normalizeMediaLocalizedSeo(drafts);
+  const normalizedSaved = normalizeMediaLocalizedSeo(saved);
+  return locales.filter((locale) => JSON.stringify(normalizedDrafts[locale] ?? emptyEntry) !== JSON.stringify(normalizedSaved[locale] ?? emptyEntry));
+}
+
+export function mergeMediaSeoAiDrafts({
+  current,
+  translations,
+  selectedLocales,
+  overwrite
+}: {
+  current: unknown;
+  translations: Array<{ locale: Locale; seo: MediaLocalizedSeoEntry }>;
+  selectedLocales: Locale[];
+  overwrite: boolean;
+}) {
+  const next = { ...normalizeMediaLocalizedSeo(current) };
+  const selected = new Set(selectedLocales);
+  for (const item of translations) {
+    if (!selected.has(item.locale)) continue;
+    const existing = next[item.locale] ?? emptyEntry;
+    next[item.locale] = Object.fromEntries(
+      (Object.keys(emptyEntry) as MediaSeoField[]).map((field) => [
+        field,
+        overwrite || !existing[field].trim() ? item.seo[field] : existing[field]
+      ])
+    ) as MediaLocalizedSeoEntry;
+  }
+  return next;
 }
 
 export function mediaSeoLocaleStatus(value: unknown, locale: Locale): MediaSeoLocaleStatus {

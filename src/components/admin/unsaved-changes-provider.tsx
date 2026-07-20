@@ -7,6 +7,7 @@ const unsavedChangesMessage = "当前页面有未保存修改。如果离开此�
 type UnsavedChangesContextValue = {
   hasUnsavedChanges: boolean;
   setHasUnsavedChanges: (value: boolean) => void;
+  setUnsavedChangesSource: (source: string, value: boolean) => void;
   confirmIfUnsaved: () => boolean;
 };
 
@@ -23,12 +24,26 @@ function isSamePageUrl(url: URL) {
 export function AdminUnsavedChangesProvider({ children }: { children: React.ReactNode }) {
   const [hasUnsavedChanges, setHasUnsavedChangesState] = useState(false);
   const dirtyRef = useRef(false);
+  const dirtySourcesRef = useRef(new Set<string>());
   const popGuardActiveRef = useRef(false);
   const allowNextPopRef = useRef(false);
 
+  const setUnsavedChangesSource = useCallback((source: string, value: boolean) => {
+    if (value) dirtySourcesRef.current.add(source);
+    else dirtySourcesRef.current.delete(source);
+    const next = dirtySourcesRef.current.size > 0;
+    dirtyRef.current = next;
+    setHasUnsavedChangesState(next);
+  }, []);
+
   const setHasUnsavedChanges = useCallback((value: boolean) => {
-    dirtyRef.current = value;
-    setHasUnsavedChangesState(value);
+    setUnsavedChangesSource("legacy-form", value);
+  }, [setUnsavedChangesSource]);
+
+  const clearAllUnsavedChanges = useCallback(() => {
+    dirtySourcesRef.current.clear();
+    dirtyRef.current = false;
+    setHasUnsavedChangesState(false);
   }, []);
 
   const confirmIfUnsaved = useCallback(() => {
@@ -38,10 +53,10 @@ export function AdminUnsavedChangesProvider({ children }: { children: React.Reac
 
     const confirmed = window.confirm(unsavedChangesMessage);
     if (confirmed) {
-      setHasUnsavedChanges(false);
+      clearAllUnsavedChanges();
     }
     return confirmed;
-  }, [setHasUnsavedChanges]);
+  }, [clearAllUnsavedChanges]);
 
   useEffect(() => {
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -119,13 +134,14 @@ export function AdminUnsavedChangesProvider({ children }: { children: React.Reac
     return () => document.removeEventListener("click", handleClick, true);
   }, [confirmIfUnsaved]);
 
-  useEffect(() => () => setHasUnsavedChanges(false), [setHasUnsavedChanges]);
+  useEffect(() => clearAllUnsavedChanges, [clearAllUnsavedChanges]);
 
   const value = useMemo(() => ({
     hasUnsavedChanges,
     setHasUnsavedChanges,
+    setUnsavedChangesSource,
     confirmIfUnsaved
-  }), [confirmIfUnsaved, hasUnsavedChanges, setHasUnsavedChanges]);
+  }), [confirmIfUnsaved, hasUnsavedChanges, setHasUnsavedChanges, setUnsavedChangesSource]);
 
   return (
     <UnsavedChangesContext.Provider value={value}>
@@ -140,6 +156,7 @@ export function useAdminUnsavedChanges() {
     return {
       hasUnsavedChanges: false,
       setHasUnsavedChanges: () => {},
+      setUnsavedChangesSource: () => {},
       confirmIfUnsaved: () => true
     };
   }

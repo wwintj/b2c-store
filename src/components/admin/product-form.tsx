@@ -1005,17 +1005,25 @@ function ProductImagesManager({ product, summary, enabledLocales, defaultLocale 
                   imageIndex={index}
                   source={image.source}
                 />
-                <LocalizedMediaSeoEditor
-                  id={image.id}
-                  productId={product.id ?? ""}
-                  source="productImage"
-                  initialLocalizedSeo={image.localizedSeo ?? {}}
-                  fallbackLocalizedSeo={image.libraryLocalizedSeo}
-                  legacyValues={{ alt: image.alt ?? "", title: image.title ?? "", caption: image.caption ?? "", description: image.description ?? "" }}
-                  recommendedFileName={image.recommendedFileName ?? ""}
-                  enabledLocales={enabledLocales}
-                  defaultLocale={defaultLocale}
-                />
+                <details className="rounded-md border bg-muted/10">
+                  <summary className="cursor-pointer px-3 py-2 text-sm font-medium">
+                    编辑多语言 SEO · ALT {enabledLocales.filter((locale) => Boolean(mediaSeoEntryForLocale(image.localizedSeo, locale).alt)).length} / {enabledLocales.length} · 完整 {enabledLocales.filter((locale) => mediaSeoLocaleStatus(image.localizedSeo, locale) === "complete").length} / {enabledLocales.length}
+                  </summary>
+                  <div className="border-t p-2">
+                    <LocalizedMediaSeoEditor
+                      id={image.id}
+                      productId={product.id ?? ""}
+                      source="productImage"
+                      initialLocalizedSeo={image.localizedSeo ?? {}}
+                      fallbackLocalizedSeo={image.libraryLocalizedSeo}
+                      legacyValues={{ alt: image.alt ?? "", title: image.title ?? "", caption: image.caption ?? "", description: image.description ?? "" }}
+                      recommendedFileName={image.recommendedFileName ?? ""}
+                      enabledLocales={enabledLocales}
+                      defaultLocale={defaultLocale}
+                      compact
+                    />
+                  </div>
+                </details>
               </div>
             ))}
             {product.media?.map((item) => (

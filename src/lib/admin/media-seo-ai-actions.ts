@@ -33,14 +33,30 @@ export async function generateMediaSeoLocalizationDraft(formData: FormData) {
     if (!source.alt && !source.description) {
       return { ok: false, requestId, error: "请先填写至少一种语言的图片 ALT 或 Description。" } as const;
     }
+    let requestedTargets: unknown = [];
+    try {
+      requestedTargets = JSON.parse(text(formData.get("targetLocales")) || "[]");
+    } catch {
+      return { ok: false, requestId, error: "目标语言设置无效。" } as const;
+    }
     const [settings, languageSettings] = await Promise.all([
       getAiLocalizationSettingsStrict(),
       getSiteLanguageSettings()
     ]);
+    const targetLocales = Array.isArray(requestedTargets)
+      ? requestedTargets.filter((locale): locale is typeof sourceLocaleValue =>
+          isMediaSeoLocale(locale)
+          && locale !== sourceLocaleValue
+          && languageSettings.enabledLocales.includes(locale)
+        )
+      : [];
+    if (!targetLocales.length) {
+      return { ok: false, requestId, error: "请至少选择一种目标语言。" } as const;
+    }
     const draft = await generateDeepSeekMediaSeoLocalization(settings, {
       sourceLocale: sourceLocaleValue,
       source,
-      targetLocales: languageSettings.enabledLocales
+      targetLocales
     });
     await writeAuditLog({
       action: "generate_media_seo_ai_localization",

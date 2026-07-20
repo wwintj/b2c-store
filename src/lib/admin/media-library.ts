@@ -20,6 +20,7 @@ export type MediaItem = {
   url: string;
   publicUrl: string;
   fileName: string;
+  originalFileName: string;
   displayName: string;
   recommendedFileName: string;
   alt: string;
@@ -27,6 +28,7 @@ export type MediaItem = {
   caption: string;
   description: string;
   localizedSeo: MediaLocalizedSeo;
+  libraryMediaId: string;
   contentType: string;
   size: number | null;
   productId: string;
@@ -36,6 +38,7 @@ export type MediaItem = {
   imageOptimization: ImageOptimization | null;
   canonicalKey: string;
   references: MediaReference[];
+  reliableReferences: MediaReference[];
   sourceFlags: { independentMedia: boolean; productImage: boolean; productMetadata: boolean };
 };
 
@@ -66,6 +69,7 @@ type MediaMetadata = {
   caption?: string;
   description?: string;
   localizedSeo?: MediaLocalizedSeo;
+  libraryMediaId?: string;
   contentType?: string;
   size?: number;
 };
@@ -143,10 +147,18 @@ function mergeMediaItems(items: MediaItem[]) {
       continue;
     }
     const references = uniqueReferences([...current.references, ...item.references]);
+    const reliableReferences = current.source === "library"
+      ? uniqueReferences([...current.reliableReferences, ...(item.libraryMediaId === current.id ? item.reliableReferences : [])])
+      : item.source === "library"
+        ? uniqueReferences([...item.reliableReferences, ...(current.libraryMediaId === item.id ? current.reliableReferences : [])])
+        : current.id === item.id
+          ? uniqueReferences([...current.reliableReferences, ...item.reliableReferences])
+          : current.reliableReferences;
     const productReference = references.find((reference) => reference.type === "product");
     grouped.set(item.canonicalKey, {
       ...current,
       displayName: current.displayName || item.displayName,
+      originalFileName: current.originalFileName || item.originalFileName,
       recommendedFileName: current.recommendedFileName || item.recommendedFileName,
       alt: current.alt || item.alt,
       title: current.title || item.title,
@@ -155,12 +167,14 @@ function mergeMediaItems(items: MediaItem[]) {
       localizedSeo: current.source === "library"
         ? current.localizedSeo
         : Object.keys(current.localizedSeo).length ? current.localizedSeo : item.localizedSeo,
+      libraryMediaId: current.libraryMediaId || item.libraryMediaId,
       contentType: current.contentType || item.contentType,
       size: current.size ?? item.size,
       imageOptimization: current.imageOptimization || item.imageOptimization,
       productId: productReference?.productId ?? "",
       productTitle: referenceSummary(references),
       references,
+      reliableReferences,
       sourceFlags: {
         independentMedia: current.sourceFlags.independentMedia || item.sourceFlags.independentMedia,
         productImage: current.sourceFlags.productImage || item.sourceFlags.productImage,
@@ -332,6 +346,7 @@ export async function getMediaLibraryData({
       const metadata = readMetadata(image.metadata);
       const fileName = readString(metadata.originalFileName) || readString(metadata.fileName) || fileNameFromUrl(image.url);
       const displayName = readString(metadata.displayName) || fileName;
+      const reliableReferences = [{ type: "product" as const, label: readProductTitle(image.product), productId: image.productId }];
 
       return {
         id: image.id,
@@ -339,6 +354,7 @@ export async function getMediaLibraryData({
         url: image.url,
         publicUrl: image.url,
         fileName,
+        originalFileName: readString(metadata.originalFileName) || fileName,
         displayName,
         recommendedFileName: readString(metadata.recommendedFileName),
         alt: image.alt ?? readString(metadata.alt),
@@ -346,6 +362,7 @@ export async function getMediaLibraryData({
         caption: readString(metadata.caption),
         description: readString(metadata.description),
         localizedSeo: normalizeMediaLocalizedSeo(metadata.localizedSeo),
+        libraryMediaId: readString(metadata.libraryMediaId),
         contentType: readString(metadata.mimeType) || "image",
         size: await readFileSize(image.url, Number(metadata.size)),
         productId: image.productId,
@@ -354,7 +371,8 @@ export async function getMediaLibraryData({
         createdAt: image.createdAt,
         imageOptimization: readImageOptimization(metadata),
         canonicalKey: getMediaCanonicalKey(image.url),
-        references: [{ type: "product" as const, label: readProductTitle(image.product), productId: image.productId }],
+        references: reliableReferences,
+        reliableReferences,
         sourceFlags: { independentMedia: false, productImage: true, productMetadata: false }
       } satisfies MediaItem;
     })
@@ -369,6 +387,7 @@ export async function getMediaLibraryData({
         .map(async (item) => {
           const fileName = item.originalFileName || item.fileName || fileNameFromUrl(item.url || "");
           const displayName = readString(item.displayName) || fileName;
+          const reliableReferences = [{ type: "product" as const, label: readProductTitle(product), productId: product.id }];
 
           return {
             id: item.id || "",
@@ -376,6 +395,7 @@ export async function getMediaLibraryData({
             url: item.url || "",
             publicUrl: item.url || "",
             fileName,
+            originalFileName: item.originalFileName || fileName,
             displayName,
             recommendedFileName: readString(item.recommendedFileName),
             alt: readString(item.alt),
@@ -383,6 +403,7 @@ export async function getMediaLibraryData({
             caption: readString(item.caption),
             description: readString(item.description),
             localizedSeo: normalizeMediaLocalizedSeo(item.localizedSeo),
+            libraryMediaId: readString(item.libraryMediaId),
             contentType: item.mimeType || item.contentType || "",
             size: await readFileSize(item.url || "", item.size),
             productId: product.id,
@@ -391,7 +412,8 @@ export async function getMediaLibraryData({
             createdAt: product.createdAt,
             imageOptimization: null,
             canonicalKey: getMediaCanonicalKey(item.url || ""),
-            references: [{ type: "product" as const, label: readProductTitle(product), productId: product.id }],
+            references: reliableReferences,
+            reliableReferences,
             sourceFlags: { independentMedia: false, productImage: false, productMetadata: true }
           } satisfies MediaItem;
         });
@@ -403,6 +425,7 @@ export async function getMediaLibraryData({
     url: asset.url,
     publicUrl: asset.url,
     fileName: asset.fileName,
+    originalFileName: asset.originalFileName || asset.fileName,
     displayName: asset.displayName,
     recommendedFileName: asset.recommendedFileName,
     alt: asset.alt,
@@ -410,6 +433,7 @@ export async function getMediaLibraryData({
     caption: asset.caption,
     description: asset.description,
     localizedSeo: asset.localizedSeo,
+    libraryMediaId: asset.id,
     contentType: asset.mimeType,
     size: asset.size,
     productId: "",
@@ -419,6 +443,7 @@ export async function getMediaLibraryData({
     imageOptimization: asset.imageOptimization,
     canonicalKey: getMediaCanonicalKey(asset.url),
     references: [{ type: "independent" as const, label: "独立媒体" }],
+    reliableReferences: [{ type: "independent" as const, label: "独立媒体" }],
     sourceFlags: { independentMedia: true, productImage: false, productMetadata: false }
   } satisfies MediaItem));
   const normalizedQuery = query?.trim().toLowerCase() ?? "";
