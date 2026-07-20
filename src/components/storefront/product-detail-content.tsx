@@ -104,6 +104,10 @@ export async function ProductDetailContent({
   const productBreadcrumbItems = [
     { name: commonT("home"), path: "/" },
     { name: productsT("title"), path: "/products" },
+    ...(product.categorySlug ? [{
+      name: product.categoryName || productsT("title"),
+      path: `/products/category/${product.categorySlug}`
+    }] : []),
     { name: product.title, path: `/products/${product.slug}` }
   ];
   const jsonLd = [
@@ -145,7 +149,7 @@ export async function ProductDetailContent({
             <span>/</span>
             {product.categorySlug ? (
               <Link
-                href={`${localePathFor("/products", locale)}?category=${encodeURIComponent(product.categorySlug)}`}
+                href={localePathFor(`/products/category/${encodeURIComponent(product.categorySlug)}`, locale)}
                 className="hover:text-foreground"
               >
                 {product.categoryName || productsT("title")}

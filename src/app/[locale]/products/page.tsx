@@ -3,6 +3,7 @@ import { ProductsContent } from "@/components/storefront/products-content";
 import type { Locale } from "@/i18n/routing";
 import { getActiveCategoryBySlug } from "@/lib/catalog";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { categoryLocalizedPath } from "@/lib/category-localized-slug";
 import { getTranslations } from "next-intl/server";
 
 export const dynamic = "force-dynamic";
@@ -37,9 +38,11 @@ export async function generateMetadata({
 
       return buildPageMetadata({
         locale: currentLocale,
-        path: `/products?category=${encodeURIComponent(category.slug)}`,
+        path: categoryLocalizedPath(category.slug),
         title: category.seoTitle || category.name,
-        description: category.seoDescription || category.description || t("categoryDescriptionFallback")
+        description: category.seoDescription || category.description || t("categoryDescriptionFallback"),
+        localizedPaths: category.localizedPaths,
+        hrefLangByLocale: { zh: "zh-CN" }
       });
     }
   }

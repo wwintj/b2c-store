@@ -6,6 +6,7 @@ import type { Locale } from "@/i18n/routing";
 import { saveCategory } from "@/lib/admin/catalog-actions";
 import type { CategoryLocalizationDraft } from "@/lib/ai/deepseek-category-localization";
 import { getCategorySeoMetadata } from "@/lib/category-seo";
+import { normalizeCategoryLocalizedSlug } from "@/lib/category-localized-slug";
 import {
   applyCategoryLocalizationDraft,
   categoryEditorPanelClass,
@@ -51,14 +52,14 @@ export type CategoryEditFormCategory = {
   isActive: boolean;
   metadata: unknown;
   productCount: number;
-  translations: Array<{ locale: string; name: string; description: string | null }>;
+  translations: Array<{ locale: string; name: string; slug: string; description: string | null }>;
 };
 
 function buildInitialValues(category: CategoryEditFormCategory): CategoryFormValues {
   const values = emptyCategoryFormValues();
   const english = category.translations.find((item) => item.locale === "en") ?? category.translations[0];
   values.name = english?.name ?? "";
-  values.slug = category.slug;
+  values.slug = english?.slug ?? category.slug;
   values.description = english?.description ?? "";
   const seo = getCategorySeoMetadata(category.metadata);
   for (const locale of Object.keys(values.seo) as Array<keyof typeof values.seo>) {
@@ -70,7 +71,7 @@ function buildInitialValues(category: CategoryEditFormCategory): CategoryFormVal
   }
   for (const locale of categoryTranslationLocales) {
     const translation = category.translations.find((item) => item.locale === locale);
-    values.translations[locale] = { name: translation?.name ?? "", description: translation?.description ?? "" };
+    values.translations[locale] = { name: translation?.name ?? "", slug: translation?.slug ?? "", description: translation?.description ?? "" };
   }
   return values;
 }
@@ -78,7 +79,7 @@ function buildInitialValues(category: CategoryEditFormCategory): CategoryFormVal
 function updateTranslation(
   values: CategoryFormValues,
   locale: (typeof categoryTranslationLocales)[number],
-  field: "name" | "description",
+  field: "name" | "slug" | "description",
   value: string
 ) {
   return {
@@ -114,10 +115,12 @@ export function CategoryEditForm({
   const translationCompletion = getCategoryTranslationCompletion(values, activeLocales);
   const seoCompletion = getCategorySeoCompletion(values, activeLocales);
   const allComplete = translationCompletion.completedNames === translationCompletion.total
+    && translationCompletion.completedSlugs === translationCompletion.total
     && translationCompletion.completedDescriptions === translationCompletion.total
     && seoCompletion.completed === seoCompletion.total;
   const missingItems = [
     ...translationCompletion.missingNameLocales.map((locale) => `${categoryLocaleFieldLabels[locale]}名称`),
+    ...translationCompletion.missingSlugLocales.map((locale) => `${categoryLocaleFieldLabels[locale]} Slug`),
     ...translationCompletion.missingDescriptionLocales.map((locale) => `${categoryLocaleFieldLabels[locale]}描述`),
     ...seoCompletion.missingLocales.map((locale) => `${categoryLocaleFieldLabels[locale]} SEO`)
   ];
@@ -143,7 +146,7 @@ export function CategoryEditForm({
     return {
       id: locale,
       label: categoryLocaleLabels[locale],
-      status: content.name.trim() && isCategorySeoLocaleComplete(values, locale) ? "complete" as const : "incomplete" as const,
+      status: content.name.trim() && content.slug.trim() && isCategorySeoLocaleComplete(values, locale) ? "complete" as const : "incomplete" as const,
       disabledLabel: activeLocales.includes(locale) ? undefined : "未启用"
     };
   });
@@ -152,7 +155,6 @@ export function CategoryEditForm({
     <form id={categoryEditFormId} action={saveCategory} className="space-y-6 pb-24 md:pb-0">
       <input type="hidden" name="id" value={category.id} />
       <input type="hidden" name="returnTo" value={returnTo} />
-      <input type="hidden" name="translation_en_slug" value={values.slug} />
 
       <div className="sticky top-0 z-20 -mx-2 rounded-lg border bg-background/95 p-3 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/90 md:mx-0">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -169,11 +171,8 @@ export function CategoryEditForm({
       </div>
 
       <section className="space-y-4 rounded-lg border bg-card p-5">
-        <div><h2 className="text-lg font-semibold">分类链接与发布</h2><p className="mt-1 text-sm text-muted-foreground">全局 Slug 对所有语言共用，并控制分类是否在前台正常展示。</p></div>
-        <div className="grid gap-4 md:grid-cols-2">
-          <label className="space-y-2 text-sm"><span className="font-medium">分类链接 Slug *</span><input name="slug" value={values.slug} onChange={(event) => updateValues((current) => ({ ...current, slug: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3 font-mono" required /><span className="block text-xs leading-5 text-amber-700 dark:text-amber-300">修改 Slug 可能影响前台链接和 SEO。除非确认需要，否则不要随意修改。</span></label>
-          <label className="space-y-2 text-sm"><span className="font-medium">发布状态</span><select name="status" value={status} onChange={(event) => { setStatus(event.target.value); markDirty(); }} className="h-10 w-full rounded-md border bg-background px-3"><option value="active">已启用</option><option value="disabled">已停用</option></select><span className="block text-xs leading-5 text-muted-foreground">停用后分类数据仍会保留，但不会作为正常前台分类展示。</span></label>
-        </div>
+        <div><h2 className="text-lg font-semibold">发布设置</h2><p className="mt-1 text-sm text-muted-foreground">各语言 URL 请在对应语言面板中维护；这里仅控制分类是否在前台展示。</p></div>
+        <label className="block max-w-md space-y-2 text-sm"><span className="font-medium">发布状态</span><select name="status" value={status} onChange={(event) => { setStatus(event.target.value); markDirty(); }} className="h-10 w-full rounded-md border bg-background px-3"><option value="active">已启用</option><option value="disabled">已停用</option></select><span className="block text-xs leading-5 text-muted-foreground">停用后分类数据仍会保留，但不会作为正常前台分类展示。</span></label>
       </section>
 
       <details className="rounded-lg border bg-muted/20">
@@ -193,6 +192,7 @@ export function CategoryEditForm({
         <h2 className="text-sm font-semibold">分类内容完成度</h2>
         <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
           <span>名称：{translationCompletion.completedNames}/{translationCompletion.total}</span>
+          <span>Slug：{translationCompletion.completedSlugs}/{translationCompletion.total}</span>
           <span>描述：{translationCompletion.completedDescriptions}/{translationCompletion.total}</span>
           <span>SEO：{seoCompletion.completed}/{seoCompletion.total}</span>
         </div>
@@ -222,11 +222,13 @@ export function CategoryEditForm({
                 {locale === "en" ? (
                   <div className="grid gap-4">
                     <label className="space-y-2 text-sm"><span className="font-medium">英文名称 *</span><input name="name" value={values.name} onChange={(event) => updateValues((current) => ({ ...current, name: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3" required /></label>
+                    <label className="space-y-2 text-sm"><span className="font-medium">English Slug *</span><div className="flex flex-col gap-2 sm:flex-row"><input name={categoryTranslationInputName(locale, "slug")} value={values.slug} onChange={(event) => updateValues((current) => ({ ...current, slug: event.target.value }))} className="h-10 min-w-0 flex-1 rounded-md border bg-background px-3 font-mono" required dir="ltr" /><Button type="button" variant="outline" onClick={() => updateValues((current) => ({ ...current, slug: normalizeCategoryLocalizedSlug(current.name) }))}>根据名称生成</Button></div><span className="block text-xs leading-5 text-muted-foreground">用于 English 分类页面 URL，并同步作为旧版全局分类链接的兼容值。</span></label>
                     <label className="space-y-2 text-sm"><span className="font-medium">英文描述</span><textarea name="description" value={values.description} onChange={(event) => updateValues((current) => ({ ...current, description: event.target.value }))} className="min-h-28 w-full rounded-md border bg-background px-3 py-2" /></label>
                   </div>
                 ) : (
                   <div className="grid gap-4">
                     <label className="space-y-2 text-sm"><span className="font-medium">{fieldLabel}名称</span><input name={categoryTranslationInputName(locale, "name")} value={content.name} onChange={(event) => updateValues((current) => updateTranslation(current, locale, "name", event.target.value))} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+                    <label className="space-y-2 text-sm"><span className="font-medium">{fieldLabel} Slug</span><div className="flex flex-col gap-2 sm:flex-row"><input name={categoryTranslationInputName(locale, "slug")} value={content.slug} onChange={(event) => updateValues((current) => updateTranslation(current, locale, "slug", event.target.value))} className="h-10 min-w-0 flex-1 rounded-md border bg-background px-3 font-mono" dir="ltr" /><Button type="button" variant="outline" onClick={() => updateValues((current) => updateTranslation(current, locale, "slug", normalizeCategoryLocalizedSlug(getCategoryLocaleContent(current, locale).name)))}>根据名称生成</Button></div><span className="block text-xs leading-5 text-muted-foreground">用于该语言分类页面 URL，只能使用小写英文字母、数字和短横线。</span></label>
                     <label className="space-y-2 text-sm"><span className="font-medium">{fieldLabel}描述</span><textarea name={categoryTranslationInputName(locale, "description")} value={content.description} onChange={(event) => updateValues((current) => updateTranslation(current, locale, "description", event.target.value))} className="min-h-28 w-full rounded-md border bg-background px-3 py-2" /></label>
                   </div>
                 )}

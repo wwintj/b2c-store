@@ -15,7 +15,12 @@ import {
   type AuditRequestContext
 } from "@/lib/admin/audit-log";
 import { routing, type Locale } from "@/i18n/routing";
+import { localePathFor } from "@/i18n/locale-detection";
 import { mergeCategorySeoMetadata, readCategorySeoInput } from "@/lib/category-seo";
+import {
+  categoryLocalizedPath,
+  categoryLocalizedSlugError
+} from "@/lib/category-localized-slug";
 import { prisma } from "@/lib/prisma";
 import { defaultProductDetailSections, type ProductDetailSections } from "@/lib/product-detail-sections";
 import { saveUploadedFile } from "@/lib/uploads/file-storage";
@@ -56,6 +61,12 @@ import {
   productSlugRedirectPlan,
   type ProductSlugConflict
 } from "@/lib/admin/product-slug-save";
+import {
+  categoryLegacySlug,
+  categorySlugConflictCode,
+  categorySlugRedirectPlan,
+  type CategorySlugConflict
+} from "@/lib/admin/category-slug-save";
 import {
   safeAdminProductsReturnTo,
   withAdminProductsFeedback
@@ -120,8 +131,6 @@ const allowedCurrencies = new Set([
   "AUD",
   "CAD"
 ]);
-
-const nonDefaultTranslationLocales = routing.locales.filter((locale) => locale !== "en");
 
 function redirectWithError(path: string, error: string): never {
   redirect(`${path}?error=${encodeURIComponent(error)}`);
@@ -276,11 +285,60 @@ function logProductSlugConflicts(
 }
 
 function readLocalizedCategoryInput(formData: FormData, locale: Locale) {
+  const prefix = `translation_${locale}_`;
   return {
     locale,
-    name: text(formData.get(`translation_${locale}_name`)),
-    description: text(formData.get(`translation_${locale}_description`))
+    name: text(formData.get(locale === "en" ? "name" : `${prefix}name`)),
+    slug: text(formData.get(`${prefix}slug`)),
+    description: text(formData.get(locale === "en" ? "description" : `${prefix}description`))
   };
+}
+
+type CategoryLocalizedSlugCandidate = { locale: Locale; slug: string };
+
+async function findCategorySlugConflicts({
+  categoryId,
+  legacySlug,
+  localizedSlugs
+}: {
+  categoryId?: string;
+  legacySlug: string;
+  localizedSlugs: CategoryLocalizedSlugCandidate[];
+}): Promise<CategorySlugConflict[]> {
+  const [legacyConflict, translationConflicts, redirectConflicts] = await Promise.all([
+    prisma.category.findFirst({
+      where: { slug: legacySlug, ...(categoryId ? { id: { not: categoryId } } : {}) },
+      select: { id: true }
+    }),
+    prisma.categoryTranslation.findMany({
+      where: {
+        OR: localizedSlugs.map((item) => ({ locale: item.locale, slug: item.slug })),
+        ...(categoryId ? { categoryId: { not: categoryId } } : {})
+      },
+      select: { locale: true }
+    }),
+    prisma.categorySlugRedirect.findMany({
+      where: {
+        OR: localizedSlugs.map((item) => ({ locale: item.locale, oldSlug: item.slug })),
+        ...(categoryId ? { categoryId: { not: categoryId } } : {})
+      },
+      select: { locale: true }
+    })
+  ]);
+
+  return [
+    ...(legacyConflict ? [{ category: "legacy_current", locale: "en", source: "categories" } as const] : []),
+    ...translationConflicts.map((item) => ({
+      category: "translation_current" as const,
+      locale: item.locale as Locale,
+      source: "category_translations" as const
+    })),
+    ...redirectConflicts.map((item) => ({
+      category: "redirect_history" as const,
+      locale: item.locale as Locale,
+      source: "category_slug_redirects" as const
+    }))
+  ];
 }
 
 function getUploadBaseDir() {
@@ -366,26 +424,63 @@ export async function saveCategory(formData: FormData) {
   await requireSuperAdmin(returnTo);
 
   const id = text(formData.get("id"));
-  const name = text(formData.get("name"));
-  const slug = text(formData.get("translation_en_slug")) || text(formData.get("slug"));
-  const description = text(formData.get("description"));
   const sortOrder = parseSortOrder(formData.get("sortOrder"));
   const isActive = text(formData.get("status")) === "active";
-  const localizedCategories = nonDefaultTranslationLocales.map((locale) => readLocalizedCategoryInput(formData, locale));
+  const localizedCategories = routing.locales.map((locale) => readLocalizedCategoryInput(formData, locale));
+  const englishCategory = localizedCategories.find((translation) => translation.locale === "en")!;
+  const slug = categoryLegacySlug(localizedCategories);
   const categorySeo = readCategorySeoInput(formData);
 
-  if (!name || !slug) {
+  if (!englishCategory.name || !slug) {
     redirect(categoryEditorFeedbackPath(id || null, returnTo, "error", "missing_required_fields"));
   }
 
+  for (const translation of localizedCategories) {
+    const hasName = Boolean(translation.name);
+    const hasSlug = Boolean(translation.slug);
+    if (translation.locale !== "en" && hasName !== hasSlug) {
+      redirect(categoryEditorFeedbackPath(id || null, returnTo, "error", `category_slug_${translation.locale}_pair`));
+    }
+    if (hasName || hasSlug) {
+      const slugError = categoryLocalizedSlugError(translation.slug);
+      if (slugError) {
+        redirect(categoryEditorFeedbackPath(id || null, returnTo, "error", `category_slug_${translation.locale}_invalid`));
+      }
+    }
+  }
+
+  const activeLocalizedSlugs = localizedCategories
+    .filter((translation) => translation.name && translation.slug)
+    .map(({ locale, slug: localizedSlug }) => ({ locale, slug: localizedSlug }));
+  const conflicts = await findCategorySlugConflicts({
+    categoryId: id || undefined,
+    legacySlug: slug,
+    localizedSlugs: activeLocalizedSlugs
+  });
+  if (conflicts.length) {
+    redirect(categoryEditorFeedbackPath(id || null, returnTo, "error", categorySlugConflictCode(conflicts)));
+  }
+
   let savedCategoryId = id;
+  let oldLocalizedSlugs: CategoryLocalizedSlugCandidate[] = [];
   try {
     const beforeCategory = id
       ? await prisma.category.findUnique({
           where: { id },
-          select: { id: true, slug: true, sortOrder: true, isActive: true, metadata: true }
+          select: {
+            id: true,
+            slug: true,
+            sortOrder: true,
+            isActive: true,
+            metadata: true,
+            translations: { select: { locale: true, slug: true } }
+          }
         })
       : null;
+    oldLocalizedSlugs = (beforeCategory?.translations ?? []).map((translation) => ({
+      locale: translation.locale as Locale,
+      slug: translation.slug
+    }));
 
     savedCategoryId = await prisma.$transaction(async (tx) => {
       const existing = id
@@ -414,27 +509,17 @@ export async function saveCategory(formData: FormData) {
             }
           });
 
-      await tx.categoryTranslation.upsert({
-        where: {
-          categoryId_locale: {
-            categoryId: category.id,
-            locale: "en"
-          }
-        },
-        update: {
-          name,
-          description: description || null
-        },
-        create: {
-          categoryId: category.id,
-          locale: "en",
-          name,
-          description: description || null
-        }
-      });
-
       for (const translation of localizedCategories) {
-        if (translation.name) {
+        const oldSlug = oldLocalizedSlugs.find((item) => item.locale === translation.locale)?.slug;
+        if (translation.name && translation.slug) {
+          const redirectPlan = categorySlugRedirectPlan(oldSlug, translation.slug);
+          await tx.categorySlugRedirect.deleteMany({
+            where: {
+              categoryId: category.id,
+              locale: translation.locale,
+              oldSlug: redirectPlan.reusedSlugToDelete
+            }
+          });
           await tx.categoryTranslation.upsert({
             where: {
               categoryId_locale: {
@@ -444,22 +529,38 @@ export async function saveCategory(formData: FormData) {
             },
             update: {
               name: translation.name,
+              slug: translation.slug,
               description: translation.description || null
             },
             create: {
               categoryId: category.id,
               locale: translation.locale,
               name: translation.name,
+              slug: translation.slug,
               description: translation.description || null
             }
           });
-        } else if (id) {
+          if (redirectPlan.oldSlugToCreate) {
+            await tx.categorySlugRedirect.create({
+              data: {
+                categoryId: category.id,
+                locale: translation.locale,
+                oldSlug: redirectPlan.oldSlugToCreate
+              }
+            });
+          }
+        } else if (id && translation.locale !== "en") {
           await tx.categoryTranslation.deleteMany({
             where: {
               categoryId: category.id,
               locale: translation.locale
             }
           });
+          if (oldSlug) {
+            await tx.categorySlugRedirect.create({
+              data: { categoryId: category.id, locale: translation.locale, oldSlug }
+            });
+          }
         }
       }
       return category.id;
@@ -469,11 +570,12 @@ export async function saveCategory(formData: FormData) {
       action: id ? "update_category" : "create_category",
       entityType: "category",
       entityId: savedCategoryId,
-      entityLabel: name,
+      entityLabel: englishCategory.name,
       before: beforeCategory,
       after: {
-        name,
+        name: englishCategory.name,
         slug,
+        localizedSlugs: Object.fromEntries(activeLocalizedSlugs.map((item) => [item.locale, item.slug])),
         sortOrder,
         isActive,
         seoLocales: Object.keys(categorySeo)
@@ -481,7 +583,7 @@ export async function saveCategory(formData: FormData) {
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      redirect(categoryEditorFeedbackPath(id || null, returnTo, "error", "slug_exists"));
+      redirect(categoryEditorFeedbackPath(id || null, returnTo, "error", "category_slug_conflict"));
     }
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
       redirect(withAdminCategoriesFeedback(returnTo, "error", "category_not_found"));
@@ -493,6 +595,14 @@ export async function saveCategory(formData: FormData) {
   revalidatePath("/admin/categories");
   revalidatePath(`/admin/categories/${savedCategoryId}/edit`);
   revalidatePath("/products");
+  const pathsToRevalidate = new Set([
+    ...oldLocalizedSlugs.map((item) => `${item.locale}:${item.slug}`),
+    ...activeLocalizedSlugs.map((item) => `${item.locale}:${item.slug}`)
+  ]);
+  for (const value of pathsToRevalidate) {
+    const [locale, localizedSlug] = value.split(":") as [Locale, string];
+    revalidatePath(localePathFor(categoryLocalizedPath(localizedSlug), locale));
+  }
   redirect(categoryEditorFeedbackPath(savedCategoryId, returnTo, "saved", id ? "category_saved" : "category_created"));
 }
 

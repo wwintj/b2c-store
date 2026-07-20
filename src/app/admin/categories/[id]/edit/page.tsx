@@ -5,9 +5,11 @@ import { CategoryDeleteDialog } from "@/components/admin/category-delete-dialog"
 import { CategoryEditForm } from "@/components/admin/category-edit-form";
 import { Button } from "@/components/ui/button";
 import { safeAdminCategoriesReturnTo } from "@/lib/admin/admin-category-list";
+import { categorySlugErrorMessage } from "@/lib/admin/category-slug-save";
 import { localePathFor } from "@/i18n/locale-detection";
 import { prisma } from "@/lib/prisma";
 import { getSiteLanguageSettings } from "@/lib/settings/site-language-settings";
+import { categoryLocalizedPath } from "@/lib/category-localized-slug";
 
 const errorMessages: Record<string, string> = {
   missing_required_fields: "请填写名称和 Slug。",
@@ -40,7 +42,7 @@ export default async function AdminEditCategoryPage({
         sortOrder: true,
         isActive: true,
         metadata: true,
-        translations: { select: { locale: true, name: true, description: true } },
+        translations: { select: { locale: true, name: true, slug: true, description: true } },
         _count: { select: { products: true } }
       }
     }),
@@ -63,8 +65,16 @@ export default async function AdminEditCategoryPage({
     ?? category.translations.find((item) => item.locale === "en")
     ?? category.translations[0];
   const categoryName = preferred?.name || category.slug;
-  const publicHref = localePathFor(`/products/category/${encodeURIComponent(category.slug)}`, languageSettings.defaultLocale);
-  const errorMessage = query.error ? errorMessages[query.error] ?? "保存失败，请稍后再试。" : undefined;
+  const publicTranslation = category.translations.find((item) => item.locale === languageSettings.defaultLocale)
+    ?? category.translations.find((item) => item.locale === "en")
+    ?? category.translations[0];
+  const publicHref = localePathFor(
+    categoryLocalizedPath(publicTranslation?.slug || category.slug),
+    languageSettings.defaultLocale
+  );
+  const errorMessage = query.error
+    ? (errorMessages[query.error] ?? categorySlugErrorMessage(query.error)) || "保存失败，请稍后再试。"
+    : undefined;
   const savedMessage = query.saved ? savedMessages[query.saved] : undefined;
 
   return (

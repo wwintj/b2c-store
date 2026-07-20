@@ -1,9 +1,11 @@
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { StorefrontShell } from "@/components/storefront-shell";
 import { ProductsContent } from "@/components/storefront/products-content";
 import { isLocale, type Locale } from "@/i18n/routing";
-import { getActiveCategoryBySlug } from "@/lib/catalog";
+import { localePathFor } from "@/i18n/locale-detection";
+import { resolveActiveCategoryBySlug } from "@/lib/catalog";
+import { categoryLocalizedPath } from "@/lib/category-localized-slug";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 
 export const dynamic = "force-dynamic";
@@ -25,9 +27,9 @@ export async function generateMetadata({
 }) {
   const { locale, slug } = await params;
   const currentLocale = isLocale(locale) ? locale : "zh";
-  const category = await getActiveCategoryBySlug(slug, currentLocale);
+  const resolution = await resolveActiveCategoryBySlug(slug, currentLocale);
 
-  if (!category) {
+  if (!resolution) {
     const text = copy[currentLocale] ?? copy.en;
 
     return buildPageMetadata({
@@ -37,14 +39,17 @@ export async function generateMetadata({
       description: text.description
     });
   }
+  const category = resolution.category;
 
   const t = await getTranslations({ locale: currentLocale, namespace: "products" });
 
   return buildPageMetadata({
     locale: currentLocale,
-    path: `/products/category/${encodeURIComponent(category.slug)}`,
+    path: categoryLocalizedPath(category.slug),
     title: category.seoTitle || category.name,
-    description: category.seoDescription || category.description || t("categoryDescriptionFallback")
+    description: category.seoDescription || category.description || t("categoryDescriptionFallback"),
+    localizedPaths: resolution.localizedPaths,
+    hrefLangByLocale: { zh: "zh-CN" }
   });
 }
 
@@ -61,14 +66,22 @@ export default async function LocalizedProductsCategoryPage({
     notFound();
   }
 
-  const category = await getActiveCategoryBySlug(slug, locale);
+  const resolution = await resolveActiveCategoryBySlug(slug, locale);
 
-  if (!category) {
+  if (!resolution) {
     notFound();
   }
+  if (resolution.shouldRedirect) {
+    permanentRedirect(localePathFor(categoryLocalizedPath(resolution.canonicalSlug), locale));
+  }
+  const category = resolution.category;
+  const alternateLocalePaths = Object.fromEntries(Object.entries(resolution.localizedPaths).map(([targetLocale, path]) => [
+    targetLocale,
+    localePathFor(path, targetLocale as Locale)
+  ])) as Partial<Record<Locale, string>>;
 
   return (
-    <StorefrontShell locale={locale}>
+    <StorefrontShell locale={locale} alternateLocalePaths={alternateLocalePaths}>
       <ProductsContent
         locale={locale}
         searchParams={query}

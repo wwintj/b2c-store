@@ -1,5 +1,5 @@
 import { unstable_noStore as noStore } from "next/cache";
-import type { Locale } from "@/i18n/routing";
+import { routing, type Locale } from "@/i18n/routing";
 import { getAvailableStock, getInventoryStatus } from "@/lib/inventory";
 import { stripHtml } from "@/lib/html-sanitize";
 import { prisma } from "@/lib/prisma";
@@ -17,6 +17,11 @@ import {
   readLegacyProductSeo,
   withLegacyProductSeoFallback
 } from "@/lib/product-localized-seo";
+import {
+  categoryLocalizedPath,
+  resolveCategoryCanonicalSlug,
+  uniqueCategoryIdForSlugMatches
+} from "@/lib/category-localized-slug";
 
 type JsonObject = Record<string, unknown>;
 
@@ -123,10 +128,12 @@ function comparePinnedProducts(
 export type SelectedCategoryInfo = {
   id: string;
   slug: string;
+  legacySlug: string;
   name: string;
   description: string;
   seoTitle: string;
   seoDescription: string;
+  localizedPaths: Partial<Record<Locale, string>>;
 };
 
 function mapSelectedCategoryInfo(
@@ -136,6 +143,7 @@ function mapSelectedCategoryInfo(
     translations: Array<{
       locale: string;
       name: string;
+      slug: string;
       description: string | null;
     }>;
     metadata?: unknown;
@@ -143,15 +151,21 @@ function mapSelectedCategoryInfo(
   locale: Locale
 ): SelectedCategoryInfo {
   const translation = readTranslation(category.translations, locale);
+  const canonicalSlug = resolveCategoryCanonicalSlug(category.translations, locale, category.slug);
   const seo = getCategorySeoEntry(category.metadata, locale);
+  const localizedPaths = Object.fromEntries(category.translations
+    .filter((item) => routing.locales.includes(item.locale as Locale) && item.name.trim() && item.slug.trim())
+    .map((item) => [item.locale, categoryLocalizedPath(item.slug)])) as Partial<Record<Locale, string>>;
 
   return {
     id: category.id,
-    slug: category.slug,
+    slug: canonicalSlug,
+    legacySlug: category.slug,
     name: translation?.name ?? category.slug,
     description: translation?.description ?? "",
     seoTitle: seo.title ?? "",
-    seoDescription: seo.description ?? ""
+    seoDescription: seo.description ?? "",
+    localizedPaths
   };
 }
 
@@ -164,20 +178,56 @@ export function formatPrice(cents: bigint | number, currency: string, locale: Lo
   }).format(amount);
 }
 
-export async function getActiveCategoryBySlug(slug: string, locale: Locale = "zh") {
+export async function resolveActiveCategoryBySlug(slug: string, locale: Locale = "zh") {
   noStore();
 
-  const category = await prisma.category.findFirst({
-    where: {
-      slug,
-      isActive: true
-    },
-    include: {
-      translations: true
-    }
+  const include = { translations: true };
+  let matchedBy: "localized" | "redirect" | "legacy" | "other-locale" = "localized";
+  let category = await prisma.category.findFirst({
+    where: { isActive: true, translations: { some: { locale, slug } } },
+    include
   });
 
-  return category ? mapSelectedCategoryInfo(category, locale) : null;
+  if (!category) {
+    const redirect = await prisma.categorySlugRedirect.findFirst({
+      where: { locale, oldSlug: slug, category: { isActive: true } },
+      include: { category: { include } }
+    });
+    category = redirect?.category ?? null;
+    if (category) matchedBy = "redirect";
+  }
+  if (!category) {
+    category = await prisma.category.findFirst({ where: { slug, isActive: true }, include });
+    if (category) matchedBy = "legacy";
+  }
+  if (!category) {
+    const candidates = await prisma.category.findMany({
+      where: { isActive: true, translations: { some: { slug } } },
+      include,
+      take: 2
+    });
+    const uniqueCategoryId = uniqueCategoryIdForSlugMatches(candidates.map((item) => item.id));
+    if (uniqueCategoryId) {
+      category = candidates.find((item) => item.id === uniqueCategoryId) ?? null;
+      matchedBy = "other-locale";
+    }
+  }
+  if (!category) return null;
+
+  const mappedCategory = mapSelectedCategoryInfo(category, locale);
+  return {
+    category: mappedCategory,
+    canonicalSlug: mappedCategory.slug,
+    shouldRedirect: slug !== mappedCategory.slug || matchedBy === "redirect" || matchedBy === "other-locale",
+    matchedBy,
+    hasLocaleTranslation: category.translations.some((item) => item.locale === locale),
+    localizedPaths: mappedCategory.localizedPaths
+  };
+}
+
+export async function getActiveCategoryBySlug(slug: string, locale: Locale = "zh") {
+  const resolution = await resolveActiveCategoryBySlug(slug, locale);
+  return resolution?.category ?? null;
 }
 
 export async function getActiveProducts(limit = 50, locale: Locale = "zh") {
@@ -279,7 +329,8 @@ export async function getActiveCategories(locale: Locale = "zh") {
 
     return {
       id: category.id,
-      slug: category.slug,
+      slug: translation?.slug || category.slug,
+      legacySlug: category.slug,
       name: translation?.name ?? category.slug
     };
   });
@@ -305,7 +356,8 @@ export async function getActiveTopCategories(locale: Locale = "zh", limit = 12) 
 
     return {
       id: category.id,
-      slug: category.slug,
+      slug: translation?.slug || category.slug,
+      legacySlug: category.slug,
       name: translation?.name ?? category.slug
     };
   });
@@ -336,18 +388,8 @@ export async function getProductList({
   ]);
   const libraryById = new Map(libraryAssets.map((asset) => [asset.id, asset]));
 
-  const category = categorySlug
-    ? await prisma.category.findFirst({
-        where: {
-          slug: categorySlug,
-          isActive: true
-        },
-        include: {
-          translations: true
-        }
-      })
-    : null;
-  const selectedCategoryInfo = category ? mapSelectedCategoryInfo(category, locale) : null;
+  const categoryResolution = categorySlug ? await resolveActiveCategoryBySlug(categorySlug, locale) : null;
+  const selectedCategoryInfo = categoryResolution?.category ?? null;
   const searchQuery = query?.trim();
   const searchFilter = searchQuery
     ? {
@@ -426,7 +468,7 @@ export async function getProductList({
   const where = {
     status: "ACTIVE" as const,
     deletedAt: null,
-    ...(categorySlug ? { categoryId: category?.id ?? "__missing__" } : {}),
+    ...(categorySlug ? { categoryId: selectedCategoryInfo?.id ?? "__missing__" } : {}),
     ...searchFilter
   };
   const rows = await prisma.product.findMany({
@@ -509,7 +551,7 @@ export async function getProductList({
     products,
     total: sortedProducts.length,
     totalPages: Math.max(1, Math.ceil(sortedProducts.length / perPage)),
-    categoryFound: !categorySlug || Boolean(category),
+    categoryFound: !categorySlug || Boolean(selectedCategoryInfo),
     category: selectedCategoryInfo
   };
 }
@@ -590,7 +632,7 @@ export async function resolveActiveProductBySlug(slug: string, locale: Locale = 
     price: formatMoneyFromMinor(priceResult.amountMinor, priceResult.currency, locale),
     categoryName: categoryTranslation?.name ?? "",
     categoryId: product.categoryId,
-    categorySlug: product.category?.slug ?? "",
+    categorySlug: categoryTranslation?.slug || product.category?.slug || "",
     imageUrl: product.images[0] ? getOptimizedImageUrl(product.images[0].url, readImageOptimization(product.images[0].metadata), "detail") : "",
     seoTitle: exactTranslation?.seoTitle || englishTranslation?.seoTitle || legacySeo.seoTitle || "",
     seoDescription: exactTranslation?.metaDescription || englishTranslation?.metaDescription || legacySeo.metaDescription || "",

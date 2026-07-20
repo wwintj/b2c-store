@@ -102,6 +102,39 @@ function blogCategoryEntries(category: {
   }));
 }
 
+function productCategoryEntries(category: {
+  slug: string;
+  updatedAt: Date;
+  translations: Array<{ locale: string; name: string; slug: string; updatedAt: Date }>;
+}, siteUrl: string, languageSettings: SiteLanguageSettings): MetadataRoute.Sitemap {
+  const translations = category.translations.filter((translation) => (
+    languageSettings.enabledLocales.includes(translation.locale as Locale) &&
+    translation.name.trim() &&
+    translation.slug.trim()
+  ));
+  const defaultTranslation = translations.find((translation) => translation.locale === languageSettings.defaultLocale)
+    ?? translations.find((translation) => translation.locale === "en")
+    ?? translations[0];
+  const languages = Object.fromEntries(translations.map((translation) => [
+    translation.locale,
+    absoluteUrl(buildLocalizedPath(`/products/category/${translation.slug}`, translation.locale as Locale), siteUrl)
+  ]).filter((item): item is [string, string] => Boolean(item[1])));
+  if (defaultTranslation) {
+    languages["x-default"] = absoluteUrl(
+      buildLocalizedPath(`/products/category/${defaultTranslation.slug}`, defaultTranslation.locale as Locale),
+      siteUrl
+    ) || siteUrl;
+  }
+
+  return translations.map((translation) => ({
+    url: absoluteUrl(buildLocalizedPath(`/products/category/${translation.slug}`, translation.locale as Locale), siteUrl) || siteUrl,
+    lastModified: translation.updatedAt || category.updatedAt,
+    changeFrequency: "weekly" as const,
+    priority: 0.7,
+    alternates: { languages }
+  }));
+}
+
 function blogPostEntries(post: {
   slug: string;
   updatedAt: Date;
@@ -286,7 +319,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         },
         select: {
           slug: true,
-          updatedAt: true
+          updatedAt: true,
+          translations: { select: { locale: true, name: true, slug: true, updatedAt: true } }
         },
         orderBy: [{ sortOrder: "asc" }, { updatedAt: "desc" }]
       }),
@@ -320,11 +354,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     return filterLifecycleSourcePaths([
       ...baseEntries,
       ...(settings.sitemap.includeProducts ? categories.flatMap((category) =>
-        localizedEntries(`/products/category/${category.slug}`, siteUrl, languageSettings, {
-          lastModified: category.updatedAt,
-          changeFrequency: "weekly",
-          priority: 0.7
-        })
+        productCategoryEntries(category, siteUrl, languageSettings)
       ) : []),
       ...(settings.sitemap.includeProductDetails ? products.flatMap((product) => productEntries(product, siteUrl, languageSettings)) : []),
       ...(settings.sitemap.includeBlogPosts ? posts.flatMap((post) => blogPostEntries(post, siteUrl, languageSettings)) : []),

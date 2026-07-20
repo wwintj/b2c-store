@@ -122,12 +122,14 @@ async function upsertCategory({
     },
     update: {
       name,
+      slug,
       description
     },
     create: {
       categoryId: category.id,
       locale: "en",
       name,
+      slug,
       description
     }
   });

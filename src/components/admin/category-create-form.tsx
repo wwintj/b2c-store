@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { saveCategory } from "@/lib/admin/catalog-actions";
 import type { CategoryLocalizationDraft } from "@/lib/ai/deepseek-category-localization";
 import { applyCategoryLocalizationDraft } from "@/lib/admin/category-editor-state";
+import { normalizeCategoryLocalizedSlug } from "@/lib/category-localized-slug";
 import { CategorySeoFields } from "@/components/admin/category-seo-fields";
 import { useAdminUnsavedChanges } from "@/components/admin/unsaved-changes-provider";
 import { Button } from "@/components/ui/button";
@@ -21,7 +22,7 @@ const unsavedSource = "category-create-form";
 function updateTranslation(
   values: CategoryFormValues,
   locale: (typeof categoryTranslationLocales)[number],
-  field: "name" | "description",
+  field: "name" | "slug" | "description",
   value: string
 ) {
   return {
@@ -56,7 +57,6 @@ export function CategoryCreateForm({ returnTo }: { returnTo: string }) {
       className="space-y-6"
     >
       <input type="hidden" name="returnTo" value={returnTo} />
-      <input type="hidden" name="translation_en_slug" value={values.slug} />
 
       <section className="space-y-4 rounded-lg border bg-card p-5">
         <div>
@@ -69,8 +69,8 @@ export function CategoryCreateForm({ returnTo }: { returnTo: string }) {
             <input name="name" value={values.name} onChange={(event) => setValues((current) => ({ ...current, name: event.target.value }))} placeholder="例如：Physical Products" className="h-10 w-full rounded-md border bg-background px-3" required />
           </label>
           <label className="space-y-2 text-sm">
-            <span className="font-medium">Slug *</span>
-            <input name="slug" value={values.slug} onChange={(event) => setValues((current) => ({ ...current, slug: event.target.value }))} placeholder="physical-products" className="h-10 w-full rounded-md border bg-background px-3 font-mono" required />
+            <span className="font-medium">English Slug *</span>
+            <div className="flex flex-col gap-2 sm:flex-row"><input name="translation_en_slug" value={values.slug} onChange={(event) => setValues((current) => ({ ...current, slug: event.target.value }))} placeholder="physical-products" className="h-10 min-w-0 flex-1 rounded-md border bg-background px-3 font-mono" required dir="ltr" /><Button type="button" variant="outline" onClick={() => { setValues((current) => ({ ...current, slug: normalizeCategoryLocalizedSlug(current.name) })); markDirty(); }}>根据名称生成</Button></div>
           </label>
           <label className="space-y-2 text-sm md:col-span-2">
             <span className="font-medium">英文 / 默认描述</span>
@@ -97,13 +97,14 @@ export function CategoryCreateForm({ returnTo }: { returnTo: string }) {
       <section className="space-y-4 rounded-lg border bg-card p-5">
         <div>
           <h2 className="text-lg font-semibold">多语言内容</h2>
-          <p className="mt-1 text-sm text-muted-foreground">补充中文、西班牙语、法语、俄语和阿拉伯语名称与描述。</p>
+          <p className="mt-1 text-sm text-muted-foreground">补充中文、西班牙语、法语、俄语和阿拉伯语名称、Slug 与描述。</p>
         </div>
         <div className="grid gap-4 lg:grid-cols-2">
           {categoryTranslationLocales.map((locale) => (
             <fieldset key={locale} className="grid gap-3 rounded-md border bg-background p-4">
               <legend className="px-1 text-sm font-medium">{categoryLocaleLabels[locale]}</legend>
               <input name={`translation_${locale}_name`} value={values.translations[locale].name} onChange={(event) => setValues((current) => updateTranslation(current, locale, "name", event.target.value))} placeholder={`${categoryLocaleLabels[locale]}名称`} className="h-10 rounded-md border bg-background px-3" />
+              <div className="flex flex-col gap-2 sm:flex-row"><input name={`translation_${locale}_slug`} value={values.translations[locale].slug} onChange={(event) => setValues((current) => updateTranslation(current, locale, "slug", event.target.value))} placeholder={`${locale}-category-slug`} className="h-10 min-w-0 flex-1 rounded-md border bg-background px-3 font-mono" dir="ltr" /><Button type="button" variant="outline" onClick={() => { setValues((current) => updateTranslation(current, locale, "slug", normalizeCategoryLocalizedSlug(current.translations[locale].name))); markDirty(); }}>根据名称生成</Button></div>
               <textarea name={`translation_${locale}_description`} value={values.translations[locale].description} onChange={(event) => setValues((current) => updateTranslation(current, locale, "description", event.target.value))} placeholder={`${categoryLocaleLabels[locale]}描述`} className="min-h-20 rounded-md border bg-background px-3 py-2" />
             </fieldset>
           ))}

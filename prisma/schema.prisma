@@ -554,18 +554,19 @@ model ContentPageTranslation {
 }
 
 model Category {
-  id           String                @id @default(cuid())
-  slug         String                @unique
-  parentId     String?
-  parent       Category?             @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
-  children     Category[]            @relation("CategoryTree")
-  sortOrder    Int                   @default(0)
-  isActive     Boolean               @default(true)
-  translations CategoryTranslation[]
-  products     Product[]
-  metadata     Json?
-  createdAt    DateTime              @default(now())
-  updatedAt    DateTime              @updatedAt
+  id            String                 @id @default(cuid())
+  slug          String                 @unique
+  parentId      String?
+  parent        Category?              @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children      Category[]             @relation("CategoryTree")
+  sortOrder     Int                    @default(0)
+  isActive      Boolean                @default(true)
+  translations  CategoryTranslation[]
+  slugRedirects CategorySlugRedirect[]
+  products      Product[]
+  metadata      Json?
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
 
   @@index([parentId])
   @@map("categories")
@@ -576,14 +577,31 @@ model CategoryTranslation {
   categoryId  String
   locale      String
   name        String
+  slug        String   @db.VarChar(191)
   description String?  @db.Text
   category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   @@unique([categoryId, locale])
+  @@unique([locale, slug])
   @@index([locale])
+  @@index([slug])
   @@map("category_translations")
+}
+
+model CategorySlugRedirect {
+  id         String   @id @default(cuid())
+  categoryId String   @map("category_id")
+  locale     String
+  oldSlug    String   @map("old_slug") @db.VarChar(191)
+  createdAt  DateTime @default(now()) @map("created_at")
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([locale, oldSlug])
+  @@index([categoryId])
+  @@index([locale])
+  @@map("category_slug_redirects")
 }
 
 model Product {

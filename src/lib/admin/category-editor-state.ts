@@ -4,6 +4,7 @@ import type { CategoryLocalizationDraft } from "@/lib/ai/deepseek-category-local
 
 type CategoryLocaleContent = {
   name: string;
+  slug: string;
   description: string;
 };
 
@@ -30,7 +31,7 @@ export function categoryEditorPanelClass(active: boolean, visibleClassName = "gr
   return active ? visibleClassName : "hidden";
 }
 
-export function categoryTranslationInputName(locale: Locale, field: "name" | "description") {
+export function categoryTranslationInputName(locale: Locale, field: "name" | "slug" | "description") {
   return `translation_${locale}_${field}`;
 }
 
@@ -55,19 +56,22 @@ export function orderCategoryLocales(defaultLocale: Locale, enabledLocales?: rea
 }
 
 export function getCategoryLocaleContent(values: CategoryEditorValues, locale: Locale) {
-  if (locale === "en") return { name: values.name, description: values.description };
-  return values.translations[locale] ?? { name: "", description: "" };
+  if (locale === "en") return { name: values.name, slug: values.slug, description: values.description };
+  return values.translations[locale] ?? { name: "", slug: "", description: "" };
 }
 
 export function getCategoryTranslationCompletion(values: CategoryEditorValues, enabledLocales?: readonly Locale[]) {
   const locales = normalizeCategoryEnabledLocales(enabledLocales);
   const completedNames = locales.filter((locale) => getCategoryLocaleContent(values, locale).name.trim()).length;
+  const completedSlugs = locales.filter((locale) => getCategoryLocaleContent(values, locale).slug.trim()).length;
   const completedDescriptions = locales.filter((locale) => getCategoryLocaleContent(values, locale).description.trim()).length;
   return {
     total: locales.length,
     completedNames,
+    completedSlugs,
     completedDescriptions,
     missingNameLocales: locales.filter((locale) => !getCategoryLocaleContent(values, locale).name.trim()),
+    missingSlugLocales: locales.filter((locale) => !getCategoryLocaleContent(values, locale).slug.trim()),
     missingDescriptionLocales: locales.filter((locale) => !getCategoryLocaleContent(values, locale).description.trim())
   };
 }
@@ -95,6 +99,7 @@ export function resolveInitialTranslationLocale(
 ) {
   const enabled = normalizeCategoryEnabledLocales(enabledLocales);
   return enabled.find((locale) => !getCategoryLocaleContent(values, locale).name.trim())
+    ?? enabled.find((locale) => !getCategoryLocaleContent(values, locale).slug.trim())
     ?? defaultLocale;
 }
 
@@ -115,6 +120,7 @@ export function resolveInitialCategoryEditorLocale(
 ) {
   const enabled = normalizeCategoryEnabledLocales(enabledLocales);
   const incompleteLocale = enabled.find((locale) => !getCategoryLocaleContent(values, locale).name.trim())
+    ?? enabled.find((locale) => !getCategoryLocaleContent(values, locale).slug.trim())
     ?? enabled.find((locale) => !isCategorySeoLocaleComplete(values, locale))
   if (incompleteLocale) return incompleteLocale;
   return [defaultLocale, "en", "zh", ...enabled, ...routing.locales]
@@ -133,16 +139,17 @@ export function applyCategoryLocalizationDraft<T extends CategoryEditorValues>(
   for (const translation of draft.translations) {
     if (translation.locale === "en") {
       if (shouldFill(next.name)) next.name = translation.name;
+      if ((options.overwriteExisting && options.overwriteSlug) || !next.slug.trim()) next.slug = translation.slug;
       if (shouldFill(next.description)) next.description = translation.description;
       continue;
     }
-    const existing = next.translations[translation.locale] ?? { name: "", description: "" };
+    const existing = next.translations[translation.locale] ?? { name: "", slug: "", description: "" };
     next.translations[translation.locale] = {
       name: shouldFill(existing.name) ? translation.name : existing.name,
+      slug: ((options.overwriteExisting && options.overwriteSlug) || !existing.slug.trim()) ? translation.slug : existing.slug,
       description: shouldFill(existing.description) ? translation.description : existing.description
     };
   }
-  if (options.overwriteSlug || (draft.slug && !next.slug.trim())) next.slug = draft.slug;
   return next;
 }
 

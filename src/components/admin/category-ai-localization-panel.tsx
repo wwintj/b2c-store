@@ -22,7 +22,7 @@ export const categoryLocaleLabels: Record<Locale, string> = {
   ar: "العربية"
 };
 
-export type CategoryTranslationValue = { name: string; description: string };
+export type CategoryTranslationValue = { name: string; slug: string; description: string };
 export type CategorySeoFormValue = { title: string; focusKeyword: string; description: string };
 export type CategoryFormValues = {
   name: string;
@@ -33,8 +33,8 @@ export type CategoryFormValues = {
 };
 
 function localeValue(values: CategoryFormValues, locale: Locale) {
-  if (locale === "en") return { name: values.name, description: values.description };
-  return values.translations[locale as CategoryTranslationLocale] ?? { name: "", description: "" };
+  if (locale === "en") return { name: values.name, slug: values.slug, description: values.description };
+  return values.translations[locale as CategoryTranslationLocale] ?? { name: "", slug: "", description: "" };
 }
 
 export function pickDefaultCategorySourceLocale(values: CategoryFormValues): Locale {
@@ -49,7 +49,7 @@ export function emptyCategoryFormValues(): CategoryFormValues {
     slug: "",
     description: "",
     translations: Object.fromEntries(
-      categoryTranslationLocales.map((locale) => [locale, { name: "", description: "" }])
+      categoryTranslationLocales.map((locale) => [locale, { name: "", slug: "", description: "" }])
     ) as Record<CategoryTranslationLocale, CategoryTranslationValue>,
     seo: Object.fromEntries(
       routing.locales.map((locale) => [locale, { title: "", focusKeyword: "", description: "" }])
@@ -95,7 +95,10 @@ export function CategoryAiLocalizationPanel({
   const [pending, startTransition] = useTransition();
   const source = mode === "create" ? { name: manualSourceName, description: manualSourceDescription } : localeValue(values, sourceLocale);
   const activeLocales = normalizeCategoryEnabledLocales(enabledLocales);
-  const missingCount = activeLocales.filter((locale) => !localeValue(values, locale).name.trim()).length;
+  const missingCount = activeLocales.filter((locale) => {
+    const value = localeValue(values, locale);
+    return !value.name.trim() || !value.slug.trim();
+  }).length;
 
   useEffect(() => {
     if (defaultSourceLocale) setSourceLocale(defaultSourceLocale);
@@ -183,7 +186,7 @@ export function CategoryAiLocalizationPanel({
         <details className="rounded-md border bg-background p-3">
           <summary className="cursor-pointer text-sm font-medium">高级选项</summary>
           <div className="mt-3 grid gap-3 text-xs text-muted-foreground sm:grid-cols-2">
-            <label className="flex items-center gap-2"><input type="checkbox" checked={generateSlug} onChange={(event) => setGenerateSlug(event.target.checked)} />生成候选 Slug</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={generateSlug} onChange={(event) => setGenerateSlug(event.target.checked)} />生成各语言 Slug</label>
             <label className="flex items-center gap-2"><input type="checkbox" checked={overwriteSlug} onChange={(event) => setOverwriteSlug(event.target.checked)} />允许覆盖已有 Slug</label>
           </div>
         </details>
@@ -204,13 +207,14 @@ export function CategoryAiLocalizationPanel({
 
         {draft ? (
           <div className="space-y-3 rounded-md border bg-background p-3">
-            {draft.slug ? <div className="grid gap-2 text-sm sm:grid-cols-[140px_1fr]"><span className="font-medium text-muted-foreground">候选 Slug</span><code className="break-all rounded bg-muted px-2 py-1 text-xs">{draft.slug}</code></div> : null}
             <div className="grid gap-3 md:grid-cols-2">
               {draft.translations.map((item) => (
                 <article key={item.locale} className="min-w-0 rounded-md border p-3" dir={item.locale === "ar" ? "rtl" : "ltr"}>
                   <h4 className="font-semibold">{categoryLocaleLabels[item.locale]}</h4>
                   <p className="mt-3 text-xs font-medium text-muted-foreground">名称</p>
                   <p className="mt-1 break-words text-sm font-medium">{item.name || "暂无名称"}</p>
+                  <p className="mt-3 text-xs font-medium text-muted-foreground">Slug</p>
+                  <code className="mt-1 block break-all rounded bg-muted px-2 py-1 text-xs" dir="ltr">{item.slug}</code>
                   <p className="mt-3 text-xs font-medium text-muted-foreground">描述</p>
                   <p className="mt-1 break-words text-sm leading-6 text-muted-foreground">{item.description || "暂无描述"}</p>
                 </article>
@@ -230,7 +234,7 @@ export function CategoryAiLocalizationPanel({
         <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/50 p-4" role="alertdialog" aria-modal="true" aria-labelledby="category-ai-overwrite-title">
           <div className="w-full max-w-md rounded-xl border bg-background p-5 shadow-2xl">
             <h3 id="category-ai-overwrite-title" className="text-lg font-semibold">覆盖已有多语言内容？</h3>
-            <p className="mt-3 text-sm leading-6 text-muted-foreground">这会覆盖当前表单中已有的多语言名称和描述。尚未保存的内容可能被替换。</p>
+            <p className="mt-3 text-sm leading-6 text-muted-foreground">这会覆盖当前表单中已有的多语言名称和描述。{overwriteSlug ? "已勾选允许覆盖，现有 Slug 也会被替换。" : "现有 Slug 不会被覆盖。"}尚未保存的内容可能被替换。</p>
             <div className="mt-5 flex justify-end gap-3">
               <Button type="button" variant="outline" onClick={() => setConfirmOverwrite(false)}>取消</Button>
               <Button type="button" className="bg-amber-600 hover:bg-amber-700" onClick={() => applyDraft(true)}>确认覆盖并应用</Button>

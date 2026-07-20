@@ -69,14 +69,13 @@ export async function ProductsContent({
     page,
     perPage: settings.productsPerPage
   });
+  const canonicalSelectedCategory = category?.slug ?? selectedCategory;
   const productsPath = localePathFor("/products", locale);
   const categoryJsonLdPath = category
-    ? categoryUrlMode === "dedicated"
-      ? `/products/category/${encodeURIComponent(category.slug)}`
-      : `/products?category=${encodeURIComponent(category.slug)}`
+    ? `/products/category/${encodeURIComponent(category.slug)}`
     : "/products";
   const searchFormAction = isDedicatedCategoryPage && selectedCategory
-    ? buildProductsHref({ locale, category: selectedCategory, mode: "dedicated" })
+    ? buildProductsHref({ locale, category: canonicalSelectedCategory, mode: "dedicated" })
     : productsPath;
   const categoryDescription = category ? category.description || t("categoryDescriptionFallback") : "";
   const productCardLabels = { price: t("price"), addToCart: t("addToCart"), addedToCart: t("addedToCart"), addToCartFailed: t("addToCartFailed"), notEnoughStock: t("notEnoughStock"), viewCart: t("viewCart"), outOfStock: t("outOfStock"), lowStock: t("lowStock"), backorderAvailable: t("backorderAvailable") };
@@ -106,7 +105,7 @@ export async function ProductsContent({
       <div className="grid items-start gap-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
         <aside className="space-y-4 lg:w-64">
           <form action={searchFormAction} className="space-y-3">
-            {selectedCategory && !isDedicatedCategoryPage ? <input type="hidden" name="category" value={selectedCategory} /> : null}
+            {canonicalSelectedCategory && !isDedicatedCategoryPage ? <input type="hidden" name="category" value={canonicalSelectedCategory} /> : null}
             <label className="block text-sm">
               <span className="sr-only">{t("search")}</span>
               <input
@@ -146,7 +145,7 @@ export async function ProductsContent({
                     query,
                     mode: "dedicated"
                   })}
-                  className={`block border-b px-3 py-3 text-sm last:border-b-0 ${selectedCategory === category.slug ? "bg-primary/10 font-medium text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
+                  className={`block border-b px-3 py-3 text-sm last:border-b-0 ${canonicalSelectedCategory === category.slug ? "bg-primary/10 font-medium text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
                 >
                   {category.name}
                 </Link>
@@ -200,7 +199,7 @@ export async function ProductsContent({
                     <Link
                       href={buildProductsHref({
                         locale,
-                        category: selectedCategory,
+                        category: canonicalSelectedCategory,
                         query,
                         page: item,
                         mode: categoryUrlMode

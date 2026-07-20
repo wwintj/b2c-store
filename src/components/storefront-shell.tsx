@@ -204,7 +204,6 @@ export async function StorefrontShell({
   const logoAlt = localizedBrandingText(headerBranding.logoAlt, locale, settings.frontendSiteName);
   const mobileBrandText = localizedBrandingText(headerBranding.mobileShortSiteName, locale, settings.frontendSiteName);
   const mobileBrandLogo = headerBranding.mobileLogoUrl || headerBranding.desktopLogoUrl;
-  const productsPath = localePathFor("/products", locale);
   const footerColumns = footer.footerConfig.columns
     .filter((column) => column.enabled)
     .sort((left, right) => left.sortOrder - right.sortOrder);
@@ -349,7 +348,7 @@ export async function StorefrontShell({
       const maxItems = column.options.maxItems ?? 12;
       const links = footerCategories.slice(0, maxItems).map((category) => ({
         label: category.name,
-        href: `${productsPath}?category=${encodeURIComponent(category.slug)}`
+        href: localePathFor(`/products/category/${encodeURIComponent(category.slug)}`, locale)
       }));
 
       return <FooterLinks key={column.id} title={title} links={links} />;

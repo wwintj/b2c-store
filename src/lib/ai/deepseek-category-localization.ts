@@ -1,6 +1,7 @@
 import type { Locale } from "@/i18n/routing";
 import { routing } from "@/i18n/routing";
 import type { AiLocalizationSettings } from "@/lib/settings/ai-localization-settings";
+import { normalizeCategoryLocalizedSlug } from "@/lib/category-localized-slug";
 
 export type CategoryLocalizationInput = {
   sourceLocale: Locale;
@@ -14,11 +15,11 @@ export type CategoryLocalizationInput = {
 export type CategoryLocaleDraft = {
   locale: Locale;
   name: string;
+  slug: string;
   description: string;
 };
 
 export type CategoryLocalizationDraft = {
-  slug: string;
   translations: CategoryLocaleDraft[];
 };
 
@@ -33,7 +34,6 @@ const localeNames: Record<Locale, string> = {
 
 const maxNameLength = 160;
 const maxDescriptionLength = 1_000;
-const maxSlugLength = 120;
 
 function safeString(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
@@ -41,18 +41,6 @@ function safeString(value: unknown) {
 
 function limitText(value: string, maxLength: number) {
   return Array.from(value).slice(0, maxLength).join("").trim();
-}
-
-function normalizeCategorySlug(value: string) {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, "")
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, maxSlugLength)
-    .replace(/-+$/g, "");
 }
 
 function extractJson(text: string) {
@@ -76,12 +64,17 @@ function normalizeTranslations(value: unknown) {
     if (!routing.locales.includes(locale as Locale)) continue;
 
     const name = limitText(safeString(record.name), maxNameLength);
+    const slug = normalizeCategoryLocalizedSlug(safeString(record.slug)) || normalizeCategoryLocalizedSlug(name);
     const description = limitText(safeString(record.description), maxDescriptionLength);
     if (!name) continue;
+    if (!slug) {
+      throw new Error(`AI response is missing a valid ${locale} category slug.`);
+    }
 
     byLocale.set(locale as Locale, {
       locale: locale as Locale,
       name,
+      slug,
       description
     });
   }
@@ -94,26 +87,13 @@ function normalizeTranslations(value: unknown) {
   return routing.locales.map((locale) => byLocale.get(locale)!);
 }
 
-function normalizeDraft(raw: unknown, input: CategoryLocalizationInput): CategoryLocalizationDraft {
+function normalizeDraft(raw: unknown): CategoryLocalizationDraft {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     throw new Error("AI returned an invalid JSON object.");
   }
 
-  const record = raw as Record<string, unknown>;
-  const translations = normalizeTranslations(record.translations);
-  const englishName = translations.find((item) => item.locale === "en")?.name || input.source.name;
-  const slug = input.generateSlug
-    ? normalizeCategorySlug(safeString(record.slug)) || normalizeCategorySlug(englishName)
-    : normalizeCategorySlug(englishName);
-
-  if (!slug) {
-    throw new Error("AI response did not include a valid slug.");
-  }
-
-  return {
-    slug,
-    translations
-  };
+  const translations = normalizeTranslations((raw as Record<string, unknown>).translations);
+  return { translations };
 }
 
 function buildPrompt(input: CategoryLocalizationInput, glossary: string) {
@@ -128,14 +108,13 @@ Return valid JSON only. Do not wrap the JSON in Markdown.
 
 Required JSON schema:
 {
-  "slug": "",
   "translations": [
-    { "locale": "en", "name": "", "description": "" },
-    { "locale": "zh", "name": "", "description": "" },
-    { "locale": "es", "name": "", "description": "" },
-    { "locale": "fr", "name": "", "description": "" },
-    { "locale": "ru", "name": "", "description": "" },
-    { "locale": "ar", "name": "", "description": "" }
+    { "locale": "en", "name": "", "slug": "", "description": "" },
+    { "locale": "zh", "name": "", "slug": "", "description": "" },
+    { "locale": "es", "name": "", "slug": "", "description": "" },
+    { "locale": "fr", "name": "", "slug": "", "description": "" },
+    { "locale": "ru", "name": "", "slug": "", "description": "" },
+    { "locale": "ar", "name": "", "slug": "", "description": "" }
   ]
 }
 
@@ -146,8 +125,11 @@ Rules:
 - Descriptions should be short, useful category summaries, not keyword stuffing.
 - Preserve product category meaning across all locales.
 - Do not invent brand claims, certifications, prices, shipping promises, or product specs.
-- slug must be lowercase, hyphen-separated, ASCII when possible, with no slash, question mark, hash, or ampersand.
-- Generate global slug: ${input.generateSlug ? "yes" : "yes, use a safe English category slug"}.
+- Every locale must include its own slug based on that locale's category name and search usage.
+- Every slug must contain ASCII lowercase letters, numbers, and single hyphens only.
+- Transliterate Chinese, Russian, and Arabic naturally and consistently into Latin characters.
+- Never use Unicode, slashes, question marks, hashes, ampersands, random numbers, or meaningless affixes in slugs.
+- Generate localized slugs: ${input.generateSlug ? "yes" : "yes; they are required for a valid draft"}.
 
 Glossary / terminology to preserve:
 ${glossary || "(none)"}
@@ -221,7 +203,7 @@ export async function generateDeepSeekCategoryLocalization(
       throw new Error("DeepSeek did not return valid JSON.");
     }
 
-    return normalizeDraft(parsed, input);
+    return normalizeDraft(parsed);
   } catch (error) {
     if (error instanceof Error && error.name === "AbortError") {
       throw new Error("DeepSeek request timed out. Please try again later.");

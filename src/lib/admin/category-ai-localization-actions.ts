@@ -56,7 +56,7 @@ export async function generateCategoryLocalizationDraft(formData: FormData) {
       after: {
         sourceLocale,
         model: settings.deepseek.model,
-        generatedSlug: draft.slug,
+        generatedSlugs: Object.fromEntries(draft.translations.map((item) => [item.locale, item.slug])),
         generatedLocales: draft.translations.map((item) => item.locale),
         hasSourceDescription: Boolean(input.source.description)
       }

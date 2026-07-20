@@ -1,8 +1,11 @@
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { StorefrontShell } from "@/components/storefront-shell";
 import { ProductsContent } from "@/components/storefront/products-content";
-import { getActiveCategoryBySlug } from "@/lib/catalog";
+import { resolveActiveCategoryBySlug } from "@/lib/catalog";
+import { categoryLocalizedPath } from "@/lib/category-localized-slug";
+import { localePathFor } from "@/i18n/locale-detection";
+import type { Locale } from "@/i18n/routing";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 
 export const dynamic = "force-dynamic";
@@ -14,9 +17,9 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const category = await getActiveCategoryBySlug(slug, "zh");
+  const resolution = await resolveActiveCategoryBySlug(slug, "zh");
 
-  if (!category) {
+  if (!resolution) {
     return buildPageMetadata({
       locale: "zh",
       path: "/products",
@@ -24,14 +27,17 @@ export async function generateMetadata({
       description: "瀏覽我們的產品目錄。"
     });
   }
+  const category = resolution.category;
 
   const t = await getTranslations({ locale: "zh", namespace: "products" });
 
   return buildPageMetadata({
     locale: "zh",
-    path: `/products/category/${encodeURIComponent(category.slug)}`,
+    path: categoryLocalizedPath(category.slug),
     title: category.seoTitle || category.name,
-    description: category.seoDescription || category.description || t("categoryDescriptionFallback")
+    description: category.seoDescription || category.description || t("categoryDescriptionFallback"),
+    localizedPaths: resolution.localizedPaths,
+    hrefLangByLocale: { zh: "zh-CN" }
   });
 }
 
@@ -43,14 +49,22 @@ export default async function ProductsCategoryPage({
   searchParams: Promise<{ page?: string; q?: string }>;
 }) {
   const [{ slug }, query] = await Promise.all([params, searchParams]);
-  const category = await getActiveCategoryBySlug(slug, "zh");
+  const resolution = await resolveActiveCategoryBySlug(slug, "zh");
 
-  if (!category) {
+  if (!resolution) {
     notFound();
   }
+  if (resolution.shouldRedirect) {
+    permanentRedirect(categoryLocalizedPath(resolution.canonicalSlug));
+  }
+  const category = resolution.category;
+  const alternateLocalePaths = Object.fromEntries(Object.entries(resolution.localizedPaths).map(([targetLocale, path]) => [
+    targetLocale,
+    localePathFor(path, targetLocale as Locale)
+  ])) as Partial<Record<Locale, string>>;
 
   return (
-    <StorefrontShell locale="zh">
+    <StorefrontShell locale="zh" alternateLocalePaths={alternateLocalePaths}>
       <ProductsContent
         locale="zh"
         searchParams={query}

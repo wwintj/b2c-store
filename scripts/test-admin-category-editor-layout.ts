@@ -20,7 +20,7 @@ function emptyCategoryFormValues() {
     name: "",
     slug: "",
     description: "",
-    translations: Object.fromEntries(routing.locales.map((locale) => [locale, { name: "", description: "" }])) as Record<Locale, { name: string; description: string }>,
+    translations: Object.fromEntries(routing.locales.map((locale) => [locale, { name: "", slug: "", description: "" }])) as Record<Locale, { name: string; slug: string; description: string }>,
     seo: Object.fromEntries(routing.locales.map((locale) => [locale, { title: "", focusKeyword: "", description: "" }])) as Record<Locale, { title: string; focusKeyword: string; description: string }>
   };
 }
@@ -28,9 +28,10 @@ function emptyCategoryFormValues() {
 const values = emptyCategoryFormValues();
 values.name = "Physical Products";
 values.description = "English description";
-values.translations.zh = { name: "实体产品", description: "中文说明" };
-values.translations.fr = { name: "", description: "" };
-values.translations.es = { name: "Productos", description: "" };
+values.slug = "physical-products";
+values.translations.zh = { name: "实体产品", slug: "shi-ti-chan-pin", description: "中文说明" };
+values.translations.fr = { name: "", slug: "", description: "" };
+values.translations.es = { name: "Productos", slug: "productos", description: "" };
 values.seo.en = { title: "English SEO", focusKeyword: "", description: "English meta" };
 values.seo.zh = { title: "中文 SEO", focusKeyword: "产品", description: "中文描述" };
 
@@ -43,8 +44,10 @@ assert.deepEqual(
 assert.deepEqual(getCategoryTranslationCompletion(values, ["en", "zh", "fr"]), {
   total: 3,
   completedNames: 2,
+  completedSlugs: 2,
   completedDescriptions: 2,
   missingNameLocales: ["fr"],
+  missingSlugLocales: ["fr"],
   missingDescriptionLocales: ["fr"]
 });
 assert.equal(resolveInitialTranslationLocale(values, "zh", ["en", "zh", "fr"]), "fr");
@@ -57,40 +60,40 @@ assert.equal(resolveInitialSeoLocale(values, "zh", ["en", "zh", "fr"]), "fr");
 assert.equal(resolveInitialCategoryEditorLocale(values, "zh", ["en", "zh", "fr"]), "fr", "missing names take priority");
 
 const seoIncompleteValues = structuredClone(values);
-seoIncompleteValues.translations.fr = { name: "Produits", description: "Description" };
+seoIncompleteValues.translations.fr = { name: "Produits", slug: "produits", description: "Description" };
 assert.equal(resolveInitialCategoryEditorLocale(seoIncompleteValues, "zh", ["en", "zh", "fr"]), "fr", "missing SEO is the second priority");
 seoIncompleteValues.seo.fr = { title: "SEO français", focusKeyword: "produits", description: "Description SEO" };
 assert.equal(resolveInitialCategoryEditorLocale(seoIncompleteValues, "zh", ["en", "zh", "fr"]), "zh", "default locale is used when enabled content is complete");
 
 const localizationDraft = {
-  slug: "new-slug",
   translations: [
-    { locale: "en" as const, name: "Replacement", description: "Replacement description" },
-    { locale: "fr" as const, name: "Produits", description: "Description française" }
+    { locale: "en" as const, name: "Replacement", slug: "replacement", description: "Replacement description" },
+    { locale: "fr" as const, name: "Produits", slug: "produits-francais", description: "Description française" }
   ]
 };
 const fillOnly = applyCategoryLocalizationDraft(values, localizationDraft, { overwriteExisting: false, overwriteSlug: false });
 assert.equal(fillOnly.name, "Physical Products");
-assert.equal(fillOnly.translations.fr.name, "Produits");
+assert.equal(fillOnly.translations.fr?.name, "Produits");
+assert.equal(fillOnly.translations.fr?.slug, "produits-francais");
 const overwrite = applyCategoryLocalizationDraft(values, localizationDraft, { overwriteExisting: true, overwriteSlug: true });
 assert.equal(overwrite.name, "Replacement");
-assert.equal(overwrite.slug, "new-slug");
+assert.equal(overwrite.slug, "replacement");
 
 const seoDraft = {
   en: { title: "Replacement SEO", focusKeyword: "replacement", description: "Replacement meta" },
   fr: { title: "SEO français", focusKeyword: "produits", description: "Description SEO" }
 };
-assert.equal(applyCategorySeoDraft(values, seoDraft, false).seo.en.title, "English SEO");
-assert.equal(applyCategorySeoDraft(values, seoDraft, false).seo.fr.title, "SEO français");
-assert.equal(applyCategorySeoDraft(values, seoDraft, true).seo.en.title, "Replacement SEO");
+assert.equal(applyCategorySeoDraft(values, seoDraft, false).seo.en?.title, "English SEO");
+assert.equal(applyCategorySeoDraft(values, seoDraft, false).seo.fr?.title, "SEO français");
+assert.equal(applyCategorySeoDraft(values, seoDraft, true).seo.en?.title, "Replacement SEO");
 
 const submittedLocaleFields = [
   "name",
   "description",
-  "slug",
   "translation_en_slug",
   ...routing.locales.filter((locale) => locale !== "en").flatMap((locale) => [
     categoryTranslationInputName(locale, "name"),
+    categoryTranslationInputName(locale, "slug"),
     categoryTranslationInputName(locale, "description")
   ]),
   ...routing.locales.flatMap((locale) => [
@@ -101,7 +104,7 @@ const submittedLocaleFields = [
 ];
 assert.equal(new Set(submittedLocaleFields).size, submittedLocaleFields.length, "all content and SEO field names must be unique");
 assert.deepEqual(submittedLocaleFields.filter((field) => field.startsWith("seo_en_")), ["seo_en_title", "seo_en_focusKeyword", "seo_en_description"]);
-assert.deepEqual(submittedLocaleFields.filter((field) => field.startsWith("translation_zh_")), ["translation_zh_name", "translation_zh_description"]);
+assert.deepEqual(submittedLocaleFields.filter((field) => field.startsWith("translation_zh_")), ["translation_zh_name", "translation_zh_slug", "translation_zh_description"]);
 assert.deepEqual(submittedLocaleFields.filter((field) => field.startsWith("seo_zh_")), ["seo_zh_title", "seo_zh_focusKeyword", "seo_zh_description"]);
 
 const visiblePanelClass = categoryEditorPanelClass(true);
@@ -123,7 +126,7 @@ assert.doesNotMatch(editFormSource, /const \[activeTab, setActiveTab\]/);
 assert.doesNotMatch(editFormSource, /const mainTabs/);
 assert.equal((editFormSource.match(/<CategoryEditorTabs\b/g) ?? []).length, 1, "the editor should render one language tab list only");
 assert.match(editFormSource, /activeTab=\{activeLocale\} onChange=\{setActiveLocale\}/);
-for (const label of ["分类链接与发布", "AI 分类助手", "分类内容完成度", "高级设置"]) assert.match(editFormSource, new RegExp(label));
+for (const label of ["发布设置", "AI 分类助手", "分类内容完成度", "高级设置"]) assert.match(editFormSource, new RegExp(label));
 
 assert.match(tabsSource, /role="tablist"/);
 assert.match(tabsSource, /role="tab"/);
@@ -142,6 +145,7 @@ assert.match(editFormSource, /CategorySeoLocaleFields locale=\{locale\}/);
 assert.match(editFormSource, /英文名称 \*/);
 assert.match(editFormSource, /英文描述/);
 assert.match(editFormSource, /name=\{categoryTranslationInputName\(locale, "name"\)\}/);
+assert.match(editFormSource, /name=\{categoryTranslationInputName\(locale, "slug"\)\}/);
 assert.match(editFormSource, /name=\{categoryTranslationInputName\(locale, "description"\)\}/);
 assert.match(seoSource, /name=\{categorySeoInputName\(locale, "title"\)\}/);
 assert.match(seoSource, /name=\{categorySeoInputName\(locale, "focusKeyword"\)\}/);
@@ -149,7 +153,8 @@ assert.match(seoSource, /name=\{categorySeoInputName\(locale, "description"\)\}/
 
 assert.equal((editFormSource.match(/name="name"/g) ?? []).length, 1, "English name must have one submitted field");
 assert.equal((editFormSource.match(/name="description"/g) ?? []).length, 1, "English description must have one submitted field");
-assert.equal((editFormSource.match(/name="slug"/g) ?? []).length, 1, "category slug must have one submitted field");
+assert.equal((editFormSource.match(/name="slug"/g) ?? []).length, 0, "the editor must not expose a separate global slug field");
+assert.equal((editFormSource.match(/categoryTranslationInputName\(locale, "slug"\)/g) ?? []).length, 2, "English and non-English panels share the localized slug renderer");
 assert.equal((seoSource.match(/name=\{categorySeoInputName\(locale, "title"\)\}/g) ?? []).length, 1, "SEO title should have one renderer");
 assert.equal((seoSource.match(/name=\{categorySeoInputName\(locale, "focusKeyword"\)\}/g) ?? []).length, 1, "SEO keyword should have one renderer");
 assert.equal((seoSource.match(/name=\{categorySeoInputName\(locale, "description"\)\}/g) ?? []).length, 1, "SEO description should have one renderer");
@@ -175,6 +180,7 @@ assert.doesNotMatch(editFormSource, /CategoryStatusToggle/);
 assert.equal((editFormSource.match(/关联产品：/g) ?? []).length, 1, "product count should only appear in the sticky summary");
 assert.doesNotMatch(editFormSource, /分类 ID/);
 assert.equal((editFormSource.match(/发布状态/g) ?? []).length, 1);
+assert.match(editFormSource, /Slug：\{translationCompletion\.completedSlugs\}/);
 assert.match(editFormSource, /精确排序值/);
 assert.doesNotMatch(aiSource, /min-w-\[720px\]/);
 assert.doesNotMatch(seoSource, /min-w-\[760px\]/);
