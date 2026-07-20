@@ -29,6 +29,13 @@ export type AdminProductLanguageSummary = {
   total: number;
 };
 
+export type AdminProductAdvancedFilterValues = {
+  type?: string | null;
+  stock?: string | null;
+  readiness?: string | null;
+  issue?: string | null;
+};
+
 export type AdminProductInventorySummary = {
   label: string;
   tone: "muted" | "success" | "warning" | "danger";
@@ -238,6 +245,24 @@ export function adminProductsHref(values: Record<string, string | undefined | nu
   }
   const query = params.toString();
   return `/admin/products${query ? `?${query}` : ""}`;
+}
+
+export function adminProductAdvancedFilterCount(values: AdminProductAdvancedFilterValues) {
+  return [values.type, values.stock, values.readiness, values.issue]
+    .filter((value) => Boolean(value?.trim())).length;
+}
+
+export function shouldOpenAdminProductAdvancedFilters(values: AdminProductAdvancedFilterValues) {
+  return adminProductAdvancedFilterCount(values) > 0;
+}
+
+export function clearAdminProductAdvancedFiltersHref(values: Record<string, string | undefined | null>) {
+  return adminProductsHref({
+    q: values.q,
+    status: values.status,
+    category: values.category,
+    sort: values.sort
+  });
 }
 
 export function safeAdminProductsReturnTo(value: FormDataEntryValue | string | null | undefined) {

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { unstable_noStore as noStore } from "next/cache";
 import { AdminShell } from "@/components/admin-shell";
+import { AdminProductFilters } from "@/components/admin/admin-product-filters";
 import { AdminProductList } from "@/components/admin/admin-product-list";
 import { AdminToast } from "@/components/admin/admin-toast";
 import { Button } from "@/components/ui/button";
@@ -19,11 +20,7 @@ import { getLibraryMediaAssets } from "@/lib/admin/media-assets";
 import { buildProductContactReadiness } from "@/lib/admin/product-edit-data";
 import {
   buildProductListFilterCounts,
-  isProductListFilterActive,
   normalizeProductListFilter,
-  productListFilterCount,
-  productListFilterHref,
-  productListFilterSections,
   productMatchesListFilter
 } from "@/lib/admin/product-list-filters";
 import { buildProductReadiness } from "@/lib/admin/product-readiness";
@@ -432,10 +429,6 @@ export default async function AdminProductsPage({
     activeFilter.type !== "all" || searchQuery || selectedStatus || selectedCategorySlug ||
     selectedProductType || selectedStockFilter || selectedSort !== "featured"
   );
-  const moreFiltersOpen = Boolean(
-    activeFilter.type !== "all" || selectedProductType || selectedStockFilter
-  );
-  const filterSections = productListFilterSections.filter((section) => section.label !== "产品状态");
 
   return (
     <AdminShell title="全部产品" description="管理产品内容、价格、库存、发布状态和 SEO 完整度。">
@@ -454,113 +447,27 @@ export default async function AdminProductsPage({
           </div>
         ) : null}
 
-        <section className="rounded-lg border bg-card p-4" aria-labelledby="product-list-filters-title">
-          <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 id="product-list-filters-title" className="text-sm font-semibold">产品筛选</h2>
-              <p className="mt-1 text-xs text-muted-foreground">先使用常用条件定位产品，需要时再展开类型、库存和发布检查。</p>
-            </div>
-            {hasFilters ? <Button asChild variant="outline" size="sm"><Link href="/admin/products">重置全部筛选</Link></Button> : null}
-          </div>
-          <form action="/admin/products" className="grid gap-3 lg:grid-cols-[minmax(220px,1.5fr)_minmax(120px,.7fr)_minmax(160px,1fr)_minmax(150px,.8fr)_auto_auto]">
-            {activeFilter.type === "readiness" ? <input type="hidden" name="readiness" value={activeFilter.value} /> : null}
-            {activeFilter.type === "issue" ? <input type="hidden" name="issue" value={activeFilter.value} /> : null}
-            <label className="space-y-1 text-xs font-medium text-muted-foreground">
-              <span>搜索</span>
-              <input name="q" defaultValue={searchQuery ?? ""} placeholder="产品名称、Slug、描述、分类……" className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground" />
-            </label>
-            <label className="space-y-1 text-xs font-medium text-muted-foreground">
-              <span>状态</span>
-              <select name="status" defaultValue={selectedStatus ?? ""} className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground">
-                <option value="">全部状态</option>
-                {statusOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-              </select>
-            </label>
-            <label className="space-y-1 text-xs font-medium text-muted-foreground">
-              <span>分类</span>
-              <select name="category" defaultValue={selectedCategorySlug ?? ""} className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground">
-                <option value="">全部分类</option>
-                <option value={uncategorizedCategoryValue}>未分类产品</option>
-                {hasInvalidCategory ? <option value={selectedCategorySlug}>无效分类：{selectedCategorySlug}</option> : null}
-                {categoryOptions.map((item) => <option key={item.id} value={item.slug}>{item.label}{item.isActive ? "" : "（已停用）"}</option>)}
-              </select>
-            </label>
-            <label className="space-y-1 text-xs font-medium text-muted-foreground">
-              <span>排序</span>
-              <select name="sort" defaultValue={selectedSort} className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground">
-                {sortOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-              </select>
-            </label>
-            <div className="flex items-end"><Button type="submit" className="h-10 w-full lg:w-auto">筛选</Button></div>
-            <details className="group contents" open={moreFiltersOpen}>
-              <summary className="flex h-10 cursor-pointer list-none items-center justify-center self-end rounded-md border bg-background px-4 text-sm font-medium hover:bg-muted lg:w-auto">
-                更多筛选 <span className="ml-1 text-muted-foreground group-open:rotate-180" aria-hidden="true">⌄</span>
-              </summary>
-              <div className="col-span-full mt-1 space-y-4 rounded-md border bg-muted/20 p-4">
-                <div className="grid gap-3 sm:grid-cols-2 lg:max-w-2xl">
-                  <label className="space-y-1 text-xs font-medium text-muted-foreground">
-                    <span>产品类型</span>
-                    <select name="type" defaultValue={selectedProductType ?? ""} className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground">
-                      <option value="">全部类型</option>
-                      {productTypeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                    </select>
-                  </label>
-                  <label className="space-y-1 text-xs font-medium text-muted-foreground">
-                    <span>库存状态</span>
-                    <select name="stock" defaultValue={selectedStockFilter ?? ""} className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground">
-                      <option value="">全部库存</option>
-                      {stockFilterOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                    </select>
-                  </label>
-                </div>
-                {filterSections.map((section) => (
-                  <div key={section.label} className="flex flex-wrap items-center gap-2">
-                    <span className="min-w-20 text-xs font-medium text-muted-foreground">{section.label}</span>
-                    {section.options.map((option) => {
-                      const isActive = isProductListFilterActive(activeFilter, option.filter);
-                      const count = productListFilterCount(filterCounts, option.filter);
-                      return (
-                        <Link
-                          key={`${option.filter.type}-${option.filter.type === "all" ? "all" : option.filter.value}`}
-                          href={productListFilterHref(option.filter, preservedFilterParams)}
-                          className={isActive
-                            ? "inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground shadow-sm"
-                            : "inline-flex items-center gap-1.5 rounded-full border bg-background px-3 py-1 text-xs text-foreground hover:bg-muted"}
-                        >
-                          <span>{option.label}</span><span className={isActive ? "text-primary-foreground/80" : "text-muted-foreground"}>{count}</span>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                ))}
-              </div>
-            </details>
-          </form>
-
-          {hasInvalidCategory ? (
-            <div className="mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-              分类不存在或已被删除：{selectedCategorySlug}
-            </div>
-          ) : hasFilters ? (
-            <div className="mt-4 flex flex-wrap gap-2 text-xs text-muted-foreground">
-              {searchQuery ? <span className="rounded-full bg-muted px-2.5 py-1">搜索：{searchQuery}</span> : null}
-              {selectedStatus ? <span className="rounded-full bg-muted px-2.5 py-1">状态：{statusOptions.find((option) => option.value === selectedStatus)?.label}</span> : null}
-              {selectedCategory ? <span className="rounded-full bg-muted px-2.5 py-1">分类：{selectedCategory.label}</span> : null}
-              {selectedCategorySlug === uncategorizedCategoryValue ? <span className="rounded-full bg-muted px-2.5 py-1">分类：未分类</span> : null}
-              {selectedProductType ? <span className="rounded-full bg-muted px-2.5 py-1">类型：{productTypeLabel(selectedProductType)}</span> : null}
-              {selectedStockFilter ? <span className="rounded-full bg-muted px-2.5 py-1">库存：{stockFilterOptions.find((option) => option.value === selectedStockFilter)?.label}</span> : null}
-              {activeFilter.type === "readiness" ? (
-                <span className="rounded-full bg-muted px-2.5 py-1">发布状态：{readinessSummaryLabel(activeFilter.value)}</span>
-              ) : null}
-              {activeFilter.type === "issue" ? (
-                <span className="rounded-full bg-muted px-2.5 py-1">
-                  发布问题：{filterSections.flatMap((section) => section.options).find((option) => option.filter.type === "issue" && option.filter.value === activeFilter.value)?.label ?? activeFilter.value}
-                </span>
-              ) : null}
-              {selectedSort !== "featured" ? <span className="rounded-full bg-muted px-2.5 py-1">排序：{sortOptions.find((option) => option.value === selectedSort)?.label}</span> : null}
-            </div>
-          ) : null}
-        </section>
+        <AdminProductFilters
+          key={returnTo}
+          searchQuery={searchQuery}
+          selectedStatus={selectedStatus}
+          selectedCategorySlug={selectedCategorySlug}
+          selectedCategoryLabel={selectedCategory?.label}
+          selectedProductType={selectedProductType}
+          selectedStockFilter={selectedStockFilter}
+          selectedSort={selectedSort}
+          uncategorizedCategoryValue={uncategorizedCategoryValue}
+          categoryOptions={categoryOptions}
+          productTypeOptions={productTypeOptions}
+          stockFilterOptions={stockFilterOptions}
+          statusOptions={statusOptions}
+          sortOptions={sortOptions}
+          activeFilter={activeFilter}
+          filterCounts={filterCounts}
+          preservedFilterParams={preservedFilterParams}
+          hasFilters={hasFilters}
+          hasInvalidCategory={hasInvalidCategory}
+        />
 
         {products.length === 0 ? (
           <div className="rounded-lg border border-dashed p-8 text-center">

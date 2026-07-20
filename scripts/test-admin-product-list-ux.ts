@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
+  adminProductAdvancedFilterCount,
   adminProductsHref,
   buildAdminProductInventorySummary,
   buildAdminProductLanguageSummary,
+  clearAdminProductAdvancedFiltersHref,
   groupAdminProductList,
   normalizeAdminProductListSort,
   resolveAdminLocalizedSlug,
   resolveAdminLocalizedTitle,
   safeAdminProductsReturnTo,
+  shouldOpenAdminProductAdvancedFilters,
   sortAdminProductList,
   withAdminProductsFeedback
 } from "../src/lib/admin/admin-product-list";
@@ -88,6 +92,23 @@ assert.equal(
   ),
   "/admin/products?q=milk&status=ACTIVE&category=digital&type=DIGITAL&stock=untracked&sort=price_desc&issue=seo"
 );
+assert.equal(adminProductAdvancedFilterCount({ type: "DIGITAL", stock: "untracked", readiness: "ready" }), 3);
+assert.equal(adminProductAdvancedFilterCount({}), 0);
+assert.equal(shouldOpenAdminProductAdvancedFilters({ issue: "seo" }), true);
+assert.equal(shouldOpenAdminProductAdvancedFilters({}), false);
+assert.equal(
+  clearAdminProductAdvancedFiltersHref({
+    q: "milk",
+    status: "ACTIVE",
+    category: "digital",
+    sort: "price_desc",
+    type: "DIGITAL",
+    stock: "untracked",
+    readiness: "ready",
+    issue: "seo"
+  }),
+  "/admin/products?q=milk&status=ACTIVE&category=digital&sort=price_desc"
+);
 assert.equal(safeAdminProductsReturnTo(href), href);
 assert.equal(safeAdminProductsReturnTo("https://evil.example/admin/products"), "/admin/products");
 assert.equal(safeAdminProductsReturnTo("//evil.example/admin/products"), "/admin/products");
@@ -100,5 +121,29 @@ assert.equal(
   withAdminProductsFeedback(href, "saved", "product_pinned"),
   "/admin/products?q=milk&status=ACTIVE&sort=updated_desc&saved=product_pinned"
 );
+
+const advancedFiltersSource = readFileSync("src/components/admin/admin-product-filters.tsx", "utf8");
+assert.match(advancedFiltersSource, /aria-expanded=\{open\}/);
+assert.match(advancedFiltersSource, /admin-product-advanced-filters/);
+assert.doesNotMatch(advancedFiltersSource, /<details|<summary|group contents/);
+assert.equal((advancedFiltersSource.match(/<form/g) ?? []).length, 1);
+
+const actionMenuSource = readFileSync("src/components/admin/admin-product-actions-menu.tsx", "utf8");
+assert.match(actionMenuSource, /createPortal\(/);
+assert.match(actionMenuSource, /document\.body/);
+assert.match(actionMenuSource, /z-\[99\]/);
+assert.match(actionMenuSource, /z-\[100\]/);
+assert.match(actionMenuSource, /bg-popover/);
+assert.match(actionMenuSource, /name="returnTo"/);
+assert.match(actionMenuSource, /returnTo=\{returnTo\}/);
+assert.doesNotMatch(actionMenuSource, /estimatedHeight/);
+
+const globalStylesSource = readFileSync("src/app/globals.css", "utf8");
+assert.match(globalStylesSource, /--popover: 0 0% 100%/);
+assert.match(globalStylesSource, /--popover-foreground: 224 20% 12%/);
+
+const tailwindSource = readFileSync("tailwind.config.ts", "utf8");
+assert.match(tailwindSource, /DEFAULT: "hsl\(var\(--popover\)\)"/);
+assert.match(tailwindSource, /foreground: "hsl\(var\(--popover-foreground\)\)"/);
 
 console.log("Admin product list UX tests passed.");
