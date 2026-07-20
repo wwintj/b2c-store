@@ -60,6 +60,11 @@ import {
   safeAdminProductsReturnTo,
   withAdminProductsFeedback
 } from "@/lib/admin/admin-product-list";
+import {
+  getCategoryMovePlan,
+  safeAdminCategoriesReturnTo,
+  withAdminCategoriesFeedback
+} from "@/lib/admin/admin-category-list";
 
 function text(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -343,12 +348,26 @@ async function maybeSaveUpload(formData: FormData, key: string, kind: "images" |
   return saveUpload(file, kind);
 }
 
+function categoryEditorFeedbackPath(
+  categoryId: string | null,
+  returnTo: string,
+  key: "error" | "saved",
+  value: string
+) {
+  const path = categoryId
+    ? `/admin/categories/${encodeURIComponent(categoryId)}/edit`
+    : "/admin/categories/new";
+  const params = new URLSearchParams({ returnTo: safeAdminCategoriesReturnTo(returnTo), [key]: value });
+  return `${path}?${params.toString()}`;
+}
+
 export async function saveCategory(formData: FormData) {
-  await requireSuperAdmin("/admin/categories");
+  const returnTo = safeAdminCategoriesReturnTo(formData.get("returnTo"));
+  await requireSuperAdmin(returnTo);
 
   const id = text(formData.get("id"));
   const name = text(formData.get("name"));
-  const slug = text(formData.get("translation_en_slug"));
+  const slug = text(formData.get("translation_en_slug")) || text(formData.get("slug"));
   const description = text(formData.get("description"));
   const sortOrder = parseSortOrder(formData.get("sortOrder"));
   const isActive = text(formData.get("status")) === "active";
@@ -356,9 +375,10 @@ export async function saveCategory(formData: FormData) {
   const categorySeo = readCategorySeoInput(formData);
 
   if (!name || !slug) {
-    redirectWithError("/admin/categories", "missing_required_fields");
+    redirect(categoryEditorFeedbackPath(id || null, returnTo, "error", "missing_required_fields"));
   }
 
+  let savedCategoryId = id;
   try {
     const beforeCategory = id
       ? await prisma.category.findUnique({
@@ -367,7 +387,7 @@ export async function saveCategory(formData: FormData) {
         })
       : null;
 
-    await prisma.$transaction(async (tx) => {
+    savedCategoryId = await prisma.$transaction(async (tx) => {
       const existing = id
         ? await tx.category.findUnique({
             where: { id },
@@ -442,12 +462,13 @@ export async function saveCategory(formData: FormData) {
           });
         }
       }
+      return category.id;
     });
 
     await writeAuditLog({
       action: id ? "update_category" : "create_category",
       entityType: "category",
-      entityId: id || undefined,
+      entityId: savedCategoryId,
       entityLabel: name,
       before: beforeCategory,
       after: {
@@ -460,23 +481,28 @@ export async function saveCategory(formData: FormData) {
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      redirectWithError("/admin/categories", "slug_exists");
+      redirect(categoryEditorFeedbackPath(id || null, returnTo, "error", "slug_exists"));
+    }
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+      redirect(withAdminCategoriesFeedback(returnTo, "error", "category_not_found"));
     }
 
     throw error;
   }
 
   revalidatePath("/admin/categories");
+  revalidatePath(`/admin/categories/${savedCategoryId}/edit`);
   revalidatePath("/products");
-  redirectWithSaved("/admin/categories", id ? "category_saved" : "category_created");
+  redirect(categoryEditorFeedbackPath(savedCategoryId, returnTo, "saved", id ? "category_saved" : "category_created"));
 }
 
 export async function deleteCategory(formData: FormData) {
-  await requireSuperAdmin("/admin/categories");
+  const returnTo = safeAdminCategoriesReturnTo(formData.get("returnTo"));
+  await requireSuperAdmin(returnTo);
 
   const id = text(formData.get("id"));
   if (!id) {
-    redirectWithError("/admin/categories", "missing_required_fields");
+    redirect(withAdminCategoriesFeedback(returnTo, "error", "missing_required_fields"));
   }
 
   const category = await prisma.category.findUnique({
@@ -492,21 +518,22 @@ export async function deleteCategory(formData: FormData) {
   });
 
   if (!category) {
-    redirectWithError("/admin/categories", "category_not_found");
+    redirect(withAdminCategoriesFeedback(returnTo, "error", "category_not_found"));
   }
 
   const productCount = category._count.products;
 
-  await prisma.$transaction(async (tx) => {
-    await tx.product.updateMany({
-      where: { categoryId: id },
-      data: { categoryId: null }
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.product.updateMany({
+        where: { categoryId: id },
+        data: { categoryId: null }
+      });
+      await tx.category.delete({ where: { id } });
     });
-
-    await tx.category.delete({
-      where: { id }
-    });
-  });
+  } catch {
+    redirect(withAdminCategoriesFeedback(returnTo, "error", "category_delete_failed"));
+  }
 
   await writeAuditLog({
     action: "delete_category",
@@ -527,15 +554,16 @@ export async function deleteCategory(formData: FormData) {
   revalidatePath("/admin/categories");
   revalidatePath("/admin/products");
   revalidatePath("/products");
-  redirectWithSaved("/admin/categories", "category_deleted");
+  redirect(withAdminCategoriesFeedback(returnTo, "saved", "category_deleted"));
 }
 
 export async function toggleCategoryStatus(formData: FormData) {
-  await requireSuperAdmin("/admin/categories");
+  const returnTo = safeAdminCategoriesReturnTo(formData.get("returnTo"));
+  await requireSuperAdmin(returnTo);
 
   const id = text(formData.get("id"));
   if (!id) {
-    redirectWithError("/admin/categories", "missing_required_fields");
+    redirect(withAdminCategoriesFeedback(returnTo, "error", "missing_required_fields"));
   }
 
   const isActive = text(formData.get("isActive")) === "true";
@@ -544,15 +572,15 @@ export async function toggleCategoryStatus(formData: FormData) {
     where: { id },
     select: { id: true, slug: true, isActive: true }
   });
+  if (!beforeCategory) {
+    redirect(withAdminCategoriesFeedback(returnTo, "error", "category_not_found"));
+  }
 
-  await prisma.category.update({
-    where: {
-      id
-    },
-    data: {
-      isActive
-    }
-  });
+  try {
+    await prisma.category.update({ where: { id }, data: { isActive } });
+  } catch {
+    redirect(withAdminCategoriesFeedback(returnTo, "error", "category_status_failed"));
+  }
 
   await writeAuditLog({
     action: isActive ? "enable_category" : "disable_category",
@@ -564,7 +592,85 @@ export async function toggleCategoryStatus(formData: FormData) {
   });
 
   revalidatePath("/admin/categories");
-  redirectWithSaved("/admin/categories", isActive ? "category_enabled" : "category_disabled");
+  revalidatePath(`/admin/categories/${id}/edit`);
+  revalidatePath("/products");
+  const saved = isActive ? "category_enabled" : "category_disabled";
+  if (text(formData.get("editAfterToggle")) === "true") {
+    redirect(categoryEditorFeedbackPath(id, returnTo, "saved", saved));
+  }
+  redirect(withAdminCategoriesFeedback(returnTo, "saved", saved));
+}
+
+export async function moveCategory(formData: FormData) {
+  const returnTo = safeAdminCategoriesReturnTo(formData.get("returnTo"));
+  await requireSuperAdmin(returnTo);
+
+  const id = text(formData.get("id"));
+  const direction = text(formData.get("direction"));
+  if (!id || (direction !== "up" && direction !== "down")) {
+    redirect(withAdminCategoriesFeedback(returnTo, "error", "category_order_unavailable"));
+  }
+
+  try {
+    const result = await prisma.$transaction(
+      async (tx) => {
+        const current = await tx.category.findUnique({
+          where: { id },
+          select: { id: true, parentId: true, slug: true }
+        });
+        if (!current) return { status: "not-found" } as const;
+
+        const siblings = await tx.category.findMany({
+          where: { parentId: current.parentId },
+          select: { id: true, parentId: true, sortOrder: true, createdAt: true },
+          orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }]
+        });
+        const plan = getCategoryMovePlan(siblings, id, direction);
+        if (!plan) return { status: "unavailable" } as const;
+
+        const currentOrder = new Map(siblings.map((category) => [category.id, category.sortOrder]));
+        const updates = plan.filter((category) => currentOrder.get(category.id) !== category.sortOrder);
+        for (const category of updates) {
+          await tx.category.update({
+            where: { id: category.id },
+            data: { sortOrder: category.sortOrder }
+          });
+        }
+
+        return {
+          status: "updated",
+          slug: current.slug,
+          parentId: current.parentId,
+          beforeSortOrder: currentOrder.get(id),
+          afterSortOrder: plan.find((item) => item.id === id)?.sortOrder
+        } as const;
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
+    );
+
+    if (result.status === "not-found") {
+      redirect(withAdminCategoriesFeedback(returnTo, "error", "category_not_found"));
+    }
+    if (result.status === "unavailable") {
+      redirect(withAdminCategoriesFeedback(returnTo, "error", "category_order_unavailable"));
+    }
+
+    await writeAuditLog({
+      action: "move_category",
+      entityType: "category",
+      entityId: id,
+      entityLabel: result.slug,
+      before: { direction, parentId: result.parentId, sortOrder: result.beforeSortOrder },
+      after: { direction, parentId: result.parentId, sortOrder: result.afterSortOrder }
+    });
+  } catch (error) {
+    if (isNextRedirectError(error)) throw error;
+    redirect(withAdminCategoriesFeedback(returnTo, "error", "category_order_failed"));
+  }
+
+  revalidatePath("/admin/categories");
+  revalidatePath("/products");
+  redirect(withAdminCategoriesFeedback(returnTo, "saved", "category_order_updated"));
 }
 
 function isNextRedirectError(error: unknown) {

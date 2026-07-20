@@ -303,7 +303,7 @@ export function CategoryAiLocalizationPanel({
             应用到表单
           </Button>
         ) : null}
-        <span className="text-xs text-muted-foreground">应用后仍需点击「储存」才会写入数据库。</span>
+        <span className="text-xs text-muted-foreground">应用后仍需点击「保存」才会写入数据库。</span>
       </div>
 
       {message ? (
