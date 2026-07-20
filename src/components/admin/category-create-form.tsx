@@ -3,11 +3,11 @@
 import { useEffect, useState } from "react";
 import { saveCategory } from "@/lib/admin/catalog-actions";
 import type { CategoryLocalizationDraft } from "@/lib/ai/deepseek-category-localization";
+import { applyCategoryLocalizationDraft } from "@/lib/admin/category-editor-state";
 import { CategorySeoFields } from "@/components/admin/category-seo-fields";
 import { useAdminUnsavedChanges } from "@/components/admin/unsaved-changes-provider";
 import { Button } from "@/components/ui/button";
 import {
-  applyCategoryLocalizationDraft,
   CategoryAiLocalizationPanel,
   categoryLocaleLabels,
   categoryTranslationLocales,
@@ -65,7 +65,7 @@ export function CategoryCreateForm({ returnTo }: { returnTo: string }) {
         </div>
         <div className="grid gap-4 md:grid-cols-2">
           <label className="space-y-2 text-sm">
-            <span className="font-medium">默认名称 *</span>
+            <span className="font-medium">英文 / 默认名称 *</span>
             <input name="name" value={values.name} onChange={(event) => setValues((current) => ({ ...current, name: event.target.value }))} placeholder="例如：Physical Products" className="h-10 w-full rounded-md border bg-background px-3" required />
           </label>
           <label className="space-y-2 text-sm">
@@ -73,7 +73,7 @@ export function CategoryCreateForm({ returnTo }: { returnTo: string }) {
             <input name="slug" value={values.slug} onChange={(event) => setValues((current) => ({ ...current, slug: event.target.value }))} placeholder="physical-products" className="h-10 w-full rounded-md border bg-background px-3 font-mono" required />
           </label>
           <label className="space-y-2 text-sm md:col-span-2">
-            <span className="font-medium">默认描述</span>
+            <span className="font-medium">英文 / 默认描述</span>
             <textarea name="description" value={values.description} onChange={(event) => setValues((current) => ({ ...current, description: event.target.value }))} placeholder="简要说明该分类包含的产品。" className="min-h-24 w-full rounded-md border bg-background px-3 py-2" />
           </label>
         </div>
@@ -110,7 +110,8 @@ export function CategoryCreateForm({ returnTo }: { returnTo: string }) {
         </div>
       </section>
 
-      <section className="rounded-lg border bg-card p-5">
+      <section className="space-y-4 rounded-lg border bg-card p-5">
+        <div><h2 className="text-lg font-semibold">SEO 设置</h2><p className="mt-1 text-sm text-muted-foreground">按语言编辑分类页搜索结果信息。</p></div>
         <CategorySeoFields values={values} onChange={(updater) => { setValues((current) => updater(current)); markDirty(); }} submitFormId={categoryCreateFormId} submitButtonLabel="保存分类" />
       </section>
 

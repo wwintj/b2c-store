@@ -2,8 +2,7 @@ import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { AdminToast } from "@/components/admin/admin-toast";
 import { CategoryDeleteDialog } from "@/components/admin/category-delete-dialog";
-import { CategoryEditForm, categoryEditFormId } from "@/components/admin/category-edit-form";
-import { CategoryStatusToggle } from "@/components/admin/category-status-toggle";
+import { CategoryEditForm } from "@/components/admin/category-edit-form";
 import { Button } from "@/components/ui/button";
 import { safeAdminCategoriesReturnTo } from "@/lib/admin/admin-category-list";
 import { localePathFor } from "@/i18n/locale-detection";
@@ -71,23 +70,27 @@ export default async function AdminEditCategoryPage({
   return (
     <AdminShell title="编辑产品分类" description={`${categoryName} · ${category.slug}`} callbackUrl={`/admin/categories/${id}/edit`}>
       <AdminToast type={errorMessage ? "error" : "success"} message={errorMessage ?? savedMessage} clearQueryParams={["error", "saved"]} />
-      <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/30 p-4">
-          <div className="flex flex-wrap gap-2">
-            <Button type="submit" form={categoryEditFormId}>保存修改</Button>
-            {category.isActive ? <Button asChild variant="outline"><a href={publicHref} target="_blank" rel="noopener noreferrer">查看前台</a></Button> : null}
-            <CategoryStatusToggle categoryId={category.id} active={category.isActive} returnTo={returnTo} stayOnEdit />
+      <div className="space-y-6 pb-24 md:pb-0">
+        <CategoryEditForm
+          category={{ ...category, productCount: category._count.products }}
+          returnTo={returnTo}
+          publicHref={publicHref}
+          defaultLocale={languageSettings.defaultLocale}
+          enabledLocales={languageSettings.enabledLocales}
+        />
+
+        <details className="rounded-lg border border-destructive/40 bg-destructive/5">
+          <summary className="cursor-pointer list-none p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div><h2 className="text-lg font-semibold text-destructive">危险操作</h2><p className="mt-1 text-sm text-muted-foreground">删除分类后无法恢复。</p></div>
+              <span className="rounded-md border border-destructive/30 bg-background px-2.5 py-1 text-xs text-destructive">展开</span>
+            </div>
+          </summary>
+          <div className="border-t border-destructive/20 p-5">
+            <p className="text-sm leading-6 text-muted-foreground">该分类下的产品不会被删除，但会变为未分类。</p>
+            <div className="mt-4"><CategoryDeleteDialog categoryId={category.id} categoryName={categoryName} productCount={category._count.products} returnTo={returnTo} /></div>
           </div>
-          <Button asChild variant="ghost"><Link href={returnTo}>返回分类列表</Link></Button>
-        </div>
-
-        <CategoryEditForm category={category} returnTo={returnTo} />
-
-        <section className="rounded-lg border border-destructive/40 bg-destructive/5 p-5">
-          <h2 className="text-lg font-semibold text-destructive">危险操作</h2>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">删除后无法恢复。该分类下的产品不会被删除，但会变为未分类。</p>
-          <div className="mt-4"><CategoryDeleteDialog categoryId={category.id} categoryName={categoryName} productCount={category._count.products} returnTo={returnTo} /></div>
-        </section>
+        </details>
       </div>
     </AdminShell>
   );
