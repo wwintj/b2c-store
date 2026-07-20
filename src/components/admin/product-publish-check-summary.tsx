@@ -11,7 +11,7 @@ function summaryClassName(status: ProductPublishChecklistResult["overallStatus"]
 export function ProductPublishCheckSummary({
   result,
   href,
-  actionLabel = "查看发布前检查"
+  actionLabel = "查看发布就绪检查"
 }: {
   result: ProductPublishChecklistResult;
   href?: string;
@@ -21,7 +21,7 @@ export function ProductPublishCheckSummary({
     <div className={`rounded-md border p-3 text-sm ${summaryClassName(result.overallStatus)}`}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <span className="block text-xs font-medium opacity-80">发布前检查</span>
+          <span className="block text-xs font-medium opacity-80">发布就绪检查</span>
           <strong className="mt-1 block text-base">{result.label}</strong>
           <p className="mt-1 text-xs opacity-85">
             {result.summary.blockers} 个阻塞 / {result.summary.warnings} 个建议

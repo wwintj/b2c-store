@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
@@ -8,7 +8,6 @@ import {
   type ProductPublishChecklistItem
 } from "@/lib/product-publish-checklist";
 import {
-  buildInitialProductPublishChecklistInput,
   buildProductPublishChecklistInputFromForm,
   type ProductPublishFormInputOptions
 } from "@/lib/admin/product-publish-form-input";
@@ -23,6 +22,7 @@ type ProductPublishFlowGuardProps = ProductPublishFormInputOptions & {
   hasUnsavedChanges?: boolean;
   validateBeforePublish?: () => boolean;
   onStatusChange?: (intent: ProductStatusIntent) => void;
+  onPublishBlocked?: (result: ReturnType<typeof buildProductPublishChecklist>) => void;
 };
 
 function blockerItems(result: ReturnType<typeof buildProductPublishChecklist>) {
@@ -32,6 +32,8 @@ function blockerItems(result: ReturnType<typeof buildProductPublishChecklist>) {
 }
 
 export function ProductPublishFlowGuard(props: ProductPublishFlowGuardProps) {
+  const propsRef = useRef(props);
+  propsRef.current = props;
   const confirmedForcePublishRef = useRef(false);
   const publishButtonRef = useRef<HTMLButtonElement>(null);
   const [pendingStatusIntent, setPendingStatusIntent] = useState<ProductStatusIntent | null>(null);
@@ -41,14 +43,6 @@ export function ProductPublishFlowGuard(props: ProductPublishFlowGuardProps) {
     warningCount: number;
   } | null>(null);
 
-  const publishIntentResult = useMemo(() => {
-    const input = buildInitialProductPublishChecklistInput(props);
-    return buildProductPublishChecklist({ ...input, status: "ACTIVE" });
-  }, [props]);
-  const hasSoftWarnings =
-    props.currentStatus !== "ARCHIVED" &&
-    publishIntentResult.summary.blockers === 0 &&
-    publishIntentResult.summary.warnings > 0;
   const pendingLabel = props.pendingIntent === "publish"
     ? "正在发布…"
     : props.pendingIntent === "unpublish"
@@ -75,11 +69,12 @@ export function ProductPublishFlowGuard(props: ProductPublishFlowGuardProps) {
     if (!(form instanceof HTMLFormElement)) return;
 
     const handleSubmit = (event: SubmitEvent) => {
+      const currentProps = propsRef.current;
       const submitter = event.submitter;
       const intent = submitter instanceof HTMLButtonElement ? submitter.value : "save";
       if (intent !== "publish") return;
 
-      if (!props.validateBeforePublish?.()) {
+      if (!currentProps.validateBeforePublish?.()) {
         event.preventDefault();
         return;
       }
@@ -89,13 +84,14 @@ export function ProductPublishFlowGuard(props: ProductPublishFlowGuardProps) {
       }
 
       const input = {
-        ...buildProductPublishChecklistInputFromForm(props, new FormData(form)),
+        ...buildProductPublishChecklistInputFromForm(currentProps, new FormData(form)),
         status: "ACTIVE"
       };
       const result = buildProductPublishChecklist(input);
       if (result.summary.blockers <= 0) return;
 
       event.preventDefault();
+      currentProps.onPublishBlocked?.(result);
       setDialogState({
         blockers: blockerItems(result),
         blockerCount: result.summary.blockers,
@@ -105,7 +101,7 @@ export function ProductPublishFlowGuard(props: ProductPublishFlowGuardProps) {
 
     form.addEventListener("submit", handleSubmit);
     return () => form.removeEventListener("submit", handleSubmit);
-  }, [props]);
+  }, []);
 
   return (
     <>
@@ -158,12 +154,6 @@ export function ProductPublishFlowGuard(props: ProductPublishFlowGuardProps) {
 
       {props.currentStatus === "DRAFT" ? (
         <p className="mt-2 text-xs text-muted-foreground">发布后才能查看前台产品页。</p>
-      ) : null}
-
-      {hasSoftWarnings ? (
-        <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-          这个产品可以上架，但还有 {publishIntentResult.summary.warnings} 个建议项。建议后续完善 SEO、图片 ALT、多语言内容等。
-        </p>
       ) : null}
 
       {dialogState ? (

@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  PRODUCT_FORM_VALUES_CHANGED_EVENT,
   buildInitialProductPublishChecklistInput,
   buildProductPublishChecklistInputFromForm,
   type ProductPublishFormInputOptions
@@ -105,32 +106,39 @@ export function ProductSeoAuditCard({
   variant = "full",
   ...options
 }: ProductSeoAuditCardProps) {
-  const initialAudit = useMemo(
-    () => buildProductSeoAudit(buildInitialProductPublishChecklistInput(options)),
-    [options]
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
+  const [audit, setAudit] = useState<ProductSeoAuditResult>(() =>
+    buildProductSeoAudit(buildInitialProductPublishChecklistInput(options))
   );
-  const [audit, setAudit] = useState<ProductSeoAuditResult>(initialAudit);
 
   useEffect(() => {
     const form = document.getElementById("product-form");
     if (!(form instanceof HTMLFormElement)) {
-      setAudit(initialAudit);
+      setAudit(buildProductSeoAudit(buildInitialProductPublishChecklistInput(optionsRef.current)));
       return;
     }
 
     const update = () => {
-      setAudit(readCurrentAudit(options, form));
+      setAudit(readCurrentAudit(optionsRef.current, form));
     };
 
     update();
     form.addEventListener("input", update);
     form.addEventListener("change", update);
+    window.addEventListener(PRODUCT_FORM_VALUES_CHANGED_EVENT, update);
 
     return () => {
       form.removeEventListener("input", update);
       form.removeEventListener("change", update);
+      window.removeEventListener(PRODUCT_FORM_VALUES_CHANGED_EVENT, update);
     };
-  }, [initialAudit, options]);
+  }, []);
+
+  useEffect(() => {
+    const form = document.getElementById("product-form");
+    setAudit(readCurrentAudit(optionsRef.current, form instanceof HTMLFormElement ? form : null));
+  }, [options.images, options.media, options.initialProduct.status, options.initialProduct.imageUrl]);
 
   const topIssues = [...audit.groups.critical, ...audit.groups.recommended].slice(0, 4);
   const summaryIssues = topIssues.slice(0, 2);
@@ -142,13 +150,14 @@ export function ProductSeoAuditCard({
         <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">SEO Audit</p>
-            <h2 id="product-seo-audit-summary-title" className="mt-1 font-semibold">SEO 摘要</h2>
+            <h2 id="product-seo-audit-summary-title" className="mt-1 font-semibold">SEO 与内容质量</h2>
             <p className="mt-1 text-xs text-muted-foreground">
               {audit.statusLabel} · Critical {audit.summary.critical} · Recommended {audit.summary.recommended}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
               FAQPage：{faqOutput?.status === "pass" ? "Ready" : "Not generated"}
             </p>
+            <p className="mt-2 text-xs font-medium text-muted-foreground">该检查不会阻止保存或发布。</p>
           </div>
           <div className={`shrink-0 rounded-md border px-3 py-2 ${scoreTone(audit.score)}`}>
             <span className="block text-xs font-medium uppercase tracking-wide opacity-80">Score</span>
@@ -168,7 +177,7 @@ export function ProductSeoAuditCard({
           href="#seo-audit"
           className="mt-3 inline-flex h-8 items-center rounded-md border px-3 text-xs font-medium hover:bg-muted"
         >
-          查看完整检查
+          查看完整 SEO 检查
         </a>
       </section>
     );

@@ -95,10 +95,10 @@ export function ProductCreateForm({
         <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">Quick draft</p>
         <h1 className="mt-1 text-2xl font-semibold text-blue-950">快速创建产品草稿</h1>
         <p className="mt-2 max-w-3xl text-sm text-blue-900">
-          这里只需要填写最基础的信息。创建成功后，你会进入完整编辑页继续完善产品图片、多语言详情、SEO、外贸落地页、询盘 CTA 和发布检查。
+          这里只需要填写最基础的信息。创建成功后，你会进入完整编辑页继续完善产品图片、多语言详情、SEO、外贸落地页、询盘 CTA 和发布就绪检查。
         </p>
         <p className="mt-2 max-w-3xl text-sm font-medium text-blue-950">
-          此页面只能创建草稿；产品发布必须在完整编辑页通过发布检查后执行。
+          此页面只能创建草稿；产品发布必须在完整编辑页通过发布就绪检查后执行。
         </p>
       </section>
 
@@ -227,7 +227,7 @@ export function ProductCreateForm({
         <section className="rounded-md border bg-muted/30 p-5">
           <h2 className="text-lg font-semibold">创建后可继续完善</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            产品图片与媒体、多语言内容、SEO、外贸落地页、询盘 CTA、发布检查都会在编辑页继续处理。
+            产品图片与媒体、多语言内容、SEO、外贸落地页、询盘 CTA、发布就绪检查都会在编辑页继续处理。
           </p>
         </section>
 

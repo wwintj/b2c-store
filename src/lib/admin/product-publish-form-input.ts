@@ -11,8 +11,10 @@ import type {
 } from "@/lib/product-publish-checklist";
 
 export const productPublishFormLocales: Locale[] = ["zh", "en", "es", "fr", "ru", "ar"];
+export const PRODUCT_FORM_VALUES_CHANGED_EVENT = "product-form-values-changed";
 
 export type ProductPublishFormInitialProduct = {
+  isDeleted?: boolean;
   status?: string;
   productType?: string;
   title?: string;
@@ -25,6 +27,7 @@ export type ProductPublishFormInitialProduct = {
   seoFocusKeyword?: string;
   seoTags?: string;
   basePrice?: string;
+  currency?: string;
   trackInventory?: boolean;
   stockQuantity?: number;
   allowBackorder?: boolean;
@@ -48,6 +51,7 @@ export type ProductPublishFormInputOptions = {
   media: ProductPublishChecklistMedia[];
   initialDetailSections: ProductDetailSections;
   cartEnabled: boolean;
+  enabledCurrencies: string[];
   enabledLocales: Locale[];
   defaultLocale: Locale;
   contactReadiness: ProductPublishChecklistContactReadiness;
@@ -131,6 +135,7 @@ function initialTranslations(initialProduct: ProductPublishFormInitialProduct) {
 export function buildInitialProductPublishChecklistInput(options: ProductPublishFormInputOptions): ProductPublishChecklistInput {
   return {
     productId: options.productId,
+    isDeleted: options.initialProduct.isDeleted ?? false,
     status: options.initialProduct.status ?? "DRAFT",
     productType: options.initialProduct.productType ?? "PHYSICAL",
     title: options.initialProduct.title ?? "",
@@ -143,6 +148,8 @@ export function buildInitialProductPublishChecklistInput(options: ProductPublish
     seoFocusKeyword: options.initialProduct.seoFocusKeyword ?? "",
     seoTags: options.initialProduct.seoTags ?? "",
     basePrice: options.initialProduct.basePrice ?? "0.00",
+    currency: options.initialProduct.currency ?? options.enabledCurrencies[0] ?? "USD",
+    enabledCurrencies: options.enabledCurrencies,
     trackInventory: options.initialProduct.trackInventory ?? true,
     stockQuantity: options.initialProduct.stockQuantity ?? 0,
     allowBackorder: options.initialProduct.allowBackorder ?? false,
@@ -177,6 +184,7 @@ export function buildProductPublishChecklistInputFromForm(
 
   return {
     productId: options.productId,
+    isDeleted: options.initialProduct.isDeleted ?? false,
     status: readString(formData, "status", options.initialProduct.status ?? "DRAFT"),
     productType: readString(formData, "productType", options.initialProduct.productType ?? "PHYSICAL"),
     title: readString(formData, "title", options.initialProduct.title ?? ""),
@@ -188,10 +196,12 @@ export function buildProductPublishChecklistInputFromForm(
     seoDescription: readString(formData, "translation_en_metaDescription", options.initialProduct.seoDescription ?? ""),
     seoFocusKeyword: readString(formData, "translation_en_focusKeyword", options.initialProduct.seoFocusKeyword ?? ""),
     seoTags: readString(formData, "translation_en_seoTags", options.initialProduct.seoTags ?? ""),
-    basePrice: readString(formData, "basePrice", options.initialProduct.basePrice ?? "0.00"),
-    trackInventory: readBoolean(formData, "trackInventory", options.initialProduct.trackInventory ?? true),
+    basePrice: readString(formData, "priceEntryAmount", readString(formData, "basePrice", options.initialProduct.basePrice ?? "0.00")),
+    currency: readString(formData, "priceEntryCurrency", options.initialProduct.currency ?? options.enabledCurrencies[0] ?? "USD"),
+    enabledCurrencies: options.enabledCurrencies,
+    trackInventory: readBoolean(formData, "trackInventory"),
     stockQuantity: readNumber(formData, "stockQuantity", options.initialProduct.stockQuantity ?? 0),
-    allowBackorder: readBoolean(formData, "allowBackorder", options.initialProduct.allowBackorder ?? false),
+    allowBackorder: readBoolean(formData, "allowBackorder"),
     imageUrl,
     images,
     media,

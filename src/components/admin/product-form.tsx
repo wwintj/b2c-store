@@ -10,7 +10,7 @@ import { ProductEditSection } from "@/components/admin/product-edit-section";
 import { ProductImageUploadForm } from "@/components/admin/product-image-upload-form";
 import { ProductMediaFields } from "@/components/admin/product-media-fields";
 import { ProductPublishFlowGuard } from "@/components/admin/product-publish-flow-guard";
-import { ProductPublishCheckSummary } from "@/components/admin/product-publish-check-summary";
+import { ProductPublishChecklistPanel } from "@/components/admin/product-publish-checklist-panel";
 import { ProductPricingFields } from "@/components/admin/product-pricing-fields";
 import { ProductSeoAuditCard } from "@/components/admin/product-seo-audit-card";
 import { useAdminUnsavedChanges } from "@/components/admin/unsaved-changes-provider";
@@ -25,13 +25,17 @@ import {
 } from "@/lib/admin/catalog-actions";
 import type { Locale } from "@/i18n/routing";
 import type { CurrencyCode } from "@/lib/currency";
-import type { ProductPublishChecklistContactReadiness } from "@/lib/product-publish-checklist";
+import {
+  buildProductPublishChecklist,
+  type ProductPublishChecklistContactReadiness,
+  type ProductPublishChecklistResult
+} from "@/lib/product-publish-checklist";
 import {
   defaultProductDetailSections,
   type ProductDetailSections
 } from "@/lib/product-detail-sections";
-import { buildProductPublishChecklist } from "@/lib/product-publish-checklist";
 import {
+  PRODUCT_FORM_VALUES_CHANGED_EVENT,
   buildInitialProductPublishChecklistInput,
   type ProductPublishFormInputOptions
 } from "@/lib/admin/product-publish-form-input";
@@ -80,6 +84,7 @@ type ProductImageSummary = {
 
 export type ProductFormValue = {
   id?: string;
+  isDeleted?: boolean;
   title?: string;
   slug?: string;
   productType?: string;
@@ -213,6 +218,7 @@ export function ProductForm({
   );
   const [aiDraftApplied, setAiDraftApplied] = useState(false);
   const [aiSaveRevision, setAiSaveRevision] = useState(0);
+  const [readinessOpenRevision, setReadinessOpenRevision] = useState(0);
   const [toast, setToast] = useState<{ id: number; type: "success" | "error"; message: string } | null>(null);
   const { hasUnsavedChanges, setHasUnsavedChanges, confirmIfUnsaved } = useAdminUnsavedChanges();
   const rawServerErrors = saveState.revision > dismissedServerRevision && !saveState.ok ? saveState.fieldErrors ?? {} : {};
@@ -460,6 +466,15 @@ export function ProductForm({
     return valid;
   }
 
+  function handlePublishBlocked(result: ProductPublishChecklistResult) {
+    setReadinessOpenRevision((revision) => revision + 1);
+    setToast({
+      id: Date.now(),
+      type: "error",
+      message: `发现 ${result.summary.blockers} 个发布阻塞项，已展开发布就绪检查。`
+    });
+  }
+
   const localizedValues = Object.fromEntries((["en", "zh", "es", "fr", "ru", "ar"] as Locale[]).map((locale) => {
     const translation = product?.translations?.[locale];
     return [locale, {
@@ -478,22 +493,23 @@ export function ProductForm({
     DRAFT: {
       label: "草稿",
       badgeClass: "border-slate-200 bg-slate-50 text-slate-700",
-      description: "草稿：仅后台可见，适合继续编辑。发布后客户才能在前台看到。"
+      description: "草稿仅后台可见，客户暂时无法访问。"
     },
     ACTIVE: {
       label: "已上架",
       badgeClass: "border-emerald-200 bg-emerald-50 text-emerald-800",
-      description: "已上架：客户可以在前台看到该产品。修改后保存会影响前台展示。"
+      description: "产品已公开，保存修改后会影响前台展示。"
     },
     ARCHIVED: {
       label: "封存",
       badgeClass: "border-slate-300 bg-slate-100 text-slate-700",
-      description: "封存：该产品不再作为日常销售产品展示，适合停用或历史产品。"
+      description: "产品已封存，不再作为正常销售产品展示。"
     }
   }[currentStatus];
   const publishInputOptions: ProductPublishFormInputOptions = {
     productId: product?.id,
     initialProduct: {
+      isDeleted: product?.isDeleted,
       status: currentStatus,
       productType: product?.productType,
       title: product?.title,
@@ -506,6 +522,7 @@ export function ProductForm({
       seoFocusKeyword: product?.seoFocusKeyword,
       seoTags: product?.seoTags,
       basePrice: product?.basePrice,
+      currency: product?.currency ?? defaultCurrency,
       trackInventory: product?.trackInventory,
       stockQuantity: product?.stockQuantity,
       allowBackorder: product?.allowBackorder,
@@ -516,6 +533,7 @@ export function ProductForm({
     media: product?.media ?? [],
     initialDetailSections: detailSections,
     cartEnabled,
+    enabledCurrencies,
     enabledLocales,
     defaultLocale,
     contactReadiness
@@ -530,7 +548,6 @@ export function ProductForm({
       .map((item) => item.targetId as string)
   );
   const sectionOpen = (id: string, defaultOpen: boolean) => defaultOpen || issueTargetIds.has(id);
-  const publishCheckHref = product?.id ? `/admin/products/${product.id}/publish-check` : undefined;
   const sectionNavItems = [
     ["basic", "基础信息"],
     ["content", "产品内容"],
@@ -597,6 +614,7 @@ export function ProductForm({
               <div className={`mt-2 inline-flex rounded-md border px-2.5 py-1 text-xs font-medium ${saveStatusClass}`} role={operation.status === "error" || operation.status === "uncertain" || hasVisibleServerError ? "alert" : "status"} aria-live="polite">
                 {saveStatus}
               </div>
+              <p className="mt-2 text-xs text-muted-foreground">{statusCopy.description}</p>
               {operation.status === "uncertain" ? (
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
                   {product?.id ? (
@@ -631,6 +649,7 @@ export function ProductForm({
               hasUnsavedChanges={hasUnsavedChanges}
               validateBeforePublish={validateBeforePublish}
               onStatusChange={runStatusChange}
+              onPublishBlocked={handlePublishBlocked}
             />
           </div>
           <nav className="mt-4 flex gap-2 overflow-x-auto pb-1 text-sm" aria-label="产品表单区块导航">
@@ -643,17 +662,11 @@ export function ProductForm({
         </header>
       </div>
 
-      <section className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_auto_minmax(220px,300px)]" aria-label="产品状态概览">
-        <div className="rounded-md border bg-card p-3">
-          <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${statusCopy.badgeClass}`}>
-            当前状态：{statusCopy.label}
-          </span>
-          <p className="mt-2 text-sm text-muted-foreground">{statusCopy.description}</p>
-          {currentStatus === "DRAFT" ? <p className="mt-2 text-xs text-muted-foreground">草稿产品尚未公开，发布后才可查看前台。</p> : null}
-        </div>
-        <div className="rounded-md border bg-card p-3 text-sm">
-          <ProductPublishCheckSummary result={initialChecklist} href={publishCheckHref} />
-        </div>
+      <section className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(280px,2fr)]" aria-label="产品发布与内容质量概览">
+        <ProductPublishChecklistPanel
+          {...publishInputOptions}
+          openRequestRevision={readinessOpenRevision}
+        />
         <ProductSeoAuditCard {...publishInputOptions} variant="summary" />
       </section>
 
@@ -723,6 +736,7 @@ export function ProductForm({
             clearLocalizedFieldErrors();
             setAiDraftApplied(true);
             markDirty();
+            requestAnimationFrame(() => window.dispatchEvent(new Event(PRODUCT_FORM_VALUES_CHANGED_EVENT)));
           }}
         />
 

@@ -40,12 +40,16 @@ export default async function ProductPublishCheckPage({
   const editHref = `/admin/products/${id}/edit`;
 
   return (
-    <AdminShell title="产品发布前检查" description="集中查看产品上架前的阻塞项、建议项和已通过检查。">
+    <AdminShell title="产品发布就绪检查" description="集中查看最近一次已保存数据的发布阻塞项、建议项和已通过检查。">
       <div className="space-y-6">
         <AdminToast
           type={error ? "error" : "success"}
-          message={error ? errorMessages[error] ?? "产品发布检查发现问题，请先处理后再发布。" : undefined}
+          message={error ? errorMessages[error] ?? "产品发布就绪检查发现问题，请先处理后再发布。" : undefined}
         />
+
+        <p className="rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+          该页面读取最近一次已保存的数据。未保存修改请在产品编辑页查看实时检查。
+        </p>
 
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline">

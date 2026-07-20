@@ -275,7 +275,7 @@ export default async function AdminProductsPage({
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold">产品筛选</h2>
-              <p className="text-xs text-muted-foreground">按关键词、分类、类型、库存、发布检查和产品状态快速定位需要处理的产品。</p>
+              <p className="text-xs text-muted-foreground">按关键词、分类、类型、库存、发布就绪检查和产品状态快速定位需要处理的产品。</p>
             </div>
             {activeFilter.type !== "all" || searchQuery || selectedCategorySlug || selectedProductType || selectedStockFilter ? (
               <Button asChild variant="outline" size="sm">

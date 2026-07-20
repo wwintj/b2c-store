@@ -132,6 +132,7 @@ export async function getProductEditData(id: string) {
   const detailSections = normalizeProductDetailSections(metadata.detailSections);
   const formValue: ProductFormValue = {
     id: product.id,
+    isDeleted: Boolean(product.deletedAt),
     title: translation?.name ?? "",
     slug: product.slug,
     productType: product.type,
@@ -191,6 +192,7 @@ export async function getProductEditData(id: string) {
   const publishInputOptions: ProductPublishFormInputOptions = {
     productId: product.id,
     initialProduct: {
+      isDeleted: formValue.isDeleted,
       status: product.status,
       productType: product.type,
       title: formValue.title,
@@ -203,6 +205,7 @@ export async function getProductEditData(id: string) {
       seoFocusKeyword: formValue.seoFocusKeyword,
       seoTags: formValue.seoTags,
       basePrice: formValue.basePrice,
+      currency: formValue.currency,
       trackInventory: product.trackInventory,
       stockQuantity: product.stockQuantity,
       allowBackorder: product.allowBackorder,
@@ -213,6 +216,7 @@ export async function getProductEditData(id: string) {
     media: formValue.media ?? [],
     initialDetailSections: detailSections,
     cartEnabled: cartSettings.enabled,
+    enabledCurrencies: currencySettings.enabledCurrencies,
     enabledLocales: siteLanguageSettings.enabledLocales,
     defaultLocale: siteLanguageSettings.defaultLocale,
     contactReadiness
