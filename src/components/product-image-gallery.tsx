@@ -321,6 +321,7 @@ export function ProductImageGallery({
           <img
             src={selectedImage.originalUrl || selectedImage.url}
             alt={selectedImage.alt || title}
+            title={selectedImage.title || undefined}
             className="max-h-[90vh] max-w-[90vw] object-contain"
             onClick={(event) => event.stopPropagation()}
           />

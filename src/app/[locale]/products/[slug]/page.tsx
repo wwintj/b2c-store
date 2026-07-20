@@ -37,6 +37,7 @@ export async function generateMetadata({
     title: product.seoTitle || product.title || "Product",
     description: truncateSeoDescription(product.seoDescription || product.shortDescription || product.description || defaults.description),
     image: product.seoOgImage || product.imageUrl,
+    openGraphImageAlt: product.images[0]?.alt || product.title,
     localizedPaths: resolution.localizedPaths,
     hrefLangByLocale: { zh: "zh-CN" },
     noIndex: !resolution.indexable

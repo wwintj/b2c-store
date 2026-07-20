@@ -1,6 +1,7 @@
 import type { Locale } from "@/i18n/routing";
 import { visibleProductDetailSections } from "@/lib/product-detail-sections";
 import type { ProductPublishChecklistImage, ProductPublishChecklistInput } from "@/lib/product-publish-checklist";
+import { mediaSeoEntryForLocale } from "@/lib/media-localized-seo";
 
 export type ProductSeoAuditItemStatus = "pass" | "warning" | "fail" | "info";
 export type ProductSeoAuditSeverity = "critical" | "recommended" | "info";
@@ -341,13 +342,34 @@ function buildSeoItems(input: ProductPublishChecklistInput): WeightedAuditItem[]
 function buildImageItems(input: ProductPublishChecklistInput): WeightedAuditItem[] {
   const images = input.images || [];
   const mainImage = primaryImage(images);
-  const missingAltCount = images.filter((image) => !hasText(image.alt)).length;
-  const missingTitleCount = images.filter((image) => !hasText(image.title)).length;
-  const missingCaptionCount = images.filter((image) => !hasText(image.caption)).length;
-  const missingDescriptionCount = images.filter((image) => !hasText(image.description)).length;
-  const missingMetadataCount = images.filter((image) =>
-    !hasText(image.recommendedFileName) || !hasText(image.title) || !hasText(image.caption) || !hasText(image.description)
-  ).length;
+  const enabledLocales = enabledLocaleList(input);
+  const mainDefaultAlt = mainImage ? mediaSeoEntryForLocale(mainImage.localizedSeo, input.defaultLocale).alt : "";
+  const localeItems = enabledLocales.map((locale) => {
+    const entries = images.map((image) => mediaSeoEntryForLocale(image.localizedSeo, locale));
+    const altCount = entries.filter((entry) => hasText(entry.alt)).length;
+    const missingDetails = entries.reduce((total, entry) => total + [entry.title, entry.caption, entry.description].filter((value) => !hasText(value)).length, 0);
+    const isDefault = locale === input.defaultLocale;
+    return item({
+      id: `image-localized-${locale}`,
+      title: `${localeNames[locale]} 图片 SEO`,
+      status: images.length > 0 && altCount === images.length && missingDetails === 0 ? "pass" : images.length ? "warning" : "info",
+      severity: images.length ? "recommended" : "info",
+      category: "图片 SEO 多语言覆盖",
+      message: images.length
+        ? `${localeNames[locale]}：${altCount} / ${images.length} 张 ALT 已完成${missingDetails ? `；Title / Caption / Description 共缺 ${missingDetails} 项` : ""}。`
+        : "暂无图片，无法统计本地化图片 SEO。",
+      suggestion: images.length && (altCount < images.length || missingDetails > 0)
+        ? `${isDefault ? "默认语言" : "当前启用语言"}图片 SEO 使用 fallback 不等于本地化已完成，请在产品图片区域补充。`
+        : undefined,
+      weight: 3,
+      earned: images.length ? undefined : 0
+    });
+  });
+  const legacyFallbackCount = images.filter((image) => {
+    const entry = mediaSeoEntryForLocale(image.localizedSeo, input.defaultLocale);
+    return !entry.alt && (hasText(image.alt) || hasText(image.title) || hasText(image.caption) || hasText(image.description));
+  }).length;
+  const badFileNameCount = images.filter((image) => !hasText(image.recommendedFileName)).length;
 
   return [
     images.length
@@ -390,68 +412,66 @@ function buildImageItems(input: ProductPublishChecklistInput): WeightedAuditItem
           suggestion: images.length ? "建议在产品图片区域选择一张主图。" : "请先上传产品图片。",
           weight: 4
         }),
-    mainImage && hasText(mainImage.alt)
+    mainImage && hasText(mainDefaultAlt)
       ? item({
           id: "image-primary-alt",
-          title: "主图 ALT",
+          title: `默认语言主图 ALT（${localeNames[input.defaultLocale]}）`,
           status: "pass",
           severity: "critical",
           category: "图片 SEO",
-          message: "主图 ALT 已填写。",
+          message: "默认语言主图 ALT 已本地化填写。",
           weight: 4
         })
       : item({
           id: "image-primary-alt",
-          title: "主图 ALT",
+          title: `默认语言主图 ALT（${localeNames[input.defaultLocale]}）`,
           status: "fail",
           severity: "critical",
           category: "图片 SEO",
-          message: "主图 ALT 缺失。",
-          suggestion: "建议为主图填写描述性 ALT，便于 SEO 和无障碍访问。",
+          message: "默认语言主图缺少本地化 ALT。",
+          suggestion: "请为主图填写默认语言 ALT；旧版全局 fallback 不计为本地化完成。",
           weight: 4
         }),
-    missingAltCount === 0 && images.length > 0
+    ...localeItems,
+    legacyFallbackCount
       ? item({
-          id: "image-alt-count",
-          title: "图片 ALT 完整度",
-          status: "pass",
-          severity: "recommended",
-          category: "图片 SEO",
-          message: "所有图片 ALT 已填写。",
-          weight: 4
+          id: "image-legacy-fallback",
+          title: "旧版图片 SEO fallback",
+          status: "info",
+          severity: "info",
+          category: "图片 SEO 多语言覆盖",
+          message: `${legacyFallbackCount} 张图片的默认语言仍会使用旧版全局信息 fallback。`,
+          suggestion: "旧数据仍可正常展示；保存对应语言后会建立明确的本地化内容。",
+          weight: 0
         })
       : item({
-          id: "image-alt-count",
-          title: "图片 ALT 完整度",
-          status: images.length ? "warning" : "info",
-          severity: images.length ? "recommended" : "info",
-          category: "图片 SEO",
-          message: images.length ? `Missing ALT: ${missingAltCount}` : "暂无图片，无法统计 ALT。",
-          suggestion: images.length ? "建议到产品图片或 Media SEO Audit 补齐 ALT。" : undefined,
-          weight: 4,
-          earned: images.length ? undefined : 0
+          id: "image-legacy-fallback",
+          title: "旧版图片 SEO fallback",
+          status: "pass",
+          severity: "info",
+          category: "图片 SEO 多语言覆盖",
+          message: "默认语言不依赖旧版全局图片 SEO fallback。",
+          weight: 0
         }),
-    missingMetadataCount === 0 && images.length > 0
+    badFileNameCount
       ? item({
-          id: "image-metadata-count",
-          title: "图片 SEO 字段",
-          status: "pass",
+          id: "image-file-name",
+          title: "Recommended File Name",
+          status: "warning",
           severity: "recommended",
           category: "图片 SEO",
-          message: "图片 Title / Caption / Description 较完整。",
-          weight: 4
+          message: `${badFileNameCount} 张图片尚未填写建议文件名。`,
+          suggestion: "建议使用简短、小写英文与短横线。该字段保持全局单值。",
+          weight: 3
         })
       : item({
-          id: "image-metadata-count",
-          title: "图片 SEO 字段",
-          status: images.length ? "warning" : "info",
-          severity: images.length ? "recommended" : "info",
+          id: "image-file-name",
+          title: "Recommended File Name",
+          status: images.length ? "pass" : "info",
+          severity: "recommended",
           category: "图片 SEO",
-          message: images.length
-            ? `Missing Title: ${missingTitleCount} · Missing Caption: ${missingCaptionCount} · Missing Description: ${missingDescriptionCount}`
-            : "暂无图片，无法统计图片 SEO 字段。",
-          suggestion: images.length ? "建议完善图片 Title、Caption 和 Description。" : undefined,
-          weight: 4,
+          message: images.length ? "所有图片均有建议文件名。" : "暂无图片。",
+          weight: 3,
           earned: images.length ? undefined : 0
         })
   ];

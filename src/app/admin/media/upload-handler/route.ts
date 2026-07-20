@@ -47,7 +47,7 @@ export async function POST(request: Request) {
         console.warn("Media library image optimization failed; original remains available", error);
       }
     }
-    const asset = { id: randomUUID(), kind: classification.kind, url: saved.url, fileName: saved.storedFileName, originalFileName: saved.originalFileName, displayName: saved.originalFileName, recommendedFileName: "", mimeType: saved.mimeType, size: saved.size, alt: "", title: "", caption: "", description: "", createdAt: new Date().toISOString(), imageOptimization };
+    const asset = { id: randomUUID(), kind: classification.kind, url: saved.url, fileName: saved.storedFileName, originalFileName: saved.originalFileName, displayName: saved.originalFileName, recommendedFileName: "", mimeType: saved.mimeType, size: saved.size, alt: "", title: "", caption: "", description: "", localizedSeo: {}, createdAt: new Date().toISOString(), imageOptimization };
     await addLibraryMediaAsset(asset);
     await writeAuditLog({ action: "upload_media_library_asset", entityType: "media", entityId: asset.id, entityLabel: asset.displayName, after: { kind: asset.kind, mimeType: asset.mimeType, size: asset.size } });
     return NextResponse.json({ ok: true, item: { id: asset.id, kind: asset.kind, name: asset.displayName, displayName: asset.displayName, fileName: asset.originalFileName, url: asset.url, alt: asset.alt, title: asset.title, caption: asset.caption, description: asset.description, contentType: asset.mimeType, size: asset.size } });

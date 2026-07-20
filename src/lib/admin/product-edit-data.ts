@@ -11,6 +11,8 @@ import { getContactSettings } from "@/lib/settings/contact-settings";
 import { getCurrencySettings } from "@/lib/settings/currency-settings";
 import { getSiteLanguageSettings } from "@/lib/settings/site-language-settings";
 import { productSeoTagsText } from "@/lib/product-localized-seo";
+import { getLibraryMediaAssets } from "@/lib/admin/media-assets";
+import { readMediaLocalizedSeo } from "@/lib/media-localized-seo";
 
 type ProductMetadata = {
   sortOrder?: number;
@@ -76,7 +78,7 @@ export function buildProductContactReadiness(settings: ContactSettings): Product
 }
 
 export async function getProductEditData(id: string) {
-  const [product, activeCategories, currencySettings, cartSettings, contactSettings, siteLanguageSettings] = await Promise.all([
+  const [product, activeCategories, currencySettings, cartSettings, contactSettings, siteLanguageSettings, libraryAssets] = await Promise.all([
     prisma.product.findUnique({
       where: {
         id
@@ -102,7 +104,8 @@ export async function getProductEditData(id: string) {
     getCurrencySettings(),
     getCartSettings(),
     getContactSettings(),
-    getSiteLanguageSettings()
+    getSiteLanguageSettings(),
+    getLibraryMediaAssets()
   ]);
 
   if (!product) {
@@ -155,22 +158,30 @@ export async function getProductEditData(id: string) {
     seoFocusKeyword: englishSeo.focusKeyword,
     seoTags: englishSeo.tags,
     detailSections,
-    images: product.images.map((image) => ({
+    images: product.images.map((image) => {
+      const imageMetadata = readObject(image.metadata);
+      const libraryMediaId = readString(imageMetadata.libraryMediaId);
+      const libraryAsset = libraryMediaId ? libraryAssets.find((asset) => asset.id === libraryMediaId) : undefined;
+      return {
       id: image.id,
       url: image.url,
       alt: image.alt,
       isPrimary: image.isPrimary,
       sortOrder: image.sortOrder,
       fileName:
-        readString(readObject(image.metadata).originalFileName) ||
-        readString(readObject(image.metadata).displayName),
-      title: readString(readObject(image.metadata).title),
-      caption: readString(readObject(image.metadata).caption),
-      description: readString(readObject(image.metadata).description),
-      recommendedFileName: readString(readObject(image.metadata).recommendedFileName),
-      imageOptimization: readObject(image.metadata).imageOptimization,
-      source: readObject(image.metadata).source === "mediaLibrary" ? "mediaLibrary" : undefined
-    })),
+        readString(imageMetadata.originalFileName) ||
+        readString(imageMetadata.displayName),
+      title: readString(imageMetadata.title),
+      caption: readString(imageMetadata.caption),
+      description: readString(imageMetadata.description),
+      recommendedFileName: readString(imageMetadata.recommendedFileName),
+      imageOptimization: imageMetadata.imageOptimization,
+      localizedSeo: readMediaLocalizedSeo(imageMetadata),
+      libraryLocalizedSeo: libraryAsset?.localizedSeo ?? {},
+      libraryMediaId: libraryMediaId || undefined,
+      source: imageMetadata.source === "mediaLibrary" ? "mediaLibrary" : undefined
+    };
+    }),
     media: metadata.media ?? []
   };
   formValue.translations = product.translations.reduce<ProductFormValue["translations"]>((accumulator, item) => {

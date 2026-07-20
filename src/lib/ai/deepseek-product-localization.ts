@@ -8,6 +8,7 @@ import {
   parseProductSeoTags,
   productLocalizedSlugError
 } from "@/lib/product-localized-seo";
+import { normalizeMediaSeoEntry, type MediaLocalizedSeoEntry } from "@/lib/media-localized-seo";
 
 export type ProductLocalizationInput = {
   sourceLocale: Locale;
@@ -39,6 +40,10 @@ export type ProductImageAltSuggestion = {
 export type ProductLocalizationDraft = {
   translations: ProductLocaleDraft[];
   imageAltSuggestions: ProductImageAltSuggestion[];
+};
+
+export type MediaSeoLocalizationDraft = {
+  translations: Array<{ locale: Locale; seo: MediaLocalizedSeoEntry }>;
 };
 
 const localeNames: Record<Locale, string> = {
@@ -294,6 +299,90 @@ export async function generateDeepSeekProductLocalization(
   const draft = normalizeProductLocalizationDraft(parsed, options.trace);
   options.trace?.stage("normalize:done");
   return draft;
+}
+
+export async function generateDeepSeekMediaSeoLocalization(
+  settings: AiLocalizationSettings,
+  input: { sourceLocale: Locale; source: MediaLocalizedSeoEntry; targetLocales: Locale[] },
+  options: ProductLocalizationProviderOptions = {}
+): Promise<MediaSeoLocalizationDraft> {
+  if (!input.source.alt && !input.source.description) {
+    throw new ProductLocalizationError({
+      code: "SERVER_ACTION_FAILED",
+      message: "请先填写至少一种语言的图片 ALT 或 Description。",
+      stage: "input"
+    });
+  }
+
+  const targetLocales = Array.from(new Set(input.targetLocales.filter((locale) => locale !== input.sourceLocale)));
+  const content = await requestDeepSeekContent(settings, {
+    messages: [
+      {
+        role: "system",
+        content: "You return strict JSON only. Translate image SEO text without inventing objects, people, features, or scenes that are not present in the source."
+      },
+      {
+        role: "user",
+        content: `Translate this image SEO metadata from ${localeNames[input.sourceLocale]} into the requested locales.
+
+Return exactly this JSON shape:
+{"translations":[{"locale":"en","alt":"","title":"","caption":"","description":""}]}
+
+Rules:
+- Return one item for each target locale: ${targetLocales.join(", ")}.
+- Preserve product names, brand names, measurements, and factual meaning.
+- Use natural local language and concise accessible ALT text; do not keyword-stuff.
+- Do not add facts absent from the source.
+- Keep empty optional source fields empty in every translation.
+- Arabic must be natural Arabic text.
+
+Glossary:
+${settings.deepseek.glossary || "(none)"}
+
+Source:
+${JSON.stringify(input.source)}`
+      }
+    ],
+    temperature: 0.2,
+    maxTokens: 5000,
+    timeoutMs: options.timeoutMs,
+    trace: options.trace
+  });
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(extractJson(content));
+  } catch {
+    throw new ProductLocalizationError({
+      code: "PROVIDER_INVALID_JSON",
+      message: "AI 返回的图片 SEO 翻译格式不正确，请重新生成。",
+      stage: "provider:parse"
+    });
+  }
+  const translationsValue = parsed && typeof parsed === "object" && !Array.isArray(parsed)
+    ? (parsed as Record<string, unknown>).translations
+    : null;
+  if (!Array.isArray(translationsValue)) {
+    throw new ProductLocalizationError({
+      code: "PROVIDER_INVALID_SCHEMA",
+      message: "AI 返回结果缺少图片 SEO 翻译，请重新生成。",
+      stage: "normalize"
+    });
+  }
+
+  const translations = targetLocales.map((locale) => {
+    const raw = translationsValue.find((item) => item && typeof item === "object" && !Array.isArray(item) && safeString((item as Record<string, unknown>).locale) === locale);
+    if (!raw) {
+      throw new ProductLocalizationError({
+        code: "PROVIDER_INVALID_SCHEMA",
+        message: `AI 返回结果缺少 ${localeLabels[locale]} 图片 SEO 翻译。`,
+        stage: "normalize"
+      });
+    }
+    return { locale, seo: normalizeMediaSeoEntry(raw) };
+  });
+
+  return { translations };
 }
 
 export type ProductLocalizationProviderOptions = {

@@ -1,4 +1,5 @@
 import type { Locale } from "@/i18n/routing";
+import type { MediaLocalizedSeo } from "@/lib/media-localized-seo";
 import {
   visibleProductDetailSections,
   type ProductDetailSections
@@ -48,6 +49,9 @@ export type ProductPublishChecklistImage = {
   recommendedFileName?: string;
   isPrimary?: boolean;
   imageOptimization?: unknown;
+  localizedSeo?: MediaLocalizedSeo;
+  libraryLocalizedSeo?: MediaLocalizedSeo;
+  libraryMediaId?: string;
 };
 
 export type ProductPublishChecklistMedia = {

@@ -8,6 +8,7 @@ import { CopyMediaSnippetButton } from "@/components/admin/copy-media-snippet-bu
 import { ProductContentEditor } from "@/components/admin/product-content-editor";
 import { ProductEditSection } from "@/components/admin/product-edit-section";
 import { ProductImageUploadForm } from "@/components/admin/product-image-upload-form";
+import { LocalizedMediaSeoEditor } from "@/components/admin/localized-media-seo-editor";
 import { ProductMediaFields } from "@/components/admin/product-media-fields";
 import { ProductPublishFlowGuard } from "@/components/admin/product-publish-flow-guard";
 import { ProductPublishChecklistPanel } from "@/components/admin/product-publish-checklist-panel";
@@ -56,6 +57,11 @@ import {
   isProductOperationLocked,
   type ProductOperationState
 } from "@/lib/admin/product-operation-state";
+import {
+  mediaSeoEntryForLocale,
+  mediaSeoLocaleStatus,
+  type MediaLocalizedSeo
+} from "@/lib/media-localized-seo";
 
 type CategoryOption = {
   id: string;
@@ -79,6 +85,9 @@ type ProductImageSummary = {
   hasPrimaryImage: boolean;
   missingAltCount: number;
   missingMetadataCount: number;
+  defaultAltCompleteCount: number;
+  localizedAltCompleteCount: number;
+  localizedAltTotal: number;
   hasImageSeoIssues: boolean;
 };
 
@@ -106,7 +115,7 @@ export type ProductFormValue = {
   allowBackorder?: boolean;
   lowStockThreshold?: number;
   isPinned?: boolean;
-  images?: Array<{ id: string; url: string; alt: string | null; fileName?: string; title?: string; caption?: string; description?: string; recommendedFileName?: string; isPrimary?: boolean; sortOrder?: number; source?: "mediaLibrary"; imageOptimization?: unknown }>;
+  images?: Array<{ id: string; url: string; alt: string | null; fileName?: string; title?: string; caption?: string; description?: string; recommendedFileName?: string; isPrimary?: boolean; sortOrder?: number; source?: "mediaLibrary"; libraryMediaId?: string; localizedSeo?: MediaLocalizedSeo; libraryLocalizedSeo?: MediaLocalizedSeo; imageOptimization?: unknown }>;
   media?: ProductMediaItem[];
   detailSections?: ProductDetailSections;
   translations?: Partial<Record<Locale, {
@@ -125,44 +134,33 @@ function hasText(value: unknown) {
   return typeof value === "string" && value.trim().length > 0;
 }
 
-function imageMetadataReady(image: ProductImageValue) {
-  return (
-    hasText(image.recommendedFileName) &&
-    hasText(image.title) &&
-    hasText(image.caption) &&
-    hasText(image.description)
-  );
-}
-
-function summarizeProductImages(images: ProductImageValue[] = []): ProductImageSummary {
+function summarizeProductImages(images: ProductImageValue[] = [], enabledLocales: Locale[] = ["en"], defaultLocale: Locale = "en"): ProductImageSummary {
   const imageCount = images.length;
   const hasPrimaryImage = imageCount > 0 && images.some((image) => image.isPrimary);
-  const missingAltCount = images.filter((image) => !hasText(image.alt)).length;
-  const missingMetadataCount = images.filter((image) => !imageMetadataReady(image)).length;
+  const defaultAltCompleteCount = images.filter((image) => hasText(mediaSeoEntryForLocale(image.localizedSeo, defaultLocale).alt)).length;
+  const localizedAltTotal = imageCount * enabledLocales.length;
+  const localizedAltCompleteCount = images.reduce((total, image) => total + enabledLocales.filter((locale) => hasText(mediaSeoEntryForLocale(image.localizedSeo, locale).alt)).length, 0);
+  const missingAltCount = imageCount - defaultAltCompleteCount;
+  const missingMetadataCount = images.filter((image) =>
+    !hasText(image.recommendedFileName)
+    || enabledLocales.some((locale) => mediaSeoLocaleStatus(image.localizedSeo, locale) !== "complete")
+  ).length;
 
   return {
     imageCount,
     hasPrimaryImage,
     missingAltCount,
     missingMetadataCount,
+    defaultAltCompleteCount,
+    localizedAltCompleteCount,
+    localizedAltTotal,
     hasImageSeoIssues: !hasPrimaryImage || missingAltCount > 0 || missingMetadataCount > 0
   };
 }
 
 function imageSummaryLine(summary: ProductImageSummary) {
   const primaryStatus = summary.hasPrimaryImage ? "主图已设置" : "尚未设置主图";
-  const altStatus = summary.imageCount === 0
-    ? "暂无 ALT"
-    : summary.missingAltCount > 0
-      ? `${summary.missingAltCount} 张缺 ALT`
-      : "图片 ALT 已完善";
-  const metadataStatus = summary.imageCount === 0
-    ? "暂无图片 SEO 信息"
-    : summary.missingMetadataCount > 0
-      ? "图片 SEO 信息不完整"
-      : "图片 SEO 信息较完整";
-
-  return `当前 ${summary.imageCount} 张图片 · ${summary.imageCount > 0 ? primaryStatus : "缺少主图"} · ${altStatus} · ${metadataStatus}`;
+  return `当前 ${summary.imageCount} 张图片 · ${summary.imageCount > 0 ? primaryStatus : "缺少主图"} · 默认语言 ALT ${summary.defaultAltCompleteCount}/${summary.imageCount} · 启用语言覆盖 ${summary.localizedAltCompleteCount}/${summary.localizedAltTotal}`;
 }
 
 export function ProductForm({
@@ -540,7 +538,7 @@ export function ProductForm({
   };
   const initialChecklist = buildProductPublishChecklist(buildInitialProductPublishChecklistInput(publishInputOptions));
   const publicHref = currentPublicSlug ? localePathFor(`/products/${currentPublicSlug}`, defaultLocale) : undefined;
-  const imageSummary = summarizeProductImages(product?.images ?? []);
+  const imageSummary = summarizeProductImages(product?.images ?? [], enabledLocales, defaultLocale);
   const issueTargetIds = new Set(
     initialChecklist.groups
       .flatMap((group) => group.items)
@@ -857,7 +855,7 @@ export function ProductForm({
         description="图片上传、设为主图、排序和删除会独立立即保存，不受主产品保存按钮影响。此区域保持在主产品表单外，避免嵌套 form。"
         defaultOpen={sectionOpen("images", true)}
       >
-        <ProductImagesManager product={product} summary={imageSummary} />
+        <ProductImagesManager product={product} summary={imageSummary} enabledLocales={enabledLocales} defaultLocale={defaultLocale} />
       </ProductEditSection>
     </div>
   );
@@ -890,13 +888,13 @@ function ProductImageStatusGrid({ summary }: { summary: ProductImageSummary }) {
     { label: "图片数量", value: `${summary.imageCount} 张`, tone: "slate" },
     { label: "主图状态", value: summary.hasPrimaryImage ? "主图已设置" : "缺少主图", tone: summary.hasPrimaryImage ? "green" : "red" },
     {
-      label: "ALT 状态",
-      value: summary.imageCount === 0 ? "暂无图片" : summary.missingAltCount > 0 ? `${summary.missingAltCount} 张缺 ALT` : "ALT 已完善",
+      label: "默认语言 ALT",
+      value: summary.imageCount === 0 ? "暂无图片" : `${summary.defaultAltCompleteCount} / ${summary.imageCount}`,
       tone: summary.imageCount === 0 ? "slate" : summary.missingAltCount > 0 ? "amber" : "green"
     },
     {
-      label: "图片 SEO",
-      value: summary.imageCount === 0 ? "暂无图片" : summary.missingMetadataCount > 0 ? `${summary.missingMetadataCount} 张不完整` : "信息较完整",
+      label: "启用语言覆盖",
+      value: summary.imageCount === 0 ? "暂无图片" : `${summary.localizedAltCompleteCount} / ${summary.localizedAltTotal}`,
       tone: summary.imageCount === 0 ? "slate" : summary.missingMetadataCount > 0 ? "amber" : "green"
     }
   ];
@@ -938,12 +936,12 @@ function ProductImageIssueAlerts({ summary }: { summary: ProductImageSummary }) 
       ) : null}
       {summary.missingAltCount > 0 ? (
         <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-          有 {summary.missingAltCount} 张图片缺少 ALT。建议补充 ALT，方便 SEO 和无障碍访问。
+          默认语言有 {summary.missingAltCount} 张图片尚未填写本地化 ALT；旧版 ALT 仍可作为前台 fallback。
         </div>
       ) : null}
       {summary.missingMetadataCount > 0 ? (
         <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-          部分图片缺少文件名建议、标题、说明或描述，建议完善图片 SEO 信息。
+          部分图片仍缺少全局文件名建议或旧版图片说明；请优先完善上方启用语言覆盖。
         </div>
       ) : null}
     </div>
@@ -956,15 +954,15 @@ function ProductImageSaveSemantics() {
       <p className="font-medium text-foreground">保存说明</p>
       <ul className="mt-2 list-disc space-y-1 pl-5">
         <li>图片上传、删除、设为主图和排序会立即保存，并刷新当前产品图片列表。</li>
-        <li>本页已上传文件列表只展示 ALT、Title、Caption、Description 等图片 SEO 信息。</li>
-        <li>如需编辑图片 SEO 信息，请到媒体库 SEO Audit 使用快速编辑；保存后单张图片立即生效。</li>
+        <li>每张图片可按启用语言独立保存 ALT、Title、Caption 与 Description，不提交产品主表单。</li>
+        <li>产品图片本地化内容优先于媒体库通用内容；旧版全局信息继续作为前台 fallback。</li>
         <li>顶部固定操作栏用于保存产品标题、内容、价格、库存、SEO、询盘设置等主产品字段。</li>
       </ul>
     </div>
   );
 }
 
-function ProductImagesManager({ product, summary }: { product?: ProductFormValue; summary: ProductImageSummary }) {
+function ProductImagesManager({ product, summary, enabledLocales, defaultLocale }: { product?: ProductFormValue; summary: ProductImageSummary; enabledLocales: Locale[]; defaultLocale: Locale }) {
   return (
     <div className="space-y-5">
       <div>
@@ -990,23 +988,35 @@ function ProductImagesManager({ product, summary }: { product?: ProductFormValue
           <h3 className="text-sm font-medium">已上传文件</h3>
           <div className="space-y-2">
             {product.images?.map((image, index) => (
-              <MediaDeleteRow
-                key={image.id}
-                productId={product.id ?? ""}
-                mediaId={image.id}
-                kind="image"
-                label={image.fileName || image.url.split("/").pop() || image.url}
-                previewUrl={image.url}
-                altText={image.alt ?? ""}
-                caption={image.caption ?? ""}
-                titleText={image.title ?? ""}
-                description={image.description ?? ""}
-                recommendedFileName={image.recommendedFileName ?? ""}
-                isPrimary={image.isPrimary}
-                imageCount={product.images?.length ?? 0}
-                imageIndex={index}
-                source={image.source}
-              />
+              <div key={image.id} className="space-y-2 rounded-lg border bg-card p-2">
+                <MediaDeleteRow
+                  productId={product.id ?? ""}
+                  mediaId={image.id}
+                  kind="image"
+                  label={image.fileName || image.url.split("/").pop() || image.url}
+                  previewUrl={image.url}
+                  altText={image.alt ?? ""}
+                  caption={image.caption ?? ""}
+                  titleText={image.title ?? ""}
+                  description={image.description ?? ""}
+                  recommendedFileName={image.recommendedFileName ?? ""}
+                  isPrimary={image.isPrimary}
+                  imageCount={product.images?.length ?? 0}
+                  imageIndex={index}
+                  source={image.source}
+                />
+                <LocalizedMediaSeoEditor
+                  id={image.id}
+                  productId={product.id ?? ""}
+                  source="productImage"
+                  initialLocalizedSeo={image.localizedSeo ?? {}}
+                  fallbackLocalizedSeo={image.libraryLocalizedSeo}
+                  legacyValues={{ alt: image.alt ?? "", title: image.title ?? "", caption: image.caption ?? "", description: image.description ?? "" }}
+                  recommendedFileName={image.recommendedFileName ?? ""}
+                  enabledLocales={enabledLocales}
+                  defaultLocale={defaultLocale}
+                />
+              </div>
             ))}
             {product.media?.map((item) => (
               <MediaDeleteRow

@@ -3,6 +3,9 @@ import "server-only";
 import { unstable_noStore as noStore } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getLibraryMediaAssets } from "@/lib/admin/media-assets";
+import type { Locale } from "@/i18n/routing";
+import { isMediaSeoLocale, mediaSeoEntryForLocale, normalizeMediaLocalizedSeo, type MediaLocalizedSeo } from "@/lib/media-localized-seo";
+import { getSiteLanguageSettings } from "@/lib/settings/site-language-settings";
 import { getMediaCanonicalKey, type MediaKind, type MediaReference } from "@/lib/admin/media-library";
 import { imageVariantWidths, readImageOptimization, type ImageOptimization } from "@/lib/media-image-variants";
 import {
@@ -29,6 +32,8 @@ export type MediaSeoAuditItem = {
   title: string;
   caption: string;
   description: string;
+  localizedSeo: MediaLocalizedSeo;
+  usesLegacyFallback: boolean;
   contentType: string;
   size: number | null;
   imageOptimization: ImageOptimization | null;
@@ -54,6 +59,7 @@ type MediaMetadata = {
   title?: string;
   caption?: string;
   description?: string;
+  localizedSeo?: MediaLocalizedSeo;
   contentType?: string;
   size?: number;
 };
@@ -87,6 +93,15 @@ function readString(value: unknown) {
 function readNumber(value: unknown) {
   const numberValue = Number(value);
   return Number.isFinite(numberValue) && numberValue >= 0 ? numberValue : null;
+}
+
+function usesFieldLevelLegacyFallback(
+  localized: Record<"alt" | "title" | "caption" | "description", string>,
+  legacy: Record<"alt" | "title" | "caption" | "description", string>
+) {
+  return (Object.keys(localized) as Array<keyof typeof localized>).some(
+    (field) => !localized[field] && Boolean(legacy[field])
+  );
 }
 
 function fileNameFromUrl(url: string) {
@@ -194,6 +209,8 @@ function mergeAuditItems(items: Array<Omit<MediaSeoAuditItem, "audit">>) {
       title: current.title || item.title,
       caption: current.caption || item.caption,
       description: current.description || item.description,
+      localizedSeo: current.localizedSeo,
+      usesLegacyFallback: current.usesLegacyFallback,
       contentType: current.contentType || item.contentType,
       size: current.size ?? item.size,
       imageOptimization: current.imageOptimization || item.imageOptimization,
@@ -298,15 +315,17 @@ function normalizePageSize(value?: string) {
 export async function getMediaSeoAuditData({
   issue,
   page,
-  pageSize
+  pageSize,
+  locale
 }: {
   issue?: string;
   page?: string;
   pageSize?: string;
+  locale?: string;
 } = {}) {
   noStore();
 
-  const [images, products, libraryAssets] = await Promise.all([
+  const [images, products, libraryAssets, languageSettings] = await Promise.all([
     prisma.productImage.findMany({
       include: {
         product: {
@@ -339,13 +358,25 @@ export async function getMediaSeoAuditData({
         createdAt: "desc"
       }
     }),
-    getLibraryMediaAssets()
+    getLibraryMediaAssets(),
+    getSiteLanguageSettings()
   ]);
+  const selectedLocale: Locale = isMediaSeoLocale(locale) && languageSettings.enabledLocales.includes(locale)
+    ? locale
+    : languageSettings.defaultLocale;
 
   const productImageItems = images.map((image) => {
     const metadata = readObject(image.metadata);
     const fileName = readString(metadata.originalFileName) || readString(metadata.fileName) || fileNameFromUrl(image.url);
     const productTitle = readProductTitle(image.product);
+    const localizedSeo = normalizeMediaLocalizedSeo(metadata.localizedSeo);
+    const selectedSeo = mediaSeoEntryForLocale(localizedSeo, selectedLocale);
+    const legacy = {
+      alt: image.alt ?? readString(metadata.alt),
+      title: readString(metadata.title),
+      caption: readString(metadata.caption),
+      description: readString(metadata.description)
+    };
 
     return {
       id: image.id,
@@ -354,10 +385,9 @@ export async function getMediaSeoAuditData({
       fileName,
       displayName: readString(metadata.displayName) || fileName,
       recommendedFileName: readString(metadata.recommendedFileName),
-      alt: image.alt ?? readString(metadata.alt),
-      title: readString(metadata.title),
-      caption: readString(metadata.caption),
-      description: readString(metadata.description),
+      ...selectedSeo,
+      localizedSeo,
+      usesLegacyFallback: usesFieldLevelLegacyFallback(selectedSeo, legacy),
       contentType: readString(metadata.mimeType) || "image",
       size: readNumber(metadata.size),
       imageOptimization: readImageOptimization(metadata),
@@ -379,6 +409,9 @@ export async function getMediaSeoAuditData({
       .filter((item) => item.id && item.url && item.kind === "image")
       .map((item) => {
         const fileName = item.originalFileName || item.fileName || fileNameFromUrl(item.url || "");
+        const localizedSeo = normalizeMediaLocalizedSeo(item.localizedSeo);
+        const selectedSeo = mediaSeoEntryForLocale(localizedSeo, selectedLocale);
+        const legacy = { alt: readString(item.alt), title: readString(item.title), caption: readString(item.caption), description: readString(item.description) };
         return {
           id: item.id || "",
           kind: "image" as const,
@@ -386,10 +419,9 @@ export async function getMediaSeoAuditData({
           fileName,
           displayName: readString(item.displayName) || fileName,
           recommendedFileName: readString(item.recommendedFileName),
-          alt: readString(item.alt),
-          title: readString(item.title),
-          caption: readString(item.caption),
-          description: readString(item.description),
+          ...selectedSeo,
+          localizedSeo,
+          usesLegacyFallback: usesFieldLevelLegacyFallback(selectedSeo, legacy),
           contentType: item.mimeType || item.contentType || "image",
           size: readNumber(item.size),
           imageOptimization: readImageOptimization(item),
@@ -405,17 +437,19 @@ export async function getMediaSeoAuditData({
 
   const libraryItems = libraryAssets
     .filter((asset) => asset.kind === "image")
-    .map((asset) => ({
+    .map((asset) => {
+      const selectedSeo = mediaSeoEntryForLocale(asset.localizedSeo, selectedLocale);
+      const legacy = { alt: asset.alt, title: asset.title, caption: asset.caption, description: asset.description };
+      return {
       id: asset.id,
       kind: "image" as const,
       url: asset.url,
       fileName: asset.fileName || asset.originalFileName || fileNameFromUrl(asset.url),
       displayName: asset.displayName || asset.fileName || fileNameFromUrl(asset.url),
       recommendedFileName: asset.recommendedFileName,
-      alt: asset.alt,
-      title: asset.title,
-      caption: asset.caption,
-      description: asset.description,
+      ...selectedSeo,
+      localizedSeo: asset.localizedSeo,
+      usesLegacyFallback: usesFieldLevelLegacyFallback(selectedSeo, legacy),
       contentType: asset.mimeType || "image",
       size: readNumber(asset.size),
       imageOptimization: asset.imageOptimization,
@@ -425,7 +459,8 @@ export async function getMediaSeoAuditData({
       createdAt: new Date(asset.createdAt),
       canonicalKey: getMediaCanonicalKey(asset.url),
       references: [{ type: "independent" as const, label: "独立媒体" }]
-    }));
+    };
+    });
 
   const items = mergeAuditItems([...libraryItems, ...productImageItems, ...productMetadataItems])
     .sort((left, right) => left.audit.score - right.audit.score || right.createdAt.getTime() - left.createdAt.getTime());
@@ -445,6 +480,10 @@ export async function getMediaSeoAuditData({
     page: currentPage,
     pageSize: selectedPageSize,
     totalPages,
-    totalMatching: filteredItems.length
+    totalMatching: filteredItems.length,
+    selectedLocale,
+    enabledLocales: languageSettings.enabledLocales,
+    defaultLocale: languageSettings.defaultLocale,
+    legacyFallbackCount: items.filter((item) => item.usesLegacyFallback).length
   };
 }

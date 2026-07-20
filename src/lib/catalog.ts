@@ -8,6 +8,9 @@ import { normalizeProductDetailSections } from "@/lib/product-detail-sections";
 import { formatMoneyFromMinor, getProductPriceForCurrency } from "@/lib/currency";
 import { getCategorySeoEntry } from "@/lib/category-seo";
 import { getCurrencySettings, getCurrentCurrency } from "@/lib/settings/currency-settings";
+import { getSiteLanguageSettings } from "@/lib/settings/site-language-settings";
+import { getLibraryMediaAssets, type LibraryMediaAsset } from "@/lib/admin/media-assets";
+import { readMediaLocalizedSeo, resolveMediaSeoForLocale } from "@/lib/media-localized-seo";
 import {
   isProductLocaleIndexable,
   productLocalizedPath,
@@ -16,6 +19,40 @@ import {
 } from "@/lib/product-localized-seo";
 
 type JsonObject = Record<string, unknown>;
+
+function readObject(value: unknown): JsonObject {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as JsonObject : {};
+}
+
+function readString(value: unknown) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function resolveCatalogImageSeo(
+  image: { alt: string | null; metadata: unknown },
+  locale: Locale,
+  defaultLocale: Locale,
+  productTitle: string,
+  libraryById: Map<string, LibraryMediaAsset>
+) {
+  const metadata = readObject(image.metadata);
+  const libraryId = readString(metadata.libraryMediaId);
+  const library = libraryId ? libraryById.get(libraryId) : undefined;
+  return resolveMediaSeoForLocale({
+    locale,
+    defaultLocale,
+    productLocalizedSeo: readMediaLocalizedSeo(metadata),
+    libraryLocalizedSeo: library?.localizedSeo,
+    legacyProduct: {
+      alt: image.alt || readString(metadata.alt),
+      title: readString(metadata.title),
+      caption: readString(metadata.caption),
+      description: readString(metadata.description)
+    },
+    legacyLibrary: library,
+    productTitle
+  });
+}
 
 function readSortOrder(metadata: unknown) {
   if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) {
@@ -147,7 +184,12 @@ export async function getActiveProducts(limit = 50, locale: Locale = "zh") {
   noStore();
 
   const currencySettings = await getCurrencySettings();
-  const selectedCurrency = await getCurrentCurrency(currencySettings);
+  const [selectedCurrency, libraryAssets, languageSettings] = await Promise.all([
+    getCurrentCurrency(currencySettings),
+    getLibraryMediaAssets(),
+    getSiteLanguageSettings()
+  ]);
+  const libraryById = new Map(libraryAssets.map((asset) => [asset.id, asset]));
 
   const products = await prisma.product.findMany({
     where: {
@@ -177,12 +219,16 @@ export async function getActiveProducts(limit = 50, locale: Locale = "zh") {
       const categoryTranslation = product.category
         ? readTranslation(product.category.translations, locale)
         : null;
+      const title = translation?.name ?? product.slug;
+      const imageSeo = product.images[0]
+        ? resolveCatalogImageSeo(product.images[0], locale, languageSettings.defaultLocale, title, libraryById)
+        : null;
 
       return {
         id: product.id,
         slug: translation?.slug || product.slug,
         legacySlug: product.slug,
-        title: translation?.name ?? product.slug,
+        title,
         shortDescription: stripHtml(translation?.shortDescription ?? ""),
         description: translation?.description ?? "",
         type: product.type,
@@ -194,6 +240,7 @@ export async function getActiveProducts(limit = 50, locale: Locale = "zh") {
         categoryName: categoryTranslation?.name ?? "",
         categoryId: product.categoryId,
         imageUrl: product.images[0] ? getOptimizedImageUrl(product.images[0].url, readImageOptimization(product.images[0].metadata), "card") : "",
+        imageAlt: imageSeo?.alt || title,
         sortOrder: readSortOrder(product.metadata),
         isPinned: product.isPinned,
         pinnedSort: product.pinnedSort,
@@ -282,7 +329,12 @@ export async function getProductList({
   noStore();
 
   const currencySettings = await getCurrencySettings();
-  const selectedCurrency = await getCurrentCurrency(currencySettings);
+  const [selectedCurrency, libraryAssets, languageSettings] = await Promise.all([
+    getCurrentCurrency(currencySettings),
+    getLibraryMediaAssets(),
+    getSiteLanguageSettings()
+  ]);
+  const libraryById = new Map(libraryAssets.map((asset) => [asset.id, asset]));
 
   const category = categorySlug
     ? await prisma.category.findFirst({
@@ -403,12 +455,16 @@ export async function getProductList({
       const categoryTranslation = product.category
         ? readTranslation(product.category.translations, locale)
         : null;
+      const title = translation?.name ?? product.slug;
+      const imageSeo = product.images[0]
+        ? resolveCatalogImageSeo(product.images[0], locale, languageSettings.defaultLocale, title, libraryById)
+        : null;
 
       return {
         id: product.id,
         slug: translation?.slug || product.slug,
         legacySlug: product.slug,
-        title: translation?.name ?? product.slug,
+        title,
         shortDescription: stripHtml(translation?.shortDescription ?? ""),
         type: product.type,
         price: formatMoneyFromMinor(priceResult.amountMinor, priceResult.currency, locale),
@@ -419,6 +475,7 @@ export async function getProductList({
         allowBackorder: product.allowBackorder,
         categoryName: categoryTranslation?.name ?? "",
         imageUrl: product.images[0] ? getOptimizedImageUrl(product.images[0].url, readImageOptimization(product.images[0].metadata), "card") : "",
+        imageAlt: imageSeo?.alt || title,
         sortOrder: readSortOrder(product.metadata),
         isPinned: product.isPinned,
         pinnedSort: product.pinnedSort,
@@ -461,7 +518,12 @@ export async function resolveActiveProductBySlug(slug: string, locale: Locale = 
   noStore();
 
   const currencySettings = await getCurrencySettings();
-  const selectedCurrency = await getCurrentCurrency(currencySettings);
+  const [selectedCurrency, libraryAssets, languageSettings] = await Promise.all([
+    getCurrentCurrency(currencySettings),
+    getLibraryMediaAssets(),
+    getSiteLanguageSettings()
+  ]);
+  const libraryById = new Map(libraryAssets.map((asset) => [asset.id, asset]));
   const include = {
     translations: true,
     images: { orderBy: [{ sortOrder: "asc" as const }, { createdAt: "asc" as const }] },
@@ -515,12 +577,13 @@ export async function resolveActiveProductBySlug(slug: string, locale: Locale = 
   const effectiveExactTranslation = exactTranslation
     ? withLegacyProductSeoFallback({ ...exactTranslation, locale: exactTranslation.locale as Locale }, product.metadata)
     : null;
+  const productTitle = translation?.name ?? product.slug;
 
   const mappedProduct = {
     id: product.id,
     slug: canonicalSlug,
     legacySlug: product.slug,
-    title: translation?.name ?? product.slug,
+    title: productTitle,
     shortDescription: translation?.shortDescription ?? "",
     description: translation?.description ?? "",
     type: product.type,
@@ -540,19 +603,19 @@ export async function resolveActiveProductBySlug(slug: string, locale: Locale = 
     allowBackorder: product.allowBackorder,
     images: product.images.map((image) => {
       const optimization = readImageOptimization(image.metadata);
-      const imageMetadata = image.metadata && typeof image.metadata === "object" && !Array.isArray(image.metadata)
-        ? (image.metadata as Record<string, unknown>)
-        : {};
+      const seo = resolveCatalogImageSeo(image, locale, languageSettings.defaultLocale, productTitle, libraryById);
       return {
         id: image.id,
         url: getOptimizedImageUrl(image.url, optimization, "detail"),
         thumbnailUrl: getOptimizedImageUrl(image.url, optimization, "thumbnail"),
         originalUrl: image.url,
         srcSet: getOptimizedImageSrcSet(optimization),
-        alt: image.alt,
-        title: typeof imageMetadata.title === "string" ? imageMetadata.title : "",
-        caption: typeof imageMetadata.caption === "string" ? imageMetadata.caption : "",
-        description: typeof imageMetadata.description === "string" ? imageMetadata.description : "",
+        alt: seo.alt,
+        title: seo.title,
+        caption: seo.caption,
+        description: seo.description,
+        seoSources: seo.sources,
+        usesSeoFallback: seo.usesFallback,
         isPrimary: image.isPrimary
       };
     }),

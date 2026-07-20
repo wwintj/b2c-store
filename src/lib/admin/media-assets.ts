@@ -3,6 +3,7 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { readImageOptimization, type ImageOptimization } from "@/lib/media-image-variants";
+import { normalizeMediaLocalizedSeo, type MediaLocalizedSeo } from "@/lib/media-localized-seo";
 
 export type LibraryMediaKind = "image" | "video" | "attachment";
 export type LibraryMediaAsset = {
@@ -19,6 +20,7 @@ export type LibraryMediaAsset = {
   title: string;
   caption: string;
   description: string;
+  localizedSeo: MediaLocalizedSeo;
   createdAt: string;
   imageOptimization: ImageOptimization | null;
 };
@@ -51,6 +53,7 @@ function normalize(value: unknown): LibraryMediaAsset | null {
     title: string(source.title),
     caption: string(source.caption),
     description: string(source.description),
+    localizedSeo: normalizeMediaLocalizedSeo(source.localizedSeo),
     createdAt: string(source.createdAt) || new Date(0).toISOString(),
     imageOptimization: readImageOptimization(source.imageOptimization)
   };

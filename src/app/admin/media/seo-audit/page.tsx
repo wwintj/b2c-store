@@ -5,7 +5,9 @@ import { AdminShell } from "@/components/admin-shell";
 import { MediaSeoAuditResultCard } from "@/components/admin/media-seo-audit-result-card";
 import { MediaSeoAuditRefreshButton } from "@/components/admin/media-seo-audit-refresh-button";
 import { MediaSeoQuickEditCard } from "@/components/admin/media-seo-quick-edit-card";
+import { LocalizedMediaSeoEditor } from "@/components/admin/localized-media-seo-editor";
 import { Button } from "@/components/ui/button";
+import type { Locale } from "@/i18n/routing";
 import { getMediaSeoAuditData, type MediaSeoAuditFilter } from "@/lib/admin/media-seo-audit";
 import type { MediaSeoIssueSeverity, MediaSeoIssueType, MediaSeoStatus } from "@/lib/media-seo-quality";
 
@@ -44,6 +46,7 @@ const statusLabels: Record<MediaSeoStatus, string> = {
   needs_attention: "Needs Attention",
   poor: "Poor"
 };
+const localeLabels: Record<Locale, string> = { en: "English", zh: "中文", es: "Español", fr: "Français", ru: "Русский", ar: "العربية" };
 
 function formatFileSize(size: number | null) {
   if (typeof size !== "number" || !Number.isFinite(size) || size < 0) {
@@ -57,11 +60,12 @@ function formatFileSize(size: number | null) {
 
 const pageSizeOptions = [10, 20, 50, 100];
 
-function buildAuditHref(issue: MediaSeoAuditFilter, page = 1, pageSize = 20) {
+function buildAuditHref(issue: MediaSeoAuditFilter, page = 1, pageSize = 20, locale?: Locale) {
   const params = new URLSearchParams();
   if (issue !== "all") params.set("issue", issue);
   if (page > 1) params.set("page", String(page));
   params.set("pageSize", String(pageSize));
+  if (locale) params.set("locale", locale);
   const query = params.toString();
   return `/admin/media/seo-audit${query ? `?${query}` : ""}`;
 }
@@ -107,7 +111,8 @@ function SummaryFilterCard({
   label,
   value,
   valueClassName,
-  children
+  children,
+  locale
 }: {
   issue: MediaSeoAuditFilter;
   selectedIssue: MediaSeoAuditFilter;
@@ -117,6 +122,7 @@ function SummaryFilterCard({
   value: ReactNode;
   valueClassName?: string;
   children?: ReactNode;
+  locale: Locale;
 }) {
   const active = selectedIssue === issue;
   const disabled = count <= 0 && issue !== "all";
@@ -133,7 +139,7 @@ function SummaryFilterCard({
       {content}
     </div>
   ) : (
-    <Link href={buildAuditHref(issue, 1, pageSize)} className={summaryCardClass(active)}>
+    <Link href={buildAuditHref(issue, 1, pageSize, locale)} className={summaryCardClass(active)}>
       {content}
     </Link>
   );
@@ -142,10 +148,10 @@ function SummaryFilterCard({
 export default async function AdminMediaSeoAuditPage({
   searchParams
 }: {
-  searchParams: Promise<{ issue?: string; page?: string; pageSize?: string }>;
+  searchParams: Promise<{ issue?: string; page?: string; pageSize?: string; locale?: string }>;
 }) {
-  const { issue, page, pageSize } = await searchParams;
-  const data = await getMediaSeoAuditData({ issue, page, pageSize });
+  const { issue, page, pageSize, locale } = await searchParams;
+  const data = await getMediaSeoAuditData({ issue, page, pageSize, locale });
 
   return (
     <AdminShell
@@ -160,8 +166,16 @@ export default async function AdminMediaSeoAuditPage({
             <p className="mt-1 text-sm text-muted-foreground">
               当前只检查图片媒体，PDF、视频和附件会自动跳过；文件大小仅使用已保存元数据，不读取原始文件。
             </p>
+            <p className="mt-1 text-xs text-muted-foreground">检查语言：{localeLabels[data.selectedLocale]} · 使用旧版 fallback：{data.legacyFallbackCount} 张</p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <form action="/admin/media/seo-audit" className="flex items-center gap-2">
+              <label htmlFor="media-seo-locale" className="text-xs text-muted-foreground">检查语言</label>
+              <select id="media-seo-locale" name="locale" defaultValue={data.selectedLocale} className="h-9 rounded-md border bg-background px-2 text-sm">
+                {data.enabledLocales.map((localeOption) => <option key={localeOption} value={localeOption}>{localeLabels[localeOption]}{localeOption === data.defaultLocale ? "（默认）" : ""}</option>)}
+              </select>
+              <Button type="submit" size="sm" variant="outline">切换</Button>
+            </form>
             <MediaSeoAuditRefreshButton />
             <Button asChild variant="outline">
               <Link href="/admin/media">返回媒体库</Link>
@@ -173,13 +187,13 @@ export default async function AdminMediaSeoAuditPage({
         </div>
 
         <section className="grid gap-3 md:grid-cols-4">
-          <SummaryFilterCard pageSize={data.pageSize} issue="all" selectedIssue={data.selectedIssue} count={data.summary.totalImages} label="图片总数" value={data.summary.totalImages} />
+          <SummaryFilterCard locale={data.selectedLocale} pageSize={data.pageSize} issue="all" selectedIssue={data.selectedIssue} count={data.summary.totalImages} label="图片总数" value={data.summary.totalImages} />
           <div className="rounded-md border bg-card p-4">
             <p className="text-xs text-muted-foreground">平均分</p>
             <p className="mt-2 text-2xl font-semibold">{data.summary.averageScore}</p>
           </div>
-          <SummaryFilterCard pageSize={data.pageSize} issue="poor" selectedIssue={data.selectedIssue} count={data.summary.statusCounts.poor} label="Poor" value={data.summary.statusCounts.poor} valueClassName="text-red-700" />
-          <SummaryFilterCard pageSize={data.pageSize} issue="good" selectedIssue={data.selectedIssue} count={data.summary.statusCounts.good} label="Good" value={data.summary.statusCounts.good} valueClassName="text-emerald-700" />
+          <SummaryFilterCard locale={data.selectedLocale} pageSize={data.pageSize} issue="poor" selectedIssue={data.selectedIssue} count={data.summary.statusCounts.poor} label="Poor" value={data.summary.statusCounts.poor} valueClassName="text-red-700" />
+          <SummaryFilterCard locale={data.selectedLocale} pageSize={data.pageSize} issue="good" selectedIssue={data.selectedIssue} count={data.summary.statusCounts.good} label="Good" value={data.summary.statusCounts.good} valueClassName="text-emerald-700" />
         </section>
 
         <section className="grid gap-3 md:grid-cols-4 xl:grid-cols-7">
@@ -187,13 +201,13 @@ export default async function AdminMediaSeoAuditPage({
             <p className="text-xs text-muted-foreground">已优化交付</p>
             <p className="mt-2 text-2xl font-semibold text-emerald-700">{data.summary.responsiveCounts.optimized}</p>
           </div>
-          <SummaryFilterCard pageSize={data.pageSize} issue="missing-optimized-variants" selectedIssue={data.selectedIssue} count={data.summary.responsiveCounts.missing} label="缺少优化图" value={data.summary.responsiveCounts.missing} valueClassName="text-red-700" />
-          <SummaryFilterCard pageSize={data.pageSize} issue="incomplete-responsive-variants" selectedIssue={data.selectedIssue} count={data.summary.responsiveCounts.incomplete} label="优化图不完整" value={data.summary.responsiveCounts.incomplete} valueClassName="text-amber-700" />
+          <SummaryFilterCard locale={data.selectedLocale} pageSize={data.pageSize} issue="missing-optimized-variants" selectedIssue={data.selectedIssue} count={data.summary.responsiveCounts.missing} label="缺少优化图" value={data.summary.responsiveCounts.missing} valueClassName="text-red-700" />
+          <SummaryFilterCard locale={data.selectedLocale} pageSize={data.pageSize} issue="incomplete-responsive-variants" selectedIssue={data.selectedIssue} count={data.summary.responsiveCounts.incomplete} label="优化图不完整" value={data.summary.responsiveCounts.incomplete} valueClassName="text-amber-700" />
           <div className="rounded-md border bg-card p-4">
             <p className="text-xs text-muted-foreground">全部 WebP</p>
             <p className="mt-2 text-2xl font-semibold">{data.summary.responsiveCounts.allWebp}</p>
           </div>
-          <SummaryFilterCard pageSize={data.pageSize} issue="large-optimized-variant" selectedIssue={data.selectedIssue} count={data.summary.responsiveCounts.largeOptimizedVariant} label="优化图过大" value={data.summary.responsiveCounts.largeOptimizedVariant} valueClassName="text-amber-700" />
+          <SummaryFilterCard locale={data.selectedLocale} pageSize={data.pageSize} issue="large-optimized-variant" selectedIssue={data.selectedIssue} count={data.summary.responsiveCounts.largeOptimizedVariant} label="优化图过大" value={data.summary.responsiveCounts.largeOptimizedVariant} valueClassName="text-amber-700" />
           <div className="rounded-md border bg-card p-4">
             <p className="text-xs text-muted-foreground">平均 Variant 数</p>
             <p className="mt-2 text-2xl font-semibold">{data.summary.responsiveCounts.averageVariantCount}</p>
@@ -205,12 +219,12 @@ export default async function AdminMediaSeoAuditPage({
         </section>
 
         <section className="grid gap-3 md:grid-cols-4 xl:grid-cols-6">
-          <SummaryFilterCard pageSize={data.pageSize} issue="missing-alt" selectedIssue={data.selectedIssue} count={data.summary.issueCounts["missing-alt"]} label="缺少 ALT" value={data.summary.issueCounts["missing-alt"]} valueClassName="text-red-700" />
-          <SummaryFilterCard pageSize={data.pageSize} issue="missing-title" selectedIssue={data.selectedIssue} count={data.summary.issueCounts["missing-title"]} label="缺少标题" value={data.summary.issueCounts["missing-title"]} valueClassName="text-amber-700" />
-          <SummaryFilterCard pageSize={data.pageSize} issue="missing-caption" selectedIssue={data.selectedIssue} count={data.summary.issueCounts["missing-caption"]} label="缺少 Caption" value={data.summary.issueCounts["missing-caption"]} valueClassName="text-amber-700" />
-          <SummaryFilterCard pageSize={data.pageSize} issue="missing-description" selectedIssue={data.selectedIssue} count={data.summary.issueCounts["missing-description"]} label="缺少描述" value={data.summary.issueCounts["missing-description"]} valueClassName="text-amber-700" />
-          <SummaryFilterCard pageSize={data.pageSize} issue="bad-file-name" selectedIssue={data.selectedIssue} count={data.summary.issueCounts["bad-file-name"]} label="文件名不友好" value={data.summary.issueCounts["bad-file-name"]} valueClassName="text-amber-700" />
-          <SummaryFilterCard pageSize={data.pageSize} issue="large-file" selectedIssue={data.selectedIssue} count={data.summary.issueCounts["large-file"]} label="原图过大" value={data.summary.issueCounts["large-file"]} valueClassName="text-amber-700" />
+          <SummaryFilterCard locale={data.selectedLocale} pageSize={data.pageSize} issue="missing-alt" selectedIssue={data.selectedIssue} count={data.summary.issueCounts["missing-alt"]} label="缺少 ALT" value={data.summary.issueCounts["missing-alt"]} valueClassName="text-red-700" />
+          <SummaryFilterCard locale={data.selectedLocale} pageSize={data.pageSize} issue="missing-title" selectedIssue={data.selectedIssue} count={data.summary.issueCounts["missing-title"]} label="缺少标题" value={data.summary.issueCounts["missing-title"]} valueClassName="text-amber-700" />
+          <SummaryFilterCard locale={data.selectedLocale} pageSize={data.pageSize} issue="missing-caption" selectedIssue={data.selectedIssue} count={data.summary.issueCounts["missing-caption"]} label="缺少 Caption" value={data.summary.issueCounts["missing-caption"]} valueClassName="text-amber-700" />
+          <SummaryFilterCard locale={data.selectedLocale} pageSize={data.pageSize} issue="missing-description" selectedIssue={data.selectedIssue} count={data.summary.issueCounts["missing-description"]} label="缺少描述" value={data.summary.issueCounts["missing-description"]} valueClassName="text-amber-700" />
+          <SummaryFilterCard locale={data.selectedLocale} pageSize={data.pageSize} issue="bad-file-name" selectedIssue={data.selectedIssue} count={data.summary.issueCounts["bad-file-name"]} label="文件名不友好" value={data.summary.issueCounts["bad-file-name"]} valueClassName="text-amber-700" />
+          <SummaryFilterCard locale={data.selectedLocale} pageSize={data.pageSize} issue="large-file" selectedIssue={data.selectedIssue} count={data.summary.issueCounts["large-file"]} label="原图过大" value={data.summary.issueCounts["large-file"]} valueClassName="text-amber-700" />
         </section>
 
         <section className="rounded-md border bg-card p-4">
@@ -226,6 +240,7 @@ export default async function AdminMediaSeoAuditPage({
               <p>匹配 {data.totalMatching} 张，当前第 {data.page} / {data.totalPages} 页</p>
               <form action="/admin/media/seo-audit" className="flex flex-wrap items-center gap-2">
                 {data.selectedIssue !== "all" ? <input type="hidden" name="issue" value={data.selectedIssue} /> : null}
+                <input type="hidden" name="locale" value={data.selectedLocale} />
                 <input type="hidden" name="page" value="1" />
                 <label htmlFor="media-seo-page-size" className="text-xs">每页数量</label>
                 <select
@@ -251,7 +266,7 @@ export default async function AdminMediaSeoAuditPage({
                 variant={data.selectedIssue === filter.value ? "default" : "outline"}
                 title={filter.description}
               >
-                <Link href={buildAuditHref(filter.value, 1, data.pageSize)}>
+                <Link href={buildAuditHref(filter.value, 1, data.pageSize, data.selectedLocale)}>
                   {filter.label}
                   {filter.value !== "all" && filter.value !== "poor" && filter.value !== "good"
                     ? ` (${data.summary.issueCounts[filter.value]})`
@@ -313,6 +328,7 @@ export default async function AdminMediaSeoAuditPage({
                         <span className={item.caption ? "text-emerald-700" : "text-amber-700"}>Caption：{item.caption ? "OK" : "missing"}</span>
                         <span className={item.description ? "text-emerald-700" : "text-amber-700"}>Description：{item.description ? "OK" : "missing"}</span>
                       </div>
+                      {item.usesLegacyFallback ? <p className="text-xs text-blue-700">当前语言未填写，前台仍可使用旧版全局图片 SEO fallback。</p> : null}
                       <div className="flex flex-wrap gap-2">
                         {item.audit.issues.length ? item.audit.issues.slice(0, 6).map((issueItem, index) => (
                           <span
@@ -392,21 +408,29 @@ export default async function AdminMediaSeoAuditPage({
                         </div>
                       )}
                     </section>
-                    <MediaSeoQuickEditCard
-                      id={item.id}
-                      productId={item.productId}
-                      source={item.source}
-                      initialValues={{
-                        alt: item.alt,
-                        title: item.title,
-                        caption: item.caption,
-                        description: item.description
-                      }}
-                      currentFileName={item.fileName}
-                      suggestedFileName={item.recommendedFileName || item.audit.suggestedFileName}
-                      detailHref={`/admin/media/images/${item.id}`}
-                      showFileNameSeo={item.audit.issues.some((issueItem) => issueItem.type === "bad-file-name")}
-                    />
+                    {item.source === "library" || item.source === "productImage" ? (
+                      <LocalizedMediaSeoEditor
+                        id={item.id}
+                        productId={item.productId}
+                        source={item.source}
+                        initialLocalizedSeo={item.localizedSeo}
+                        recommendedFileName={item.recommendedFileName || item.audit.suggestedFileName}
+                        enabledLocales={data.enabledLocales}
+                        defaultLocale={data.defaultLocale}
+                        refreshAfterSave
+                      />
+                    ) : (
+                      <MediaSeoQuickEditCard
+                        id={item.id}
+                        productId={item.productId}
+                        source={item.source}
+                        initialValues={{ alt: item.alt, title: item.title, caption: item.caption, description: item.description }}
+                        currentFileName={item.fileName}
+                        suggestedFileName={item.recommendedFileName || item.audit.suggestedFileName}
+                        detailHref={`/admin/media/images/${item.id}`}
+                        showFileNameSeo={item.audit.issues.some((issueItem) => issueItem.type === "bad-file-name")}
+                      />
+                    )}
                   </div>
                 )}
               />
@@ -417,7 +441,7 @@ export default async function AdminMediaSeoAuditPage({
         {data.totalPages > 1 ? (
           <nav className="flex flex-wrap items-center justify-center gap-2" aria-label="媒体 SEO 检查分页">
             <Button asChild size="sm" variant="outline" aria-disabled={data.page <= 1}>
-              <Link href={buildAuditHref(data.selectedIssue, Math.max(1, data.page - 1), data.pageSize)}>上一页</Link>
+              <Link href={buildAuditHref(data.selectedIssue, Math.max(1, data.page - 1), data.pageSize, data.selectedLocale)}>上一页</Link>
             </Button>
             {pageWindow(data.page, data.totalPages).map((pageNumber) => (
               <Button
@@ -426,13 +450,13 @@ export default async function AdminMediaSeoAuditPage({
                 size="sm"
                 variant={pageNumber === data.page ? "default" : "outline"}
               >
-                <Link href={buildAuditHref(data.selectedIssue, pageNumber, data.pageSize)}>
+                <Link href={buildAuditHref(data.selectedIssue, pageNumber, data.pageSize, data.selectedLocale)}>
                   {pageNumber}
                 </Link>
               </Button>
             ))}
             <Button asChild size="sm" variant="outline" aria-disabled={data.page >= data.totalPages}>
-              <Link href={buildAuditHref(data.selectedIssue, Math.min(data.totalPages, data.page + 1), data.pageSize)}>下一页</Link>
+              <Link href={buildAuditHref(data.selectedIssue, Math.min(data.totalPages, data.page + 1), data.pageSize, data.selectedLocale)}>下一页</Link>
             </Button>
           </nav>
         ) : null}

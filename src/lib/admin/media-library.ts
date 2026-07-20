@@ -4,6 +4,7 @@ import { unstable_noStore as noStore } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getLibraryMediaAssets } from "@/lib/admin/media-assets";
 import { readImageOptimization, type ImageOptimization } from "@/lib/media-image-variants";
+import { normalizeMediaLocalizedSeo, type MediaLocalizedSeo } from "@/lib/media-localized-seo";
 
 export type MediaKind = "image" | "video" | "attachment";
 
@@ -25,6 +26,7 @@ export type MediaItem = {
   title: string;
   caption: string;
   description: string;
+  localizedSeo: MediaLocalizedSeo;
   contentType: string;
   size: number | null;
   productId: string;
@@ -63,6 +65,7 @@ type MediaMetadata = {
   title?: string;
   caption?: string;
   description?: string;
+  localizedSeo?: MediaLocalizedSeo;
   contentType?: string;
   size?: number;
 };
@@ -149,6 +152,9 @@ function mergeMediaItems(items: MediaItem[]) {
       title: current.title || item.title,
       caption: current.caption || item.caption,
       description: current.description || item.description,
+      localizedSeo: current.source === "library"
+        ? current.localizedSeo
+        : Object.keys(current.localizedSeo).length ? current.localizedSeo : item.localizedSeo,
       contentType: current.contentType || item.contentType,
       size: current.size ?? item.size,
       imageOptimization: current.imageOptimization || item.imageOptimization,
@@ -339,6 +345,7 @@ export async function getMediaLibraryData({
         title: readString(metadata.title),
         caption: readString(metadata.caption),
         description: readString(metadata.description),
+        localizedSeo: normalizeMediaLocalizedSeo(metadata.localizedSeo),
         contentType: readString(metadata.mimeType) || "image",
         size: await readFileSize(image.url, Number(metadata.size)),
         productId: image.productId,
@@ -375,6 +382,7 @@ export async function getMediaLibraryData({
             title: readString(item.title),
             caption: readString(item.caption),
             description: readString(item.description),
+            localizedSeo: normalizeMediaLocalizedSeo(item.localizedSeo),
             contentType: item.mimeType || item.contentType || "",
             size: await readFileSize(item.url || "", item.size),
             productId: product.id,
@@ -401,6 +409,7 @@ export async function getMediaLibraryData({
     title: asset.title,
     caption: asset.caption,
     description: asset.description,
+    localizedSeo: asset.localizedSeo,
     contentType: asset.mimeType,
     size: asset.size,
     productId: "",

@@ -6,9 +6,11 @@ import { CopyMediaSnippetButton } from "@/components/admin/copy-media-snippet-bu
 import { MediaImageOptimizationButton } from "@/components/admin/media-image-optimization-button";
 import { AdminToast } from "@/components/admin/admin-toast";
 import { MediaDeleteButton } from "@/components/admin/media-delete-button";
+import { LocalizedMediaSeoEditor } from "@/components/admin/localized-media-seo-editor";
 import { Button } from "@/components/ui/button";
 import { updateMedia } from "@/lib/admin/media-actions";
 import { getMediaItem, type MediaKind } from "@/lib/admin/media-library";
+import { getSiteLanguageSettings } from "@/lib/settings/site-language-settings";
 
 const kindLabels: Record<MediaKind, string> = {
   image: "圖片",
@@ -108,7 +110,10 @@ export default async function AdminMediaDetailPage({
     notFound();
   }
 
-  const item = await getMediaItem(mediaKind, id);
+  const [item, languageSettings] = await Promise.all([
+    getMediaItem(mediaKind, id),
+    getSiteLanguageSettings()
+  ]);
   if (!item) {
     notFound();
   }
@@ -250,11 +255,26 @@ export default async function AdminMediaDetailPage({
         </section>
 
         <aside className="space-y-4">
+          {item.kind === "image" && (item.source === "library" || item.source === "productImage") ? (
+            <LocalizedMediaSeoEditor
+              id={item.id}
+              productId={item.productId}
+              source={item.source}
+              initialLocalizedSeo={item.localizedSeo}
+              legacyValues={{ alt: item.alt, title: item.title, caption: item.caption, description: item.description }}
+              recommendedFileName={item.recommendedFileName}
+              enabledLocales={languageSettings.enabledLocales}
+              defaultLocale={languageSettings.defaultLocale}
+              refreshAfterSave
+            />
+          ) : null}
           <form action={updateMedia} className="space-y-3 rounded-md border bg-card p-4">
             <input type="hidden" name="kind" value={item.kind} />
             <input type="hidden" name="id" value={item.id} />
             <input type="hidden" name="productId" value={item.productId} />
             <input type="hidden" name="source" value={item.source} />
+
+            <p className="rounded-md border bg-muted/30 p-2 text-xs text-muted-foreground">以下 ALT、Title、Caption、Description 为旧版全局兼容字段。新内容请优先保存到上方语言 Tab。</p>
 
             <label className="block space-y-1 text-sm">
               <span className="font-medium">顯示檔名</span>

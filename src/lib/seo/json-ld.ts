@@ -38,7 +38,7 @@ type ProductJsonLdInput = {
   title: string;
   shortDescription?: string | null;
   description?: string | null;
-  images?: Array<{ url: string; alt?: string | null }>;
+  images?: Array<{ url: string; alt?: string | null; title?: string | null; caption?: string | null; description?: string | null }>;
   imageUrl?: string | null;
   currency: string;
   basePriceCents: bigint | number;
@@ -215,15 +215,27 @@ function priceFromCents(cents: bigint | number, currency: string) {
 }
 
 function productImages(product: ProductJsonLdInput, siteUrl: string) {
-  const imageUrls = product.images?.length
-    ? product.images.map((image) => image.url)
+  const images = product.images?.length
+    ? product.images
     : product.imageUrl
-      ? [product.imageUrl]
+      ? [{ url: product.imageUrl }]
       : [];
 
-  return imageUrls
-    .map((url) => absoluteUrl(url, siteUrl))
-    .filter((url): url is string => Boolean(url))
+  return images
+    .map((image) => {
+      const url = absoluteUrl(image.url, siteUrl);
+      if (!url) return null;
+      if (!image.alt && !image.title && !image.caption && !image.description) return url;
+      return {
+        "@type": "ImageObject",
+        url,
+        contentUrl: url,
+        name: image.title || image.alt,
+        caption: image.caption,
+        description: image.description || image.alt
+      };
+    })
+    .filter((image): image is NonNullable<typeof image> => Boolean(image))
     .slice(0, 8);
 }
 
