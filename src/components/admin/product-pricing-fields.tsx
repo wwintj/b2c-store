@@ -20,6 +20,7 @@ export function ProductPricingFields({
   rates,
   initialEntryCurrency,
   embedded = false,
+  variant = "default",
   fieldErrors = {}
 }: {
   basePrice: string;
@@ -28,8 +29,10 @@ export function ProductPricingFields({
   rates: Partial<Record<CurrencyCode, number>>;
   initialEntryCurrency: CurrencyCode;
   embedded?: boolean;
+  variant?: "default" | "create";
   fieldErrors?: Record<string, string>;
 }) {
+  const createLayout = variant === "create";
   const initialCurrency = enabledCurrencies.includes(initialEntryCurrency) ? initialEntryCurrency : "USD";
   const initialOverride = initialCurrency === "USD" ? undefined : priceOverrides?.[initialCurrency];
   const [entryCurrency, setEntryCurrency] = useState<CurrencyCode>(initialCurrency);
@@ -67,25 +70,29 @@ export function ProductPricingFields({
   }
 
   const content = <>
-    <div><h3 className="font-semibold">主价格录入</h3><p className="mt-1 text-sm text-muted-foreground">选择你习惯的币种录入主价格；系统仍统一保存 USD 基础价。</p></div>
+    <div>
+      <h3 className={createLayout ? "text-lg font-semibold" : "font-semibold"}>{createLayout ? "价格设置" : "主价格录入"}</h3>
+      <p className="mt-1 text-sm text-muted-foreground">{createLayout ? "选择录入币种和主价格，系统会统一计算并保存 USD 基础价格。" : "选择你习惯的币种录入主价格；系统仍统一保存 USD 基础价。"}</p>
+    </div>
 
-    <div className="rounded-lg border border-blue-200 bg-blue-50/40 p-4">
-      <h3 className="font-semibold text-blue-950">价格换算</h3>
-      <div className="mt-3 grid gap-4 md:grid-cols-2">
-        <label className="space-y-2 text-sm"><span className="font-medium">录入币种</span><select name="priceEntryCurrency" value={entryCurrency} onChange={(event) => setEntryCurrency(event.target.value as CurrencyCode)} aria-invalid={Boolean(fieldErrors.priceEntryCurrency)} aria-describedby={fieldErrors.priceEntryCurrency ? "price-entry-currency-error" : undefined} className={`h-10 w-full rounded-md border bg-background px-3 ${fieldErrors.priceEntryCurrency ? "border-destructive ring-1 ring-destructive" : ""}`}>{enabledCurrencies.map((code) => <option key={code} value={code}>{code} {currencyNames[code]}</option>)}</select>{fieldErrors.priceEntryCurrency ? <span id="price-entry-currency-error" className="block text-xs text-destructive">{fieldErrors.priceEntryCurrency}</span> : null}</label>
-        <label className="space-y-2 text-sm"><span className="font-medium">录入价格</span><input name="priceEntryAmount" type="number" min="0" step={currencyDefinitions[entryCurrency].precision === 0 ? "1" : "0.01"} value={entryAmount} onChange={(event) => setEntryAmount(event.target.value)} aria-invalid={Boolean(fieldErrors.priceEntryAmount)} aria-describedby={fieldErrors.priceEntryAmount ? "price-entry-amount-error" : undefined} className={`h-10 w-full rounded-md border bg-background px-3 ${fieldErrors.priceEntryAmount ? "border-destructive ring-1 ring-destructive" : ""}`} />{fieldErrors.priceEntryAmount ? <span id="price-entry-amount-error" className="block text-xs text-destructive">{fieldErrors.priceEntryAmount}</span> : null}</label>
+    <div className={createLayout ? "rounded-md border bg-muted/10 p-4" : "rounded-lg border border-blue-200 bg-blue-50/40 p-4"}>
+      {!createLayout ? <h3 className="font-semibold text-blue-950">价格换算</h3> : null}
+      <div className={`${createLayout ? "grid gap-4 lg:grid-cols-12" : "mt-3 grid gap-4 md:grid-cols-2"}`}>
+        <label className={`space-y-2 text-sm ${createLayout ? "lg:col-span-4" : ""}`}><span className="font-medium">录入币种</span><select name="priceEntryCurrency" value={entryCurrency} onChange={(event) => setEntryCurrency(event.target.value as CurrencyCode)} aria-invalid={Boolean(fieldErrors.priceEntryCurrency)} aria-describedby={fieldErrors.priceEntryCurrency ? "price-entry-currency-error" : undefined} className={`h-10 w-full rounded-md border bg-background px-3 ${fieldErrors.priceEntryCurrency ? "border-destructive ring-1 ring-destructive" : ""}`}>{enabledCurrencies.map((code) => <option key={code} value={code}>{code} {currencyNames[code]}</option>)}</select>{fieldErrors.priceEntryCurrency ? <span id="price-entry-currency-error" className="block text-xs text-destructive">{fieldErrors.priceEntryCurrency}</span> : null}</label>
+        <label className={`space-y-2 text-sm ${createLayout ? "lg:col-span-5" : ""}`}><span className="font-medium">{createLayout ? "主价格" : "录入价格"}</span><input name="priceEntryAmount" type="number" min="0" step={currencyDefinitions[entryCurrency].precision === 0 ? "1" : "0.01"} value={entryAmount} onChange={(event) => setEntryAmount(event.target.value)} aria-invalid={Boolean(fieldErrors.priceEntryAmount)} aria-describedby={fieldErrors.priceEntryAmount ? "price-entry-amount-error" : undefined} className={`h-10 w-full rounded-md border bg-background px-3 ${fieldErrors.priceEntryAmount ? "border-destructive ring-1 ring-destructive" : ""}`} />{fieldErrors.priceEntryAmount ? <span id="price-entry-amount-error" className="block text-xs text-destructive">{fieldErrors.priceEntryAmount}</span> : null}</label>
+        {createLayout ? <div className="space-y-2 text-sm lg:col-span-3"><span className="font-medium">系统基础价</span><div className="flex min-h-10 items-center rounded-md border bg-background px-3 font-semibold">{calculation.baseUsd === null ? "暂不可用" : formatMoney(calculation.baseUsd, "USD", "zh")}</div><span className="block text-xs text-muted-foreground">统一保存为 USD</span></div> : null}
       </div>
-      {calculation.error ? <p className="mt-3 rounded-md bg-red-50 p-3 text-sm text-red-700">{calculation.error}</p> : null}
+      {calculation.error ? <p className={`mt-3 rounded-md bg-red-50 p-3 text-sm text-red-700 ${createLayout ? "border border-red-200" : ""}`} role="alert">{calculation.error}</p> : null}
       <input type="hidden" name="basePrice" value={calculation.baseUsd?.toFixed(2) ?? ""} />
-      <div className="mt-4"><p className="text-sm font-semibold">自动换算预览</p><div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{enabledCurrencies.map((code) => {
+      <div className="mt-4"><p className="text-sm font-semibold">自动换算预览</p><div className={`mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3 ${createLayout ? "2xl:grid-cols-4" : ""}`}>{enabledCurrencies.map((code) => {
         const preview = previewFor(code);
-        return <div key={code} className="rounded-md border bg-background p-3 text-sm"><span className="font-medium">{code}：</span>{preview ? <><span>{formatMoney(preview.amount, code, "zh")}</span><span className="mt-1 block text-xs text-muted-foreground">{preview.source}</span></> : <span className="text-red-600">缺少汇率</span>}</div>;
+        return <div key={code} className={createLayout ? "min-w-0 rounded-md border bg-background px-3 py-2 text-sm" : "rounded-md border bg-background p-3 text-sm"}><span className={createLayout ? "font-semibold" : "font-medium"}>{code}{createLayout ? " " : "："}</span>{preview ? <><span className={createLayout ? "break-words" : ""}>{formatMoney(preview.amount, code, "zh")}</span><span className={`${createLayout ? "mt-0.5" : "mt-1"} block text-xs text-muted-foreground`}>{createLayout && code === entryCurrency ? "主录入价格" : preview.source}</span></> : <span className={createLayout ? "font-medium text-red-600" : "text-red-600"}>缺少汇率</span>}</div>;
       })}</div></div>
     </div>
 
     <details className="mt-5 rounded-md border bg-muted/20 p-4">
-      <summary className="cursor-pointer font-semibold">高级：手动覆盖其它币种价格</summary>
-      <p className="mt-2 text-sm text-muted-foreground">通常不需要填写。只有需要特殊心理价时才填写；留空则按 USD 基础价格和后台汇率换算。</p>
+      <summary className="cursor-pointer font-semibold">{createLayout ? "其他币种特殊价格" : "高级：手动覆盖其它币种价格"}</summary>
+      <p className="mt-2 text-sm text-muted-foreground">{createLayout ? "通常无需设置。留空时会按照 USD 基础价格和后台汇率自动换算。" : "通常不需要填写。只有需要特殊心理价时才填写；留空则按 USD 基础价格和后台汇率换算。"}</p>
       {advancedCurrencies.length ? <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">{advancedCurrencies.map((code) => {
         const value = overrideValues[code] ?? "";
         const error = fieldErrors[`priceOverride_${code}`];
