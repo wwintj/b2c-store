@@ -10,7 +10,7 @@ export function ReviewDeleteButton({ label, compact = false }: { label: string; 
           : "inline-flex h-10 items-center rounded-md bg-red-600 px-4 text-sm font-medium text-white hover:bg-red-700"
       }
       onClick={(event) => {
-        if (!window.confirm("確定要刪除此評價嗎？此操作不可復原。")) {
+        if (!window.confirm("确定要删除此评价吗？此操作无法恢复。")) {
           event.preventDefault();
         }
       }}
