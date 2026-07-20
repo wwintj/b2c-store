@@ -56,6 +56,15 @@ export type SiteLaunchChecklist = {
   groups: LaunchChecklistGroup[];
 };
 
+export type SiteLaunchMediaSummary = {
+  available: boolean;
+  totalImages: number;
+  averageScore: number;
+  metadataIssues: number;
+  filenameIssues: number;
+  variantIssues: number;
+};
+
 function hasText(value: string | null | undefined) {
   return Boolean(value?.trim());
 }
@@ -533,7 +542,7 @@ async function getAdminOpsCounts() {
   }
 }
 
-async function getMediaLaunchSummary() {
+async function getMediaLaunchSummary(): Promise<SiteLaunchMediaSummary> {
   try {
     const data = await getMediaSeoAuditData({ pageSize: "1" });
     const metadataIssues =
@@ -567,7 +576,11 @@ async function getMediaLaunchSummary() {
   }
 }
 
-export async function getSiteLaunchChecklist(): Promise<SiteLaunchChecklist> {
+export async function getSiteLaunchChecklist({
+  mediaSummary: providedMediaSummary
+}: {
+  mediaSummary?: SiteLaunchMediaSummary;
+} = {}): Promise<SiteLaunchChecklist> {
   const [
     siteSettings,
     languageSettings,
@@ -612,7 +625,7 @@ export async function getSiteLaunchChecklist(): Promise<SiteLaunchChecklist> {
     getLeadCounts(),
     getOrderCounts(),
     getAdminOpsCounts(),
-    getMediaLaunchSummary(),
+    providedMediaSummary ? Promise.resolve(providedMediaSummary) : getMediaLaunchSummary(),
     getUrlLifecycleSettings()
   ]);
 

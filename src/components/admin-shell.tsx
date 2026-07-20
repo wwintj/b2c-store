@@ -13,7 +13,7 @@ const adminNav: AdminNavSection[] = [
     id: "overview",
     label: "仪表盘",
     items: [
-      { href: "/admin", label: "运营总览" }
+      { href: "/admin", label: "站点总览" }
     ]
   },
   {
