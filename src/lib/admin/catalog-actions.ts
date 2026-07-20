@@ -45,9 +45,17 @@ import {
   withProductSaveTimeout
 } from "@/lib/admin/product-save-runtime";
 import {
+  normalizeProductLocalizedSlug,
   parseProductSeoTags,
   productLocalizedSlugError
 } from "@/lib/product-localized-seo";
+import {
+  prismaUniqueTarget,
+  productLegacySlug,
+  productSlugConflictFeedback,
+  productSlugRedirectPlan,
+  type ProductSlugConflict
+} from "@/lib/admin/product-slug-save";
 
 function text(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -181,13 +189,13 @@ async function nextFirstPinnedSort(client: Prisma.TransactionClient | typeof pri
   return minPinnedSort == null ? 0 : minPinnedSort - 1;
 }
 
-function readLocalizedProductInput(formData: FormData, locale: Locale, fallbackSlug = "") {
+function readLocalizedProductInput(formData: FormData, locale: Locale) {
   const prefix = `translation_${locale}_`;
   const name = locale === "en" ? text(formData.get("title")) : text(formData.get(`${prefix}name`));
   return {
     locale,
     name,
-    slug: text(formData.get(`${prefix}slug`)) || (name && locale !== "en" ? fallbackSlug : ""),
+    slug: normalizeProductLocalizedSlug(text(formData.get(`${prefix}slug`))),
     shortDescription: sanitizeHtml(text(formData.get(locale === "en" ? "shortDescription" : `${prefix}shortDescription`))),
     description: sanitizeHtml(text(formData.get(locale === "en" ? "description" : `${prefix}description`))),
     seoTitle: text(formData.get(`${prefix}seoTitle`)),
@@ -195,6 +203,67 @@ function readLocalizedProductInput(formData: FormData, locale: Locale, fallbackS
     focusKeyword: text(formData.get(`${prefix}focusKeyword`)),
     seoTags: parseProductSeoTags(formData.get(`${prefix}seoTags`))
   };
+}
+
+type LocalizedSlugCandidate = { locale: Locale; slug: string };
+
+async function findProductSlugConflicts({
+  productId,
+  legacySlug,
+  localizedSlugs
+}: {
+  productId?: string;
+  legacySlug: string;
+  localizedSlugs: LocalizedSlugCandidate[];
+}): Promise<ProductSlugConflict[]> {
+  const [legacyConflict, translationConflicts, redirectConflicts] = await Promise.all([
+    prisma.product.findFirst({
+      where: { slug: legacySlug, ...(productId ? { id: { not: productId } } : {}) },
+      select: { id: true }
+    }),
+    prisma.productTranslation.findMany({
+      where: {
+        OR: localizedSlugs.map((item) => ({ locale: item.locale, slug: item.slug })),
+        ...(productId ? { productId: { not: productId } } : {})
+      },
+      select: { locale: true }
+    }),
+    prisma.productSlugRedirect.findMany({
+      where: {
+        OR: localizedSlugs.map((item) => ({ locale: item.locale, oldSlug: item.slug })),
+        ...(productId ? { productId: { not: productId } } : {})
+      },
+      select: { locale: true }
+    })
+  ]);
+
+  return [
+    ...(legacyConflict ? [{ category: "legacy_current", locale: "en", source: "products" } as const] : []),
+    ...translationConflicts.map((conflict) => ({
+      category: "translation_current" as const,
+      locale: conflict.locale as Locale,
+      source: "product_translations" as const
+    })),
+    ...redirectConflicts.map((conflict) => ({
+      category: "redirect_history" as const,
+      locale: conflict.locale as Locale,
+      source: "product_slug_redirects" as const
+    }))
+  ];
+}
+
+function logProductSlugConflicts(
+  trace: ReturnType<typeof createProductSaveTrace>,
+  stage: string,
+  conflicts: ProductSlugConflict[]
+) {
+  for (const conflict of conflicts) {
+    trace.event(stage, {
+      conflictCategory: conflict.category,
+      locale: conflict.locale,
+      conflictSource: conflict.source
+    });
+  }
 }
 
 function readLocalizedCategoryInput(formData: FormData, locale: Locale) {
@@ -803,7 +872,6 @@ async function saveProductAfterAuth(
   const { id, intent, trace, actor, auditRequestContext } = context;
 
   const title = text(formData.get("title"));
-  const slug = text(formData.get("slug"));
   const type = text(formData.get("productType"));
   const categoryId = text(formData.get("categoryId")) || null;
   const priceEntryCurrencyInput = text(formData.get("priceEntryCurrency")).toUpperCase();
@@ -822,8 +890,9 @@ async function saveProductAfterAuth(
   const allowBackorder = text(formData.get("allowBackorder")) === "on";
   const lowStockThreshold = parseNonNegativeInt(formData.get("lowStockThreshold"), 5);
   const shouldPin = text(formData.get("isPinned")) === "on";
-  const localizedProducts = routing.locales.map((locale) => readLocalizedProductInput(formData, locale, slug));
+  const localizedProducts = routing.locales.map((locale) => readLocalizedProductInput(formData, locale));
   const englishProduct = localizedProducts.find((translation) => translation.locale === "en")!;
+  const legacySlug = productLegacySlug(localizedProducts);
   trace.stage("read-form:done");
 
   let savedProductId = id;
@@ -924,31 +993,23 @@ async function saveProductAfterAuth(
   }
 
   trace.stage("slug-check:start");
+  if (beforeProduct && beforeProduct.slug !== legacySlug) {
+    trace.event("slug-check:legacy-mismatch", {
+      conflictCategory: "legacy_translation_mismatch",
+      locale: "en",
+      conflictSource: "product_translation"
+    });
+  }
   let slugCheckError: unknown;
   const activeLocalizedSlugs = localizedProducts.filter((translation) => translation.name).map((translation) => ({
     locale: translation.locale,
     slug: translation.slug
   }));
-  const conflictingSlugs = await withProductSaveTimeout(Promise.all([
-    prisma.product.findFirst({
-      where: { slug, ...(id ? { id: { not: id } } : {}) },
-      select: { id: true }
-    }),
-    prisma.productTranslation.findMany({
-      where: {
-        OR: activeLocalizedSlugs.map((item) => ({ locale: item.locale, slug: item.slug })),
-        ...(id ? { productId: { not: id } } : {})
-      },
-      select: { locale: true, slug: true }
-    }),
-    prisma.productSlugRedirect.findMany({
-      where: {
-        OR: activeLocalizedSlugs.map((item) => ({ locale: item.locale, oldSlug: item.slug })),
-        ...(id ? { productId: { not: id } } : {})
-      },
-      select: { locale: true, oldSlug: true }
-    })
-  ]), 8_000, "slug-check", {
+  const conflictingSlugs = await withProductSaveTimeout(findProductSlugConflicts({
+    productId: id || undefined,
+    legacySlug,
+    localizedSlugs: activeLocalizedSlugs
+  }), 8_000, "slug-check", {
     slowMs: 2_000,
     onSlow: () => trace.warn("slug-check:slow")
   }).catch((error: unknown) => {
@@ -964,17 +1025,10 @@ async function saveProductAfterAuth(
     );
   }
   trace.stage("slug-check:done");
-  const [legacyConflict, translationConflicts, redirectConflicts] = conflictingSlugs;
-  const slugFieldErrors: Record<string, string> = {};
-  if (legacyConflict) slugFieldErrors.translation_en_slug = productSaveErrorMessage("slug_exists");
-  for (const conflict of translationConflicts) {
-    slugFieldErrors[`translation_${conflict.locale}_slug`] = `此 ${conflict.locale} Slug 已被其他产品使用，请更换。`;
-  }
-  for (const conflict of redirectConflicts) {
-    slugFieldErrors[`translation_${conflict.locale}_slug`] = `此 ${conflict.locale} Slug 与其他产品的历史 URL 冲突，请更换。`;
-  }
-  if (Object.keys(slugFieldErrors).length) {
-    return failedProductSaveState(previousState, intent, "产品 Slug 冲突，请检查对应语言字段。", slugFieldErrors);
+  if (conflictingSlugs.length) {
+    logProductSlugConflicts(trace, "slug-check:conflict", conflictingSlugs);
+    const feedback = productSlugConflictFeedback(conflictingSlugs);
+    return failedProductSaveState(previousState, intent, feedback.formError, feedback.fieldErrors);
   }
 
   if (!isCurrencyCode(priceEntryCurrencyInput) || !currencySettings.enabledCurrencies.includes(priceEntryCurrencyInput)) {
@@ -1093,6 +1147,11 @@ async function saveProductAfterAuth(
 
   trace.stage("transaction:start");
   const transactionSlowTimer = setTimeout(() => trace.warn("transaction:slow"), 5_000);
+  let transactionConflictContext: ProductSlugConflict = {
+    category: "legacy_current",
+    locale: "en",
+    source: "products"
+  };
   try {
     await prisma.$transaction(async (tx) => {
       const existing = id
@@ -1145,7 +1204,7 @@ async function saveProductAfterAuth(
             where: { id },
             data: {
               categoryId,
-              slug,
+              slug: legacySlug,
               type: type as "PHYSICAL" | "DIGITAL" | "SERVICE",
               status,
               basePriceCents,
@@ -1173,7 +1232,7 @@ async function saveProductAfterAuth(
         : await tx.product.create({
             data: {
               categoryId,
-              slug,
+              slug: legacySlug,
               type: type as "PHYSICAL" | "DIGITAL" | "SERVICE",
               status: "DRAFT",
               basePriceCents,
@@ -1199,16 +1258,15 @@ async function saveProductAfterAuth(
       for (const translation of localizedProducts) {
         if (translation.name) {
           const oldSlug = beforeProduct?.translations.find((item) => item.locale === translation.locale)?.slug;
+          const redirectPlan = productSlugRedirectPlan(oldSlug, translation.slug);
           await tx.productSlugRedirect.deleteMany({
-            where: { productId: product.id, locale: translation.locale, oldSlug: translation.slug }
+            where: { productId: product.id, locale: translation.locale, oldSlug: redirectPlan.reusedSlugToDelete }
           });
-          if (oldSlug && oldSlug !== translation.slug) {
-            await tx.productSlugRedirect.upsert({
-              where: { locale_oldSlug: { locale: translation.locale, oldSlug } },
-              update: { productId: product.id },
-              create: { productId: product.id, locale: translation.locale, oldSlug }
-            });
-          }
+          transactionConflictContext = {
+            category: "translation_current",
+            locale: translation.locale,
+            source: "product_translations"
+          };
           await tx.productTranslation.upsert({
             where: {
               productId_locale: {
@@ -1239,6 +1297,16 @@ async function saveProductAfterAuth(
               seoTags: translation.seoTags.length ? translation.seoTags : Prisma.DbNull
             }
           });
+          if (redirectPlan.oldSlugToCreate) {
+            transactionConflictContext = {
+              category: "redirect_history",
+              locale: translation.locale,
+              source: "product_slug_redirects"
+            };
+            await tx.productSlugRedirect.create({
+              data: { productId: product.id, locale: translation.locale, oldSlug: redirectPlan.oldSlugToCreate }
+            });
+          }
         } else if (id && translation.locale !== "en") {
           await Promise.all([
             tx.productTranslation.deleteMany({ where: { productId: product.id, locale: translation.locale } }),
@@ -1287,11 +1355,19 @@ async function saveProductAfterAuth(
   } catch (error) {
     trace.error("transaction:error", error);
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      const target = prismaUniqueTarget(error);
+      trace.event("slug-check:p2002", {
+        conflictCategory: transactionConflictContext.category,
+        locale: transactionConflictContext.locale,
+        conflictSource: transactionConflictContext.source,
+        uniqueTarget: target.join("+") || "unknown"
+      });
+      const feedback = productSlugConflictFeedback([transactionConflictContext]);
       return failedProductSaveState(
         previousState,
         intent,
-        productSaveErrorMessage("slug_exists"),
-        { translation_en_slug: productSaveErrorMessage("slug_exists") }
+        feedback.formError,
+        feedback.fieldErrors
       );
     }
     const timedOut = error instanceof Prisma.PrismaClientKnownRequestError && ["P2024", "P2028"].includes(error.code);
@@ -1319,7 +1395,7 @@ async function saveProductAfterAuth(
       before: beforeProduct,
       after: {
         title,
-        slug,
+        slug: legacySlug,
         localizedSlugs,
         type,
         status,

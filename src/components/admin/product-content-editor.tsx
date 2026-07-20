@@ -85,6 +85,7 @@ export function ProductContentEditor({
   fieldErrors = {},
   saveRevision = 0,
   onDirty,
+  onFieldChange,
   onAiApplied
 }: {
   initialProductType: string;
@@ -93,6 +94,7 @@ export function ProductContentEditor({
   fieldErrors?: Record<string, string>;
   saveRevision?: number;
   onDirty?: () => void;
+  onFieldChange?: (fieldName: string) => void;
   onAiApplied?: () => void;
 }) {
   const [activeLocale, setActiveLocale] = useState<Locale>("en");
@@ -126,6 +128,13 @@ export function ProductContentEditor({
 
   function update(locale: Locale, field: keyof LocalizedValue, value: string) {
     onDirty?.();
+    const prefix = `translation_${locale}_`;
+    const fieldName = locale === "en" && field === "name"
+      ? "title"
+      : locale === "en" && (field === "shortDescription" || field === "description")
+        ? field
+        : `${prefix}${field}`;
+    if (fieldName) onFieldChange?.(fieldName);
     setContent((current) => ({ ...current, [locale]: { ...current[locale], [field]: value } }));
   }
 
@@ -146,7 +155,18 @@ export function ProductContentEditor({
     defaultOpen={defaultOpen}
   >
       <ProductAiLocalizationPanel values={content} productType={productType} onApply={applyAiDraft} saveRevision={saveRevision} />
-      <div className="mb-5 flex gap-1 overflow-x-auto pb-1" role="tablist">{localeOptions.map(({ locale, label }) => <button key={locale} type="button" role="tab" aria-selected={activeLocale === locale} onClick={() => setActiveLocale(locale)} className={activeLocale === locale ? "whitespace-nowrap rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground" : "whitespace-nowrap rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted"}>{label} {status[locale] === "complete" ? "✓" : status[locale] === "missingTitle" ? "· 缺标题" : "· 缺详情"}</button>)}</div>
+      <div className="mb-5 flex gap-1 overflow-x-auto pb-1" role="tablist">{localeOptions.map(({ locale, label }) => {
+        const hasSlugError = Boolean(fieldErrors[`translation_${locale}_slug`]);
+        const active = activeLocale === locale;
+        const className = hasSlugError
+          ? active
+            ? "whitespace-nowrap rounded-md bg-destructive px-3 py-2 text-sm font-medium text-destructive-foreground"
+            : "whitespace-nowrap rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive hover:bg-destructive/15"
+          : active
+            ? "whitespace-nowrap rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground"
+            : "whitespace-nowrap rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted";
+        return <button key={locale} type="button" role="tab" aria-selected={active} onClick={() => setActiveLocale(locale)} className={className}>{label} {hasSlugError ? "· Slug 冲突" : status[locale] === "complete" ? "✓" : status[locale] === "missingTitle" ? "· 缺标题" : "· 缺详情"}</button>;
+      })}</div>
       {localeOptions.map(({ locale, label }) => {
         const value = content[locale];
         const prefix = `translation_${locale}_`;

@@ -165,7 +165,7 @@ export function validateProductSaveForm(
     const prefix = `translation_${locale}_`;
     const localizedTitle = text(formData, `${prefix}name`);
     const localizedSlug = text(formData, `${prefix}slug`);
-    if (!localizedTitle || !localizedSlug) continue;
+    if (!localizedTitle) continue;
     const slugError = productLocalizedSlugError(localizedSlug);
     if (slugError) fieldErrors[`${prefix}slug`] = slugError;
   }

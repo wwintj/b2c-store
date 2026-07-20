@@ -200,6 +200,10 @@ export function ProductForm({
   const [operation, setOperation] = useState<ProductOperationState>({ status: "idle" });
   const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
   const [dismissedServerRevision, setDismissedServerRevision] = useState(0);
+  const [clearedServerFields, setClearedServerFields] = useState<{ revision: number; fields: string[] }>({
+    revision: 0,
+    fields: []
+  });
   const [currentStatus, setCurrentStatus] = useState<"DRAFT" | "ACTIVE" | "ARCHIVED">(
     product?.status === "ACTIVE" || product?.status === "ARCHIVED" ? product.status : "DRAFT"
   );
@@ -211,8 +215,15 @@ export function ProductForm({
   const [aiSaveRevision, setAiSaveRevision] = useState(0);
   const [toast, setToast] = useState<{ id: number; type: "success" | "error"; message: string } | null>(null);
   const { hasUnsavedChanges, setHasUnsavedChanges, confirmIfUnsaved } = useAdminUnsavedChanges();
-  const serverErrors = saveState.revision > dismissedServerRevision && !saveState.ok ? saveState.fieldErrors ?? {} : {};
-  const fieldErrors = Object.keys(clientErrors).length ? clientErrors : serverErrors;
+  const rawServerErrors = saveState.revision > dismissedServerRevision && !saveState.ok ? saveState.fieldErrors ?? {} : {};
+  const clearedFields = clearedServerFields.revision === saveState.revision
+    ? new Set(clearedServerFields.fields)
+    : new Set<string>();
+  const serverErrors = Object.fromEntries(
+    Object.entries(rawServerErrors).filter(([field]) => !clearedFields.has(field))
+  );
+  const fieldErrors = { ...serverErrors, ...clientErrors };
+  const hasVisibleServerError = Object.keys(serverErrors).length > 0;
 
   function clearOperationTimers() {
     if (slowTimerRef.current !== null) window.clearTimeout(slowTimerRef.current);
@@ -271,10 +282,31 @@ export function ProductForm({
   }, []);
 
   function markDirty() {
-    setClientErrors({});
-    setDismissedServerRevision(saveState.revision);
     setOperation((state) => state.status === "success" || state.status === "error" ? { status: "idle" } : state);
     setHasUnsavedChanges(true);
+  }
+
+  function clearFieldError(fieldName: string) {
+    setClientErrors((current) => Object.fromEntries(
+      Object.entries(current).filter(([field]) => field !== fieldName)
+    ));
+    setClearedServerFields((current) => {
+      const fields = current.revision === saveState.revision ? current.fields : [];
+      return fields.includes(fieldName)
+        ? { revision: saveState.revision, fields }
+        : { revision: saveState.revision, fields: [...fields, fieldName] };
+    });
+  }
+
+  function clearLocalizedFieldErrors() {
+    const localizedFields = Object.keys(fieldErrors).filter((field) => field === "title" || field.startsWith("translation_"));
+    setClientErrors((current) => Object.fromEntries(
+      Object.entries(current).filter(([field]) => !localizedFields.includes(field))
+    ));
+    setClearedServerFields((current) => {
+      const fields = current.revision === saveState.revision ? current.fields : [];
+      return { revision: saveState.revision, fields: Array.from(new Set([...fields, ...localizedFields])) };
+    });
   }
 
   function focusFirstProductError(errors: Record<string, string>) {
@@ -353,6 +385,7 @@ export function ProductForm({
         saveStateRef.current = result;
         setSaveState(result);
         if (!result.ok) {
+          setClearedServerFields({ revision: result.revision, fields: [] });
           setHasUnsavedChanges(true);
           setToast({
             id: Date.now(),
@@ -365,6 +398,7 @@ export function ProductForm({
 
         setClientErrors({});
         setDismissedServerRevision(result.revision);
+        setClearedServerFields({ revision: result.revision, fields: [] });
         setHasUnsavedChanges(false);
         if (result.productStatus) setCurrentStatus(result.productStatus);
         if (result.productTitle) setCurrentTitle(result.productTitle);
@@ -526,7 +560,7 @@ export function ProductForm({
         ? `操作结果待确认（请求 ID：${operation.requestId}）`
         : operation.status === "error"
           ? operation.message
-          : saveState.revision > dismissedServerRevision && !saveState.ok
+          : hasVisibleServerError
       ? "保存失败，请检查标红字段"
       : aiDraftApplied && hasUnsavedChanges
         ? "AI 草稿已应用，尚未保存"
@@ -541,7 +575,7 @@ export function ProductForm({
         : "border-blue-200 bg-blue-50 text-blue-800"
     : operation.status === "error"
       ? "border-red-200 bg-red-50 text-red-800"
-    : saveState.revision > dismissedServerRevision && !saveState.ok
+    : hasVisibleServerError
       ? "border-red-200 bg-red-50 text-red-800"
       : hasUnsavedChanges
         ? "border-amber-200 bg-amber-50 text-amber-800"
@@ -560,7 +594,7 @@ export function ProductForm({
                   {statusCopy.label}
                 </span>
               </div>
-              <div className={`mt-2 inline-flex rounded-md border px-2.5 py-1 text-xs font-medium ${saveStatusClass}`} role={operation.status === "error" || operation.status === "uncertain" || saveState.revision > dismissedServerRevision && !saveState.ok ? "alert" : "status"} aria-live="polite">
+              <div className={`mt-2 inline-flex rounded-md border px-2.5 py-1 text-xs font-medium ${saveStatusClass}`} role={operation.status === "error" || operation.status === "uncertain" || hasVisibleServerError ? "alert" : "status"} aria-live="polite">
                 {saveStatus}
               </div>
               {operation.status === "uncertain" ? (
@@ -623,7 +657,20 @@ export function ProductForm({
         <ProductSeoAuditCard {...publishInputOptions} variant="summary" />
       </section>
 
-      <form ref={formRef} id="product-form" onSubmit={handleSubmit} onChange={markDirty} noValidate className="space-y-8">
+      <form
+        ref={formRef}
+        id="product-form"
+        onSubmit={handleSubmit}
+        onChange={(event) => {
+          markDirty();
+          const target = event.target;
+          if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) {
+            if (target.name) clearFieldError(target.name);
+          }
+        }}
+        noValidate
+        className="space-y-8"
+      >
         {product?.id ? <input type="hidden" name="id" value={product.id} /> : null}
         <input type="hidden" name="status" value={currentStatus} />
         <ProductEditSection
@@ -671,7 +718,9 @@ export function ProductForm({
           fieldErrors={fieldErrors}
           saveRevision={aiSaveRevision}
           onDirty={markDirty}
+          onFieldChange={clearFieldError}
           onAiApplied={() => {
+            clearLocalizedFieldErrors();
             setAiDraftApplied(true);
             markDirty();
           }}

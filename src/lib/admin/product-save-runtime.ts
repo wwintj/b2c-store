@@ -20,6 +20,12 @@ function safeLogValue(value: unknown, fallback: string) {
   return value.replace(/[^a-zA-Z0-9_.:-]/g, "_").slice(0, 80);
 }
 
+function safeLogFields(fields: Record<string, string | number | boolean>) {
+  return Object.entries(fields)
+    .map(([key, value]) => `${safeLogValue(key, "field")}=${safeLogValue(String(value), "unknown")}`)
+    .join(" ");
+}
+
 export function productSaveErrorDetails(error: unknown): TraceError {
   if (!error || typeof error !== "object") {
     return { name: "UnknownError", code: "unknown_error" };
@@ -51,6 +57,10 @@ export function createProductSaveTrace({
   return {
     stage(stage: string) {
       console.info(line(stage));
+    },
+    event(stage: string, fields: Record<string, string | number | boolean>) {
+      const details = safeLogFields(fields);
+      console.info(`${line(stage)}${details ? ` ${details}` : ""}`);
     },
     warn(stage: string, error?: unknown) {
       const details = error ? productSaveErrorDetails(error) : null;
