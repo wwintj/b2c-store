@@ -6,6 +6,7 @@ import {
   categoryEditorPanelClass,
   categorySeoInputName,
   categoryTranslationInputName,
+  getCategoryLocaleMissingFields,
   getCategorySeoCompletion,
   getCategoryTranslationCompletion,
   orderCategoryLocales,
@@ -64,6 +65,16 @@ seoIncompleteValues.translations.fr = { name: "Produits", slug: "produits", desc
 assert.equal(resolveInitialCategoryEditorLocale(seoIncompleteValues, "zh", ["en", "zh", "fr"]), "fr", "missing SEO is the second priority");
 seoIncompleteValues.seo.fr = { title: "SEO français", focusKeyword: "produits", description: "Description SEO" };
 assert.equal(resolveInitialCategoryEditorLocale(seoIncompleteValues, "zh", ["en", "zh", "fr"]), "zh", "default locale is used when enabled content is complete");
+assert.deepEqual(
+  getCategoryLocaleMissingFields(values, "es"),
+  ["描述", "SEO Title", "Focus Keyword", "Meta Description"],
+  "the active language status should name each missing field"
+);
+assert.deepEqual(
+  getCategoryLocaleMissingFields(seoIncompleteValues, "fr"),
+  [],
+  "a complete language should not report missing fields"
+);
 
 const localizationDraft = {
   translations: [
@@ -126,7 +137,8 @@ assert.doesNotMatch(editFormSource, /const \[activeTab, setActiveTab\]/);
 assert.doesNotMatch(editFormSource, /const mainTabs/);
 assert.equal((editFormSource.match(/<CategoryEditorTabs\b/g) ?? []).length, 1, "the editor should render one language tab list only");
 assert.match(editFormSource, /activeTab=\{activeLocale\} onChange=\{setActiveLocale\}/);
-for (const label of ["发布设置", "AI 分类助手", "分类内容完成度", "高级设置"]) assert.match(editFormSource, new RegExp(label));
+for (const label of ["发布与排序", "AI 分类助手", "多语言内容"]) assert.match(editFormSource, new RegExp(label));
+for (const removedLabel of ["发布设置", "分类内容完成度", "高级设置"]) assert.doesNotMatch(editFormSource, new RegExp(removedLabel));
 
 assert.match(tabsSource, /role="tablist"/);
 assert.match(tabsSource, /role="tab"/);
@@ -141,6 +153,8 @@ assert.doesNotMatch(seoSource, /\shidden=\{/);
 assert.doesNotMatch(editFormSource, /disabled=\{active/);
 
 assert.match(editFormSource, /正在编辑：\{categoryLocaleLabels\[locale\]\}/);
+assert.match(editFormSource, /内容和 SEO 已完成/);
+assert.match(editFormSource, /缺少：\$\{missingFields\.join\("、"\)\}/);
 assert.match(editFormSource, /CategorySeoLocaleFields locale=\{locale\}/);
 assert.match(editFormSource, /英文名称 \*/);
 assert.match(editFormSource, /英文描述/);
@@ -164,6 +178,8 @@ assert.doesNotMatch(editFormSource, /<CategorySeoFields\b/);
 assert.equal((editFormSource.match(/AI 分类助手/g) ?? []).length, 1);
 assert.match(editFormSource, /CategoryAiLocalizationPanel[^>]*embedded/);
 assert.match(editFormSource, /CategorySeoAiPanel[^>]*embedded/);
+assert.match(editFormSource, /xl:grid-cols-12/);
+assert.doesNotMatch(editFormSource, /xl:grid-cols-2/);
 assert.doesNotMatch(editFormSource, /<details[^>]*open/);
 assert.match(aiSource, /generateCategoryLocalizationDraft/);
 assert.match(seoSource, /generateCategorySeoDraft/);
@@ -171,6 +187,24 @@ assert.match(aiSource, /embedded \? \(/);
 assert.match(seoSource, /if \(embedded\)/);
 assert.match(editFormSource, /updateValues\(\(current\) => applyCategoryLocalizationDraft/);
 assert.match(seoSource, /onChange\(\(current\) => applyCategorySeoDraft/);
+assert.match(aiSource, /data-category-ai-control="content"[^>]*xl:col-span-7/);
+assert.match(seoSource, /data-category-ai-control="seo"[^>]*xl:col-span-5/);
+assert.match(aiSource, /data-category-ai-result="content"[^>]*col-span-full/);
+assert.match(seoSource, /data-category-ai-result="seo"[^>]*col-span-full/);
+assert.match(aiSource, /order-2 col-span-full/);
+assert.match(seoSource, /order-3 col-span-full/);
+assert.match(aiSource, /md:grid-cols-2 2xl:grid-cols-3/);
+assert.match(seoSource, /md:grid-cols-2 2xl:grid-cols-3/);
+assert.match(aiSource, /多语言内容草稿/);
+assert.match(seoSource, /多语言 SEO 草稿/);
+assert.match(aiSource, /生成各语言 Slug/);
+assert.match(aiSource, /应用时允许覆盖已有 Slug/);
+assert.doesNotMatch(aiSource, /高级选项/);
+assert.match(seoSource, /生成依据/);
+assert.match(seoSource, /准备状态/);
+assert.match(seoSource, /translationCompletion\.completedNames/);
+assert.match(seoSource, /translationCompletion\.completedSlugs/);
+assert.match(seoSource, /translationCompletion\.completedDescriptions/);
 
 assert.match(editFormSource, /sticky top-0 z-20/);
 assert.match(editFormSource, /fixed inset-x-0 bottom-0/);
@@ -180,8 +214,21 @@ assert.doesNotMatch(editFormSource, /CategoryStatusToggle/);
 assert.equal((editFormSource.match(/关联产品：/g) ?? []).length, 1, "product count should only appear in the sticky summary");
 assert.doesNotMatch(editFormSource, /分类 ID/);
 assert.equal((editFormSource.match(/发布状态/g) ?? []).length, 1);
-assert.match(editFormSource, /Slug：\{translationCompletion\.completedSlugs\}/);
-assert.match(editFormSource, /精确排序值/);
+assert.equal((editFormSource.match(/精确排序值/g) ?? []).length, 1);
+assert.equal((editFormSource.match(/name="status"/g) ?? []).length, 1);
+assert.equal((editFormSource.match(/name="sortOrder"/g) ?? []).length, 1);
+assert.match(editFormSource, /aria-label="多语言内容完成度"/);
+assert.doesNotMatch(editFormSource, /border-emerald-200 bg-emerald-50\/70/);
+assert.match(editFormSource, /lg:grid-cols-12/);
+assert.match(editFormSource, /lg:col-span-7/);
+assert.match(editFormSource, /lg:col-span-5/);
+assert.match(editFormSource, /min-h-32/);
+assert.match(seoSource, /lg:grid-cols-12/);
+assert.match(seoSource, /lg:col-span-7/);
+assert.match(seoSource, /lg:col-span-5/);
+assert.match(seoSource, /lg:col-span-12/);
+assert.match(editFormSource, /title="根据当前语言名称生成 Slug"/);
+assert.match(editFormSource, /aria-label="根据当前语言名称生成 Slug"/);
 assert.doesNotMatch(aiSource, /min-w-\[720px\]/);
 assert.doesNotMatch(seoSource, /min-w-\[760px\]/);
 

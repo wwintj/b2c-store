@@ -146,12 +146,12 @@ export function CategoryAiLocalizationPanel({
       ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"
       : "border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-200";
 
-  const panelContent = (
-      <div className={`${embedded ? "p-4" : compact ? "px-4 pb-4" : "border-t p-4"} space-y-4`}>
+  const controlContent = (
+      <div className="space-y-4">
         {embedded ? (
-          <div>
+          <div className="min-h-12">
             <h3 className="text-sm font-semibold">AI 多语言内容</h3>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground">根据已有语言补全其他语言名称和描述，默认不覆盖现有字段。</p>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">根据已有语言补全六语言名称、Slug 和描述，默认不会覆盖已有字段。</p>
           </div>
         ) : null}
         <div className="grid gap-3 md:grid-cols-[180px_1fr]">
@@ -183,16 +183,16 @@ export function CategoryAiLocalizationPanel({
           </label>
         ) : null}
 
-        <details className="rounded-md border bg-background p-3">
-          <summary className="cursor-pointer text-sm font-medium">高级选项</summary>
+        <div className="rounded-md border bg-muted/20 p-3">
+          <p className="text-xs font-semibold">生成选项</p>
           <div className="mt-3 grid gap-3 text-xs text-muted-foreground sm:grid-cols-2">
             <label className="flex items-center gap-2"><input type="checkbox" checked={generateSlug} onChange={(event) => setGenerateSlug(event.target.checked)} />生成各语言 Slug</label>
-            <label className="flex items-center gap-2"><input type="checkbox" checked={overwriteSlug} onChange={(event) => setOverwriteSlug(event.target.checked)} />允许覆盖已有 Slug</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={overwriteSlug} onChange={(event) => setOverwriteSlug(event.target.checked)} />应用时允许覆盖已有 Slug</label>
           </div>
-        </details>
+        </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="button" onClick={generate} disabled={pending}>{pending ? "生成中..." : "生成补全草稿"}</Button>
+          <Button type="button" onClick={generate} disabled={pending}>{pending ? "生成中..." : "生成多语言草稿"}</Button>
           <span className="text-xs text-muted-foreground">AI 只填表，不会自动保存。</span>
         </div>
 
@@ -205,30 +205,34 @@ export function CategoryAiLocalizationPanel({
           </div>
         ) : null}
 
-        {draft ? (
-          <div className="space-y-3 rounded-md border bg-background p-3">
-            <div className="grid gap-3 md:grid-cols-2">
-              {draft.translations.map((item) => (
-                <article key={item.locale} className="min-w-0 rounded-md border p-3" dir={item.locale === "ar" ? "rtl" : "ltr"}>
-                  <h4 className="font-semibold">{categoryLocaleLabels[item.locale]}</h4>
-                  <p className="mt-3 text-xs font-medium text-muted-foreground">名称</p>
-                  <p className="mt-1 break-words text-sm font-medium">{item.name || "暂无名称"}</p>
-                  <p className="mt-3 text-xs font-medium text-muted-foreground">Slug</p>
-                  <code className="mt-1 block break-all rounded bg-muted px-2 py-1 text-xs" dir="ltr">{item.slug}</code>
-                  <p className="mt-3 text-xs font-medium text-muted-foreground">描述</p>
-                  <p className="mt-1 break-words text-sm leading-6 text-muted-foreground">{item.description || "暂无描述"}</p>
-                </article>
-              ))}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="outline" onClick={() => applyDraft(false)}>应用到空白字段</Button>
-              <Button type="button" variant="outline" className="border-amber-400 text-amber-700 hover:bg-amber-50 dark:text-amber-300" onClick={() => setConfirmOverwrite(true)}>覆盖已有内容并应用</Button>
-            </div>
-          </div>
-        ) : null}
       </div>
-
   );
+
+  const draftContent = draft ? (
+    <div className="space-y-4">
+      <div>
+        <h3 className="text-sm font-semibold">多语言内容草稿</h3>
+        <p className="mt-1 text-xs leading-5 text-muted-foreground">检查 AI 生成的名称、Slug 和描述，再选择应用方式。</p>
+      </div>
+      <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+        {draft.translations.map((item) => (
+          <article key={item.locale} className="min-w-0 rounded-md border bg-background p-3" dir={item.locale === "ar" ? "rtl" : "ltr"}>
+            <h4 className="font-semibold">{categoryLocaleLabels[item.locale]}</h4>
+            <p className="mt-3 text-xs font-medium text-muted-foreground">名称</p>
+            <p className="mt-1 break-words text-sm font-medium">{item.name || "暂无名称"}</p>
+            <p className="mt-3 text-xs font-medium text-muted-foreground">Slug</p>
+            <code className="mt-1 block break-all rounded bg-muted px-2 py-1 text-xs" dir="ltr">{item.slug}</code>
+            <p className="mt-3 text-xs font-medium text-muted-foreground">描述</p>
+            <p className="mt-1 break-words text-sm leading-6 text-muted-foreground">{item.description || "暂无描述"}</p>
+          </article>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" onClick={() => applyDraft(false)}>应用到空白字段</Button>
+        <Button type="button" variant="outline" className="border-amber-400 text-amber-700 hover:bg-amber-50 dark:text-amber-300" onClick={() => setConfirmOverwrite(true)}>覆盖已有内容并应用</Button>
+      </div>
+    </div>
+  ) : null;
 
   const overwriteDialog = confirmOverwrite ? (
         <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/50 p-4" role="alertdialog" aria-modal="true" aria-labelledby="category-ai-overwrite-title">
@@ -244,7 +248,13 @@ export function CategoryAiLocalizationPanel({
       ) : null;
 
   if (embedded) {
-    return <div className={`rounded-md border bg-background ${className}`}>{panelContent}{overwriteDialog}</div>;
+    return (
+      <>
+        <section data-category-ai-control="content" className={`order-1 rounded-md border bg-background p-4 xl:col-span-7 ${className}`}>{controlContent}</section>
+        {draftContent ? <section data-category-ai-result="content" className="order-2 col-span-full rounded-md border bg-muted/10 p-4">{draftContent}</section> : null}
+        {overwriteDialog}
+      </>
+    );
   }
 
   return (
@@ -260,7 +270,7 @@ export function CategoryAiLocalizationPanel({
           </span>
         </div>
       </summary>
-      {panelContent}
+      <div className={`${compact ? "px-4 pb-4" : "border-t p-4"} space-y-4`}>{controlContent}{draftContent}</div>
       {overwriteDialog}
     </details>
   );

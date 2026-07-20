@@ -92,6 +92,19 @@ export function getCategorySeoCompletion(values: CategoryEditorValues, enabledLo
   };
 }
 
+export function getCategoryLocaleMissingFields(values: CategoryEditorValues, locale: Locale) {
+  const content = getCategoryLocaleContent(values, locale);
+  const seo = values.seo[locale];
+  return [
+    !content.name.trim() ? "名称" : null,
+    !content.slug.trim() ? "Slug" : null,
+    !content.description.trim() ? "描述" : null,
+    !seo?.title.trim() ? "SEO Title" : null,
+    !seo?.focusKeyword.trim() ? "Focus Keyword" : null,
+    !seo?.description.trim() ? "Meta Description" : null
+  ].filter((field): field is string => Boolean(field));
+}
+
 export function resolveInitialTranslationLocale(
   values: CategoryEditorValues,
   defaultLocale: Locale,
