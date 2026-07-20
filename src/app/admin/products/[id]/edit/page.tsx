@@ -3,6 +3,7 @@ import { unstable_noStore as noStore } from "next/cache";
 import { AdminShell } from "@/components/admin-shell";
 import { AdminToast } from "@/components/admin/admin-toast";
 import { ProductForm } from "@/components/admin/product-form";
+import { safeAdminProductsReturnTo } from "@/lib/admin/admin-product-list";
 import { getProductEditData, readProductAdminTranslation } from "@/lib/admin/product-edit-data";
 
 const savedMessages: Record<string, string> = {
@@ -40,7 +41,7 @@ export default async function EditProductPage({
   searchParams
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ saved?: string; error?: string }>;
+  searchParams: Promise<{ saved?: string; error?: string; returnTo?: string }>;
 }) {
   noStore();
 
@@ -72,6 +73,7 @@ export default async function EditProductPage({
         cartEnabled={data.cartSettings.enabled}
         enabledLocales={data.siteLanguageSettings.enabledLocales}
         defaultLocale={data.siteLanguageSettings.defaultLocale}
+        productListHref={safeAdminProductsReturnTo(statusParams.returnTo)}
         contactReadiness={data.contactReadiness}
         categories={data.categories.map((category) => ({
           id: category.id,

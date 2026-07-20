@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   advanceProductOperation,
   beginProductOperation,
@@ -66,6 +67,33 @@ assert.equal(productSaveIntent(statusForm, true), "publish");
 assert.equal(normalizeProductActionRequestId(requestId), requestId);
 assert.equal(normalizeProductActionRequestId("bad id"), null);
 assert.equal(normalizeProductActionRequestId("short"), null);
+
+const headerActionsSource = readFileSync("src/components/admin/product-publish-flow-guard.tsx", "utf8");
+assert.doesNotMatch(headerActionsSource, /<details|<summary/);
+assert.doesNotMatch(headerActionsSource, />\s*更多操作\s*</);
+assert.match(headerActionsSource, /requestStatusChange\("archive", event\.currentTarget\)/);
+assert.match(headerActionsSource, /role="alertdialog"/);
+assert.match(headerActionsSource, /aria-describedby="product-status-confirm-description"/);
+assert.match(headerActionsSource, /pendingStatusIntent === "archive"/);
+assert.match(headerActionsSource, /props\.currentStatus !== "ARCHIVED"/);
+assert.match(headerActionsSource, /productListHref \?\? "\/admin\/products"/);
+
+const saveDraftIndex = headerActionsSource.indexOf('buttonLabel("save", "保存草稿")');
+const publishIndex = headerActionsSource.indexOf('buttonLabel("publish", "发布产品")');
+const saveIndex = headerActionsSource.indexOf('buttonLabel("save", "保存修改")');
+const viewIndex = headerActionsSource.indexOf("查看前台");
+const unpublishIndex = headerActionsSource.indexOf('buttonLabel("unpublish", "下架为草稿")');
+const restoreIndex = headerActionsSource.indexOf('buttonLabel("restore", "恢复为草稿")');
+const archiveIndex = headerActionsSource.indexOf('buttonLabel("archive", "封存产品")');
+const returnIndex = headerActionsSource.indexOf("返回产品列表");
+assert.ok(saveDraftIndex < publishIndex && publishIndex < archiveIndex && archiveIndex < returnIndex);
+assert.ok(saveIndex < viewIndex && viewIndex < unpublishIndex && unpublishIndex < archiveIndex);
+assert.ok(saveIndex < restoreIndex && restoreIndex < returnIndex);
+
+const productListPageSource = readFileSync("src/app/admin/products/page.tsx", "utf8");
+const editProductPageSource = readFileSync("src/app/admin/products/[id]/edit/page.tsx", "utf8");
+assert.match(productListPageSource, /returnTo=\$\{encodeURIComponent\(returnTo\)\}/);
+assert.match(editProductPageSource, /safeAdminProductsReturnTo\(statusParams\.returnTo\)/);
 
 async function testTimeout() {
   await assert.rejects(

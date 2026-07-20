@@ -16,6 +16,7 @@ import type { ProductSaveIntent, ProductStatusIntent } from "@/lib/admin/product
 type ProductPublishFlowGuardProps = ProductPublishFormInputOptions & {
   currentStatus: string;
   publicHref?: string;
+  productListHref?: string;
   pending?: boolean;
   disabled?: boolean;
   pendingIntent?: ProductSaveIntent;
@@ -36,6 +37,8 @@ export function ProductPublishFlowGuard(props: ProductPublishFlowGuardProps) {
   propsRef.current = props;
   const confirmedForcePublishRef = useRef(false);
   const publishButtonRef = useRef<HTMLButtonElement>(null);
+  const statusTriggerRef = useRef<HTMLButtonElement>(null);
+  const statusCancelButtonRef = useRef<HTMLButtonElement>(null);
   const [pendingStatusIntent, setPendingStatusIntent] = useState<ProductStatusIntent | null>(null);
   const [dialogState, setDialogState] = useState<{
     blockers: ProductPublishChecklistItem[];
@@ -55,14 +58,31 @@ export function ProductPublishFlowGuard(props: ProductPublishFlowGuardProps) {
   const buttonLabel = (intent: ProductSaveIntent, label: string) =>
     props.pending && props.pendingIntent === intent ? pendingLabel : label;
 
-  function requestStatusChange(intent: ProductStatusIntent) {
+  function requestStatusChange(intent: ProductStatusIntent, trigger: HTMLButtonElement) {
     if (props.disabled) return;
-    if (props.hasUnsavedChanges) {
+    if (props.hasUnsavedChanges || intent === "archive") {
+      statusTriggerRef.current = trigger;
       setPendingStatusIntent(intent);
       return;
     }
     props.onStatusChange?.(intent);
   }
+
+  useEffect(() => {
+    if (!pendingStatusIntent) return;
+    statusCancelButtonRef.current?.focus();
+
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      const trigger = statusTriggerRef.current;
+      setPendingStatusIntent(null);
+      window.requestAnimationFrame(() => trigger?.focus());
+    }
+
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [pendingStatusIntent]);
 
   useEffect(() => {
     const form = document.getElementById("product-form");
@@ -128,28 +148,30 @@ export function ProductPublishFlowGuard(props: ProductPublishFlowGuardProps) {
         ) : null}
 
         {props.currentStatus === "ACTIVE" ? (
-          <Button type="button" disabled={props.disabled} variant="outline" className="shrink-0 whitespace-nowrap" onClick={() => requestStatusChange("unpublish")}>
+          <Button type="button" disabled={props.disabled} variant="outline" className="shrink-0 whitespace-nowrap" onClick={(event) => requestStatusChange("unpublish", event.currentTarget)}>
             {buttonLabel("unpublish", "下架为草稿")}
           </Button>
         ) : props.currentStatus === "ARCHIVED" ? (
-          <Button type="button" disabled={props.disabled} variant="outline" className="shrink-0 whitespace-nowrap" onClick={() => requestStatusChange("restore")}>
+          <Button type="button" disabled={props.disabled} variant="outline" className="shrink-0 whitespace-nowrap" onClick={(event) => requestStatusChange("restore", event.currentTarget)}>
             {buttonLabel("restore", "恢复为草稿")}
           </Button>
         ) : null}
 
-        <details className="relative">
-          <summary className="flex h-10 cursor-pointer list-none items-center rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            更多操作
-          </summary>
-          <div className="absolute right-0 top-12 z-40 min-w-44 space-y-1 rounded-md border bg-popover p-2 text-popover-foreground shadow-lg">
-            {props.currentStatus !== "ARCHIVED" ? (
-              <button type="button" disabled={props.disabled} onClick={() => requestStatusChange("archive")} className="block w-full rounded px-3 py-2 text-left text-sm hover:bg-muted disabled:opacity-50">
-                {buttonLabel("archive", "封存产品")}
-              </button>
-            ) : null}
-            <Link href="/admin/products" className="block rounded px-3 py-2 text-sm hover:bg-muted">返回产品列表</Link>
-          </div>
-        </details>
+        {props.currentStatus !== "ARCHIVED" ? (
+          <Button
+            type="button"
+            disabled={props.disabled}
+            variant="outline"
+            className="shrink-0 whitespace-nowrap border-amber-300 text-amber-800 hover:bg-amber-50 hover:text-amber-900"
+            onClick={(event) => requestStatusChange("archive", event.currentTarget)}
+          >
+            {buttonLabel("archive", "封存产品")}
+          </Button>
+        ) : null}
+
+        <Button asChild variant="outline" className="shrink-0 whitespace-nowrap">
+          <Link href={props.productListHref ?? "/admin/products"}>返回产品列表</Link>
+        </Button>
       </div>
 
       {props.currentStatus === "DRAFT" ? (
@@ -193,23 +215,57 @@ export function ProductPublishFlowGuard(props: ProductPublishFlowGuardProps) {
       ) : null}
 
       {pendingStatusIntent ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="alertdialog" aria-modal="true" aria-labelledby="product-status-confirm-title">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="product-status-confirm-title"
+          aria-describedby="product-status-confirm-description"
+        >
           <div className="w-full max-w-md rounded-lg border bg-background p-5 shadow-xl">
-            <h2 id="product-status-confirm-title" className="text-lg font-semibold">确认只改变产品状态？</h2>
-            <p className="mt-2 text-sm text-muted-foreground">
-              当前页面还有未保存修改。本次操作只改变产品状态，不会保存这些编辑内容。
+            <h2 id="product-status-confirm-title" className="text-lg font-semibold">
+              {pendingStatusIntent === "archive"
+                ? "确定封存这个产品吗？"
+                : pendingStatusIntent === "unpublish"
+                  ? "确认下架产品？"
+                  : "确认恢复产品？"}
+            </h2>
+            <p id="product-status-confirm-description" className="mt-2 text-sm text-muted-foreground">
+              {props.hasUnsavedChanges
+                ? `当前页面还有未保存修改。本次操作只会${pendingStatusIntent === "archive" ? "封存产品" : pendingStatusIntent === "unpublish" ? "下架产品" : "恢复产品"}，不会保存这些编辑内容。`
+                : pendingStatusIntent === "archive"
+                  ? "封存后产品将不会在前台展示，可以稍后恢复为草稿。"
+                  : pendingStatusIntent === "unpublish"
+                    ? "下架后产品将转为草稿，不再在前台展示。"
+                    : "产品将恢复为草稿，可以继续编辑后重新发布。"}
             </p>
             <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <Button type="button" variant="outline" onClick={() => setPendingStatusIntent(null)}>取消</Button>
+              <Button
+                ref={statusCancelButtonRef}
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  const trigger = statusTriggerRef.current;
+                  setPendingStatusIntent(null);
+                  window.requestAnimationFrame(() => trigger?.focus());
+                }}
+              >
+                取消
+              </Button>
               <Button
                 type="button"
+                disabled={props.disabled}
                 onClick={() => {
                   const intent = pendingStatusIntent;
                   setPendingStatusIntent(null);
                   props.onStatusChange?.(intent);
                 }}
               >
-                继续改变状态
+                {pendingStatusIntent === "archive"
+                  ? "确认封存"
+                  : pendingStatusIntent === "unpublish"
+                    ? "确认下架"
+                    : "确认恢复"}
               </Button>
             </div>
           </div>

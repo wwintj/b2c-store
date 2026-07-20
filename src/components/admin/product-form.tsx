@@ -172,6 +172,7 @@ export function ProductForm({
   cartEnabled = true,
   enabledLocales = ["en"],
   defaultLocale = "en",
+  productListHref = "/admin/products",
   contactReadiness = {
     formEnabled: false,
     hasContactEmail: false,
@@ -189,6 +190,7 @@ export function ProductForm({
   cartEnabled?: boolean;
   enabledLocales?: Locale[];
   defaultLocale?: Locale;
+  productListHref?: string;
   contactReadiness?: ProductPublishChecklistContactReadiness;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
@@ -641,6 +643,7 @@ export function ProductForm({
               {...publishInputOptions}
               currentStatus={currentStatus}
               publicHref={currentStatus === "ACTIVE" ? publicHref : undefined}
+              productListHref={productListHref}
               pending={operationPending}
               disabled={operationLocked}
               pendingIntent={operationIntent}

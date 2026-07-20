@@ -372,7 +372,7 @@ export default async function AdminProductsPage({
       id: product.id,
       displayTitle,
       localizedSlug,
-      editHref: `/admin/products/${product.id}/edit`,
+      editHref: `/admin/products/${product.id}/edit?returnTo=${encodeURIComponent(returnTo)}`,
       checklistHref: `/admin/products/${product.id}/publish-check`,
       viewHref: product.status === "ACTIVE"
         ? buildLocalizedPath(productLocalizedPath(localizedSlug), defaultLocale)
