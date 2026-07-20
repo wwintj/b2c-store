@@ -68,9 +68,24 @@ import {
   type CategorySlugConflict
 } from "@/lib/admin/category-slug-save";
 import {
+  resolveAdminLocalizedTitle,
   safeAdminProductsReturnTo,
   withAdminProductsFeedback
 } from "@/lib/admin/admin-product-list";
+import {
+  safeDeletedProductsReturnTo,
+  withDeletedProductsFeedback
+} from "@/lib/admin/deleted-product-ui";
+import {
+  getPermanentProductDeleteContext,
+  PermanentProductDeleteError,
+  refreshDeletableProductFiles
+} from "@/lib/admin/deleted-product-service";
+import {
+  deleteSafeProductFiles,
+  type ProductFileCleanupResult
+} from "@/lib/admin/product-file-cleanup";
+import { removeMediaImageManifestEntry } from "@/lib/media-image-manifest";
 import {
   getCategoryMovePlan,
   safeAdminCategoriesReturnTo,
@@ -131,14 +146,6 @@ const allowedCurrencies = new Set([
   "AUD",
   "CAD"
 ]);
-
-function redirectWithError(path: string, error: string): never {
-  redirect(`${path}?error=${encodeURIComponent(error)}`);
-}
-
-function redirectWithSaved(path: string, saved: string): never {
-  redirect(`${path}?saved=${encodeURIComponent(saved)}`);
-}
 
 function parseMetadata(value: unknown): ProductMetadata {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -1692,7 +1699,6 @@ export async function deleteProduct(formData: FormData) {
       pinnedSort: null
     }
   });
-
   await writeAuditLog({
     action: "soft_delete_product",
     entityType: "product",
@@ -1720,56 +1726,68 @@ export async function deleteProduct(formData: FormData) {
 }
 
 export async function restoreProduct(formData: FormData) {
-  await requireSuperAdmin("/admin/products/deleted");
+  const returnTo = safeDeletedProductsReturnTo(formData.get("returnTo"));
+  const session = await requireSuperAdmin(returnTo);
 
   const id = text(formData.get("id"));
   if (!id) {
-    redirectWithError("/admin/products/deleted", "missing_required_fields");
+    redirect(withDeletedProductsFeedback(returnTo, "error", "missing_required_fields"));
   }
 
-  const product = await prisma.product.findFirst({
-    where: {
-      id,
-      deletedAt: {
-        not: null
+  const [product, languageSettings] = await Promise.all([
+    prisma.product.findFirst({
+      where: { id, deletedAt: { not: null } },
+      select: {
+        id: true,
+        slug: true,
+        status: true,
+        deletedAt: true,
+        deletedById: true,
+        isPinned: true,
+        pinnedAt: true,
+        pinnedSort: true,
+        translations: { select: { locale: true, name: true } }
       }
-    },
-    select: {
-      id: true,
-      slug: true,
-      status: true,
-      deletedAt: true,
-      deletedById: true,
-      translations: {
-        where: { locale: "en" },
-        select: { name: true }
-      }
-    }
-  });
+    }),
+    getSiteLanguageSettings()
+  ]);
 
   if (!product) {
-    redirectWithError("/admin/products/deleted", "missing_required_fields");
+    redirect(withDeletedProductsFeedback(returnTo, "error", "missing_required_fields"));
   }
 
   const restoredAt = new Date();
-  await prisma.product.update({
-    where: { id },
-    data: {
-      deletedAt: null,
-      deletedById: null,
-      isPinned: false,
-      pinnedAt: null,
-      pinnedSort: null
-    }
-  });
+  const productName = resolveAdminLocalizedTitle(product.translations, languageSettings.defaultLocale, product.slug);
+  let restored: { count: number };
+  try {
+    restored = await prisma.product.updateMany({
+      where: { id, deletedAt: { not: null } },
+      data: {
+        deletedAt: null,
+        deletedById: null,
+        status: "DRAFT",
+        isPinned: false,
+        pinnedAt: null,
+        pinnedSort: null
+      }
+    });
+  } catch (error) {
+    const code = error instanceof Prisma.PrismaClientKnownRequestError ? error.code : "unknown_error";
+    console.error("Product restore failed", { productId: id, code });
+    redirect(withDeletedProductsFeedback(returnTo, "error", "product_restore_failed"));
+  }
+  if (restored.count !== 1) {
+    redirect(withDeletedProductsFeedback(returnTo, "error", "missing_required_fields"));
+  }
 
   await writeAuditLog({
     action: "restore_product",
     entityType: "product",
     entityId: id,
-    entityLabel: product.translations[0]?.name ?? product.slug,
+    entityLabel: productName,
     before: product,
     after: {
+      status: "DRAFT",
       deletedAt: null,
       deletedById: null,
       isPinned: false,
@@ -1778,15 +1796,150 @@ export async function restoreProduct(formData: FormData) {
     },
     metadata: {
       productId: id,
-      productName: product.translations[0]?.name ?? product.slug,
-      restoredAt
+      productName,
+      restoredAt,
+      restoredById: session.user.id,
+      originalStatus: product.status
     }
   });
 
   revalidatePath("/admin/products");
   revalidatePath("/admin/products/deleted");
   revalidatePath("/products");
-  redirectWithSaved("/admin/products/deleted", "product_restored");
+  redirect(withDeletedProductsFeedback(returnTo, "saved", "product_restored"));
+}
+
+export async function permanentlyDeleteProduct(formData: FormData) {
+  const returnTo = safeDeletedProductsReturnTo(formData.get("returnTo"));
+  const session = await requireSuperAdmin(returnTo);
+  const id = text(formData.get("id"));
+  const confirmationName = text(formData.get("confirmationName"));
+  if (!id) redirect(withDeletedProductsFeedback(returnTo, "error", "missing_required_fields"));
+  if (!confirmationName) redirect(withDeletedProductsFeedback(returnTo, "error", "confirmation_required"));
+
+  let context: Awaited<ReturnType<typeof getPermanentProductDeleteContext>>;
+  try {
+    context = await getPermanentProductDeleteContext(id);
+  } catch (error) {
+    if (error instanceof PermanentProductDeleteError) {
+      redirect(withDeletedProductsFeedback(returnTo, "error", error.code === "not_found" ? "permanent_not_found" : "product_not_deleted"));
+    }
+    redirect(withDeletedProductsFeedback(returnTo, "error", "permanent_delete_failed"));
+  }
+  if (confirmationName !== context.identity.name) {
+    redirect(withDeletedProductsFeedback(returnTo, "error", "confirmation_mismatch"));
+  }
+
+  let deletedCount = 0;
+  try {
+    deletedCount = await prisma.$transaction(async (tx) => {
+      const deleted = await tx.product.deleteMany({ where: { id, deletedAt: { not: null } } });
+      return deleted.count;
+    });
+  } catch (error) {
+    const code = error instanceof Prisma.PrismaClientKnownRequestError ? error.code : "unknown_error";
+    console.error("Permanent product database deletion failed", { productId: id, code });
+    redirect(withDeletedProductsFeedback(returnTo, "error", code === "P2003" ? "permanent_delete_conflict" : "permanent_delete_failed"));
+  }
+  if (deletedCount !== 1) {
+    const current = await prisma.product.findUnique({ where: { id }, select: { deletedAt: true } });
+    redirect(withDeletedProductsFeedback(returnTo, "error", current ? "product_not_deleted" : "permanent_not_found"));
+  }
+
+  let refreshedFiles = {
+    deletableUrls: [] as string[],
+    skippedUrls: [...context.fileAnalysis.localCandidateUrls]
+  };
+  let cleanup: ProductFileCleanupResult = {
+    deleted: [],
+    missing: [],
+    skipped: [],
+    failed: []
+  };
+  try {
+    refreshedFiles = await refreshDeletableProductFiles(context.fileAnalysis, id);
+    cleanup = await deleteSafeProductFiles(refreshedFiles.deletableUrls, getUploadBaseDir());
+  } catch (error) {
+    const code = error instanceof Prisma.PrismaClientKnownRequestError
+      ? error.code
+      : "reference_check_failed";
+    cleanup.failed.push({ url: "[product-file-reference-check]", code });
+    console.error("Permanent product file reference check failed", { productId: id, code });
+  }
+  const cleanedUrls = new Set([...cleanup.deleted, ...cleanup.missing]);
+  for (const image of context.product.images) {
+    if (!cleanedUrls.has(image.url)) continue;
+    try {
+      await removeMediaImageManifestEntry(image.url);
+    } catch {
+      cleanup.failed.push({ url: image.url, code: "manifest_cleanup_failed" });
+    }
+  }
+  if (cleanup.failed.length) {
+    console.error("Permanent product file cleanup completed with warnings", {
+      productId: id,
+      failures: cleanup.failed.map((item) => item.code)
+    });
+  }
+
+  const permanentlyDeletedAt = new Date();
+  const permanentDeleteAuditWritten = await writeAuditLog({
+    action: "permanently_delete_product",
+    entityType: "product",
+    entityId: id,
+    entityLabel: context.identity.name,
+    before: {
+      id: context.product.id,
+      name: context.identity.name,
+      slug: context.product.slug,
+      localizedSlugs: context.product.translations.map((item) => ({ locale: item.locale, slug: item.slug })),
+      type: context.product.type,
+      status: context.product.status,
+      basePriceCents: context.product.basePriceCents,
+      currency: context.product.currency,
+      stockQuantity: context.product.stockQuantity,
+      deletedAt: context.product.deletedAt,
+      deletedById: context.product.deletedById,
+      createdAt: context.product.createdAt,
+      updatedAt: context.product.updatedAt,
+      categoryId: context.product.categoryId,
+      imageCount: context.impact.images,
+      variantCount: context.impact.variants,
+      reviewCount: context.impact.reviews,
+      reviewEditRequestCount: context.impact.reviewEditRequests,
+      cartItemCount: context.impact.cartItems,
+      orderItemCount: context.impact.orderItems
+    },
+    after: {
+      permanentlyDeleted: true,
+      permanentlyDeletedAt,
+      permanentlyDeletedById: session.user.id,
+      databaseDeleteCompleted: true
+    },
+    metadata: {
+      impact: context.impact,
+      localFileCandidates: context.fileAnalysis.localCandidateUrls,
+      localFilesDeleted: cleanup.deleted,
+      localFilesMissing: cleanup.missing,
+      localFilesSkipped: [...refreshedFiles.skippedUrls, ...cleanup.skipped.map((item) => item.url)],
+      localFileFailures: cleanup.failed,
+      sharedMediaReferences: context.impact.sharedMediaReferences,
+      historicalOrderItemsPreserved: context.impact.orderItems
+    },
+    actor: { id: session.user.id, email: session.user.email, role: session.user.role }
+  });
+  if (!permanentDeleteAuditWritten) {
+    console.error("Permanent product deletion audit could not be persisted", { productId: id });
+  }
+
+  revalidatePath("/admin/products");
+  revalidatePath("/admin/products/deleted");
+  revalidatePath("/products");
+  redirect(withDeletedProductsFeedback(
+    returnTo,
+    "saved",
+    cleanup.failed.length ? "product_permanently_deleted_with_file_warnings" : "product_permanently_deleted"
+  ));
 }
 
 export async function toggleProductStatus(formData: FormData) {

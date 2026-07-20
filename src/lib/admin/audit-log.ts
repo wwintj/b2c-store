@@ -11,6 +11,7 @@ export const highRiskAuditActions = new Set([
   "delete_order",
   "soft_delete_product",
   "restore_product",
+  "permanently_delete_product",
   "mark_order_paid_manually",
   "sync_payment_review_status",
   "delete_product",
