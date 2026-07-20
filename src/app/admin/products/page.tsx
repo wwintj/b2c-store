@@ -1,15 +1,22 @@
 import Link from "next/link";
 import { unstable_noStore as noStore } from "next/cache";
 import { AdminShell } from "@/components/admin-shell";
+import { AdminProductList } from "@/components/admin/admin-product-list";
 import { AdminToast } from "@/components/admin/admin-toast";
-import { ConfirmSubmitButton } from "@/components/admin/confirm-submit-button";
 import { Button } from "@/components/ui/button";
 import {
-  deleteProduct,
-  movePinnedProduct,
-  toggleProductPinned,
-  toggleProductStatus
-} from "@/lib/admin/catalog-actions";
+  adminProductsHref,
+  buildAdminProductInventorySummary,
+  buildAdminProductLanguageSummary,
+  groupAdminProductList,
+  normalizeAdminProductListSort,
+  resolveAdminLocalizedSlug,
+  resolveAdminLocalizedTitle,
+  sortAdminProductList,
+  type AdminProductListItem
+} from "@/lib/admin/admin-product-list";
+import { getLibraryMediaAssets } from "@/lib/admin/media-assets";
+import { buildProductContactReadiness } from "@/lib/admin/product-edit-data";
 import {
   buildProductListFilterCounts,
   isProductListFilterActive,
@@ -19,73 +26,89 @@ import {
   productListFilterSections,
   productMatchesListFilter
 } from "@/lib/admin/product-list-filters";
-import { buildProductReadiness, type ProductReadinessOverallStatus } from "@/lib/admin/product-readiness";
+import { buildProductReadiness } from "@/lib/admin/product-readiness";
+import { buildProductSeoAudit } from "@/lib/admin/product-seo-audit";
 import { formatPrice } from "@/lib/catalog";
+import { getOptimizedImageUrl, readImageOptimization } from "@/lib/media-image-variants";
+import { readMediaLocalizedSeo, resolveMediaSeoForLocale } from "@/lib/media-localized-seo";
+import { normalizeProductDetailSections } from "@/lib/product-detail-sections";
+import { productLocalizedPath, productSeoTagsText, readLegacyProductSeo } from "@/lib/product-localized-seo";
+import type { ProductPublishChecklistInput } from "@/lib/product-publish-checklist";
 import { prisma } from "@/lib/prisma";
+import { buildLocalizedPath } from "@/lib/seo/alternate-languages";
 import { getCartSettings } from "@/lib/settings/cart-settings";
 import { getContactSettings } from "@/lib/settings/contact-settings";
+import { getCurrencySettings } from "@/lib/settings/currency-settings";
 import { getSiteLanguageSettings } from "@/lib/settings/site-language-settings";
 
 const errorMessages: Record<string, string> = {
-  missing_required_fields: "請填寫必填欄位。",
-  slug_exists: "slug 已存在，請更換一個。",
-  unsupported_file_type: "上傳檔案類型不支援。",
-  file_too_large: "上傳檔案超過大小限制。",
-  pinned_sort_unavailable: "置頂排序目前不可調整。"
+  missing_required_fields: "请填写必填字段。",
+  slug_exists: "Slug 已存在，请更换一个。",
+  unsupported_file_type: "上传文件类型不支持。",
+  file_too_large: "上传文件超过大小限制。",
+  pinned_sort_unavailable: "置顶排序目前不可调整。"
 };
 
 const savedMessages: Record<string, string> = {
-  product_deleted: "產品已移入已刪除產品。",
-  product_published: "產品已上架。",
-  product_unpublished: "產品已下架。",
-  product_pinned: "產品已置頂。",
-  product_unpinned: "已取消產品置頂。",
-  product_pinned_sorted: "置頂排序已更新。"
+  product_deleted: "产品已移入已删除产品。",
+  product_published: "产品已上架。",
+  product_unpublished: "产品已下架。",
+  product_pinned: "产品已置顶。",
+  product_unpinned: "已取消产品置顶。",
+  product_pinned_sorted: "置顶排序已更新。"
 };
 
 const uncategorizedCategoryValue = "__none";
 const productTypeOptions = [
-  { value: "PHYSICAL", label: "實體商品" },
-  { value: "DIGITAL", label: "數位商品" },
-  { value: "SERVICE", label: "服務商品" }
-];
+  { value: "PHYSICAL", label: "实体商品" },
+  { value: "DIGITAL", label: "数字商品" },
+  { value: "SERVICE", label: "服务商品" }
+] as const;
 const stockFilterOptions = [
-  { value: "tracked", label: "追蹤庫存" },
-  { value: "untracked", label: "不追蹤庫存" },
-  { value: "in_stock", label: "有庫存" },
-  { value: "low_stock", label: "低庫存" },
-  { value: "out_of_stock", label: "缺貨" },
-  { value: "backorder", label: "可缺貨下單" }
-];
+  { value: "tracked", label: "追踪库存" },
+  { value: "untracked", label: "不追踪库存" },
+  { value: "in_stock", label: "有库存" },
+  { value: "low_stock", label: "低库存" },
+  { value: "out_of_stock", label: "缺货" },
+  { value: "backorder", label: "可缺货下单" }
+] as const;
+const statusOptions = [
+  { value: "ACTIVE", label: "已上架" },
+  { value: "DRAFT", label: "草稿" },
+  { value: "ARCHIVED", label: "已封存" }
+] as const;
+const sortOptions = [
+  { value: "featured", label: "置顶优先" },
+  { value: "updated_desc", label: "最近更新" },
+  { value: "created_desc", label: "最新创建" },
+  { value: "created_asc", label: "最早创建" },
+  { value: "title_asc", label: "标题 A–Z" },
+  { value: "price_asc", label: "价格从低到高" },
+  { value: "price_desc", label: "价格从高到低" },
+  { value: "stock_asc", label: "库存从低到高" }
+] as const;
 
-function readTranslation<T extends { locale: string; name: string }>(items: T[]) {
-  return items.find((item) => item.locale === "en") ?? items[0];
+type ProductListSearchParams = {
+  error?: string;
+  saved?: string;
+  readiness?: string;
+  issue?: string;
+  status?: string;
+  q?: string;
+  category?: string;
+  type?: string;
+  stock?: string;
+  sort?: string;
+};
+
+type JsonRecord = Record<string, unknown>;
+
+function record(value: unknown): JsonRecord {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as JsonRecord : {};
 }
 
-function readCategoryTranslation<T extends { locale: string; name: string }>(items: T[]) {
-  return items.find((item) => item.locale === "zh") ?? items.find((item) => item.locale === "en") ?? items[0];
-}
-
-function statusLabel(status: string) {
-  if (status === "ACTIVE") return "上架";
-  if (status === "DRAFT") return "草稿";
-  return "封存";
-}
-
-function inventoryStatus(product: {
-  stockQuantity: number;
-  trackInventory: boolean;
-  allowBackorder: boolean;
-  lowStockThreshold: number;
-}) {
-  if (!product.trackInventory) return { label: "不追蹤", className: "bg-muted text-muted-foreground" };
-  if (product.stockQuantity <= 0 && !product.allowBackorder) return { label: "缺貨", className: "bg-red-50 text-red-700" };
-  if (product.stockQuantity <= product.lowStockThreshold) return { label: "低庫存", className: "bg-amber-50 text-amber-700" };
-  return { label: "有庫存", className: "bg-green-50 text-green-700" };
-}
-
-function productTypeLabel(type: string) {
-  return productTypeOptions.find((option) => option.value === type)?.label ?? type.toLowerCase();
+function text(value: unknown) {
+  return typeof value === "string" ? value.trim() : "";
 }
 
 function normalizedSearch(value?: string) {
@@ -98,6 +121,10 @@ function normalizedProductType(value?: string) {
 
 function normalizedStockFilter(value?: string) {
   return stockFilterOptions.some((option) => option.value === value) ? value : undefined;
+}
+
+function normalizedStatus(value?: string) {
+  return statusOptions.some((option) => option.value === value) ? value : undefined;
 }
 
 function matchesStockFilter(product: {
@@ -117,445 +144,437 @@ function matchesStockFilter(product: {
   return true;
 }
 
-function readinessClassName(status: ProductReadinessOverallStatus) {
-  if (status === "ready") return "border-emerald-200 bg-emerald-50 text-emerald-800";
-  if (status === "needs_attention") return "border-amber-200 bg-amber-50 text-amber-800";
-  return "border-red-200 bg-red-50 text-red-800";
+function centsToAmount(cents: bigint) {
+  const zero = BigInt(0);
+  const hundred = BigInt(100);
+  const negative = cents < zero;
+  const absolute = negative ? -cents : cents;
+  const value = `${absolute / hundred}.${(absolute % hundred).toString().padStart(2, "0")}`;
+  return negative ? `-${value}` : value;
+}
+
+function productTypeLabel(value: string) {
+  return productTypeOptions.find((option) => option.value === value)?.label ?? value;
+}
+
+function readinessSummaryLabel(status: "ready" | "needs_attention" | "not_ready") {
+  if (status === "ready") return "发布就绪";
+  if (status === "needs_attention") return "需要处理";
+  return "发布阻塞";
+}
+
+function readProductMedia(metadata: unknown) {
+  const media = record(metadata).media;
+  if (!Array.isArray(media)) return [];
+  return media.flatMap((value) => {
+    const item = record(value);
+    const kind = item.kind;
+    if (kind !== "video" && kind !== "attachment") return [];
+    return [{
+      id: text(item.id) || undefined,
+      kind: kind as "video" | "attachment",
+      fileName: text(item.fileName) || undefined,
+      url: text(item.url) || undefined
+    }];
+  });
 }
 
 export default async function AdminProductsPage({
   searchParams
 }: {
-  searchParams: Promise<{
-    error?: string;
-    saved?: string;
-    readiness?: string;
-    issue?: string;
-    status?: string;
-    q?: string;
-    category?: string;
-    type?: string;
-    stock?: string;
-  }>;
+  searchParams: Promise<ProductListSearchParams>;
 }) {
   noStore();
 
-  const { error, saved, readiness, issue, status, q, category, type, stock } = await searchParams;
-  const activeFilter = normalizeProductListFilter({ readiness, issue, status });
-  const searchQuery = normalizedSearch(q);
-  const selectedCategorySlug = category?.trim() || undefined;
-  const selectedProductType = normalizedProductType(type);
-  const selectedStockFilter = normalizedStockFilter(stock);
-  const [products, categories, cartSettings, contactSettings, siteLanguageSettings] = await Promise.all([
+  const params = await searchParams;
+  const activeFilter = normalizeProductListFilter({ readiness: params.readiness, issue: params.issue });
+  const searchQuery = normalizedSearch(params.q);
+  const selectedCategorySlug = params.category?.trim() || undefined;
+  const selectedProductType = normalizedProductType(params.type);
+  const selectedStockFilter = normalizedStockFilter(params.stock);
+  const selectedStatus = normalizedStatus(params.status);
+  const selectedSort = normalizeAdminProductListSort(params.sort);
+
+  const [products, categories, cartSettings, contactSettings, currencySettings, siteLanguageSettings, libraryAssets] = await Promise.all([
     prisma.product.findMany({
-      where: {
-        deletedAt: null
-      },
+      where: { deletedAt: null },
       include: {
         translations: true,
-        images: {
-          orderBy: {
-            sortOrder: "asc"
-          }
-        },
-        category: {
-          include: {
-            translations: true
-          }
-        }
-      },
-      orderBy: {
-        createdAt: "desc"
+        images: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] },
+        category: { include: { translations: true } }
       }
     }),
     prisma.category.findMany({
-      include: {
-        translations: true
-      },
+      include: { translations: true },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }]
     }),
     getCartSettings(),
     getContactSettings(),
-    getSiteLanguageSettings()
+    getCurrencySettings(),
+    getSiteLanguageSettings(),
+    getLibraryMediaAssets()
   ]);
-  const categoryOptions = categories.map((category) => {
-    const translation = readCategoryTranslation(category.translations);
-    return {
-      id: category.id,
-      slug: category.slug,
-      label: translation?.name ?? category.slug,
-      isActive: category.isActive
-    };
-  });
+
+  const enabledLocales = siteLanguageSettings.enabledLocales.length
+    ? siteLanguageSettings.enabledLocales
+    : [siteLanguageSettings.defaultLocale];
+  const defaultLocale = siteLanguageSettings.defaultLocale;
+  const libraryById = new Map(libraryAssets.map((asset) => [asset.id, asset]));
+  const contactReadiness = buildProductContactReadiness(contactSettings);
+  const categoryOptions = categories.map((item) => ({
+    id: item.id,
+    slug: item.slug,
+    label: resolveAdminLocalizedTitle(item.translations, defaultLocale, item.slug),
+    isActive: item.isActive
+  }));
   const selectedCategory = selectedCategorySlug && selectedCategorySlug !== uncategorizedCategoryValue
     ? categoryOptions.find((item) => item.slug === selectedCategorySlug)
     : null;
   const hasInvalidCategory = Boolean(
-    selectedCategorySlug &&
-    selectedCategorySlug !== uncategorizedCategoryValue &&
-    !selectedCategory
+    selectedCategorySlug && selectedCategorySlug !== uncategorizedCategoryValue && !selectedCategory
   );
+
   const enrichedProducts = products.map((product) => ({
     product,
-    readiness: buildProductReadiness(product, {
-      cartSettings,
-      contactSettings,
-      siteLanguageSettings
-    })
+    readiness: buildProductReadiness(product, { cartSettings, contactSettings, siteLanguageSettings })
   }));
   const baseFilteredProducts = enrichedProducts.filter(({ product }) => {
     if (hasInvalidCategory) return false;
+    if (selectedStatus && product.status !== selectedStatus) return false;
     if (selectedCategorySlug === uncategorizedCategoryValue && product.categoryId !== null) return false;
     if (selectedCategory && product.categoryId !== selectedCategory.id) return false;
     if (selectedProductType && product.type !== selectedProductType) return false;
     if (!matchesStockFilter(product, selectedStockFilter)) return false;
 
     if (searchQuery) {
-      const keyword = searchQuery.toLowerCase();
-      const categoryTranslation = product.category ? readCategoryTranslation(product.category.translations) : null;
+      const keyword = searchQuery.toLocaleLowerCase();
       const searchableText = [
         product.slug,
         product.type,
-        categoryTranslation?.name,
         product.category?.slug,
+        ...(product.category?.translations.map((translation) => translation.name) ?? []),
         ...product.translations.flatMap((translation) => [
           translation.name,
+          translation.slug,
           translation.shortDescription ?? "",
           translation.description ?? ""
         ])
-      ].join(" ").toLowerCase();
-
+      ].join(" ").toLocaleLowerCase();
       return searchableText.includes(keyword);
     }
 
     return true;
   });
-  const preservedFilterParams = {
-    q: searchQuery,
-    category: selectedCategorySlug,
-    type: selectedProductType,
-    stock: selectedStockFilter
-  };
   const filterCounts = buildProductListFilterCounts(baseFilteredProducts);
   const displayedProducts = baseFilteredProducts.filter((item) => productMatchesListFilter(item, activeFilter));
-  const pinnedOrder = products
-    .filter((product) => product.isPinned)
-    .sort((left, right) => {
-      const leftSort = left.pinnedSort ?? Number.MAX_SAFE_INTEGER;
-      const rightSort = right.pinnedSort ?? Number.MAX_SAFE_INTEGER;
-      if (leftSort !== rightSort) {
-        return leftSort - rightSort;
-      }
+  const preservedFilterParams = {
+    q: searchQuery,
+    status: selectedStatus,
+    category: selectedCategorySlug,
+    type: selectedProductType,
+    stock: selectedStockFilter,
+    sort: selectedSort
+  };
+  const returnTo = adminProductsHref({
+    ...preservedFilterParams,
+    readiness: activeFilter.type === "readiness" ? activeFilter.value : undefined,
+    issue: activeFilter.type === "issue" ? activeFilter.value : undefined
+  });
 
-      return (right.pinnedAt?.getTime() ?? 0) - (left.pinnedAt?.getTime() ?? 0);
-    })
-    .map((product) => product.id);
+  const preliminaryItems = displayedProducts.map<AdminProductListItem>(({ product, readiness }) => {
+    const displayTitle = resolveAdminLocalizedTitle(product.translations, defaultLocale, product.slug);
+    const localizedSlug = resolveAdminLocalizedSlug(product.translations, defaultLocale, product.slug);
+    const primaryImage = product.images.find((image) => image.isPrimary) ?? product.images[0];
+    const imageMetadata = record(primaryImage?.metadata);
+    const libraryId = text(imageMetadata.libraryMediaId);
+    const libraryAsset = libraryId ? libraryById.get(libraryId) : undefined;
+    const imageSeo = primaryImage ? resolveMediaSeoForLocale({
+      locale: defaultLocale,
+      defaultLocale,
+      productLocalizedSeo: readMediaLocalizedSeo(imageMetadata),
+      libraryLocalizedSeo: libraryAsset?.localizedSeo,
+      legacyProduct: {
+        alt: primaryImage.alt || text(imageMetadata.alt),
+        title: text(imageMetadata.title),
+        caption: text(imageMetadata.caption),
+        description: text(imageMetadata.description)
+      },
+      legacyLibrary: libraryAsset,
+      productTitle: displayTitle
+    }) : null;
+    const metadata = record(product.metadata);
+    const legacySeo = readLegacyProductSeo(product.metadata);
+    const englishTranslation = product.translations.find((translation) => translation.locale === "en") ?? product.translations[0];
+    const checklistImages = product.images.map((image) => {
+      const currentMetadata = record(image.metadata);
+      const currentLibraryId = text(currentMetadata.libraryMediaId);
+      const currentLibrary = currentLibraryId ? libraryById.get(currentLibraryId) : undefined;
+      return {
+        id: image.id,
+        url: image.url,
+        alt: image.alt,
+        fileName: text(currentMetadata.originalFileName) || text(currentMetadata.displayName),
+        title: text(currentMetadata.title),
+        caption: text(currentMetadata.caption),
+        description: text(currentMetadata.description),
+        recommendedFileName: text(currentMetadata.recommendedFileName),
+        isPrimary: image.isPrimary,
+        imageOptimization: currentMetadata.imageOptimization,
+        localizedSeo: readMediaLocalizedSeo(currentMetadata),
+        libraryLocalizedSeo: currentLibrary?.localizedSeo,
+        libraryMediaId: currentLibraryId || undefined
+      };
+    });
+    const translations = Object.fromEntries(product.translations.map((translation) => [translation.locale, {
+      name: translation.name,
+      shortDescription: translation.shortDescription ?? "",
+      description: translation.description ?? "",
+      slug: translation.slug,
+      seoTitle: translation.seoTitle ?? "",
+      metaDescription: translation.metaDescription ?? "",
+      focusKeyword: translation.focusKeyword ?? "",
+      seoTags: productSeoTagsText(translation.seoTags)
+    }])) as ProductPublishChecklistInput["translations"];
+    const auditInput: ProductPublishChecklistInput = {
+      productId: product.id,
+      isDeleted: false,
+      status: product.status,
+      productType: product.type,
+      title: englishTranslation?.name ?? displayTitle,
+      slug: englishTranslation?.slug || product.slug,
+      categoryId: product.categoryId ?? "",
+      shortDescription: englishTranslation?.shortDescription ?? "",
+      description: englishTranslation?.description ?? "",
+      seoTitle: englishTranslation?.seoTitle || legacySeo.seoTitle || "",
+      seoDescription: englishTranslation?.metaDescription || legacySeo.metaDescription || "",
+      seoFocusKeyword: englishTranslation?.focusKeyword || legacySeo.focusKeyword || "",
+      seoTags: productSeoTagsText(englishTranslation?.seoTags ?? legacySeo.seoTags),
+      basePrice: centsToAmount(product.basePriceCents),
+      currency: product.currency,
+      enabledCurrencies: currencySettings.enabledCurrencies,
+      trackInventory: product.trackInventory,
+      stockQuantity: product.stockQuantity,
+      allowBackorder: product.allowBackorder,
+      imageUrl: primaryImage?.url ?? "",
+      images: checklistImages,
+      media: readProductMedia(product.metadata),
+      translations,
+      detailSections: normalizeProductDetailSections(metadata.detailSections),
+      enabledLocales,
+      defaultLocale,
+      cartEnabled: cartSettings.enabled,
+      contactReadiness
+    };
+    const seoAudit = buildProductSeoAudit(auditInput);
+    const categoryLabel = product.category
+      ? resolveAdminLocalizedTitle(product.category.translations, defaultLocale, product.category.slug)
+      : "未分类";
+    const imageOptimization = readImageOptimization(primaryImage?.metadata) ?? libraryAsset?.imageOptimization;
+
+    return {
+      id: product.id,
+      displayTitle,
+      localizedSlug,
+      editHref: `/admin/products/${product.id}/edit`,
+      checklistHref: `/admin/products/${product.id}/publish-check`,
+      viewHref: product.status === "ACTIVE"
+        ? buildLocalizedPath(productLocalizedPath(localizedSlug), defaultLocale)
+        : undefined,
+      imageUrl: primaryImage
+        ? getOptimizedImageUrl(primaryImage.url, imageOptimization, "thumbnail")
+        : undefined,
+      imageAlt: imageSeo?.alt || displayTitle,
+      productTypeLabel: productTypeLabel(product.type),
+      categoryLabel,
+      categoryInactive: Boolean(product.category && !product.category.isActive),
+      priceLabel: formatPrice(product.basePriceCents, product.currency, "zh"),
+      inventory: buildAdminProductInventorySummary(product),
+      status: product.status,
+      readiness: {
+        label: readinessSummaryLabel(readiness.overallStatus),
+        overallStatus: readiness.overallStatus,
+        blockers: readiness.blockers,
+        warnings: readiness.warnings
+      },
+      language: buildAdminProductLanguageSummary(product.translations, enabledLocales),
+      seoScore: seoAudit.score,
+      isPinned: product.isPinned,
+      pinnedSort: product.pinnedSort,
+      pinnedAt: product.pinnedAt,
+      basePriceCents: product.basePriceCents,
+      stockQuantity: product.stockQuantity,
+      trackInventory: product.trackInventory,
+      updatedAt: product.updatedAt,
+      createdAt: product.createdAt,
+      pinnedIndex: -1,
+      pinnedCount: 0
+    };
+  });
+  const pinnedOrder = sortAdminProductList(products.filter((product) => product.isPinned).map((product) => ({
+    id: product.id,
+    displayTitle: resolveAdminLocalizedTitle(product.translations, defaultLocale, product.slug),
+    basePriceCents: product.basePriceCents,
+    stockQuantity: product.stockQuantity,
+    trackInventory: product.trackInventory,
+    isPinned: product.isPinned,
+    pinnedSort: product.pinnedSort,
+    pinnedAt: product.pinnedAt,
+    updatedAt: product.updatedAt,
+    createdAt: product.createdAt
+  })), "featured");
+  const listItems = preliminaryItems.map((item) => ({
+    ...item,
+    pinnedIndex: item.isPinned ? pinnedOrder.findIndex((pinned) => pinned.id === item.id) : -1,
+    pinnedCount: pinnedOrder.length
+  }));
+  const groups = groupAdminProductList(listItems, selectedSort);
+  const hasFilters = Boolean(
+    activeFilter.type !== "all" || searchQuery || selectedStatus || selectedCategorySlug ||
+    selectedProductType || selectedStockFilter || selectedSort !== "featured"
+  );
+  const moreFiltersOpen = Boolean(
+    activeFilter.type !== "all" || selectedProductType || selectedStockFilter
+  );
+  const filterSections = productListFilterSections.filter((section) => section.label !== "产品状态");
 
   return (
-    <AdminShell title="全部產品" description="管理產品基礎資訊、價格、分類和上架狀態。">
+    <AdminShell title="全部产品" description="管理产品内容、价格、库存、发布状态和 SEO 完整度。">
       <div className="space-y-5">
         <div className="flex flex-wrap justify-end gap-2">
-          <Button asChild variant="outline">
-            <Link href="/admin/products/deleted">已刪除產品</Link>
-          </Button>
-          <Button asChild>
-            <Link href="/admin/products/new">新增產品</Link>
-          </Button>
+          <Button asChild variant="outline"><Link href="/admin/products/deleted">已删除产品</Link></Button>
+          <Button asChild><Link href="/admin/products/new">新增产品</Link></Button>
         </div>
         <AdminToast
-          type={error ? "error" : "success"}
-          message={error ? errorMessages[error] ?? "操作失敗，請稍後再試。" : saved ? savedMessages[saved] : undefined}
+          type={params.error ? "error" : "success"}
+          message={params.error ? errorMessages[params.error] ?? "操作失败，请稍后再试。" : params.saved ? savedMessages[params.saved] : undefined}
         />
-        {error ? (
-          <div className="rounded-md border bg-muted p-3 text-sm text-muted-foreground">
-            {errorMessages[error] ?? "操作失敗，請稍後再試。"}
+        {params.error ? (
+          <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            {errorMessages[params.error] ?? "操作失败，请稍后再试。"}
           </div>
         ) : null}
-        <div className="rounded-lg border bg-card p-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-semibold">产品筛选</h2>
-              <p className="text-xs text-muted-foreground">按关键词、分类、类型、库存、发布就绪检查和产品状态快速定位需要处理的产品。</p>
-            </div>
-            {activeFilter.type !== "all" || searchQuery || selectedCategorySlug || selectedProductType || selectedStockFilter ? (
-              <Button asChild variant="outline" size="sm">
-                <Link href="/admin/products">重置筛选</Link>
-              </Button>
-            ) : null}
-          </div>
-          <div className="space-y-3">
-            <form action="/admin/products" className="grid gap-3 md:grid-cols-[minmax(180px,1.4fr)_minmax(180px,1fr)_minmax(140px,0.8fr)_minmax(140px,0.8fr)_auto]">
-              {activeFilter.type === "readiness" ? <input type="hidden" name="readiness" value={activeFilter.value} /> : null}
-              {activeFilter.type === "issue" ? <input type="hidden" name="issue" value={activeFilter.value} /> : null}
-              {activeFilter.type === "status" ? <input type="hidden" name="status" value={activeFilter.value} /> : null}
-              <label className="space-y-1 text-xs font-medium text-muted-foreground">
-                <span>搜索</span>
-                <input
-                  name="q"
-                  defaultValue={searchQuery ?? ""}
-                  placeholder="产品名称、slug、分类"
-                  className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground"
-                />
-              </label>
-              <label className="space-y-1 text-xs font-medium text-muted-foreground">
-                <span>分类</span>
-                <select
-                  name="category"
-                  defaultValue={selectedCategorySlug ?? ""}
-                  className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground"
-                >
-                  <option value="">全部分类</option>
-                  <option value={uncategorizedCategoryValue}>未分类产品</option>
-                  {hasInvalidCategory ? <option value={selectedCategorySlug}>无效分类：{selectedCategorySlug}</option> : null}
-                  {categoryOptions.map((category) => (
-                    <option key={category.id} value={category.slug}>
-                      {category.label}{category.isActive ? "" : "（已停用）"}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="space-y-1 text-xs font-medium text-muted-foreground">
-                <span>类型</span>
-                <select
-                  name="type"
-                  defaultValue={selectedProductType ?? ""}
-                  className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground"
-                >
-                  <option value="">全部类型</option>
-                  {productTypeOptions.map((option) => (
-                    <option key={option.value} value={option.value}>{option.label}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="space-y-1 text-xs font-medium text-muted-foreground">
-                <span>库存</span>
-                <select
-                  name="stock"
-                  defaultValue={selectedStockFilter ?? ""}
-                  className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground"
-                >
-                  <option value="">全部库存</option>
-                  {stockFilterOptions.map((option) => (
-                    <option key={option.value} value={option.value}>{option.label}</option>
-                  ))}
-                </select>
-              </label>
-              <div className="flex items-end">
-                <Button type="submit" className="h-10 w-full md:w-auto">筛选</Button>
-              </div>
-            </form>
-            {hasInvalidCategory ? (
-              <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span>分类不存在或已被删除：{selectedCategorySlug}</span>
-                  <Button asChild variant="outline" size="sm">
-                    <Link href="/admin/products">重置筛选</Link>
-                  </Button>
-                </div>
-              </div>
-            ) : searchQuery || selectedCategorySlug || selectedProductType || selectedStockFilter ? (
-              <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
-                {searchQuery ? <span className="rounded-full bg-muted px-2 py-1">当前搜索：{searchQuery}</span> : null}
-                {selectedCategory ? <span className="rounded-full bg-muted px-2 py-1">当前分类：{selectedCategory.label}{selectedCategory.isActive ? "" : "（已停用）"}</span> : null}
-                {selectedCategorySlug === uncategorizedCategoryValue ? <span className="rounded-full bg-muted px-2 py-1">当前筛选：未分类产品</span> : null}
-                {selectedProductType ? <span className="rounded-full bg-muted px-2 py-1">当前类型：{productTypeLabel(selectedProductType)}</span> : null}
-                {selectedStockFilter ? <span className="rounded-full bg-muted px-2 py-1">当前库存：{stockFilterOptions.find((option) => option.value === selectedStockFilter)?.label}</span> : null}
-              </div>
-            ) : null}
-            {productListFilterSections.map((section) => (
-              <div key={section.label} className="flex flex-wrap items-center gap-2">
-                <span className="min-w-16 text-xs font-medium text-muted-foreground">{section.label}</span>
-                {section.options.map((option) => {
-                  const isActive = isProductListFilterActive(activeFilter, option.filter);
-                  const count = productListFilterCount(filterCounts, option.filter);
 
-                  return (
-                    <Link
-                      key={`${option.filter.type}-${option.filter.type === "all" ? "all" : option.filter.value}`}
-                      href={productListFilterHref(option.filter, preservedFilterParams)}
-                      className={
-                        isActive
-                          ? "inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground shadow-sm"
-                          : count === 0
-                            ? "inline-flex items-center gap-1.5 rounded-full border bg-muted/40 px-3 py-1 text-xs text-muted-foreground hover:bg-muted"
-                            : "inline-flex items-center gap-1.5 rounded-full border bg-background px-3 py-1 text-xs text-foreground hover:bg-muted"
-                      }
-                    >
-                      <span>{option.label}</span>
-                      <span className={isActive ? "text-primary-foreground/80" : "text-muted-foreground"}>{count}</span>
-                    </Link>
-                  );
-                })}
-              </div>
-            ))}
+        <section className="rounded-lg border bg-card p-4" aria-labelledby="product-list-filters-title">
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 id="product-list-filters-title" className="text-sm font-semibold">产品筛选</h2>
+              <p className="mt-1 text-xs text-muted-foreground">先使用常用条件定位产品，需要时再展开类型、库存和发布检查。</p>
+            </div>
+            {hasFilters ? <Button asChild variant="outline" size="sm"><Link href="/admin/products">重置全部筛选</Link></Button> : null}
           </div>
-        </div>
+          <form action="/admin/products" className="grid gap-3 lg:grid-cols-[minmax(220px,1.5fr)_minmax(120px,.7fr)_minmax(160px,1fr)_minmax(150px,.8fr)_auto_auto]">
+            {activeFilter.type === "readiness" ? <input type="hidden" name="readiness" value={activeFilter.value} /> : null}
+            {activeFilter.type === "issue" ? <input type="hidden" name="issue" value={activeFilter.value} /> : null}
+            <label className="space-y-1 text-xs font-medium text-muted-foreground">
+              <span>搜索</span>
+              <input name="q" defaultValue={searchQuery ?? ""} placeholder="产品名称、Slug、描述、分类……" className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground" />
+            </label>
+            <label className="space-y-1 text-xs font-medium text-muted-foreground">
+              <span>状态</span>
+              <select name="status" defaultValue={selectedStatus ?? ""} className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground">
+                <option value="">全部状态</option>
+                {statusOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </label>
+            <label className="space-y-1 text-xs font-medium text-muted-foreground">
+              <span>分类</span>
+              <select name="category" defaultValue={selectedCategorySlug ?? ""} className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground">
+                <option value="">全部分类</option>
+                <option value={uncategorizedCategoryValue}>未分类产品</option>
+                {hasInvalidCategory ? <option value={selectedCategorySlug}>无效分类：{selectedCategorySlug}</option> : null}
+                {categoryOptions.map((item) => <option key={item.id} value={item.slug}>{item.label}{item.isActive ? "" : "（已停用）"}</option>)}
+              </select>
+            </label>
+            <label className="space-y-1 text-xs font-medium text-muted-foreground">
+              <span>排序</span>
+              <select name="sort" defaultValue={selectedSort} className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground">
+                {sortOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </label>
+            <div className="flex items-end"><Button type="submit" className="h-10 w-full lg:w-auto">筛选</Button></div>
+            <details className="group contents" open={moreFiltersOpen}>
+              <summary className="flex h-10 cursor-pointer list-none items-center justify-center self-end rounded-md border bg-background px-4 text-sm font-medium hover:bg-muted lg:w-auto">
+                更多筛选 <span className="ml-1 text-muted-foreground group-open:rotate-180" aria-hidden="true">⌄</span>
+              </summary>
+              <div className="col-span-full mt-1 space-y-4 rounded-md border bg-muted/20 p-4">
+                <div className="grid gap-3 sm:grid-cols-2 lg:max-w-2xl">
+                  <label className="space-y-1 text-xs font-medium text-muted-foreground">
+                    <span>产品类型</span>
+                    <select name="type" defaultValue={selectedProductType ?? ""} className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground">
+                      <option value="">全部类型</option>
+                      {productTypeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                    </select>
+                  </label>
+                  <label className="space-y-1 text-xs font-medium text-muted-foreground">
+                    <span>库存状态</span>
+                    <select name="stock" defaultValue={selectedStockFilter ?? ""} className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground">
+                      <option value="">全部库存</option>
+                      {stockFilterOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                    </select>
+                  </label>
+                </div>
+                {filterSections.map((section) => (
+                  <div key={section.label} className="flex flex-wrap items-center gap-2">
+                    <span className="min-w-20 text-xs font-medium text-muted-foreground">{section.label}</span>
+                    {section.options.map((option) => {
+                      const isActive = isProductListFilterActive(activeFilter, option.filter);
+                      const count = productListFilterCount(filterCounts, option.filter);
+                      return (
+                        <Link
+                          key={`${option.filter.type}-${option.filter.type === "all" ? "all" : option.filter.value}`}
+                          href={productListFilterHref(option.filter, preservedFilterParams)}
+                          className={isActive
+                            ? "inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground shadow-sm"
+                            : "inline-flex items-center gap-1.5 rounded-full border bg-background px-3 py-1 text-xs text-foreground hover:bg-muted"}
+                        >
+                          <span>{option.label}</span><span className={isActive ? "text-primary-foreground/80" : "text-muted-foreground"}>{count}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            </details>
+          </form>
+
+          {hasInvalidCategory ? (
+            <div className="mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+              分类不存在或已被删除：{selectedCategorySlug}
+            </div>
+          ) : hasFilters ? (
+            <div className="mt-4 flex flex-wrap gap-2 text-xs text-muted-foreground">
+              {searchQuery ? <span className="rounded-full bg-muted px-2.5 py-1">搜索：{searchQuery}</span> : null}
+              {selectedStatus ? <span className="rounded-full bg-muted px-2.5 py-1">状态：{statusOptions.find((option) => option.value === selectedStatus)?.label}</span> : null}
+              {selectedCategory ? <span className="rounded-full bg-muted px-2.5 py-1">分类：{selectedCategory.label}</span> : null}
+              {selectedCategorySlug === uncategorizedCategoryValue ? <span className="rounded-full bg-muted px-2.5 py-1">分类：未分类</span> : null}
+              {selectedProductType ? <span className="rounded-full bg-muted px-2.5 py-1">类型：{productTypeLabel(selectedProductType)}</span> : null}
+              {selectedStockFilter ? <span className="rounded-full bg-muted px-2.5 py-1">库存：{stockFilterOptions.find((option) => option.value === selectedStockFilter)?.label}</span> : null}
+              {activeFilter.type === "readiness" ? (
+                <span className="rounded-full bg-muted px-2.5 py-1">发布状态：{readinessSummaryLabel(activeFilter.value)}</span>
+              ) : null}
+              {activeFilter.type === "issue" ? (
+                <span className="rounded-full bg-muted px-2.5 py-1">
+                  发布问题：{filterSections.flatMap((section) => section.options).find((option) => option.filter.type === "issue" && option.filter.value === activeFilter.value)?.label ?? activeFilter.value}
+                </span>
+              ) : null}
+              {selectedSort !== "featured" ? <span className="rounded-full bg-muted px-2.5 py-1">排序：{sortOptions.find((option) => option.value === selectedSort)?.label}</span> : null}
+            </div>
+          ) : null}
+        </section>
+
         {products.length === 0 ? (
-          <p className="rounded-md border p-5 text-sm text-muted-foreground">暫無記錄</p>
-        ) : displayedProducts.length === 0 ? (
-          <div className="rounded-md border p-5 text-sm text-muted-foreground">
-            <p>当前筛选下暂无产品。</p>
-            <Link href="/admin/products" className="mt-2 inline-flex text-primary hover:underline">
-              查看全部产品
-            </Link>
+          <div className="rounded-lg border border-dashed p-8 text-center">
+            <h2 className="font-semibold">暂无产品</h2>
+            <p className="mt-2 text-sm text-muted-foreground">创建第一个产品后，可以在这里管理内容、价格、库存和发布状态。</p>
+            <Button asChild className="mt-4"><Link href="/admin/products/new">新增产品</Link></Button>
+          </div>
+        ) : listItems.length === 0 ? (
+          <div className="rounded-lg border border-dashed p-8 text-center">
+            <h2 className="font-semibold">当前筛选下没有匹配的产品</h2>
+            <Button asChild variant="outline" className="mt-4"><Link href="/admin/products">重置筛选</Link></Button>
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-md border">
-            <table className="min-w-[1320px] w-full text-left text-sm">
-              <thead className="bg-muted/50">
-                <tr>
-                  <th className="px-3 py-2 font-medium">產品標題</th>
-                  <th className="px-3 py-2 font-medium">slug</th>
-                  <th className="px-3 py-2 font-medium">產品形態</th>
-                  <th className="px-3 py-2 font-medium">分類</th>
-                  <th className="px-3 py-2 font-medium">價格</th>
-                  <th className="px-3 py-2 font-medium">庫存</th>
-                  <th className="min-w-[220px] px-3 py-2 font-medium">發布檢查</th>
-                  <th className="px-3 py-2 font-medium">狀態</th>
-                  <th className="px-3 py-2 font-medium">置頂</th>
-                  <th className="px-3 py-2 font-medium">建立時間</th>
-                  <th className="min-w-[360px] px-3 py-2 font-medium">操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {displayedProducts.map(({ product, readiness }) => {
-                  const translation = readTranslation(product.translations);
-                  const categoryTranslation = product.category
-                    ? readTranslation(product.category.translations)
-                    : null;
-                  const pinnedIndex = pinnedOrder.indexOf(product.id);
-                  const checklistHref = `/admin/products/${product.id}/publish-check`;
-
-                  return (
-                    <tr key={product.id} className="border-t align-top">
-                      <td className="px-3 py-3">{translation?.name ?? product.slug}</td>
-                      <td className="px-3 py-3">{product.slug}</td>
-                      <td className="px-3 py-3">{productTypeLabel(product.type)}</td>
-                      <td className="px-3 py-3">
-                        {product.category ? (
-                          <div className="space-y-1">
-                            <p className="font-medium">{categoryTranslation?.name ?? product.category.slug}</p>
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <code className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">{product.category.slug}</code>
-                              {!product.category.isActive ? (
-                                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">已停用</span>
-                              ) : null}
-                            </div>
-                          </div>
-                        ) : (
-                          <span className="rounded-full bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">未分类</span>
-                        )}
-                      </td>
-                      <td className="px-3 py-3">{formatPrice(product.basePriceCents, product.currency)}</td>
-                      <td className="px-3 py-3">
-                        <div className="space-y-1">
-                          <span className={`inline-flex rounded-full px-2 py-1 text-xs ${inventoryStatus(product).className}`}>
-                            {inventoryStatus(product).label}
-                          </span>
-                          <p className="text-xs text-muted-foreground">
-                            {product.trackInventory ? `庫存 ${product.stockQuantity}` : "未追蹤"}
-                          </p>
-                        </div>
-                      </td>
-                      <td className="px-3 py-3">
-                        <div className="max-w-[260px] space-y-1.5">
-                          <Link href={checklistHref} className={`inline-flex rounded-full border px-2 py-1 text-xs font-medium hover:underline ${readinessClassName(readiness.overallStatus)}`}>
-                            {readiness.label}
-                          </Link>
-                          <Link href={checklistHref} className="block text-xs text-muted-foreground hover:text-foreground hover:underline">
-                            {readiness.blockers} 阻塞 / {readiness.warnings} 提醒
-                          </Link>
-                          {readiness.summaryIssues.length ? (
-                            <div className="flex flex-wrap gap-1">
-                              {readiness.summaryIssues.map((issue) => (
-                                <Link
-                                  key={issue.id}
-                                  href={issue.targetId && issue.targetId !== "publish-checklist"
-                                    ? `/admin/products/${product.id}/edit#${issue.targetId}`
-                                    : checklistHref}
-                                  className={issue.severity === "blocker"
-                                    ? "rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-xs text-red-700 hover:bg-red-100"
-                                    : "rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs text-amber-700 hover:bg-amber-100"}
-                                >
-                                  {issue.label}
-                                </Link>
-                              ))}
-                              {readiness.extraIssueCount > 0 ? (
-                                <Link href={checklistHref} className="rounded-full border bg-muted px-2 py-0.5 text-xs text-muted-foreground hover:bg-muted/80">
-                                  另有 {readiness.extraIssueCount} 项
-                                </Link>
-                              ) : null}
-                            </div>
-                          ) : (
-                            <p className="text-xs text-emerald-700">关键发布项已就绪</p>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-3 py-3">{statusLabel(product.status)}</td>
-                      <td className="px-3 py-3">
-                        {product.isPinned ? (
-                          <span className="rounded-full bg-amber-50 px-2 py-1 text-xs font-medium text-amber-700">
-                            已置頂 #{product.pinnedSort ?? "-"}
-                          </span>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">未置頂</span>
-                        )}
-                      </td>
-                      <td className="px-3 py-3">{product.createdAt.toLocaleString("zh-TW")}</td>
-                      <td className="px-3 py-3">
-                        <div className="flex flex-nowrap items-center gap-2 whitespace-nowrap">
-                          <Button asChild variant="outline" size="sm">
-                            <Link href={`/admin/products/${product.id}/edit`}>編輯</Link>
-                          </Button>
-                          <form action={toggleProductStatus}>
-                            <input type="hidden" name="id" value={product.id} />
-                            <input type="hidden" name="status" value={product.status === "ACTIVE" ? "DRAFT" : "ACTIVE"} />
-                            <Button type="submit" variant="outline" size="sm">
-                              {product.status === "ACTIVE" ? "下架" : "上架"}
-                            </Button>
-                          </form>
-                          {product.isPinned ? (
-                            <>
-                              <form action={movePinnedProduct}>
-                                <input type="hidden" name="id" value={product.id} />
-                                <input type="hidden" name="direction" value="up" />
-                                <Button type="submit" variant="outline" size="sm" disabled={pinnedIndex <= 0}>
-                                  上移
-                                </Button>
-                              </form>
-                              <form action={movePinnedProduct}>
-                                <input type="hidden" name="id" value={product.id} />
-                                <input type="hidden" name="direction" value="down" />
-                                <Button type="submit" variant="outline" size="sm" disabled={pinnedIndex < 0 || pinnedIndex >= pinnedOrder.length - 1}>
-                                  下移
-                                </Button>
-                              </form>
-                            </>
-                          ) : null}
-                          <form action={toggleProductPinned}>
-                            <input type="hidden" name="id" value={product.id} />
-                            <input type="hidden" name="isPinned" value={String(!product.isPinned)} />
-                            <Button type="submit" variant="outline" size="sm">
-                              {product.isPinned ? "取消" : "置頂"}
-                            </Button>
-                          </form>
-                          <form action={deleteProduct}>
-                            <input type="hidden" name="id" value={product.id} />
-                            <ConfirmSubmitButton
-                              message="該產品將移入已刪除產品列表，前台將不再顯示。你可以稍後恢復。"
-                              variant="destructive"
-                            >
-                              刪除
-                            </ConfirmSubmitButton>
-                          </form>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <AdminProductList groups={groups} returnTo={returnTo} />
         )}
       </div>
     </AdminShell>

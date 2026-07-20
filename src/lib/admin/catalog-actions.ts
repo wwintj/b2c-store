@@ -56,6 +56,10 @@ import {
   productSlugRedirectPlan,
   type ProductSlugConflict
 } from "@/lib/admin/product-slug-save";
+import {
+  safeAdminProductsReturnTo,
+  withAdminProductsFeedback
+} from "@/lib/admin/admin-product-list";
 
 function text(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -1430,11 +1434,12 @@ async function saveProductAfterAuth(
 }
 
 export async function deleteProduct(formData: FormData) {
-  const session = await requireSuperAdmin("/admin/products");
+  const returnTo = safeAdminProductsReturnTo(formData.get("returnTo"));
+  const session = await requireSuperAdmin(returnTo);
 
   const id = text(formData.get("id"));
   if (!id) {
-    redirectWithError("/admin/products", "missing_required_fields");
+    redirect(withAdminProductsFeedback(returnTo, "error", "missing_required_fields"));
   }
 
   const product = await prisma.product.findFirst({
@@ -1457,7 +1462,7 @@ export async function deleteProduct(formData: FormData) {
   });
 
   if (!product) {
-    redirectWithError("/admin/products", "missing_required_fields");
+    redirect(withAdminProductsFeedback(returnTo, "error", "missing_required_fields"));
   }
 
   const deletedAt = new Date();
@@ -1495,7 +1500,7 @@ export async function deleteProduct(formData: FormData) {
   revalidatePath("/admin/products");
   revalidatePath("/admin/products/deleted");
   revalidatePath("/products");
-  redirectWithSaved("/admin/products", "product_deleted");
+  redirect(withAdminProductsFeedback(returnTo, "saved", "product_deleted"));
 }
 
 export async function restoreProduct(formData: FormData) {
@@ -1569,11 +1574,12 @@ export async function restoreProduct(formData: FormData) {
 }
 
 export async function toggleProductStatus(formData: FormData) {
-  await requireSuperAdmin("/admin/products");
+  const returnTo = safeAdminProductsReturnTo(formData.get("returnTo"));
+  await requireSuperAdmin(returnTo);
 
   const id = text(formData.get("id"));
   if (!id) {
-    redirectWithError("/admin/products", "missing_required_fields");
+    redirect(withAdminProductsFeedback(returnTo, "error", "missing_required_fields"));
   }
 
   const status = text(formData.get("status")) === "ACTIVE" ? "ACTIVE" : "DRAFT";
@@ -1591,7 +1597,7 @@ export async function toggleProductStatus(formData: FormData) {
   });
 
   if (!beforeProduct) {
-    redirectWithError("/admin/products", "missing_required_fields");
+    redirect(withAdminProductsFeedback(returnTo, "error", "missing_required_fields"));
   }
 
   if (status === "ACTIVE") {
@@ -1637,17 +1643,18 @@ export async function toggleProductStatus(formData: FormData) {
 
   revalidatePath("/admin/products");
   revalidatePath("/products");
-  redirectWithSaved("/admin/products", status === "ACTIVE" ? "product_published" : "product_unpublished");
+  redirect(withAdminProductsFeedback(returnTo, "saved", status === "ACTIVE" ? "product_published" : "product_unpublished"));
 }
 
 export async function toggleProductPinned(formData: FormData) {
-  await requireSuperAdmin("/admin/products");
+  const returnTo = safeAdminProductsReturnTo(formData.get("returnTo"));
+  await requireSuperAdmin(returnTo);
 
   const id = text(formData.get("id"));
   const shouldPin = text(formData.get("isPinned")) === "true";
 
   if (!id) {
-    redirectWithError("/admin/products", "missing_required_fields");
+    redirect(withAdminProductsFeedback(returnTo, "error", "missing_required_fields"));
   }
 
   const beforeProduct = await prisma.product.findUnique({
@@ -1656,7 +1663,7 @@ export async function toggleProductPinned(formData: FormData) {
   });
 
   if (!beforeProduct || beforeProduct.deletedAt) {
-    redirectWithError("/admin/products", "missing_required_fields");
+    redirect(withAdminProductsFeedback(returnTo, "error", "missing_required_fields"));
   }
 
   const nextPinnedSort = shouldPin ? await nextFirstPinnedSort() : null;
@@ -1688,17 +1695,18 @@ export async function toggleProductPinned(formData: FormData) {
   revalidatePath("/admin/products");
   revalidatePath(`/admin/products/${id}/edit`);
   revalidatePath("/products");
-  redirectWithSaved("/admin/products", shouldPin ? "product_pinned" : "product_unpinned");
+  redirect(withAdminProductsFeedback(returnTo, "saved", shouldPin ? "product_pinned" : "product_unpinned"));
 }
 
 export async function movePinnedProduct(formData: FormData) {
-  await requireSuperAdmin("/admin/products");
+  const returnTo = safeAdminProductsReturnTo(formData.get("returnTo"));
+  await requireSuperAdmin(returnTo);
 
   const id = text(formData.get("id"));
   const direction = text(formData.get("direction"));
 
   if (!id || !["up", "down"].includes(direction)) {
-    redirectWithError("/admin/products", "missing_required_fields");
+    redirect(withAdminProductsFeedback(returnTo, "error", "missing_required_fields"));
   }
 
   const pinnedProducts = await prisma.product.findMany({
@@ -1707,38 +1715,38 @@ export async function movePinnedProduct(formData: FormData) {
       id: true,
       slug: true,
       pinnedSort: true,
-      pinnedAt: true
-    },
-    orderBy: [
-      { pinnedSort: "asc" },
-      { pinnedAt: "desc" },
-      { createdAt: "desc" }
-    ]
+      pinnedAt: true,
+      updatedAt: true,
+      createdAt: true
+    }
   });
-  const currentIndex = pinnedProducts.findIndex((product) => product.id === id);
+  const orderedPinnedProducts = pinnedProducts.sort((left, right) => {
+    const leftHasSort = left.pinnedSort !== null;
+    const rightHasSort = right.pinnedSort !== null;
+    if (leftHasSort !== rightHasSort) return leftHasSort ? -1 : 1;
+    if (left.pinnedSort !== right.pinnedSort) return (left.pinnedSort ?? 0) - (right.pinnedSort ?? 0);
+    const pinnedAt = (right.pinnedAt?.getTime() ?? 0) - (left.pinnedAt?.getTime() ?? 0);
+    if (pinnedAt !== 0) return pinnedAt;
+    const updatedAt = right.updatedAt.getTime() - left.updatedAt.getTime();
+    if (updatedAt !== 0) return updatedAt;
+    return right.createdAt.getTime() - left.createdAt.getTime();
+  });
+  const currentIndex = orderedPinnedProducts.findIndex((product) => product.id === id);
   const targetIndex = direction === "up" ? currentIndex - 1 : currentIndex + 1;
 
-  if (currentIndex < 0 || targetIndex < 0 || targetIndex >= pinnedProducts.length) {
-    redirectWithError("/admin/products", "pinned_sort_unavailable");
+  if (currentIndex < 0 || targetIndex < 0 || targetIndex >= orderedPinnedProducts.length) {
+    redirect(withAdminProductsFeedback(returnTo, "error", "pinned_sort_unavailable"));
   }
 
-  const normalizedPinnedProducts = pinnedProducts.map((product, index) => ({
-    ...product,
-    nextSort: product.pinnedSort ?? index
-  }));
-  const currentProduct = normalizedPinnedProducts[currentIndex];
-  const targetProduct = normalizedPinnedProducts[targetIndex];
+  const reorderedProducts = [...orderedPinnedProducts];
+  const [currentProduct] = reorderedProducts.splice(currentIndex, 1);
+  reorderedProducts.splice(targetIndex, 0, currentProduct);
+  const targetProduct = orderedPinnedProducts[targetIndex];
 
-  await prisma.$transaction([
-    prisma.product.update({
-      where: { id: currentProduct.id },
-      data: { pinnedSort: targetProduct.nextSort }
-    }),
-    prisma.product.update({
-      where: { id: targetProduct.id },
-      data: { pinnedSort: currentProduct.nextSort }
-    })
-  ]);
+  await prisma.$transaction(reorderedProducts.map((product, index) => prisma.product.update({
+    where: { id: product.id },
+    data: { pinnedSort: index }
+  })));
 
   await writeAuditLog({
     action: "sort_pinned_products",
@@ -1753,7 +1761,7 @@ export async function movePinnedProduct(formData: FormData) {
 
   revalidatePath("/admin/products");
   revalidatePath("/products");
-  redirectWithSaved("/admin/products", "product_pinned_sorted");
+  redirect(withAdminProductsFeedback(returnTo, "saved", "product_pinned_sorted"));
 }
 
 export type ProductMediaActionResult = {
