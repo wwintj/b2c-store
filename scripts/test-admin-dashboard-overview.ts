@@ -13,8 +13,9 @@ import {
 assert.equal(resolveDashboardMode(true), "store", "enabled cart should use store mode");
 assert.equal(resolveDashboardMode(false), "inquiry", "disabled cart should use inquiry mode");
 
-const range = getDashboardDateRange(new Date("2026-07-21T13:45:00.000Z"));
+const range = getDashboardDateRange(new Date("2026-07-21T13:45:00.000Z"), "UTC");
 assert.equal(range.todayStart.toISOString(), "2026-07-21T00:00:00.000Z", "today must use the centralized UTC boundary");
+assert.equal(range.tomorrowStart.toISOString(), "2026-07-22T00:00:00.000Z", "today should use a half-open calendar-day boundary");
 assert.equal(range.sevenDaysStart.toISOString(), "2026-07-15T00:00:00.000Z", "seven-day range should include today and six preceding UTC dates");
 
 const oneCurrency = selectCurrencySafeRevenue([
@@ -81,6 +82,11 @@ assert.match(pageSource, /当前没有需要优先处理的事项/, "tasks need 
 assert.match(pageSource, /暂时无法读取该模块/, "module errors need an explicit unavailable state");
 assert.match(dashboardSource, /paymentStatus: "paid"/, "revenue must use paid orders");
 assert.match(dashboardSource, /status: \{ not: "cancelled" \}/, "revenue must exclude cancelled orders");
+assert.match(dashboardSource, /createdAt: \{ gte: todayStart, lt: tomorrowStart \}/, "today orders must use the configured calendar day's half-open range");
+assert.doesNotMatch(dashboardSource, /const dashboardTimeZone = "UTC"/, "dashboard timezone must come from site settings");
+assert.doesNotMatch(dashboardSource, /按 UTC 自然日统计/, "dashboard copy must not claim a fixed UTC calendar day");
+assert.match(pageSource, /dashboard\.timeZoneLabel/, "dashboard header must show the friendly timezone label");
+assert.match(pageSource, /dashboard\.timeZone/, "dashboard header must show the IANA timezone identifier");
 assert.match(dashboardSource, /take: 5/, "recent lists must be bounded");
 assert.match(dashboardSource, /Promise\.all\(/, "independent dashboard reads should run in parallel");
 assert.match(dashboardSource, /getSiteLaunchChecklist\(\{ mediaSummary: launchMediaSummary \}\)/, "dashboard should reuse its media summary for launch readiness");

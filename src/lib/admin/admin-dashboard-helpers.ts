@@ -1,3 +1,10 @@
+import {
+  addZonedCalendarDays,
+  getZonedCalendarDate,
+  normalizeSiteTimeZone,
+  zonedDateTimeToUtc
+} from "@/lib/site-time-zone";
+
 export type DashboardMode = "store" | "inquiry";
 export type DashboardStatus = "good" | "warning" | "critical" | "info" | "skipped";
 export type DashboardTaskPriority = "blocker" | "warning" | "business" | "config";
@@ -35,13 +42,16 @@ export function resolveDashboardMode(cartEnabled: boolean): DashboardMode {
   return cartEnabled ? "store" : "inquiry";
 }
 
-export function getDashboardDateRange(now: Date) {
-  const todayStart = new Date(now);
-  todayStart.setUTCHours(0, 0, 0, 0);
+export function getDashboardDateRange(now: Date, timeZone: string) {
+  const normalizedTimeZone = normalizeSiteTimeZone(timeZone);
+  const today = getZonedCalendarDate(now, normalizedTimeZone);
+  const tomorrow = addZonedCalendarDays(today, 1);
+  const sevenDaysAgo = addZonedCalendarDays(today, -6);
 
   return {
-    todayStart,
-    sevenDaysStart: new Date(todayStart.getTime() - 6 * 24 * 60 * 60 * 1000)
+    todayStart: zonedDateTimeToUtc(today, normalizedTimeZone),
+    tomorrowStart: zonedDateTimeToUtc(tomorrow, normalizedTimeZone),
+    sevenDaysStart: zonedDateTimeToUtc(sevenDaysAgo, normalizedTimeZone)
   };
 }
 

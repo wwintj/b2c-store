@@ -7,6 +7,11 @@ import {
   normalizeSocialMediaLinks,
   type SocialMediaLinksSettings
 } from "@/lib/settings/social-media-settings";
+import {
+  defaultSiteTimeZone,
+  normalizeSiteTimeZone,
+  siteTimeZoneSettingKey
+} from "@/lib/site-time-zone";
 
 export type HeaderNavigationItem = {
   labelZh: string;
@@ -291,6 +296,7 @@ export const defaultFooterSettings: FooterSettings = {
 export const defaultSiteSettings = {
   frontendSiteName: getPublicSiteName(),
   adminSiteName: `${getPublicSiteName()} Admin`,
+  siteTimeZone: defaultSiteTimeZone,
   headerNavigationItems: defaultHeaderNavigationItems,
   headerBranding: defaultHeaderBrandingSettings,
   productsPerPage: 9,
@@ -318,6 +324,7 @@ export const defaultSiteSettings = {
 type SiteSettingKey =
   | "frontend_site_name"
   | "admin_site_name"
+  | typeof siteTimeZoneSettingKey
   | "header_navigation_items"
   | "header_branding"
   | "products_per_page"
@@ -633,6 +640,7 @@ export async function getSiteSettings() {
     const [
       frontendSiteName,
       adminSiteName,
+      siteTimeZone,
       headerNavigation,
       headerBranding,
       productsPerPage,
@@ -642,6 +650,7 @@ export async function getSiteSettings() {
     ] = await Promise.all([
       getSettingValue("frontend_site_name"),
       getSettingValue("admin_site_name"),
+      getSettingValue(siteTimeZoneSettingKey),
       prisma.systemSetting.findUnique({
         where: {
           key: "header_navigation_items"
@@ -677,6 +686,7 @@ export async function getSiteSettings() {
     return {
       frontendSiteName: frontendSiteName ?? defaultSiteSettings.frontendSiteName,
       adminSiteName: adminSiteName ?? defaultSiteSettings.adminSiteName,
+      siteTimeZone: normalizeSiteTimeZone(siteTimeZone),
       headerNavigationItems: normalizeNavigationItems(headerNavigation?.value),
       headerBranding: normalizeHeaderBranding(headerBranding?.value),
       productsPerPage: normalizeProductsPerPage(productsPerPage?.value),

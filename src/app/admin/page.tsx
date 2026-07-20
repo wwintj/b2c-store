@@ -226,7 +226,12 @@ export default async function AdminHomePage() {
         <div className="flex flex-col gap-2 rounded-xl border bg-muted/30 px-4 py-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap gap-x-5 gap-y-1">
             <span>当前模式：<strong className="font-semibold text-foreground">{dashboard.modeLabel}</strong></span>
-            <span>统计范围：今天 / 最近 7 天（{dashboard.timeZone}）</span>
+            <span>
+              统计时区：<strong className="font-semibold text-foreground">
+                {dashboard.timeZoneLabel}（{dashboard.timeZone}）
+              </strong>
+            </span>
+            <span>统计范围：今天 / 最近 7 天，截至当前时间</span>
           </div>
           <span className="shrink-0">最后更新：{dashboard.generatedAt}</span>
         </div>

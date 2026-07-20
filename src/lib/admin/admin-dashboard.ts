@@ -36,7 +36,8 @@ import {
 } from "@/lib/settings/notification-settings";
 import { defaultPaymentSettings, getPaymentSettings, toPublicPaymentSettings } from "@/lib/settings/payment-settings";
 import { defaultSiteLanguageSettings, getSiteLanguageSettings } from "@/lib/settings/site-language-settings";
-import { getSiteSettings } from "@/lib/settings/site-settings";
+import { defaultSiteSettings, getSiteSettings } from "@/lib/settings/site-settings";
+import { normalizeSiteTimeZone, siteTimeZoneLabel } from "@/lib/site-time-zone";
 
 export type { DashboardMode, DashboardStatus } from "@/lib/admin/admin-dashboard-helpers";
 
@@ -128,7 +129,8 @@ export type DashboardLaunch = {
 export type AdminDashboardOverview = {
   mode: DashboardMode;
   modeLabel: string;
-  timeZone: "UTC";
+  timeZone: string;
+  timeZoneLabel: string;
   generatedAt: string;
   kpis: DashboardKpi[];
   launch: DashboardLaunch;
@@ -150,13 +152,15 @@ type InquirySummary = Awaited<ReturnType<typeof loadInquirySummary>>;
 type SeoSummary = Awaited<ReturnType<typeof loadSeoSummary>>;
 type MediaSummary = Awaited<ReturnType<typeof loadMediaSummary>>;
 
-const dashboardTimeZone = "UTC" as const;
-
 function hasText(value: string | null | undefined) {
   return Boolean(value?.trim());
 }
 
-function formatDashboardDate(value: Date | null | undefined, includeYear = true) {
+function formatDashboardDate(
+  value: Date | null | undefined,
+  includeYear: boolean,
+  timeZone: string
+) {
   if (!value) return "暂无";
   return new Intl.DateTimeFormat("zh-CN", {
     ...(includeYear ? { year: "numeric" as const } : {}),
@@ -165,7 +169,7 @@ function formatDashboardDate(value: Date | null | undefined, includeYear = true)
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
-    timeZone: dashboardTimeZone
+    timeZone: normalizeSiteTimeZone(timeZone)
   }).format(value);
 }
 
@@ -238,12 +242,13 @@ function notificationState(settings: SettingsSnapshot) {
 }
 
 async function loadSettingsSnapshot() {
-  const [cart, rawPayment, currency, rawNotification, languages] = await Promise.all([
+  const [cart, rawPayment, currency, rawNotification, languages, site] = await Promise.all([
     getCartSettings(),
     getPaymentSettings(),
     getCurrencySettings(),
     getNotificationSettings(),
-    getSiteLanguageSettings()
+    getSiteLanguageSettings(),
+    getSiteSettings()
   ]);
 
   return {
@@ -251,12 +256,13 @@ async function loadSettingsSnapshot() {
     payment: toPublicPaymentSettings(rawPayment),
     currency,
     notification: toPublicNotificationSettings(rawNotification),
-    languages
+    languages,
+    site
   };
 }
 
-async function loadOrderSummary(now: Date, defaultCurrency: string) {
-  const { todayStart, sevenDaysStart } = getDashboardDateRange(now);
+async function loadOrderSummary(now: Date, defaultCurrency: string, timeZone: string) {
+  const { todayStart, tomorrowStart, sevenDaysStart } = getDashboardDateRange(now, timeZone);
   const pendingWhere: Prisma.OrderWhereInput = {
     deletedAt: null,
     status: { notIn: ["completed", "cancelled"] },
@@ -268,7 +274,7 @@ async function loadOrderSummary(now: Date, defaultCurrency: string) {
   };
 
   const [today, pending, completed, cancelledOrRefunded, recent, revenueRows] = await Promise.all([
-    prisma.order.count({ where: { deletedAt: null, createdAt: { gte: todayStart, lte: now } } }),
+    prisma.order.count({ where: { deletedAt: null, createdAt: { gte: todayStart, lt: tomorrowStart } } }),
     prisma.order.count({ where: pendingWhere }),
     prisma.order.count({ where: { deletedAt: null, status: "completed" } }),
     prisma.order.count({
@@ -327,14 +333,14 @@ async function loadOrderSummary(now: Date, defaultCurrency: string) {
       description: paymentStatusLabels[order.paymentStatus as keyof typeof paymentStatusLabels] ?? order.paymentStatus,
       statusLabel: orderStatusLabels[order.status as keyof typeof orderStatusLabels] ?? order.status,
       status: order.status === "cancelled" ? "critical" as const : order.status === "completed" ? "good" as const : "warning" as const,
-      timestamp: formatDashboardDate(order.createdAt, false),
+      timestamp: formatDashboardDate(order.createdAt, false, timeZone),
       href: `/admin/orders/${order.id}`
     }))
   };
 }
 
-async function loadInquirySummary(now: Date) {
-  const { sevenDaysStart } = getDashboardDateRange(now);
+async function loadInquirySummary(now: Date, timeZone: string) {
+  const { sevenDaysStart } = getDashboardDateRange(now, timeZone);
   const [total, recent7Days, pending, latest, recent, customers] = await Promise.all([
     prisma.contactMessage.count(),
     prisma.contactMessage.count({ where: { createdAt: { gte: sevenDaysStart, lte: now } } }),
@@ -369,13 +375,13 @@ async function loadInquirySummary(now: Date) {
       description: truncate(message.message),
       statusLabel: message.status === "new" ? "新询盘" : message.status === "in_progress" ? "处理中" : message.status === "resolved" ? "已解决" : message.status,
       status: message.status === "new" ? "critical" as const : message.status === "in_progress" ? "warning" as const : "good" as const,
-      timestamp: formatDashboardDate(message.createdAt, false),
+      timestamp: formatDashboardDate(message.createdAt, false, timeZone),
       href: `/admin/contact/messages/${message.id}`
     }))
   };
 }
 
-async function loadProductSummary(defaultLocale: Locale) {
+async function loadProductSummary(defaultLocale: Locale, timeZone: string) {
   const [statusRows, inventoryRows, recent] = await Promise.all([
     prisma.product.groupBy({
       by: ["status"],
@@ -424,14 +430,14 @@ async function loadProductSummary(defaultLocale: Locale) {
       description: product.status === "ACTIVE" ? "已上架" : product.status === "DRAFT" ? "草稿" : "已封存",
       statusLabel: product.status === "ACTIVE" ? "已上架" : product.status === "DRAFT" ? "草稿" : "已封存",
       status: product.status === "ACTIVE" ? "good" as const : product.status === "DRAFT" ? "warning" as const : "skipped" as const,
-      timestamp: formatDashboardDate(product.updatedAt, false),
+      timestamp: formatDashboardDate(product.updatedAt, false, timeZone),
       updatedAt: product.updatedAt,
       href: `/admin/products/${product.id}/edit`
     }))
   };
 }
 
-async function loadBlogSummary() {
+async function loadBlogSummary(timeZone: string) {
   const [statusRows, recent] = await Promise.all([
     prisma.blogPost.groupBy({ by: ["status"], _count: { _all: true } }),
     prisma.blogPost.findMany({
@@ -453,20 +459,21 @@ async function loadBlogSummary() {
       description: post.status === "published" ? "已发布" : "草稿",
       statusLabel: post.status === "published" ? "已发布" : "草稿",
       status: post.status === "published" ? "good" as const : "warning" as const,
-      timestamp: formatDashboardDate(post.updatedAt, false),
+      timestamp: formatDashboardDate(post.updatedAt, false, timeZone),
       updatedAt: post.updatedAt,
       href: `/admin/blog/${post.id}`
     }))
   };
 }
 
-async function loadSeoSummary() {
-  const [site, seo, search, google, languages] = await Promise.all([
-    getSiteSettings(),
+async function loadSeoSummary(
+  site: SettingsSnapshot["site"],
+  languages: SettingsSnapshot["languages"]
+) {
+  const [seo, search, google] = await Promise.all([
     getSeoSettings(),
     getSearchEngineSubmissionSettings(),
-    getGoogleIntegrationsSettings(),
-    getSiteLanguageSettings()
+    getGoogleIntegrationsSettings()
   ]);
   const hasTitle = hasText(seo.defaultTitle) || hasText(site.homeSeoSettings.title);
   const hasDescription = hasText(seo.defaultDescription) || hasText(site.homeSeoSettings.description);
@@ -573,7 +580,7 @@ function buildKpis(
             id: "recent-inquiries",
             label: "最近 7 天询盘",
             value: inquiries.data.recent7Days,
-            description: "按 UTC 自然日统计",
+            description: "按站点时区自然日统计",
             href: "/admin/contact/messages"
           }
         : unavailableKpi("recent-inquiries", "最近 7 天询盘", "/admin/contact/messages"),
@@ -606,7 +613,7 @@ function buildKpis(
           id: "today-orders",
           label: "今日订单",
           value: orders.data.today,
-          description: "今天 00:00 起（UTC）",
+          description: "今天 00:00 起（站点时区）",
           href: "/admin/orders"
         },
         orders.data.revenue.kind === "revenue"
@@ -825,17 +832,19 @@ export async function getAdminDashboardOverview(now = new Date()): Promise<Admin
         payment: toPublicPaymentSettings(defaultPaymentSettings),
         currency: defaultCurrencySettings,
         notification: toPublicNotificationSettings(defaultNotificationSettings),
-        languages: defaultSiteLanguageSettings
+        languages: defaultSiteLanguageSettings,
+        site: defaultSiteSettings
       };
   const mode = resolveDashboardMode(settings.cart.enabled);
   const defaultLocale = settings.languages.defaultLocale as Locale;
+  const timeZone = normalizeSiteTimeZone(settings.site.siteTimeZone);
 
   const [orders, inquiries, products, blog, seo, media] = await Promise.all([
-    safeModule(() => loadOrderSummary(now, settings.currency.defaultCurrency)),
-    safeModule(() => loadInquirySummary(now)),
-    safeModule(() => loadProductSummary(defaultLocale)),
-    safeModule(loadBlogSummary),
-    safeModule(loadSeoSummary),
+    safeModule(() => loadOrderSummary(now, settings.currency.defaultCurrency, timeZone)),
+    safeModule(() => loadInquirySummary(now, timeZone)),
+    safeModule(() => loadProductSummary(defaultLocale, timeZone)),
+    safeModule(() => loadBlogSummary(timeZone)),
+    safeModule(() => loadSeoSummary(settings.site, settings.languages)),
     safeModule(loadMediaSummary)
   ]);
   const launchMediaSummary: SiteLaunchMediaSummary = media.available
@@ -1070,7 +1079,7 @@ export async function getAdminDashboardOverview(now = new Date()): Promise<Admin
           { label: "累计询盘", value: inquiries.data.total },
           { label: "最近 7 天", value: inquiries.data.recent7Days },
           { label: "待处理", value: inquiries.data.pending, tone: inquiries.data.pending ? "warning" as const : "good" as const },
-          { label: "最近一条", value: formatDashboardDate(inquiries.data.latestAt, false) },
+          { label: "最近一条", value: formatDashboardDate(inquiries.data.latestAt, false, timeZone) },
           { label: "注册客户", value: inquiries.data.customers }
         ],
         primaryAction: { label: "查看询盘", href: "/admin/contact/messages" },
@@ -1190,8 +1199,9 @@ export async function getAdminDashboardOverview(now = new Date()): Promise<Admin
   return {
     mode,
     modeLabel: mode === "store" ? "商城模式" : "展示 / 询盘模式",
-    timeZone: dashboardTimeZone,
-    generatedAt: formatDashboardDate(now),
+    timeZone,
+    timeZoneLabel: siteTimeZoneLabel(timeZone),
+    generatedAt: formatDashboardDate(now, true, timeZone),
     kpis,
     launch,
     tasks,

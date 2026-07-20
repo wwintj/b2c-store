@@ -22,6 +22,7 @@ import type {
   HeaderNavigationItem,
   HomeSeoSettings
 } from "@/lib/settings/site-settings";
+import { siteTimeZoneOptions } from "@/lib/site-time-zone";
 
 const footerLocales = [
   ["zh", "中文"],
@@ -116,11 +117,13 @@ function SettingsStatusToast({ status }: { status: "idle" | "saved" | "error" })
 export function SiteBasicsSettingsForm({
   frontendSiteName,
   adminSiteName,
+  siteTimeZone,
   productsPerPage,
   footerSettings
 }: {
   frontendSiteName: string;
   adminSiteName: string;
+  siteTimeZone: string;
   productsPerPage: number;
   footerSettings: FooterSettings;
 }) {
@@ -164,7 +167,27 @@ export function SiteBasicsSettingsForm({
             <span className="font-medium">后台系统标题</span>
             <input name="adminSiteName" defaultValue={adminSiteName} className="h-10 w-full rounded-md border bg-background px-3" />
           </label>
-          <label className="block max-w-xs space-y-2 text-sm">
+          <label className="block space-y-2 text-sm">
+            <span className="font-medium">站点时区</span>
+            <select
+              name="siteTimeZone"
+              defaultValue={siteTimeZone}
+              className="h-10 w-full rounded-md border bg-background px-3"
+            >
+              {!siteTimeZoneOptions.some((option) => option.value === siteTimeZone) ? (
+                <option value={siteTimeZone}>当前配置（{siteTimeZone}）</option>
+              ) : null}
+              {siteTimeZoneOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}（{option.value}）
+                </option>
+              ))}
+            </select>
+            <span className="text-xs leading-5 text-muted-foreground">
+              用于站点总览的“今日”、最近 7 天统计和时间显示；数据库仍以 UTC 保存。
+            </span>
+          </label>
+          <label className="block space-y-2 text-sm">
             <span className="font-medium">产品列表每页显示数量</span>
             <input name="productsPerPage" type="number" min="3" max="60" defaultValue={productsPerPage} className="h-10 w-full rounded-md border bg-background px-3" />
             <span className="text-xs text-muted-foreground">允许范围：3 - 60，默认 9。</span>

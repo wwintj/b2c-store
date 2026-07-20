@@ -10,6 +10,7 @@ export default async function AdminSiteSettingsPage() {
       <SiteBasicsSettingsForm
         frontendSiteName={settings.frontendSiteName}
         adminSiteName={settings.adminSiteName}
+        siteTimeZone={settings.siteTimeZone}
         productsPerPage={settings.productsPerPage}
         footerSettings={settings.footerSettings}
       />

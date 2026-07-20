@@ -24,6 +24,7 @@ import {
   socialMediaPlatforms,
   type SocialMediaLinksSettings
 } from "@/lib/settings/social-media-settings";
+import { normalizeSiteTimeZone, siteTimeZoneSettingKey } from "@/lib/site-time-zone";
 
 function normalizeNavigationItems(raw: string | null) {
   if (!raw) {
@@ -369,12 +370,18 @@ export async function updateSiteBasicsSettings(formData: FormData) {
   const adminSiteName =
     String(formData.get("adminSiteName") ?? "").trim() ||
     defaultSiteSettings.adminSiteName;
+  const siteTimeZone = normalizeSiteTimeZone(formData.get("siteTimeZone"));
   const productsPerPage = normalizeProductsPerPage(formData.get("productsPerPage"));
   const footerSettings = mergeFooterBasics(formData, current.footerSettings, socialMediaResult.links);
 
   await prisma.$transaction([
     upsertSystemSetting("frontend_site_name", frontendSiteName, "Frontend website title."),
     upsertSystemSetting("admin_site_name", adminSiteName, "Admin system title."),
+    upsertSystemSetting(
+      siteTimeZoneSettingKey,
+      siteTimeZone,
+      "IANA time zone used for dashboard calendar boundaries and display."
+    ),
     upsertSystemSetting(
       "products_per_page",
       productsPerPage,
@@ -391,6 +398,7 @@ export async function updateSiteBasicsSettings(formData: FormData) {
     after: {
       frontendSiteName,
       adminSiteName,
+      siteTimeZone,
       productsPerPage,
       footerCompanyName: footerSettings.companyName,
       socialPlatforms: socialMediaPlatforms
@@ -401,7 +409,7 @@ export async function updateSiteBasicsSettings(formData: FormData) {
 
   return {
     ok: true,
-    message: "基础设置和社群媒体链接已保存。"
+    message: "基础设置、站点时区和社群媒体链接已保存。"
   };
 }
 
