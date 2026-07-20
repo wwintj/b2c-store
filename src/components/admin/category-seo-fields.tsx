@@ -15,7 +15,8 @@ import {
   normalizeCategoryEnabledLocales,
   orderCategoryLocales,
   resolveInitialSeoLocale,
-  applyCategorySeoDraft
+  applyCategorySeoDraft,
+  categoryEditorPanelClass
 } from "@/lib/admin/category-editor-state";
 import { Button } from "@/components/ui/button";
 import { CategoryEditorTabs } from "@/components/admin/category-editor-tabs";
@@ -166,8 +167,15 @@ export function CategorySeoFields({
           const seo = values.seo[locale];
           const active = locale === activeLocale;
           return (
-            <fieldset key={locale} id={`category-seo-locale-panel-${locale}`} role="tabpanel" aria-labelledby={`category-seo-locale-tab-${locale}`} hidden={!active} className="grid gap-4 rounded-md border bg-background p-4">
-              <legend className="sr-only">{categoryLocaleLabels[locale]} SEO</legend>
+            <fieldset
+              key={locale}
+              id={`category-seo-locale-panel-${locale}`}
+              role="tabpanel"
+              aria-labelledby={`category-seo-locale-tab-${locale}`}
+              aria-hidden={!active}
+              className={categoryEditorPanelClass(active, "grid gap-4 rounded-md border bg-background p-4")}
+            >
+              <legend className="text-base font-semibold">正在编辑：{categoryLocaleLabels[locale]} SEO</legend>
               <label className="space-y-1 text-sm"><span className="font-medium">SEO Title</span><input name={`seo_${locale}_title`} value={seo.title} maxLength={categorySeoTitleMaxLength} onChange={(event) => onChange((current) => updateSeoValue(current, locale, "title", event.target.value))} className="h-10 w-full rounded-md border bg-background px-3" /><span className="block text-xs text-muted-foreground">{seo.title.length}/{categorySeoTitleMaxLength}</span></label>
               <label className="space-y-1 text-sm"><span className="font-medium">Focus Keyword</span><input name={`seo_${locale}_focusKeyword`} value={seo.focusKeyword} maxLength={categorySeoFocusKeywordMaxLength} onChange={(event) => onChange((current) => updateSeoValue(current, locale, "focusKeyword", event.target.value))} className="h-10 w-full rounded-md border bg-background px-3" /><span className="block text-xs text-muted-foreground">{seo.focusKeyword.length}/{categorySeoFocusKeywordMaxLength}</span></label>
               <label className="space-y-1 text-sm"><span className="font-medium">Meta Description</span><textarea name={`seo_${locale}_description`} value={seo.description} maxLength={categorySeoDescriptionMaxLength} onChange={(event) => onChange((current) => updateSeoValue(current, locale, "description", event.target.value))} className="min-h-24 w-full rounded-md border bg-background px-3 py-2" /><span className="block text-xs text-muted-foreground">{seo.description.length}/{categorySeoDescriptionMaxLength}</span></label>

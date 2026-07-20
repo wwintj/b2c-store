@@ -26,6 +26,10 @@ export type CategoryAiApplyOptions = {
   overwriteSlug: boolean;
 };
 
+export function categoryEditorPanelClass(active: boolean, visibleClassName = "grid") {
+  return active ? visibleClassName : "hidden";
+}
+
 export function normalizeCategoryEnabledLocales(enabledLocales?: readonly Locale[]) {
   const locales = (enabledLocales ?? routing.locales).filter((locale, index, values) => (
     routing.locales.includes(locale) && values.indexOf(locale) === index
