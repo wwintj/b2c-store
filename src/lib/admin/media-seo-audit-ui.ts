@@ -108,6 +108,51 @@ export function buildMediaSeoAuditHref(
   return `/admin/media/seo-audit${query ? `?${query}` : ""}`;
 }
 
+export function buildMediaSeoAuditResultsHref(
+  filters: MediaSeoAuditFilters,
+  overrides: Partial<MediaSeoAuditFilters> = {}
+) {
+  return `${buildMediaSeoAuditHref(filters, overrides)}#media-seo-results`;
+}
+
+type ToggleableMediaSeoFilter = "status" | "issue" | "delivery";
+
+export function toggleMediaSeoAuditFilter<K extends ToggleableMediaSeoFilter>(
+  filters: MediaSeoAuditFilters,
+  key: K,
+  value: MediaSeoAuditFilters[K]
+): Partial<MediaSeoAuditFilters> {
+  return {
+    [key]: filters[key] === value ? "all" : value,
+    page: 1,
+    open: ""
+  } as Partial<MediaSeoAuditFilters>;
+}
+
+export function hasActiveMediaSeoAdvancedFilters(filters: MediaSeoAuditFilters) {
+  return Boolean(filters.q)
+    || Boolean(filters.productId)
+    || filters.source !== "all"
+    || filters.status !== "all"
+    || filters.issue !== "all"
+    || filters.delivery !== "all"
+    || filters.sort !== "worst"
+    || filters.pageSize !== 20;
+}
+
+export function countActiveMediaSeoAdvancedFilters(filters: MediaSeoAuditFilters) {
+  return [
+    Boolean(filters.q),
+    Boolean(filters.productId),
+    filters.source !== "all",
+    filters.status !== "all",
+    filters.issue !== "all",
+    filters.delivery !== "all",
+    filters.sort !== "worst",
+    filters.pageSize !== 20
+  ].filter(Boolean).length;
+}
+
 export function buildMediaSeoAuditReturnTo(filters: MediaSeoAuditFilters) {
   return buildMediaSeoAuditHref(filters);
 }

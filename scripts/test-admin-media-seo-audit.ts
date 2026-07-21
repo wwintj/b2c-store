@@ -3,9 +3,13 @@ import { readFile } from "node:fs/promises";
 import { groupMediaSeoUsageDrafts } from "../src/lib/admin/media-seo-audit-model";
 import {
   buildMediaSeoAuditHref,
+  buildMediaSeoAuditResultsHref,
+  countActiveMediaSeoAdvancedFilters,
+  hasActiveMediaSeoAdvancedFilters,
   mediaSeoIssueOptions,
   parseMediaSeoAuditFilters,
-  safeMediaSeoAuditReturnTo
+  safeMediaSeoAuditReturnTo,
+  toggleMediaSeoAuditFilter
 } from "../src/lib/admin/media-seo-audit-ui";
 import { updateProductMetadataMediaLocalizedSeo } from "../src/lib/admin/product-metadata-media-seo";
 import {
@@ -21,6 +25,11 @@ const optimizedResponsive = {
     { width: 640, height: 427, sizeBytes: 90_000, format: "webp", mimeType: "image/webp", url: "/uploads/media/images/variants/a-640w.webp" }
   ]
 };
+
+function quickIssuesFromSource(source: string) {
+  const block = source.match(/const quickIssues:[\s\S]*?= \[([\s\S]*?)\];/)?.[1] ?? "";
+  return Array.from(block.matchAll(/issue: "([^"]+)"/g), (match) => match[1]);
+}
 
 async function run() {
   const grouped = groupMediaSeoUsageDrafts([
@@ -165,6 +174,46 @@ async function run() {
   assert.equal(nextPage.get("q"), filters.q, "pagination must preserve filters");
   assert.equal(nextPage.get("locale"), "zh");
 
+  const defaultFilters = parseMediaSeoAuditFilters({ locale: "zh" }, ["en", "zh"], "en");
+  assert.equal(hasActiveMediaSeoAdvancedFilters(defaultFilters), false, "locale alone must not force advanced filters open");
+  assert.equal(hasActiveMediaSeoAdvancedFilters({ ...defaultFilters, page: 3 }), false, "page alone must not force advanced filters open");
+  assert.equal(hasActiveMediaSeoAdvancedFilters({ ...defaultFilters, open: "image-key" }), false, "expanded card alone must not force advanced filters open");
+  for (const active of [
+    { q: "coffee" },
+    { productId: "product-1" },
+    { source: "productImage" as const },
+    { status: "poor" as const },
+    { issue: "missing-alt" as const },
+    { delivery: "missing" as const },
+    { sort: "largest" as const },
+    { pageSize: 50 as const }
+  ]) {
+    assert.equal(hasActiveMediaSeoAdvancedFilters({ ...defaultFilters, ...active }), true);
+  }
+  assert.equal(countActiveMediaSeoAdvancedFilters(filters), 8);
+
+  const statusOn = toggleMediaSeoAuditFilter(defaultFilters, "status", "poor");
+  assert.deepEqual(statusOn, { status: "poor", page: 1, open: "" });
+  const statusOff = toggleMediaSeoAuditFilter({ ...defaultFilters, status: "poor", page: 4, open: "image-key" }, "status", "poor");
+  assert.deepEqual(statusOff, { status: "all", page: 1, open: "" });
+  assert.deepEqual(toggleMediaSeoAuditFilter(defaultFilters, "issue", "missing-alt"), { issue: "missing-alt", page: 1, open: "" });
+  assert.deepEqual(toggleMediaSeoAuditFilter({ ...defaultFilters, issue: "missing-alt" }, "issue", "missing-alt"), { issue: "all", page: 1, open: "" });
+  assert.deepEqual(toggleMediaSeoAuditFilter(defaultFilters, "delivery", "optimized"), { delivery: "optimized", page: 1, open: "" });
+  assert.deepEqual(toggleMediaSeoAuditFilter({ ...defaultFilters, delivery: "optimized" }, "delivery", "optimized"), { delivery: "all", page: 1, open: "" });
+
+  const resultsHref = buildMediaSeoAuditResultsHref(filters, toggleMediaSeoAuditFilter(filters, "issue", "missing-alt"));
+  const resultsUrl = new URL(resultsHref, "https://store.example");
+  assert.equal(resultsUrl.hash, "#media-seo-results");
+  assert.equal(resultsUrl.searchParams.get("q"), filters.q);
+  assert.equal(resultsUrl.searchParams.get("productId"), "product-1");
+  assert.equal(resultsUrl.searchParams.get("source"), "productMetadata");
+  assert.equal(resultsUrl.searchParams.get("locale"), "zh");
+  assert.equal(resultsUrl.searchParams.get("sort"), "largest");
+  assert.equal(resultsUrl.searchParams.get("pageSize"), "50");
+  assert.equal(resultsUrl.searchParams.get("issue"), "missing-alt");
+  assert.equal(resultsUrl.searchParams.get("page"), null);
+  assert.equal(resultsUrl.searchParams.get("open"), null);
+
   assert.equal(safeMediaSeoAuditReturnTo("/admin/media/seo-audit?locale=zh&page=2"), "/admin/media/seo-audit?locale=zh&page=2");
   assert.equal(safeMediaSeoAuditReturnTo("/admin/media/seo-audit-extra?locale=zh"), "");
   assert.equal(safeMediaSeoAuditReturnTo("https://evil.example/admin/media/seo-audit"), "");
@@ -180,6 +229,26 @@ async function run() {
   assert.match(pageSource, /title="图片 SEO 检查与修复"/);
   assert.match(pageSource, /图片交付与优化统计/);
   assert.match(pageSource, /需关注/);
+  assert.ok(pageSource.indexOf("核心统计") < pageSource.indexOf("图片交付与优化统计"));
+  assert.ok(pageSource.indexOf("图片交付与优化统计") < pageSource.indexOf("主要问题"));
+  assert.ok(pageSource.indexOf("主要问题") < pageSource.indexOf("高级筛选"));
+  assert.ok(pageSource.indexOf("高级筛选") < pageSource.indexOf('id="media-seo-results"'));
+  assert.match(pageSource, /<section aria-labelledby="media-seo-delivery-stats">/);
+  assert.doesNotMatch(pageSource, /<summary[^>]*>图片交付与优化统计<\/summary>/);
+  assert.match(pageSource, /<details open=\{hasAdvancedFilters\}/);
+  assert.match(pageSource, /已启用 \{advancedFilterCount\} 项条件/);
+  assert.match(pageSource, /action="\/admin\/media\/seo-audit#media-seo-results"/);
+  assert.match(pageSource, /id="media-seo-results"/);
+  assert.match(pageSource, /scroll-mt-28/);
+  assert.match(pageSource, /buildMediaSeoAuditResultsHref/);
+  assert.match(pageSource, /aria-current=\{active \? "page" : undefined\}/);
+  assert.match(pageSource, /disabled=\{data\.summary\.statusCounts\.poor === 0/);
+  assert.match(pageSource, /label="图片总数"[\s\S]*href=\{buildMediaSeoAuditResultsHref/);
+  assert.doesNotMatch(pageSource, /label="平均分"[^>]*href=/);
+  assert.match(pageSource, /label="全部 WebP"[^>]*description=/);
+  assert.doesNotMatch(pageSource, /label="全部 WebP"[^>]*href=/);
+  assert.doesNotMatch(pageSource, /label="平均 Variant 数"[^>]*href=/);
+  assert.deepEqual(quickIssuesFromSource(pageSource), ["missing-alt", "missing-title", "missing-description", "bad-file-name", "large-file"]);
   assert.match(pageSource, /mediaSeoIssueOptions\.map/);
   assert.doesNotMatch(pageSource, /MediaSeoQuickEditCard/);
   assert.doesNotMatch(pageSource, /每页 100 条/);
