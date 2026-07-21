@@ -68,7 +68,18 @@ export default async function NewAccountMessagePage({
                 submitTicket: t("submitTicket"),
                 submitting: t("submitting"),
                 ticketCreated: t("ticketCreated"),
-                createFailed: t("createFailed")
+                createFailed: t("createFailed"),
+                closeToast: t("closeToast"),
+                categories: {
+                  general: t("categories.general"),
+                  product: t("categories.product"),
+                  order: t("categories.order"),
+                  payment: t("categories.payment"),
+                  shipping: t("categories.shipping"),
+                  after_sales: t("categories.after_sales"),
+                  business: t("categories.business"),
+                  other: t("categories.other")
+                }
               }}
             />
           </CardContent>

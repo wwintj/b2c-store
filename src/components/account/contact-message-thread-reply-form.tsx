@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { AccountActionToast } from "@/components/account/account-action-toast";
 import { Button } from "@/components/ui/button";
 import { replyCustomerContactMessage } from "@/lib/contact-actions";
 
@@ -19,6 +20,7 @@ export function ContactMessageThreadReplyForm({
     replySent: string;
     replyFailed: string;
     archivedNotice: string;
+    closeToast: string;
   };
 }) {
   const router = useRouter();
@@ -39,7 +41,7 @@ export function ContactMessageThreadReplyForm({
             const result = await replyCustomerContactMessage(formData);
             setFeedback({
               type: result.ok ? "success" : "error",
-              message: result.message || (result.ok ? labels.replySent : labels.replyFailed)
+              message: result.ok ? labels.replySent : labels.replyFailed
             });
 
             if (result.ok) {
@@ -72,11 +74,7 @@ export function ContactMessageThreadReplyForm({
         </p>
       ) : null}
 
-      {feedback ? (
-        <p className={feedback.type === "success" ? "text-sm text-green-700" : "text-sm text-destructive"}>
-          {feedback.message}
-        </p>
-      ) : null}
+      {feedback ? <AccountActionToast type={feedback.type} message={feedback.message} closeLabel={labels.closeToast} /> : null}
 
       <Button type="submit" disabled={disabled || pending}>
         {pending ? labels.submitting : labels.sendReply}

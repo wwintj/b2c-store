@@ -643,6 +643,13 @@
     "replySent": "回复已发送",
     "replyFailed": "回复发送失败，请稍后再试。",
     "archivedNotice": "此消息已归档，暂时不能回复。",
+    "closeToast": "关闭通知",
+    "previousPage": "上一页",
+    "nextPage": "下一页",
+    "pageStatus": "第 {page} / {pageCount} 页",
+    "paginationLabel": "客户工单分页",
+    "statuses": { "new": "已提交", "read": "已查看", "in_progress": "处理中", "resolved": "已解决", "archived": "已关闭", "spam": "已关闭" },
+    "categories": { "general": "一般咨询", "product": "产品问题", "order": "订单问题", "payment": "支付问题", "shipping": "物流问题", "after_sales": "售后支持", "business": "商务合作", "other": "其他" },
     "you": "你",
     "admin": "客服"
   },

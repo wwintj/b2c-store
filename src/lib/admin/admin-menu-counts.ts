@@ -4,14 +4,15 @@ import { prisma } from "@/lib/prisma";
 
 export type AdminMenuCounts = {
   contactMessages: number;
+  customerTickets: number;
   orders: number;
   reviews: number;
 };
 
 export async function getAdminMenuCounts(): Promise<AdminMenuCounts> {
-  const [newContactMessages, unreadCustomerReplies, orders, pendingReviews, pendingReviewEdits] = await Promise.all([
+  const [newContactMessages, unreadGuestReplies, newCustomerTickets, unreadCustomerReplies, orders, pendingReviews, pendingReviewEdits] = await Promise.all([
     prisma.contactMessage.count({
-      where: { status: "new" }
+      where: { userId: null, status: "new" }
     }),
     prisma.contactMessageReply.count({
       where: {
@@ -19,6 +20,21 @@ export async function getAdminMenuCounts(): Promise<AdminMenuCounts> {
         senderType: "customer",
         readByAdminAt: null,
         contactMessage: {
+          userId: null,
+          status: { not: "archived" }
+        }
+      }
+    }),
+    prisma.contactMessage.count({
+      where: { userId: { not: null }, status: "new" }
+    }),
+    prisma.contactMessageReply.count({
+      where: {
+        isInternal: false,
+        senderType: "customer",
+        readByAdminAt: null,
+        contactMessage: {
+          userId: { not: null },
           status: { not: "archived" }
         }
       }
@@ -38,5 +54,10 @@ export async function getAdminMenuCounts(): Promise<AdminMenuCounts> {
     })
   ]);
 
-  return { contactMessages: newContactMessages + unreadCustomerReplies, orders, reviews: pendingReviews + pendingReviewEdits };
+  return {
+    contactMessages: newContactMessages + unreadGuestReplies,
+    customerTickets: newCustomerTickets + unreadCustomerReplies,
+    orders,
+    reviews: pendingReviews + pendingReviewEdits
+  };
 }

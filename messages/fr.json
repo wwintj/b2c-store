@@ -643,6 +643,13 @@
     "replySent": "Réponse envoyée",
     "replyFailed": "Impossible d’envoyer la réponse. Veuillez réessayer.",
     "archivedNotice": "Ce message est archivé et ne peut plus recevoir de réponse.",
+    "closeToast": "Fermer la notification",
+    "previousPage": "Précédent",
+    "nextPage": "Suivant",
+    "pageStatus": "Page {page} sur {pageCount}",
+    "paginationLabel": "Pagination des tickets clients",
+    "statuses": { "new": "Envoyé", "read": "Consulté", "in_progress": "En cours", "resolved": "Résolu", "archived": "Fermé", "spam": "Fermé" },
+    "categories": { "general": "Demande générale", "product": "Produit", "order": "Commande", "payment": "Paiement", "shipping": "Livraison", "after_sales": "Service après-vente", "business": "Commercial", "other": "Autre" },
     "you": "Vous",
     "admin": "Support"
   },

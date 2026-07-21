@@ -643,6 +643,13 @@
     "replySent": "Reply sent",
     "replyFailed": "Failed to send reply. Please try again.",
     "archivedNotice": "This message is archived and cannot be replied to.",
+    "closeToast": "Close notification",
+    "previousPage": "Previous",
+    "nextPage": "Next",
+    "pageStatus": "Page {page} of {pageCount}",
+    "paginationLabel": "Customer ticket pagination",
+    "statuses": { "new": "Submitted", "read": "Seen", "in_progress": "In progress", "resolved": "Resolved", "archived": "Closed", "spam": "Closed" },
+    "categories": { "general": "General inquiry", "product": "Product", "order": "Order", "payment": "Payment", "shipping": "Shipping", "after_sales": "After-sales support", "business": "Business", "other": "Other" },
     "you": "You",
     "admin": "Support"
   },

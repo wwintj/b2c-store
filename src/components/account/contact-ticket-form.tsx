@@ -2,11 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { AccountActionToast } from "@/components/account/account-action-toast";
 import { Button } from "@/components/ui/button";
 import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
 import { createContactTicket } from "@/lib/contact-actions";
-import { contactMessageCategories, contactCategoryLabels } from "@/lib/contact";
+import { contactMessageCategories, type ContactMessageCategory } from "@/lib/contact";
 
 export function ContactTicketForm({
   locale,
@@ -21,6 +22,8 @@ export function ContactTicketForm({
     submitting: string;
     ticketCreated: string;
     createFailed: string;
+    closeToast: string;
+    categories: Record<ContactMessageCategory, string>;
   };
 }) {
   const router = useRouter();
@@ -42,12 +45,12 @@ export function ContactTicketForm({
 
             if (result.ok && result.id) {
               setFeedback({ type: "success", message: labels.ticketCreated });
-              router.push(localePathFor(`/account/messages/${result.id}`, locale));
+              router.push(`${localePathFor(`/account/messages/${result.id}`, locale)}?notice=created`);
               router.refresh();
               return;
             }
 
-            setFeedback({ type: "error", message: result.message || labels.createFailed });
+            setFeedback({ type: "error", message: labels.createFailed });
           } catch {
             setFeedback({ type: "error", message: labels.createFailed });
           }
@@ -69,7 +72,7 @@ export function ContactTicketForm({
         <select name="category" className="h-11 w-full rounded-md border bg-background px-3">
           {contactMessageCategories.map((category) => (
             <option key={category} value={category}>
-              {contactCategoryLabels[category]}
+              {labels.categories[category]}
             </option>
           ))}
         </select>
@@ -86,11 +89,7 @@ export function ContactTicketForm({
         />
       </label>
 
-      {feedback ? (
-        <p className={feedback.type === "success" ? "text-sm text-green-700" : "text-sm text-destructive"}>
-          {feedback.message}
-        </p>
-      ) : null}
+      {feedback ? <AccountActionToast type={feedback.type} message={feedback.message} closeLabel={labels.closeToast} /> : null}
 
       <Button type="submit" disabled={pending}>
         {pending ? labels.submitting : labels.submitTicket}

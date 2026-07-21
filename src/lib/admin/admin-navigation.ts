@@ -59,7 +59,7 @@ export const adminNav: AdminNavSection[] = [
     label: "客户沟通",
     items: [
       { href: "/admin/contact/messages", label: "访客留言与询盘", badge: "contactMessages" },
-      { href: "/admin/customers/tickets", label: "客户工单" }
+      { href: "/admin/customers/tickets", label: "客户工单", badge: "customerTickets" }
     ]
   },
   {

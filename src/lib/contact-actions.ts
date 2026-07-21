@@ -23,6 +23,7 @@ import {
 import {
   contactPriorityLabels,
   contactStatusLabels,
+  contactCategoryLabels,
   contactMessageStatuses,
   normalizeContactCategory,
   normalizeContactPriority,
@@ -1260,9 +1261,21 @@ export async function createContactTicket(formData: FormData) {
     }
   });
 
+  await sendLeadNotificationIfEnabled("new_message", {
+    id: created.id,
+    adminPath: `/admin/customers/tickets/${created.id}`,
+    notificationKind: "customer_ticket",
+    name: customerDisplayName(session.user),
+    email: created.email,
+    category: contactCategoryLabels[category],
+    subject: created.subject,
+    message
+  });
+
   revalidatePath("/account/messages");
-  revalidatePath("/admin/contact/messages");
+  revalidatePath("/[locale]/account/messages", "page");
   revalidatePath("/admin/customers/tickets");
+  revalidatePath("/admin");
 
   return {
     ok: true,
@@ -1326,7 +1339,7 @@ export async function replyCustomerContactMessage(formData: FormData) {
     };
   }
 
-  if (normalizeContactStatus(message.status) === "archived") {
+  if (["archived", "spam"].includes(normalizeContactStatus(message.status))) {
     return {
       ok: false,
       message: "此消息已归档，暂时不能回复。"
@@ -1334,31 +1347,50 @@ export async function replyCustomerContactMessage(formData: FormData) {
   }
 
   const sentAt = new Date();
-  const reply = await prisma.contactMessageReply.create({
-    data: {
-      contactMessageId: message.id,
-      customerUserId: session.user.id,
-      senderType: "customer",
-      toEmail: message.email,
-      subject: message.subject ? `Re: ${message.subject}` : "Customer reply",
-      body,
-      isInternal: false,
-      sentByEmail: false,
-      readByCustomerAt: sentAt,
-      sentAt
-    },
-    select: {
-      id: true
+  const reply = await prisma.$transaction(async (tx) => {
+    const createdReply = await tx.contactMessageReply.create({
+      data: {
+        contactMessageId: message.id,
+        customerUserId: session.user.id,
+        senderType: "customer",
+        toEmail: message.email,
+        subject: message.subject ? `Re: ${message.subject}` : "Customer reply",
+        body,
+        isInternal: false,
+        sentByEmail: false,
+        readByCustomerAt: sentAt,
+        readByAdminAt: null,
+        readAt: null,
+        sentAt
+      },
+      select: { id: true }
+    });
+    const updated = await tx.contactMessage.updateMany({
+      where: { id: message.id, userId: session.user.id },
+      data: {
+        status: "in_progress",
+        handledAt: null,
+        handledById: null
+      }
+    });
+    if (updated.count !== 1) {
+      throw new Error("Customer ticket scope changed while replying.");
     }
-  });
-
-  await prisma.contactMessage.update({
-    where: { id: message.id },
-    data: {
-      status: "in_progress",
-      handledAt: null,
-      handledById: null
-    }
+    await tx.contactMessageActivity.create({
+      data: {
+        contactMessageId: message.id,
+        type: "customer_reply_sent",
+        title: "客户已回复",
+        description: "客户通过账户消息中心发送了回复",
+        fromValue: message.status,
+        toValue: "in_progress",
+        actorUserId: session.user.id,
+        actorName: customerDisplayName(session.user),
+        actorEmail: session.user.email,
+        metadata: { source: "account_messages" }
+      }
+    });
+    return createdReply;
   });
 
   await writeAuditLog({
@@ -1378,17 +1410,52 @@ export async function replyCustomerContactMessage(formData: FormData) {
     }
   });
 
+  await sendLeadNotificationIfEnabled("new_message", {
+    id: message.id,
+    adminPath: `/admin/customers/tickets/${message.id}`,
+    notificationKind: "customer_ticket_reply",
+    name: customerDisplayName(session.user),
+    email: session.user.email,
+    subject: message.subject,
+    message: body
+  });
+
   revalidatePath("/account/messages");
   revalidatePath(`/account/messages/${id}`);
-  revalidatePath("/admin/contact/messages");
-  revalidatePath(`/admin/contact/messages/${id}`);
+  revalidatePath("/[locale]/account/messages", "page");
+  revalidatePath(`/[locale]/account/messages/${id}`, "page");
   revalidatePath("/admin/customers/tickets");
   revalidatePath(`/admin/customers/tickets/${id}`);
+  revalidatePath("/admin");
 
   return {
     ok: true,
     message: "回复已发送。"
   };
+}
+
+export async function markCustomerTicketAdminRepliesRead(formData: FormData) {
+  const session = await auth();
+  if (!session?.user?.id) return;
+
+  const id = readString(formData.get("id"));
+  if (!id) return;
+
+  const now = new Date();
+  await prisma.contactMessageReply.updateMany({
+    where: {
+      contactMessageId: id,
+      contactMessage: { userId: session.user.id },
+      senderType: "admin",
+      isInternal: false,
+      readByCustomerAt: null
+    },
+    data: { readByCustomerAt: now, readAt: now }
+  });
+  revalidatePath("/account/messages");
+  revalidatePath(`/account/messages/${id}`);
+  revalidatePath("/[locale]/account/messages", "page");
+  revalidatePath(`/[locale]/account/messages/${id}`, "page");
 }
 
 export async function bulkUpdateContactMessages(formData: FormData) {

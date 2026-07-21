@@ -643,6 +643,13 @@
     "replySent": "Respuesta enviada",
     "replyFailed": "No se pudo enviar la respuesta. Inténtalo de nuevo.",
     "archivedNotice": "Este mensaje está archivado y no se puede responder.",
+    "closeToast": "Cerrar notificación",
+    "previousPage": "Anterior",
+    "nextPage": "Siguiente",
+    "pageStatus": "Página {page} de {pageCount}",
+    "paginationLabel": "Paginación de tickets",
+    "statuses": { "new": "Enviado", "read": "Visto", "in_progress": "En proceso", "resolved": "Resuelto", "archived": "Cerrado", "spam": "Cerrado" },
+    "categories": { "general": "Consulta general", "product": "Producto", "order": "Pedido", "payment": "Pago", "shipping": "Envío", "after_sales": "Soporte posventa", "business": "Negocios", "other": "Otro" },
     "you": "Tú",
     "admin": "Soporte"
   },

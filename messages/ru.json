@@ -643,6 +643,13 @@
     "replySent": "Ответ отправлен",
     "replyFailed": "Не удалось отправить ответ. Попробуйте ещё раз.",
     "archivedNotice": "Это сообщение архивировано, ответить на него нельзя.",
+    "closeToast": "Закрыть уведомление",
+    "previousPage": "Назад",
+    "nextPage": "Далее",
+    "pageStatus": "Страница {page} из {pageCount}",
+    "paginationLabel": "Навигация по обращениям",
+    "statuses": { "new": "Отправлено", "read": "Просмотрено", "in_progress": "В работе", "resolved": "Решено", "archived": "Закрыто", "spam": "Закрыто" },
+    "categories": { "general": "Общий вопрос", "product": "Товар", "order": "Заказ", "payment": "Оплата", "shipping": "Доставка", "after_sales": "Послепродажная поддержка", "business": "Сотрудничество", "other": "Другое" },
     "you": "Вы",
     "admin": "Поддержка"
   },

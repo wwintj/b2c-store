@@ -4,12 +4,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { auth } from "@/auth";
 import { ContactMessageThreadReplyForm } from "@/components/account/contact-message-thread-reply-form";
+import { AccountActionToast } from "@/components/account/account-action-toast";
+import { MarkCustomerTicketAdminRepliesRead } from "@/components/account/mark-customer-ticket-admin-replies-read";
 import { StorefrontShell } from "@/components/storefront-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
-import { contactStatusLabels, normalizeContactStatus } from "@/lib/contact";
+import { normalizeContactCategory, normalizeContactStatus } from "@/lib/contact";
 import { prisma } from "@/lib/prisma";
 
 function formatDateTime(date: Date, locale: string) {
@@ -25,11 +27,14 @@ function formatDateTime(date: Date, locale: string) {
 export const metadata = noIndexMetadata;
 
 export default async function AccountMessageDetailPage({
-  params
+  params,
+  searchParams
 }: {
   params: Promise<{ locale: string; id: string }>;
+  searchParams: Promise<{ notice?: string }>;
 }) {
   const { locale, id } = await params;
+  const notice = (await searchParams).notice;
   const currentLocale = locale as Locale;
   const [t, session] = await Promise.all([
     getTranslations({ locale, namespace: "accountMessages" }),
@@ -74,30 +79,21 @@ export default async function AccountMessageDetailPage({
     notFound();
   }
 
-  await prisma.contactMessageReply.updateMany({
-    where: {
-      contactMessageId: message.id,
-      isInternal: false,
-      senderType: "admin",
-      readByCustomerAt: null
-    },
-    data: {
-      readByCustomerAt: new Date(),
-      readAt: new Date()
-    }
-  });
-
   const status = normalizeContactStatus(message.status);
-  const isArchived = status === "archived";
+  const category = normalizeContactCategory(message.category);
+  const isArchived = status === "archived" || status === "spam";
+  const hasUnreadAdminReply = message.replies.some((reply) => reply.senderType === "admin" && !reply.readByCustomerAt);
 
   return (
     <StorefrontShell locale={currentLocale}>
       <section className="space-y-6 py-10">
+        {notice === "created" ? <AccountActionToast type="success" message={t("ticketCreated")} closeLabel={t("closeToast")} clearQueryParams={["notice"]} /> : null}
+        {hasUnreadAdminReply ? <MarkCustomerTicketAdminRepliesRead id={message.id} /> : null}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-3xl font-semibold">{message.subject || t("untitled")}</h1>
             <p className="mt-2 text-muted-foreground">
-              {t("status")}: {contactStatusLabels[status]} · {t("createdAt")}: {formatDateTime(message.createdAt, locale)}
+              {t("status")}: {t(`statuses.${status}`)} · {t("category")}: {t(`categories.${category}`)} · {t("createdAt")}: {formatDateTime(message.createdAt, locale)}
             </p>
           </div>
           <Button asChild variant="outline">
@@ -128,9 +124,7 @@ export default async function AccountMessageDetailPage({
                     <span>
                       {reply.senderType === "customer" ? t("you") : t("admin")} · {formatDateTime(reply.createdAt, locale)}
                     </span>
-                    {reply.senderType === "admin" ? (
-                      <span>{t("read")}</span>
-                    ) : null}
+                    {reply.senderType === "admin" ? <span>{reply.readByCustomerAt ? t("read") : t("unread")}</span> : null}
                   </div>
                   <h2 className="mt-2 text-sm font-semibold">{reply.subject}</h2>
                   <p className="mt-2 whitespace-pre-wrap text-sm leading-6">{reply.body}</p>
@@ -151,7 +145,8 @@ export default async function AccountMessageDetailPage({
             submitting: t("submitting"),
             replySent: t("replySent"),
             replyFailed: t("replyFailed"),
-            archivedNotice: t("archivedNotice")
+            archivedNotice: t("archivedNotice"),
+            closeToast: t("closeToast")
           }}
         />
       </section>

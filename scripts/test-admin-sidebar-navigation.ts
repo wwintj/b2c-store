@@ -77,6 +77,7 @@ assert.equal(matchingItems("/admin/contact/messages").length, 1);
 assert.equal(matchingItems("/admin/contact/messages")[0]?.badge, "contactMessages");
 assert.equal(matchingItems("/admin/customers/tickets").length, 1, "customer tickets must remain available exactly once");
 assert.equal(matchingItems("/admin/customers/tickets")[0]?.sectionId, "inquiries");
+assert.equal(matchingItems("/admin/customers/tickets")[0]?.badge, "customerTickets");
 assert.equal(matchingItems("/admin/notifications/leads").length, 1, "lead notification rules must not be duplicated");
 assert.equal(matchingItems("/admin/notifications/leads")[0]?.sectionId, "notifications");
 assert.equal(matchingItems("/admin/orders")[0]?.badge, "orders");
@@ -104,7 +105,8 @@ assert(shellSource.includes("preserveScrollPosition={false}"), "mobile navigatio
 assert(sidebarSource.includes('const sidebarOpenGroupsCookieName = "b2c_admin_sidebar_open_groups"'));
 assert(shellSource.includes('const sidebarOpenGroupsCookieName = "b2c_admin_sidebar_open_groups"'));
 assert(byId.has("inquiries"), "the existing inquiries ID must remain compatible with saved open-group cookies");
-assert(countsSource.includes("contactMessages: newContactMessages + unreadCustomerReplies"));
+assert(countsSource.includes("contactMessages: newContactMessages + unreadGuestReplies"));
+assert(countsSource.includes("customerTickets: newCustomerTickets + unreadCustomerReplies"));
 assert(countsSource.includes("orders,"));
 assert(countsSource.includes("reviews: pendingReviews + pendingReviewEdits"));
 assert(contactPageSource.includes('title="访客留言与询盘"'));

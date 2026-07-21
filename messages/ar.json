@@ -643,6 +643,13 @@
     "replySent": "تم إرسال الرد",
     "replyFailed": "تعذر إرسال الرد. يرجى المحاولة مرة أخرى.",
     "archivedNotice": "هذه الرسالة مؤرشفة ولا يمكن الرد عليها.",
+    "closeToast": "إغلاق الإشعار",
+    "previousPage": "السابق",
+    "nextPage": "التالي",
+    "pageStatus": "الصفحة {page} من {pageCount}",
+    "paginationLabel": "ترقيم صفحات تذاكر العملاء",
+    "statuses": { "new": "تم الإرسال", "read": "تمت المشاهدة", "in_progress": "قيد المعالجة", "resolved": "تم الحل", "archived": "مغلقة", "spam": "مغلقة" },
+    "categories": { "general": "استفسار عام", "product": "المنتج", "order": "الطلب", "payment": "الدفع", "shipping": "الشحن", "after_sales": "دعم ما بعد البيع", "business": "الأعمال", "other": "أخرى" },
     "you": "أنت",
     "admin": "الدعم"
   },

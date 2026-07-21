@@ -18,6 +18,8 @@ export type LeadNotificationEvent = LeadNotificationEventKey;
 type LeadNotificationPayload = {
   id?: string;
   adminPath?: string | null;
+  notificationKind?: "customer_ticket" | "customer_ticket_reply";
+  category?: string | null;
   name?: string | null;
   companyName?: string | null;
   email?: string | null;
@@ -145,6 +147,28 @@ function buildLeadNotification(event: LeadNotificationEvent, payload: LeadNotifi
   const sourceBlock = sourceLines.length ? [...sourceLines, ""] : [];
 
   if (event === "new_message") {
+    if (payload.notificationKind === "customer_ticket" || payload.notificationKind === "customer_ticket_reply") {
+      const subject = payload.notificationKind === "customer_ticket_reply"
+        ? "客户回复了工单"
+        : "新客户工单";
+      const lines = [
+        subject,
+        "",
+        `客户：${valueOrDash(payload.name)}`,
+        `邮箱：${valueOrDash(payload.email)}`,
+        payload.category ? `分类：${payload.category}` : "",
+        payload.subject ? `主题：${payload.subject}` : "",
+        "",
+        payload.notificationKind === "customer_ticket_reply" ? "客户回复：" : "工单内容：",
+        messageExcerpt || "-",
+        "",
+        "后台查看：",
+        link
+      ].filter(Boolean);
+
+      return { subject, text: lines.join("\n") };
+    }
+
     const subject = inquiryContext.isProductInquiry
       ? `新的产品咨询${inquiryContext.productTitle ? `：${inquiryContext.productTitle}` : ""}`
       : "新访客留言";
