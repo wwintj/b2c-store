@@ -9,7 +9,6 @@ import {
   clearGuestInquiryQuickFilters,
   countActiveGuestInquiryAdvancedFilters,
   guestInquiryPageWindow,
-  hasActiveGuestInquiryAdvancedFilters,
   parseGuestInquiryFilters,
   toggleGuestInquiryAttention,
   toggleGuestInquiryRange,
@@ -129,7 +128,6 @@ export default async function AdminContactMessagesPage({
   const filters = normalizedFilters(messageData);
   const returnTo = buildGuestInquiryReturnTo(filters);
   const advancedCount = countActiveGuestInquiryAdvancedFilters(filters);
-  const advancedOpen = hasActiveGuestInquiryAdvancedFilters(filters);
   const summary = activeFilterSummary(filters);
   const allActive = summary.length === 0;
   const clearFilters = clearGuestInquiryQuickFilters(filters);
@@ -194,7 +192,7 @@ export default async function AdminContactMessagesPage({
           </div>
         </section>
 
-        <details open={advancedOpen} className="group rounded-xl border bg-card shadow-sm">
+        <details className="group rounded-xl border bg-card shadow-sm">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 font-medium [&::-webkit-details-marker]:hidden">
             <span>高级筛选{advancedCount ? <span className="ml-2 text-sm font-normal text-muted-foreground">已启用 {advancedCount} 项条件</span> : null}</span>
             <ChevronDown className="h-4 w-4 transition group-open:rotate-180" />

@@ -124,10 +124,6 @@ export function countActiveGuestInquiryAdvancedFilters(filters: GuestInquiryFilt
   ].filter(Boolean).length;
 }
 
-export function hasActiveGuestInquiryAdvancedFilters(filters: GuestInquiryFilters) {
-  return countActiveGuestInquiryAdvancedFilters(filters) > 0;
-}
-
 export function toggleGuestInquiryStatus(
   filters: GuestInquiryFilters,
   status: GuestInquiryFilters["status"]

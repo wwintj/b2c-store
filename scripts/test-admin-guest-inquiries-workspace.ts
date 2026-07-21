@@ -4,7 +4,6 @@ import {
   buildGuestInquiryHref,
   buildGuestInquiryResultsHref,
   countActiveGuestInquiryAdvancedFilters,
-  hasActiveGuestInquiryAdvancedFilters,
   parseGuestInquiryFilters,
   safeGuestInquiryReturnTo,
   toggleGuestInquiryAttention
@@ -75,10 +74,19 @@ for (const rejected of [
 ]) assert.equal(safeGuestInquiryReturnTo(rejected), "/admin/contact/messages");
 
 const defaults = parseGuestInquiryFilters({});
-assert.equal(hasActiveGuestInquiryAdvancedFilters(defaults), false);
-assert.equal(hasActiveGuestInquiryAdvancedFilters({ ...defaults, attention: "important" }), true);
-assert.equal(hasActiveGuestInquiryAdvancedFilters({ ...defaults, priority: "urgent" }), true);
+assert.equal(countActiveGuestInquiryAdvancedFilters(defaults), 0);
 assert.equal(countActiveGuestInquiryAdvancedFilters(parsed), 8);
+for (const [input, key, value] of [
+  [{ status: "new" }, "status", "new"],
+  [{ status: "in_progress" }, "status", "in_progress"],
+  [{ attention: "unread_reply" }, "attention", "unread_reply"],
+  [{ attention: "important" }, "attention", "important"],
+  [{ range: "7d" }, "range", "7d"]
+] as const) {
+  const quickFilter = parseGuestInquiryFilters(input);
+  assert.equal(quickFilter[key], value);
+  assert.equal(countActiveGuestInquiryAdvancedFilters(quickFilter), 1);
+}
 assert.equal(toggleGuestInquiryAttention(defaults, "important").attention, "important");
 assert.equal(toggleGuestInquiryAttention({ ...defaults, attention: "important" }, "important").attention, "all");
 
@@ -132,7 +140,25 @@ assert.match(listComponentSource, /selectedIds\.length \?/);
 assert.match(listComponentSource, /AdminToast/);
 assert.match(listPageSource, /id="contact-results"/);
 assert.match(listPageSource, /guestInquiryPageWindow/);
-assert.match(listPageSource, /<details open=\{advancedOpen\}/);
+assert.match(listPageSource, /<details className="group rounded-xl border bg-card shadow-sm">/);
+assert.doesNotMatch(listPageSource, /const advancedOpen|open=\{advancedOpen\}/);
+const advancedDetailsStart = listPageSource.indexOf('<details className="group rounded-xl border bg-card shadow-sm">');
+const advancedDetailsTagEnd = listPageSource.indexOf(">", advancedDetailsStart);
+const advancedDetailsTag = listPageSource.slice(advancedDetailsStart, advancedDetailsTagEnd + 1);
+assert(advancedDetailsStart >= 0, "advanced filters details must exist");
+assert.doesNotMatch(advancedDetailsTag, /\s(?:open|defaultOpen)(?:\s|=|>)/);
+assert.match(listPageSource, /countActiveGuestInquiryAdvancedFilters\(filters\)/);
+assert.match(listPageSource, /advancedCount/);
+assert.match(listPageSource, /已启用 \{advancedCount\} 项条件/);
+for (const expression of [
+  'toggleGuestInquiryStatus(filters, "new")',
+  'toggleGuestInquiryAttention(filters, "unread_reply")',
+  'toggleGuestInquiryStatus(filters, "in_progress")',
+  'toggleGuestInquiryAttention(filters, "important")',
+  'toggleGuestInquiryRange(filters, "7d")'
+]) {
+  assert(listPageSource.includes(expression), `quick filter must remain: ${expression}`);
+}
 
 const rowActionsStart = listComponentSource.indexOf("function RowActions");
 const emptyStateStart = listComponentSource.indexOf("if (!messages.length)", rowActionsStart);
