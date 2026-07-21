@@ -10,16 +10,16 @@ function ReviewButtons() {
   return (
     <div className="flex flex-wrap gap-3">
       <Button type="submit" name="decision" value="approved" disabled={pending}>
-        {pending ? "處理中..." : "審核通過並標記已支付"}
+        {pending ? "处理中..." : "审核通过并标记已支付"}
       </Button>
       <Button type="submit" name="decision" value="rejected" variant="destructive" disabled={pending}>
-        {pending ? "處理中..." : "拒絕付款憑證"}
+        {pending ? "处理中..." : "拒绝付款凭证"}
       </Button>
     </div>
   );
 }
 
-export function ReviewPaymentProofForm({ orderId }: { orderId: string }) {
+export function ReviewPaymentProofForm({ orderId, returnTo }: { orderId: string; returnTo: string }) {
   return (
     <form
       action={reviewManualPaymentProof}
@@ -29,8 +29,8 @@ export function ReviewPaymentProofForm({ orderId }: { orderId: string }) {
         const decision = submitter?.value;
         const message =
           decision === "approved"
-            ? "確認付款已到賬並標記為已支付？"
-            : "確認拒絕此付款憑證？客戶將可以重新提交。";
+            ? "确认付款已到账并标记为已支付？"
+            : "确认拒绝此付款凭证？客户将可以重新提交。";
 
         if (!window.confirm(message)) {
           event.preventDefault();
@@ -38,12 +38,13 @@ export function ReviewPaymentProofForm({ orderId }: { orderId: string }) {
       }}
     >
       <input type="hidden" name="id" value={orderId} />
+      <input type="hidden" name="returnTo" value={returnTo} />
       <label className="block space-y-2">
-        <span className="font-medium">管理員審核備註</span>
+        <span className="font-medium">管理员审核备注</span>
         <textarea
           name="paymentReviewNote"
           rows={3}
-          placeholder="可填寫給客戶看的審核說明。"
+          placeholder="可填写给客户看的审核说明。"
           className="w-full rounded-md border bg-background px-3 py-2"
         />
       </label>

@@ -17,6 +17,12 @@ import {
   shipmentUpdatedEmail
 } from "@/lib/notifications/email-templates";
 import { writeAuditLog } from "@/lib/admin/audit-log";
+import { canMoveOrderToTrash } from "@/lib/admin/order-trash-policy";
+import {
+  buildAdminOrderDetailHref,
+  safeAdminOrdersReturnTo,
+  withAdminOrdersFeedback
+} from "@/lib/admin/orders-ui";
 import { formatOrderAmount, formatOrderDate } from "@/lib/order-format";
 import { prisma } from "@/lib/prisma";
 
@@ -24,14 +30,25 @@ function text(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
 }
 
-function orderDetailPath(id: string, params?: Record<string, string>) {
-  const query = new URLSearchParams(params).toString();
-  return `/admin/orders/${id}${query ? `?${query}` : ""}`;
+function orderDetailPath(
+  id: string,
+  returnTo: string,
+  params?: { saved?: string; error?: string }
+) {
+  const feedback = params?.saved
+    ? { key: "saved" as const, value: params.saved }
+    : params?.error
+      ? { key: "error" as const, value: params.error }
+      : undefined;
+  return buildAdminOrderDetailHref(id, returnTo, feedback);
 }
 
-function ordersPath(params?: Record<string, string>) {
-  const query = new URLSearchParams(params).toString();
-  return `/admin/orders${query ? `?${query}` : ""}`;
+function returnToFrom(formData: FormData) {
+  return safeAdminOrdersReturnTo(formData.get("returnTo"));
+}
+
+function ordersErrorPath(returnTo: string, error: string) {
+  return withAdminOrdersFeedback(returnTo, "error", error);
 }
 
 function readDateTime(value: string) {
@@ -60,7 +77,7 @@ function isServiceStatus(value: string) {
 function paymentProviderLabel(provider: string | null) {
   if (provider === "stripe") return "Stripe";
   if (provider === "paypal") return "PayPal";
-  if (provider === "alipay") return "支付寶";
+  if (provider === "alipay") return "支付宝";
   if (provider === "wechat_pay") return "微信支付";
   return provider || "-";
 }
@@ -68,12 +85,13 @@ function paymentProviderLabel(provider: string | null) {
 export async function updateAdminOrderStatus(formData: FormData) {
   await requireSuperAdmin("/admin/orders");
 
+  const returnTo = returnToFrom(formData);
   const id = text(formData.get("id"));
   const status = text(formData.get("status"));
   const paymentStatus = text(formData.get("paymentStatus"));
 
   if (!id || !isOrderStatus(status) || !isPaymentStatus(paymentStatus)) {
-    redirect(id ? orderDetailPath(id, { error: "invalid_status" }) : "/admin/orders?error=invalid_status");
+    redirect(id ? orderDetailPath(id, returnTo, { error: "invalid_status" }) : ordersErrorPath(returnTo, "invalid_fields"));
   }
 
   const order = await prisma.order.findUnique({
@@ -92,11 +110,11 @@ export async function updateAdminOrderStatus(formData: FormData) {
   });
 
   if (!order) {
-    redirect("/admin/orders?error=not_found");
+    redirect(ordersErrorPath(returnTo, "not_found"));
   }
 
   if (order.deletedAt) {
-    redirect(orderDetailPath(id, { error: "deleted_order" }));
+    redirect(orderDetailPath(id, returnTo, { error: "deleted_order" }));
   }
 
   const shouldMarkPaid = paymentStatus === "paid";
@@ -233,12 +251,13 @@ export async function updateAdminOrderStatus(formData: FormData) {
   revalidatePath(`/admin/orders/${id}`);
   revalidatePath("/account/orders");
 
-  redirect(orderDetailPath(id, { saved: "status" }));
+  redirect(orderDetailPath(id, returnTo, { saved: "status" }));
 }
 
 export async function updateAdminOrderManagement(formData: FormData) {
   await requireSuperAdmin("/admin/orders");
 
+  const returnTo = returnToFrom(formData);
   const id = text(formData.get("id"));
   const adminNote = text(formData.get("adminNote"));
   const trackingCarrier = text(formData.get("trackingCarrier"));
@@ -247,7 +266,7 @@ export async function updateAdminOrderManagement(formData: FormData) {
   const shippedAt = readDateTime(text(formData.get("shippedAt")));
 
   if (!id) {
-    redirect("/admin/orders?error=invalid_fields");
+    redirect(ordersErrorPath(returnTo, "invalid_fields"));
   }
 
   const order = await prisma.order.findUnique({
@@ -266,11 +285,11 @@ export async function updateAdminOrderManagement(formData: FormData) {
   });
 
   if (!order) {
-    redirect("/admin/orders?error=not_found");
+    redirect(ordersErrorPath(returnTo, "not_found"));
   }
 
   if (order.deletedAt) {
-    redirect(orderDetailPath(id, { error: "deleted_order" }));
+    redirect(orderDetailPath(id, returnTo, { error: "deleted_order" }));
   }
 
   const updatedOrder = await prisma.order.update({
@@ -341,58 +360,104 @@ export async function updateAdminOrderManagement(formData: FormData) {
   revalidatePath(`/admin/orders/${id}`);
   revalidatePath("/account/orders");
 
-  redirect(orderDetailPath(id, { saved: "management" }));
+  redirect(orderDetailPath(id, returnTo, { saved: "management" }));
 }
 
 export async function deleteAdminOrder(formData: FormData) {
   await requireSuperAdmin("/admin/orders");
 
+  const returnTo = returnToFrom(formData);
   const id = text(formData.get("id"));
   if (!id) {
-    redirect(ordersPath({ error: "invalid_fields" }));
+    redirect(ordersErrorPath(returnTo, "invalid_fields"));
   }
+
+  const order = await prisma.order.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      orderNumber: true,
+      status: true,
+      paymentStatus: true,
+      paymentReviewStatus: true,
+      inventoryDeductedAt: true,
+      deletedAt: true
+    }
+  });
+
+  if (!order) {
+    redirect(ordersErrorPath(returnTo, "not_found"));
+  }
+
+  if (order.deletedAt) {
+    redirect(ordersErrorPath(returnTo, "already_deleted"));
+  }
+
+  if (!canMoveOrderToTrash(order)) {
+    redirect(ordersErrorPath(returnTo, "order_not_archivable"));
+  }
+
+  const deletedAt = new Date();
+  await prisma.order.update({ where: { id }, data: { deletedAt } });
+  await writeAuditLog({
+    action: "move_order_to_trash",
+    entityType: "order",
+    entityId: order.id,
+    entityLabel: order.orderNumber,
+    before: { deletedAt: order.deletedAt },
+    after: { deletedAt }
+  });
+
+  revalidatePath("/admin/orders");
+  revalidatePath(`/admin/orders/${id}`);
+  revalidatePath("/account/orders");
+  revalidatePath(`/account/orders/${id}`);
+
+  redirect(withAdminOrdersFeedback(returnTo, "trashedSuccess", "1"));
+}
+
+export async function restoreAdminOrder(formData: FormData) {
+  await requireSuperAdmin("/admin/orders");
+
+  const returnTo = returnToFrom(formData);
+  const id = text(formData.get("id"));
+  if (!id) redirect(ordersErrorPath(returnTo, "invalid_fields"));
 
   const order = await prisma.order.findUnique({
     where: { id },
     select: { id: true, orderNumber: true, deletedAt: true }
   });
+  if (!order) redirect(ordersErrorPath(returnTo, "not_found"));
 
-  if (!order) {
-    redirect(ordersPath({ error: "not_found" }));
-  }
-
-  if (!order.deletedAt) {
-    await prisma.order.update({
-      where: { id },
-      data: { deletedAt: new Date() }
-    });
-
+  if (order.deletedAt) {
+    await prisma.order.update({ where: { id }, data: { deletedAt: null } });
     await writeAuditLog({
-      action: "delete_order",
+      action: "restore_order",
       entityType: "order",
       entityId: order.id,
       entityLabel: order.orderNumber,
       before: { deletedAt: order.deletedAt },
-      after: { deletedAt: "now" }
+      after: { deletedAt: null }
     });
   }
 
   revalidatePath("/admin/orders");
   revalidatePath(`/admin/orders/${id}`);
   revalidatePath("/account/orders");
-
-  redirect(ordersPath({ deletedSuccess: "1" }));
+  revalidatePath(`/account/orders/${id}`);
+  redirect(withAdminOrdersFeedback(returnTo, "restoredSuccess", "1"));
 }
 
 export async function updateAdminOrderItemFulfillment(formData: FormData) {
   await requireSuperAdmin("/admin/orders");
 
+  const returnTo = returnToFrom(formData);
   const id = text(formData.get("id"));
   const itemId = text(formData.get("itemId"));
   const fulfillmentType = text(formData.get("fulfillmentType"));
 
   if (!id || !itemId) {
-    redirect(id ? orderDetailPath(id, { error: "invalid_fields" }) : ordersPath({ error: "invalid_fields" }));
+    redirect(id ? orderDetailPath(id, returnTo, { error: "invalid_fields" }) : ordersErrorPath(returnTo, "invalid_fields"));
   }
 
   const item = await prisma.orderItem.findFirst({
@@ -412,17 +477,17 @@ export async function updateAdminOrderItemFulfillment(formData: FormData) {
   });
 
   if (!item) {
-    redirect(orderDetailPath(id, { error: "not_found" }));
+    redirect(orderDetailPath(id, returnTo, { error: "not_found" }));
   }
 
   if (item.order.deletedAt) {
-    redirect(orderDetailPath(id, { error: "deleted_order" }));
+    redirect(orderDetailPath(id, returnTo, { error: "deleted_order" }));
   }
 
   if (fulfillmentType === "digital") {
     const digitalDeliveryStatus = text(formData.get("digitalDeliveryStatus"));
     if (!isDigitalDeliveryStatus(digitalDeliveryStatus)) {
-      redirect(orderDetailPath(id, { error: "invalid_fulfillment" }));
+      redirect(orderDetailPath(id, returnTo, { error: "invalid_fulfillment" }));
     }
 
     await prisma.orderItem.update({
@@ -462,7 +527,7 @@ export async function updateAdminOrderItemFulfillment(formData: FormData) {
   } else if (fulfillmentType === "service") {
     const serviceStatus = text(formData.get("serviceStatus"));
     if (!isServiceStatus(serviceStatus)) {
-      redirect(orderDetailPath(id, { error: "invalid_fulfillment" }));
+      redirect(orderDetailPath(id, returnTo, { error: "invalid_fulfillment" }));
     }
 
     await prisma.orderItem.update({
@@ -496,25 +561,26 @@ export async function updateAdminOrderItemFulfillment(formData: FormData) {
       }
     });
   } else {
-    redirect(orderDetailPath(id, { error: "invalid_fulfillment" }));
+    redirect(orderDetailPath(id, returnTo, { error: "invalid_fulfillment" }));
   }
 
   revalidatePath("/admin/orders");
   revalidatePath(`/admin/orders/${id}`);
   revalidatePath("/account/orders");
 
-  redirect(orderDetailPath(id, { saved: fulfillmentType }));
+  redirect(orderDetailPath(id, returnTo, { saved: fulfillmentType }));
 }
 
 export async function reviewManualPaymentProof(formData: FormData) {
   await requireSuperAdmin("/admin/orders");
 
+  const returnTo = returnToFrom(formData);
   const id = text(formData.get("id"));
   const decision = text(formData.get("decision"));
   const paymentReviewNote = text(formData.get("paymentReviewNote"));
 
   if (!id || (decision !== "approved" && decision !== "rejected")) {
-    redirect(id ? orderDetailPath(id, { error: "invalid_payment_review" }) : ordersPath({ error: "invalid_payment_review" }));
+    redirect(id ? orderDetailPath(id, returnTo, { error: "invalid_payment_review" }) : ordersErrorPath(returnTo, "invalid_fields"));
   }
 
   const order = await prisma.order.findUnique({
@@ -535,22 +601,22 @@ export async function reviewManualPaymentProof(formData: FormData) {
   });
 
   if (!order) {
-    redirect(ordersPath({ error: "not_found" }));
+    redirect(ordersErrorPath(returnTo, "not_found"));
   }
 
   if (order.deletedAt) {
-    redirect(orderDetailPath(id, { error: "deleted_order" }));
+    redirect(orderDetailPath(id, returnTo, { error: "deleted_order" }));
   }
 
   if (!order.paymentProofImageUrl || order.paymentReviewStatus !== "submitted") {
-    redirect(orderDetailPath(id, { error: "missing_payment_proof" }));
+    redirect(orderDetailPath(id, returnTo, { error: "missing_payment_proof" }));
   }
 
   if (
     order.paymentReference !== "manual_qr" ||
     (order.paymentProvider !== "alipay" && order.paymentProvider !== "wechat_pay")
   ) {
-    redirect(orderDetailPath(id, { error: "invalid_payment_review" }));
+    redirect(orderDetailPath(id, returnTo, { error: "invalid_payment_review" }));
   }
 
   const now = new Date();
@@ -624,17 +690,18 @@ export async function reviewManualPaymentProof(formData: FormData) {
   revalidatePath("/account/orders");
   revalidatePath(`/account/orders/${id}`);
 
-  redirect(orderDetailPath(id, { saved: isApproved ? "payment_approved" : "payment_rejected" }));
+  redirect(orderDetailPath(id, returnTo, { saved: isApproved ? "payment_approved" : "payment_rejected" }));
 }
 
 export async function markOrderPaidManually(formData: FormData) {
   await requireSuperAdmin("/admin/orders");
 
+  const returnTo = returnToFrom(formData);
   const id = text(formData.get("id"));
   const adminNote = text(formData.get("adminNote"));
 
   if (!id) {
-    redirect(ordersPath({ error: "invalid_payment_review" }));
+    redirect(ordersErrorPath(returnTo, "invalid_fields"));
   }
 
   const order = await prisma.order.findUnique({
@@ -658,15 +725,15 @@ export async function markOrderPaidManually(formData: FormData) {
   });
 
   if (!order) {
-    redirect(ordersPath({ error: "not_found" }));
+    redirect(ordersErrorPath(returnTo, "not_found"));
   }
 
   if (order.deletedAt) {
-    redirect(orderDetailPath(id, { error: "deleted_order" }));
+    redirect(orderDetailPath(id, returnTo, { error: "deleted_order" }));
   }
 
   if (order.paymentStatus === "paid") {
-    redirect(orderDetailPath(id, { saved: "manual_paid" }));
+    redirect(orderDetailPath(id, returnTo, { saved: "manual_paid" }));
   }
 
   const now = new Date();
@@ -747,5 +814,5 @@ export async function markOrderPaidManually(formData: FormData) {
   revalidatePath("/account/orders");
   revalidatePath(`/account/orders/${id}`);
 
-  redirect(orderDetailPath(id, { saved: "manual_paid" }));
+  redirect(orderDetailPath(id, returnTo, { saved: "manual_paid" }));
 }
