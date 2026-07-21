@@ -375,13 +375,15 @@ export async function submitContactMessage(formData: FormData) {
   }
 
   try {
-    const [requestHeaders, session] = await Promise.all([headers(), auth()]);
+    const requestHeaders = await headers();
     const ipAddress = getClientIp(requestHeaders);
     const userAgent = getUserAgent(requestHeaders);
 
     const contactMessage = await prisma.contactMessage.create({
       data: {
-        userId: session?.user?.id ?? null,
+        // Public Contact Us and product inquiry submissions are classified by entry point.
+        // They stay in the guest inquiry workspace even when the visitor is signed in.
+        userId: null,
         name,
         companyName: companyName || null,
         email,
