@@ -9,6 +9,7 @@ import { MediaFileInfoForm } from "@/components/admin/media-file-info-form";
 import { MediaImageOptimizationButton } from "@/components/admin/media-image-optimization-button";
 import { Button } from "@/components/ui/button";
 import { getMediaItem, type MediaKind } from "@/lib/admin/media-library";
+import { buildMediaLibraryHref, parseMediaLibraryFilters } from "@/lib/admin/media-library-ui";
 import { getSiteLanguageSettings } from "@/lib/settings/site-language-settings";
 
 const kindLabels: Record<MediaKind, string> = { image: "图片", video: "视频", attachment: "附件" };
@@ -39,7 +40,7 @@ export default async function AdminMediaDetailPage({
   searchParams
 }: {
   params: Promise<{ kind: string; id: string }>;
-  searchParams: Promise<{ kind?: string; q?: string; sort?: string; productId?: string }>;
+  searchParams: Promise<{ kind?: string; q?: string; sort?: string; productId?: string; source?: string; optimization?: string; page?: string }>;
 }) {
   const { kind: kindParam, id } = await params;
   const query = await searchParams;
@@ -49,12 +50,7 @@ export default async function AdminMediaDetailPage({
   if (!item) notFound();
 
   const detailPath = `/admin/media/${mediaKindToRouteKind[item.kind]}/${item.id}`;
-  const backParams = new URLSearchParams();
-  if (query.kind?.trim() && query.kind !== "all") backParams.set("kind", query.kind.trim());
-  if (query.q?.trim()) backParams.set("q", query.q.trim());
-  if (query.sort?.trim() && query.sort !== "latest") backParams.set("sort", query.sort.trim());
-  if (query.productId?.trim()) backParams.set("productId", query.productId.trim());
-  const backHref = `/admin/media${backParams.toString() ? `?${backParams.toString()}` : ""}`;
+  const backHref = buildMediaLibraryHref(parseMediaLibraryFilters(query));
   const optimizableImage = item.kind === "image" && /\.(?:jpe?g|png|webp)(?:\?|$)/i.test(item.url);
   const productReferences = item.reliableReferences.filter((reference): reference is typeof reference & { productId: string } => reference.type === "product" && Boolean(reference.productId));
 
@@ -121,7 +117,7 @@ export default async function AdminMediaDetailPage({
 
       <details className="mt-6 rounded-xl border border-red-300 bg-red-50/40">
         <summary className="cursor-pointer px-5 py-4 font-semibold text-red-800">危险操作</summary>
-        <div className="space-y-3 border-t border-red-200 p-5"><p className="text-sm text-red-800">删除媒体可能使引用该文件的产品或页面无法显示。操作前会再次确认，现有权限与文件清理规则保持不变。</p><div className="max-w-sm"><MediaDeleteButton kind={item.kind} id={item.id} productId={item.productId} source={item.source} /></div></div>
+        <div className="space-y-3 border-t border-red-200 p-5"><p className="text-sm text-red-800">删除媒体可能使引用该文件的产品或页面无法显示。操作前会再次确认，现有权限与文件清理规则保持不变。</p><div className="max-w-sm"><MediaDeleteButton kind={item.kind} id={item.id} productId={item.productId} source={item.source} returnTo={backHref} /></div></div>
       </details>
     </AdminShell>
   );

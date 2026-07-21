@@ -1,285 +1,260 @@
 /* eslint-disable @next/next/no-img-element */
+import { FileText, Video } from "lucide-react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
+import { AdminToast } from "@/components/admin/admin-toast";
 import { CopyMediaSnippetButton } from "@/components/admin/copy-media-snippet-button";
 import { Button } from "@/components/ui/button";
-import { AdminToast } from "@/components/admin/admin-toast";
-import { getMediaLibraryData, type MediaSort } from "@/lib/admin/media-library";
+import { getMediaLibraryData, type MediaItem, type MediaSort } from "@/lib/admin/media-library";
+import {
+  buildMediaLibraryHref,
+  mediaKindLabel,
+  parseMediaLibraryFilters,
+  type MediaLibraryFilters,
+  type MediaOptimizationFilter,
+  type MediaSourceFilter
+} from "@/lib/admin/media-library-ui";
 
-const filters = [
-  { href: "/admin/media", label: "全部", value: "all" },
-  { href: "/admin/media?kind=image", label: "圖片", value: "image" },
-  { href: "/admin/media?kind=video", label: "影片", value: "video" },
-  { href: "/admin/media?kind=attachment", label: "附件", value: "attachment" }
-];
-
-const kindLabels: Record<string, string> = {
-  image: "圖片",
-  video: "影片",
-  attachment: "附件"
-};
-
-const detailKinds: Record<string, string> = {
-  image: "images",
-  video: "videos",
-  attachment: "attachments"
-};
+const detailKinds = { image: "images", video: "videos", attachment: "attachments" } as const;
 
 const sortOptions: Array<{ value: MediaSort; label: string }> = [
-  { value: "latest", label: "最新上傳" },
-  { value: "oldest", label: "最早上傳" },
-  { value: "size_desc", label: "文件大小從大到小" },
-  { value: "size_asc", label: "文件大小從小到大" }
+  { value: "latest", label: "最新上传" },
+  { value: "oldest", label: "最早上传" },
+  { value: "size_desc", label: "文件从大到小" },
+  { value: "size_asc", label: "文件从小到大" }
 ];
 
-function buildMediaQueryString({
-  kind,
-  q,
-  sort,
-  productId
-}: {
-  kind?: string;
-  q?: string;
-  sort?: string;
-  productId?: string;
-}) {
-  const params = new URLSearchParams();
+const sourceOptions: Array<{ value: MediaSourceFilter; label: string }> = [
+  { value: "all", label: "全部来源" },
+  { value: "independent", label: "独立媒体" },
+  { value: "product", label: "商品媒体" },
+  { value: "mixed", label: "独立媒体并被商品使用" }
+];
 
-  if (kind && kind !== "all") {
-    params.set("kind", kind);
-  }
-  if (q?.trim()) {
-    params.set("q", q.trim());
-  }
-  if (sort && sort !== "latest") {
-    params.set("sort", sort);
-  }
-  if (productId?.trim()) {
-    params.set("productId", productId.trim());
-  }
-
-  const queryString = params.toString();
-  return queryString ? `?${queryString}` : "";
-}
+const optimizationOptions: Array<{ value: MediaOptimizationFilter; label: string }> = [
+  { value: "all", label: "全部优化状态" },
+  { value: "optimized", label: "已生成优化图" },
+  { value: "unoptimized", label: "未生成优化图" }
+];
 
 function formatDateTime(value: Date) {
-  const parts = new Intl.DateTimeFormat("zh-TW", {
+  const parts = new Intl.DateTimeFormat("zh-CN", {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
-    second: "2-digit",
-    hour12: false
+    hour12: false,
+    hourCycle: "h23"
   }).formatToParts(value);
-
   const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
-  return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}:${get("second")}`;
+  return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}`;
 }
 
 function formatFileSize(size: number | null) {
-  if (typeof size !== "number" || !Number.isFinite(size) || size < 0) {
-    return "未知";
-  }
-
-  if (size < 1024) {
-    return `${size} B`;
-  }
-
-  if (size < 1024 * 1024) {
-    return `${(size / 1024).toFixed(1)} KB`;
-  }
-
-  if (size < 1024 * 1024 * 1024) {
-    return `${(size / (1024 * 1024)).toFixed(1)} MB`;
-  }
-
+  if (typeof size !== "number" || !Number.isFinite(size) || size < 0) return "大小未知";
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+  if (size < 1024 * 1024 * 1024) return `${(size / (1024 * 1024)).toFixed(1)} MB`;
   return `${(size / (1024 * 1024 * 1024)).toFixed(1)} GB`;
 }
 
-function mediaPreview(kind: string, url: string, alt: string) {
-  if (kind === "image") {
-    return (
-      <img
-        src={url}
-        alt={alt || "媒體圖片"}
-        className="h-full w-full object-contain"
-        loading="lazy"
-      />
-    );
+function mediaPreview(item: MediaItem) {
+  if (item.kind === "image") {
+    return <img src={item.url} alt={item.alt || item.displayName || "媒体图片"} className="h-full w-full object-contain" loading="lazy" />;
   }
-
+  const Icon = item.kind === "video" ? Video : FileText;
   return (
-    <div className="flex h-full w-full items-center justify-center bg-muted text-xs text-muted-foreground">
-      {kind === "video" ? "影片" : "附件"}
+    <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-muted/50 text-muted-foreground">
+      <Icon className="h-8 w-8" aria-hidden="true" />
+      <span className="text-xs font-medium">{mediaKindLabel(item.kind)}</span>
     </div>
   );
+}
+
+function kindBadgeClass(kind: MediaItem["kind"]) {
+  if (kind === "image") return "border-blue-200 bg-blue-50 text-blue-700";
+  if (kind === "video") return "border-violet-200 bg-violet-50 text-violet-700";
+  return "border-amber-200 bg-amber-50 text-amber-800";
+}
+
+function hasActiveFilters(filters: MediaLibraryFilters) {
+  return Boolean(
+    filters.kind !== "all" || filters.q || filters.productId || filters.source !== "all" ||
+    filters.optimization !== "all" || filters.sort !== "latest" || filters.page > 1
+  );
+}
+
+async function applyMediaFilters(formData: FormData) {
+  "use server";
+  const value = (name: string) => String(formData.get(name) ?? "");
+  const filters = parseMediaLibraryFilters({
+    kind: value("kind"),
+    q: value("q"),
+    productId: value("productId"),
+    source: value("source"),
+    optimization: value("optimization"),
+    sort: value("sort"),
+    page: 1
+  });
+  redirect(buildMediaLibraryHref(filters));
 }
 
 export default async function AdminMediaPage({
   searchParams
 }: {
-  searchParams: Promise<{ kind?: string; error?: string; deleted?: string; q?: string; sort?: string; productId?: string }>;
+  searchParams: Promise<{
+    kind?: string;
+    error?: string;
+    deleted?: string;
+    q?: string;
+    sort?: string;
+    productId?: string;
+    source?: string;
+    optimization?: string;
+    page?: string;
+  }>;
 }) {
-  const { kind = "all", error, deleted, q, sort, productId } = await searchParams;
-  const query = q?.trim() ?? "";
-  const selectedProductId = productId?.trim() ?? "";
-  const {
-    items: mediaItems,
-    productOptions,
-    selectedSort
-  } = await getMediaLibraryData({
-    kind,
-    query,
-    sort,
-    productId: selectedProductId
+  const query = await searchParams;
+  const result = await getMediaLibraryData({
+    kind: query.kind,
+    query: query.q,
+    productId: query.productId,
+    source: query.source,
+    optimization: query.optimization,
+    sort: query.sort,
+    page: query.page
   });
-  const preservedQueryString = buildMediaQueryString({
-    kind,
-    q: query,
-    sort: selectedSort,
-    productId: selectedProductId
-  });
+  const { selectedFilters, pageItems, productOptions, counts, totalCount, filteredCount, totalPages, page } = result;
+  const currentListHref = buildMediaLibraryHref(selectedFilters, { page });
+  const preservedQuery = currentListHref.slice("/admin/media".length);
+  const kinds = [
+    { value: "all" as const, label: "全部", count: counts.all },
+    { value: "image" as const, label: "图片", count: counts.image },
+    { value: "video" as const, label: "视频", count: counts.video },
+    { value: "attachment" as const, label: "附件", count: counts.attachment }
+  ];
 
   return (
-    <AdminShell title="媒體庫" description="统一管理公开图片、影片和附件资源。">
-      {deleted === "1" ? <AdminToast message="媒体删除成功。" /> : null}
-      {error ? <AdminToast type="error" message="媒体不存在或操作失败，请稍后再试。" /> : null}
+    <AdminShell
+      title="媒体文件"
+      description="管理、查找和复用网站中的图片、视频和附件。"
+      actions={<Button asChild><Link href="/admin/media/upload">上传媒体</Link></Button>}
+      callbackUrl={currentListHref}
+    >
+      {query.deleted === "1" ? <AdminToast message="媒体删除成功。" clearQueryParams={["deleted", "error"]} /> : null}
+      {query.error ? <AdminToast type="error" message="媒体不存在或操作失败，请稍后重试。" clearQueryParams={["deleted", "error"]} /> : null}
+
       <div className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-card p-4">
-          <div><h2 className="font-semibold">全部媒体</h2><p className="mt-1 text-sm text-muted-foreground">上传、查找、编辑并复制公开资源 URL。</p></div>
-          <Button asChild><Link href="/admin/media/upload">上传媒体</Link></Button>
-        </div>
-        <form action="/admin/media" className="grid gap-3 rounded-md border bg-card p-4 xl:grid-cols-[minmax(0,1.6fr)_220px_220px_220px_auto]">
+        <p className="text-sm text-muted-foreground">
+          共 {totalCount} 个媒体文件{filteredCount !== totalCount ? `，当前筛选 ${filteredCount} 个` : ""}
+        </p>
+
+        <nav className="flex flex-wrap gap-2" aria-label="媒体类型筛选">
+          {kinds.map((item) => (
+            <Button key={item.value} asChild variant={selectedFilters.kind === item.value ? "default" : "outline"} size="sm">
+              <Link href={buildMediaLibraryHref(selectedFilters, { kind: item.value, page: 1 })}>
+                {item.label} {item.count}
+              </Link>
+            </Button>
+          ))}
+        </nav>
+
+        <form action={applyMediaFilters} data-media-filter-form="true" className="grid gap-3 rounded-md border bg-card p-4 md:grid-cols-2 2xl:grid-cols-[minmax(280px,1.6fr)_220px_200px_200px_190px_auto]">
+          <input type="hidden" name="kind" value={selectedFilters.kind} />
           <label className="space-y-2 text-sm">
-            <span className="font-medium">搜尋媒體</span>
+            <span className="font-medium">搜索媒体</span>
             <input
               name="q"
-              defaultValue={query}
-              placeholder="按檔名、標題、alt、caption 或商品名稱搜尋"
+              defaultValue={selectedFilters.q}
+              maxLength={100}
+              placeholder="搜索文件名、标题、ALT、描述或商品名称"
               className="h-10 w-full rounded-md border bg-background px-3"
             />
           </label>
-          <label className="space-y-2 text-sm">
-            <span className="font-medium">媒體類型</span>
-            <select
-              name="kind"
-              defaultValue={kind}
-              className="h-10 w-full rounded-md border bg-background px-3"
-            >
-              <option value="all">全部</option>
-              <option value="image">圖片</option>
-              <option value="video">影片</option>
-              <option value="attachment">附件</option>
+          <label className="min-w-0 space-y-2 text-sm">
+            <span className="font-medium">所属商品</span>
+            <select name="productId" defaultValue={selectedFilters.productId} className="h-10 w-full rounded-md border bg-background px-3">
+              <option value="">全部商品</option>
+              {productOptions.map((option) => <option key={option.productId} value={option.productId}>{option.productTitle} ({option.count})</option>)}
             </select>
           </label>
           <label className="space-y-2 text-sm">
-            <span className="font-medium">所屬商品</span>
-            <select
-              name="productId"
-              defaultValue={selectedProductId}
-              className="h-10 w-full rounded-md border bg-background px-3"
-            >
-              <option value="">全部商品</option>
-              {productOptions.map((option) => (
-                <option key={option.productId} value={option.productId}>
-                  {option.productTitle} ({option.count})
-                </option>
-              ))}
+            <span className="font-medium">媒体来源</span>
+            <select name="source" defaultValue={selectedFilters.source} className="h-10 w-full rounded-md border bg-background px-3">
+              {sourceOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            </select>
+          </label>
+          <label className="space-y-2 text-sm">
+            <span className="font-medium">图片优化状态</span>
+            <select name="optimization" defaultValue={selectedFilters.optimization} className="h-10 w-full rounded-md border bg-background px-3">
+              {optimizationOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
           </label>
           <label className="space-y-2 text-sm">
             <span className="font-medium">排序方式</span>
-            <select
-              name="sort"
-              defaultValue={selectedSort}
-              className="h-10 w-full rounded-md border bg-background px-3"
-            >
-              {sortOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
+            <select name="sort" defaultValue={selectedFilters.sort} className="h-10 w-full rounded-md border bg-background px-3">
+              {sortOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
           </label>
           <div className="flex items-end gap-2">
-            <Button type="submit">套用</Button>
-            {(query || kind !== "all" || selectedProductId || selectedSort !== "latest") ? (
-              <Button asChild type="button" variant="outline">
-                <Link href="/admin/media">清除</Link>
-              </Button>
-            ) : null}
+            <Button type="submit">筛选</Button>
+            {hasActiveFilters(selectedFilters) ? <Button asChild type="button" variant="outline"><Link href="/admin/media">清除</Link></Button> : null}
           </div>
         </form>
 
-        <div className="flex flex-wrap gap-2">
-          {filters.map((filter) => (
-            <Button
-              key={filter.value}
-              asChild
-              variant={kind === filter.value || (!kind && filter.value === "all") ? "default" : "outline"}
-              size="sm"
-            >
-              <Link
-                href={`/admin/media${buildMediaQueryString({
-                  kind: filter.value,
-                  q: query,
-                  sort: selectedSort,
-                  productId: selectedProductId
-                })}`}
-              >
-                {filter.label}
-              </Link>
-            </Button>
-          ))}
-        </div>
-
-        {error ? (
-          <div className="rounded-md border bg-muted p-3 text-sm text-muted-foreground">
-            媒體不存在或操作失敗，請稍後再試。
+        {totalCount === 0 ? (
+          <div className="rounded-md border bg-card p-8 text-center">
+            <h2 className="font-semibold">媒体库为空</h2>
+            <p className="mt-2 text-sm text-muted-foreground">上传图片、视频或附件后，可以在产品、博客和页面中复用。</p>
+            <Button asChild className="mt-4"><Link href="/admin/media/upload">上传媒体</Link></Button>
           </div>
-        ) : null}
-
-        {mediaItems.length === 0 ? (
-          <p className="rounded-md border p-5 text-sm text-muted-foreground">暫無媒體</p>
+        ) : filteredCount === 0 ? (
+          <div className="rounded-md border bg-card p-8 text-center">
+            <h2 className="font-semibold">没有符合当前条件的媒体文件。</h2>
+            <p className="mt-2 text-sm text-muted-foreground">可以调整搜索词或清除筛选条件。</p>
+            <Button asChild variant="outline" className="mt-4"><Link href="/admin/media">清除筛选</Link></Button>
+          </div>
         ) : (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-7">
-            {mediaItems.map((item) => (
-              <article key={`${item.kind}-${item.id}`} className="overflow-hidden rounded-md border bg-card">
-                <div className="aspect-square overflow-hidden bg-muted/40 p-1">
-                  {mediaPreview(item.kind, item.url, item.alt || item.displayName)}
-                </div>
+            {pageItems.map((item) => (
+              <article key={`${item.kind}-${item.id}`} className="min-w-0 overflow-hidden rounded-md border bg-card">
+                <div className="aspect-square overflow-hidden bg-muted/40 p-1">{mediaPreview(item)}</div>
                 <div className="space-y-2 p-2 text-xs">
-                  <h2 className="line-clamp-2 break-words font-medium" title={item.displayName}>
-                    {item.displayName}
-                  </h2>
-                  <p className="text-muted-foreground">類型：{kindLabels[item.kind]}</p>
-                  <p className="text-muted-foreground">大小：{formatFileSize(item.size)}</p>
-                  {item.kind === "image" ? <p className={item.imageOptimization ? "text-emerald-700" : "text-amber-700"}>{item.imageOptimization ? "已生成优化图" : "未生成优化图"}</p> : null}
-                  <p className="line-clamp-2 break-words text-muted-foreground" title={item.productTitle}>
-                    关联：{item.productTitle}
-                  </p>
-                  <p className="text-muted-foreground">
-                    上傳時間：{formatDateTime(item.createdAt)}
-                  </p>
-                  <div className="flex gap-2">
-                    <Button asChild variant="outline" size="sm" className="h-7 flex-1 text-xs">
-                      <Link href={`/admin/media/${detailKinds[item.kind]}/${item.id}${preservedQueryString}`}>
-                        查看 / 编辑
-                      </Link>
+                  <h2 className="line-clamp-2 break-words font-medium" title={item.displayName}>{item.displayName}</h2>
+                  <div className="flex flex-wrap gap-1">
+                    <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] ${kindBadgeClass(item.kind)}`}>{mediaKindLabel(item.kind)}</span>
+                    {item.kind === "image" ? (
+                      <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] ${item.imageOptimization ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-amber-200 bg-amber-50 text-amber-800"}`}>
+                        {item.imageOptimization ? "已优化" : "未优化"}
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="line-clamp-2 break-words text-muted-foreground" title={item.productTitle}>关联：{item.productTitle}</p>
+                  <p className="break-words text-muted-foreground">{formatFileSize(item.size)} · {formatDateTime(item.createdAt)}</p>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <Button asChild variant="outline" size="sm" className="h-7 min-w-0 px-1 text-xs">
+                      <Link href={`/admin/media/${detailKinds[item.kind]}/${item.id}${preservedQuery}`}>查看</Link>
                     </Button>
-                    <CopyMediaSnippetButton
-                      text={item.publicUrl}
-                      label="複製 URL"
-                      size="sm"
-                      className="h-7 text-xs"
-                    />
+                    <CopyMediaSnippetButton text={item.publicUrl} label="复制 URL" size="sm" className="h-7 min-w-0 px-1 text-xs" />
                   </div>
                 </div>
               </article>
             ))}
           </div>
         )}
+
+        {filteredCount > 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-sm">
+            <span className="text-muted-foreground">共 {filteredCount} 个媒体文件</span>
+            <div className="flex flex-wrap items-center gap-3">
+              {page > 1 ? <Button asChild variant="outline" size="sm"><Link href={buildMediaLibraryHref(selectedFilters, { page: page - 1 })}>上一页</Link></Button> : <Button variant="outline" size="sm" disabled>上一页</Button>}
+              <span>第 {page} / {totalPages} 页</span>
+              {page < totalPages ? <Button asChild variant="outline" size="sm"><Link href={buildMediaLibraryHref(selectedFilters, { page: page + 1 })}>下一页</Link></Button> : <Button variant="outline" size="sm" disabled>下一页</Button>}
+            </div>
+          </div>
+        ) : null}
       </div>
     </AdminShell>
   );

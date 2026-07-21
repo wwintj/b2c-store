@@ -12,6 +12,7 @@ import { generateImageVariants } from "@/lib/media-image-variants";
 import { removeMediaImageManifestEntry, saveMediaImageManifestEntry } from "@/lib/media-image-manifest";
 import { getLibraryMediaAssets, removeLibraryMediaAsset, updateLibraryMediaAsset } from "@/lib/admin/media-assets";
 import { getMediaLibrary } from "@/lib/admin/media-library";
+import { withMediaLibraryFeedback } from "@/lib/admin/media-library-ui";
 import {
   isMediaSeoLocale,
   mergeMediaLocalizedSeo,
@@ -520,8 +521,9 @@ export async function updateAllLocalizedMediaSeoMetadata(formData: FormData) {
 export async function deleteMedia(formData: FormData) {
   const kind = text(formData.get("kind"));
   const id = text(formData.get("id"));
+  const returnTo = text(formData.get("returnTo"));
   if (!isMediaKind(kind)) {
-    redirect("/admin/media?error=not_found");
+    redirect(withMediaLibraryFeedback(returnTo, "error", "not_found"));
   }
   await requireSuperAdmin(`/admin/media/${mediaRouteKind(kind)}/${id}`);
 
@@ -530,7 +532,7 @@ export async function deleteMedia(formData: FormData) {
 
   if (source === "library") {
     const asset = await removeLibraryMediaAsset(id);
-    if (!asset) redirect("/admin/media?error=not_found");
+    if (!asset) redirect(withMediaLibraryFeedback(returnTo, "error", "not_found"));
     await deletePublicUpload(asset.url);
     await Promise.all(Object.values(asset.imageOptimization?.variants ?? {}).map((variant) => variant ? deletePublicUpload(variant.url) : Promise.resolve()));
     try {
@@ -567,7 +569,7 @@ export async function deleteMedia(formData: FormData) {
       }
     });
     if (!product) {
-      redirect("/admin/media?error=not_found");
+      redirect(withMediaLibraryFeedback(returnTo, "error", "not_found"));
     }
     const metadata = readMetadata(product?.metadata);
     const media = Array.isArray(metadata.media) ? (metadata.media as Array<Record<string, unknown>>) : [];
@@ -589,7 +591,7 @@ export async function deleteMedia(formData: FormData) {
   }
 
   revalidatePath("/admin/media");
-  redirect("/admin/media?deleted=1");
+  redirect(withMediaLibraryFeedback(returnTo, "deleted", "1"));
 }
 
 export async function regenerateMediaImageVariants(formData: FormData) {

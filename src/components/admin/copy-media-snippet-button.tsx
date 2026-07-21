@@ -34,7 +34,7 @@ export function CopyMediaSnippetButton({
       className={className}
       onClick={handleCopy}
     >
-      {copied ? "已複製" : label}
+      {copied ? "已复制" : label}
     </Button>
   );
 }

@@ -3,6 +3,17 @@ import path from "path";
 import { unstable_noStore as noStore } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getLibraryMediaAssets } from "@/lib/admin/media-assets";
+import {
+  buildMediaProductOptions,
+  createMediaLibraryView,
+  getMediaCanonicalKey,
+  mergeMediaItems,
+  parseMediaLibraryFilters,
+  type MediaOptimizationFilter,
+  type MediaSourceFilter
+} from "@/lib/admin/media-library-ui";
+
+export { getMediaCanonicalKey, mergeMediaItems } from "@/lib/admin/media-library-ui";
 import { readImageOptimization, type ImageOptimization } from "@/lib/media-image-variants";
 import { normalizeMediaLocalizedSeo, type MediaLocalizedSeo } from "@/lib/media-localized-seo";
 
@@ -99,92 +110,6 @@ function readString(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
 }
 
-export function getMediaCanonicalKey(urlOrPath: string) {
-  const value = urlOrPath.trim();
-  if (!value) return "";
-  try {
-    const url = new URL(value, "https://media.local");
-    let pathname = url.pathname.replace(/\/{2,}/g, "/");
-    try {
-      pathname = decodeURI(pathname);
-    } catch {
-      // Keep the stable encoded pathname when malformed escapes are present.
-    }
-    return pathname || "/";
-  } catch {
-    return value.split(/[?#]/, 1)[0].replace(/\/{2,}/g, "/");
-  }
-}
-
-function uniqueReferences<T extends MediaReference>(references: T[]): T[] {
-  const seen = new Set<string>();
-  return references.filter((reference) => {
-    const key = `${reference.type}:${reference.productId ?? reference.label}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}
-
-function referenceSummary(references: MediaReference[]) {
-  const independent = references.some((reference) => reference.type === "independent");
-  const products = uniqueReferences(references.filter((reference) => reference.type === "product"));
-  if (independent && products.length === 1) return `独立媒体 + ${products[0].label}`;
-  if (independent && products.length > 1) return `独立媒体 + ${products.length} 个产品`;
-  if (independent) return "独立媒体";
-  if (products.length === 1) return products[0].label;
-  if (products.length > 1) return `被 ${products.length} 个产品使用`;
-  return "未关联";
-}
-
-function mergeMediaItems(items: MediaItem[]) {
-  const grouped = new Map<string, MediaItem>();
-  for (const item of items) {
-    if (!item.canonicalKey) continue;
-    const current = grouped.get(item.canonicalKey);
-    if (!current) {
-      grouped.set(item.canonicalKey, item);
-      continue;
-    }
-    const references = uniqueReferences([...current.references, ...item.references]);
-    const reliableReferences = current.source === "library"
-      ? uniqueReferences([...current.reliableReferences, ...(item.libraryMediaId === current.id ? item.reliableReferences : [])])
-      : item.source === "library"
-        ? uniqueReferences([...item.reliableReferences, ...(current.libraryMediaId === item.id ? current.reliableReferences : [])])
-        : current.id === item.id
-          ? uniqueReferences([...current.reliableReferences, ...item.reliableReferences])
-          : current.reliableReferences;
-    const productReference = references.find((reference) => reference.type === "product");
-    grouped.set(item.canonicalKey, {
-      ...current,
-      displayName: current.displayName || item.displayName,
-      originalFileName: current.originalFileName || item.originalFileName,
-      recommendedFileName: current.recommendedFileName || item.recommendedFileName,
-      alt: current.alt || item.alt,
-      title: current.title || item.title,
-      caption: current.caption || item.caption,
-      description: current.description || item.description,
-      localizedSeo: current.source === "library"
-        ? current.localizedSeo
-        : Object.keys(current.localizedSeo).length ? current.localizedSeo : item.localizedSeo,
-      libraryMediaId: current.libraryMediaId || item.libraryMediaId,
-      contentType: current.contentType || item.contentType,
-      size: current.size ?? item.size,
-      imageOptimization: current.imageOptimization || item.imageOptimization,
-      productId: productReference?.productId ?? "",
-      productTitle: referenceSummary(references),
-      references,
-      reliableReferences,
-      sourceFlags: {
-        independentMedia: current.sourceFlags.independentMedia || item.sourceFlags.independentMedia,
-        productImage: current.sourceFlags.productImage || item.sourceFlags.productImage,
-        productMetadata: current.sourceFlags.productMetadata || item.sourceFlags.productMetadata
-      }
-    });
-  }
-  return Array.from(grouped.values());
-}
-
 function getUploadBaseDir() {
   return process.env.UPLOAD_BASE_DIR || "/var/lib/b2c-store";
 }
@@ -223,95 +148,22 @@ async function readFileSize(url: string, fallbackSize?: number) {
   }
 }
 
-function matchesQuery(item: MediaItem, query: string) {
-  if (!query) {
-    return true;
-  }
-
-  const haystack = [
-    item.fileName,
-    item.displayName,
-    item.alt,
-    item.title,
-    item.caption,
-    item.productTitle,
-    ...item.references.map((reference) => reference.label)
-  ]
-    .join("\n")
-    .toLowerCase();
-
-  return haystack.includes(query);
-}
-
-function sortMedia(items: MediaItem[], sort: MediaSort) {
-  return [...items].sort((left, right) => {
-    if (sort === "oldest") {
-      return left.createdAt.getTime() - right.createdAt.getTime();
-    }
-
-    if (sort === "size_desc") {
-      return (right.size ?? -1) - (left.size ?? -1) || right.createdAt.getTime() - left.createdAt.getTime();
-    }
-
-    if (sort === "size_asc") {
-      const leftSize = left.size ?? Number.MAX_SAFE_INTEGER;
-      const rightSize = right.size ?? Number.MAX_SAFE_INTEGER;
-      return leftSize - rightSize || right.createdAt.getTime() - left.createdAt.getTime();
-    }
-
-    return right.createdAt.getTime() - left.createdAt.getTime();
-  });
-}
-
-function normalizeSort(sort?: string): MediaSort {
-  if (sort === "oldest" || sort === "size_desc" || sort === "size_asc") {
-    return sort;
-  }
-
-  return "latest";
-}
-
-function buildProductOptions(items: MediaItem[]) {
-  const productMap = new Map<string, MediaProductOption>();
-
-  for (const item of items) {
-    const productReferences = uniqueReferences(
-      item.references.filter(
-        (reference): reference is MediaReference & { productId: string } =>
-          reference.type === "product" && Boolean(reference.productId)
-      )
-    );
-
-    for (const reference of productReferences) {
-      const existing = productMap.get(reference.productId);
-      if (existing) {
-        existing.count += 1;
-        continue;
-      }
-
-      productMap.set(reference.productId, {
-        productId: reference.productId,
-        productTitle: reference.label,
-        count: 1
-      });
-    }
-  }
-
-  return Array.from(productMap.values()).sort((left, right) =>
-    left.productTitle.localeCompare(right.productTitle, "zh-Hans-CN")
-  );
-}
-
 export async function getMediaLibraryData({
   kind,
   query,
   productId,
-  sort
+  source,
+  optimization,
+  sort,
+  page
 }: {
   kind?: string;
   query?: string;
   productId?: string;
+  source?: MediaSourceFilter | string;
+  optimization?: MediaOptimizationFilter | string;
   sort?: string;
+  page?: string | number;
 } = {}) {
   noStore();
 
@@ -446,22 +298,19 @@ export async function getMediaLibraryData({
     reliableReferences: [{ type: "independent" as const, label: "独立媒体" }],
     sourceFlags: { independentMedia: true, productImage: false, productMetadata: false }
   } satisfies MediaItem));
-  const normalizedQuery = query?.trim().toLowerCase() ?? "";
-  const normalizedSort = normalizeSort(sort);
   const aggregatedItems = mergeMediaItems([...libraryItems, ...imageItems, ...metadataItems]);
-  const baseItems = aggregatedItems
-    .filter((item) => (kind && kind !== "all" ? item.kind === kind : true))
-    .filter((item) => matchesQuery(item, normalizedQuery));
-  const productOptions = buildProductOptions(baseItems);
-  const filteredItems = productId
-    ? baseItems.filter((item) => item.references.some((reference) => reference.productId === productId))
-    : baseItems;
-  const items = sortMedia(filteredItems, normalizedSort);
+  const productOptions = buildMediaProductOptions(aggregatedItems);
+  const selectedFilters = parseMediaLibraryFilters(
+    { kind, query, productId, source, optimization, sort, page },
+    new Set(productOptions.map((option) => option.productId))
+  );
+  const view = createMediaLibraryView(aggregatedItems, selectedFilters);
 
   return {
-    items,
+    ...view,
     productOptions,
-    selectedSort: normalizedSort
+    selectedFilters,
+    selectedSort: selectedFilters.sort
   };
 }
 

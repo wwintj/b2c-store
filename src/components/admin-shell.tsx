@@ -37,11 +37,13 @@ function parseSidebarOpenGroups(rawValue: string | undefined, validIds: Set<stri
 export async function AdminShell({
   title,
   description,
+  actions,
   children,
   callbackUrl = "/admin"
 }: {
   title: string;
   description: string;
+  actions?: React.ReactNode;
   children?: React.ReactNode;
   callbackUrl?: string;
 }) {
@@ -93,7 +95,8 @@ export async function AdminShell({
             <h1 className="text-3xl font-semibold">{title}</h1>
             <p className="mt-2 text-muted-foreground">{description}</p>
           </section>
-          <div className="flex items-center gap-3 text-sm">
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            {actions}
             <span className="text-muted-foreground">{displayName}</span>
             <LogoutButton />
           </div>
