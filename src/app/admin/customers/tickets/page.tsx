@@ -45,11 +45,11 @@ function activeFilterSummary(filters: CustomerTicketFilters) {
 
 function StatCard({ label, count, active, href, tone }: { label: string; count: number; active: boolean; href: string; tone: string }) {
   const classes = cn(
-    "block rounded-xl border bg-card p-4 shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+    "block rounded-xl border bg-card p-3 shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
     active && "border-primary bg-primary/5 ring-1 ring-primary/20",
     count > 0 || active ? "hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md" : "cursor-not-allowed opacity-55"
   );
-  const content = <><p className="text-sm text-muted-foreground">{label}</p><p className={cn("mt-2 text-2xl font-semibold", tone)}>{count}</p></>;
+  const content = <><p className="text-xs text-muted-foreground sm:text-sm">{label}</p><p className={cn("mt-1.5 text-xl font-semibold", tone)}>{count}</p></>;
   return count > 0 || active ? <Link href={href} className={classes} aria-current={active ? "page" : undefined}>{content}</Link> : <div className={classes}>{content}</div>;
 }
 

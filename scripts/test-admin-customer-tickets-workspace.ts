@@ -17,7 +17,9 @@ function functionSource(source: string, start: string, end: string) {
 }
 
 const listPage = readFileSync("src/app/admin/customers/tickets/page.tsx", "utf8");
+const tableSource = readFileSync("src/components/admin/customer-tickets-table.tsx", "utf8");
 const detailPage = readFileSync("src/app/admin/customers/tickets/[id]/page.tsx", "utf8");
+const editorSource = readFileSync("src/components/admin/customer-ticket-editor.tsx", "utf8");
 const replyForm = readFileSync("src/components/admin/customer-ticket-reply-form.tsx", "utf8");
 const adminReadMarker = readFileSync("src/components/admin/mark-customer-ticket-replies-read.tsx", "utf8");
 const querySource = readFileSync("src/lib/admin/customer-tickets.ts", "utf8");
@@ -27,6 +29,10 @@ const navigationSource = readFileSync("src/lib/admin/admin-navigation.ts", "utf8
 const guestPage = readFileSync("src/app/admin/contact/messages/page.tsx", "utf8");
 const bulkAction = functionSource(actionSource, "export async function bulkUpdateCustomerTickets", "export async function replyCustomerTicket");
 const replyAction = functionSource(actionSource, "export async function replyCustomerTicket", "export async function markCustomerTicketRepliesRead");
+const desktopHeader = functionSource(tableSource, "<thead", "</thead>");
+const desktopTable = functionSource(tableSource, "<table", "</table>");
+const mainLayout = functionSource(detailPage, '<main className="min-w-0 space-y-5">', "</main>");
+const asideLayout = functionSource(detailPage, '<aside className="space-y-5 xl:sticky xl:top-4 xl:self-start">', "</aside>");
 
 const filters = parseCustomerTicketFilters({
   q: "  customer  ",
@@ -58,6 +64,18 @@ assert.match(listPage, /getAdminCustomerTickets/);
 assert.match(listPage, /<details className=/);
 assert.doesNotMatch(listPage, /<details[^>]+\bopen\b|defaultOpen/);
 assert.match(listPage, /CustomerTicketsTable/);
+assert.match(listPage, /bg-card p-3/);
+assert.match(listPage, /text-xl font-semibold/);
+assert.equal(desktopHeader.match(/<th\b/g)?.length, 6);
+for (const label of ["客户", "工单", "分类", "状态", "操作"]) assert.match(desktopHeader, new RegExp(`>${label}<`));
+assert.doesNotMatch(desktopHeader, />更新时间</);
+assert.match(desktopTable, /更新于 \{formatDateTime\(ticket\.updatedAt\)\}/);
+assert.match(desktopTable, /px-3 py-3/);
+assert.doesNotMatch(desktopTable, /px-3 py-4/);
+assert.match(desktopTable, /flex flex-nowrap items-center gap-2 whitespace-nowrap/);
+assert.match(desktopTable, /查看详情/);
+assert.match(desktopTable, /设为高优先级/);
+for (const label of ["设为处理中", "设为已解决", "设为已关闭", "恢复为新工单"]) assert.match(tableSource, new RegExp(label));
 assert.doesNotMatch(detailPage, /export \{ default \} from/);
 assert.match(detailPage, /getAdminCustomerTicketById/);
 assert.match(detailPage, /CustomerTicketReplyForm/);
@@ -67,6 +85,17 @@ assert.doesNotMatch(detailPage, /prisma\.[a-zA-Z]+\.(?:create|update|updateMany|
 assert.match(replyForm, /disabled=\{replyDisabled\}/);
 assert.match(replyForm, /disabled=\{pending \|\| replyDisabled\}/);
 assert.match(replyForm, /已关闭或标记为垃圾信息/);
+assert.match(replyForm, /rows=\{6\}/);
+assert.ok(mainLayout.indexOf("站内对话") < mainLayout.indexOf("CustomerTicketReplyForm"));
+assert.ok(mainLayout.indexOf("CustomerTicketReplyForm") < mainLayout.indexOf("活动记录"));
+assert.doesNotMatch(mainLayout, /客户与工单信息/);
+assert.ok(asideLayout.indexOf("客户与工单信息") < asideLayout.indexOf("CustomerTicketEditor"));
+assert.ok(asideLayout.indexOf("CustomerTicketEditor") < asideLayout.indexOf("技术信息"));
+for (const label of ["工单 ID", "客户账户 ID", "处理人 ID"]) assert.match(asideLayout, new RegExp(label));
+assert.match(asideLayout, /<details className=/);
+assert.doesNotMatch(asideLayout, /<details[^>]+\bopen\b|defaultOpen/);
+assert.match(editorSource, /处理设置/);
+assert.match(editorSource, /内部备注/);
 assert.match(adminReadMarker, /useRouter/);
 assert.match(adminReadMarker, /markCustomerTicketRepliesRead\(formData\)[\s\S]*?\.then\([\s\S]*?router\.refresh\(\)/);
 assert.match(adminReadMarker, /\.catch\(\(\) => undefined\)/);

@@ -36,8 +36,8 @@ function formatDateTime(value: Date) {
     hour12: false
   }).format(value);
 }
-function InfoItem({ label, value }: { label: string; value: string }) {
-  return <div className="min-w-0"><dt className="text-xs font-medium text-muted-foreground">{label}</dt><dd className="mt-1 break-words text-sm">{value || "—"}</dd></div>;
+function InfoItem({ label, value, breakAll = false }: { label: string; value: string; breakAll?: boolean }) {
+  return <div className="min-w-0"><dt className="text-xs font-medium text-muted-foreground">{label}</dt><dd className={cn("mt-1 text-sm", breakAll ? "break-all" : "break-words")}>{value || "—"}</dd></div>;
 }
 
 export default async function AdminCustomerTicketDetailPage({
@@ -71,7 +71,7 @@ export default async function AdminCustomerTicketDetailPage({
   return (
     <AdminShell title="客户工单详情" description="处理登录客户的站内对话、状态与内部备注。" callbackUrl={returnTo}>
       {hasUnreadCustomerReply ? <MarkCustomerTicketRepliesRead id={message.id} returnTo={returnTo} /> : null}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2 text-xs">
           <span className="rounded-full bg-blue-100 px-2.5 py-1 font-medium text-blue-800">{statusLabels[status]}</span>
           <span className="rounded-full bg-orange-100 px-2.5 py-1 font-medium text-orange-800">{contactPriorityLabels[priority]}</span>
@@ -82,21 +82,6 @@ export default async function AdminCustomerTicketDetailPage({
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <main className="min-w-0 space-y-5">
-          <section className="rounded-xl border bg-card p-5 shadow-sm">
-            <h2 className="text-base font-semibold">客户与工单信息</h2>
-            <dl className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <InfoItem label="客户" value={customerName} />
-              <InfoItem label="客户邮箱" value={customerEmail} />
-              <InfoItem label="客户账户 ID" value={message.userId || "—"} />
-              <InfoItem label="主题" value={message.subject || "无主题"} />
-              <InfoItem label="分类" value={contactCategoryLabels[category]} />
-              <InfoItem label="创建时间" value={formatDateTime(message.createdAt)} />
-              <InfoItem label="最近更新" value={formatDateTime(message.updatedAt)} />
-              <InfoItem label="处理时间" value={message.handledAt ? formatDateTime(message.handledAt) : "—"} />
-              <InfoItem label="处理人 ID" value={message.handledById || "—"} />
-            </dl>
-          </section>
-
           <section className="rounded-xl border bg-card p-5 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-semibold">站内对话</h2><span className="text-xs text-muted-foreground">共 {message.replies.length + 1} 条消息</span></div>
             <div className="mt-4 space-y-4">
@@ -135,8 +120,30 @@ export default async function AdminCustomerTicketDetailPage({
           </details>
         </main>
 
-        <aside className="xl:sticky xl:top-4 xl:self-start">
+        <aside className="space-y-5 xl:sticky xl:top-4 xl:self-start">
+          <section className="rounded-xl border bg-card p-5 shadow-sm">
+            <h2 className="text-base font-semibold">客户与工单信息</h2>
+            <dl className="mt-4 grid gap-3">
+              <InfoItem label="客户" value={customerName} />
+              <InfoItem label="客户邮箱" value={customerEmail} breakAll />
+              <InfoItem label="主题" value={message.subject || "无主题"} />
+              <InfoItem label="分类" value={contactCategoryLabels[category]} />
+              <InfoItem label="创建时间" value={formatDateTime(message.createdAt)} />
+              <InfoItem label="最近更新" value={formatDateTime(message.updatedAt)} />
+              <InfoItem label="处理时间" value={message.handledAt ? formatDateTime(message.handledAt) : "—"} />
+            </dl>
+          </section>
+
           <CustomerTicketEditor id={message.id} status={status} category={category} priority={priority} adminNote={message.adminNote || ""} returnTo={returnTo} />
+
+          <details className="rounded-xl border bg-card">
+            <summary className="cursor-pointer px-4 py-3 text-sm font-medium">技术信息</summary>
+            <dl className="grid gap-3 border-t p-4">
+              <InfoItem label="工单 ID" value={message.id} breakAll />
+              <InfoItem label="客户账户 ID" value={message.userId || "—"} breakAll />
+              <InfoItem label="处理人 ID" value={message.handledById || "—"} breakAll />
+            </dl>
+          </details>
         </aside>
       </div>
     </AdminShell>

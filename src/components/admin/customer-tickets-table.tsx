@@ -178,16 +178,15 @@ export function CustomerTicketsTable({
       ) : null}
 
       <div className="hidden overflow-x-auto rounded-xl border lg:block">
-        <table className="w-full min-w-[980px] table-fixed text-left text-sm">
+        <table className="w-full min-w-[960px] table-fixed text-left text-sm">
           <thead className="bg-muted/40">
             <tr>
               <th className="w-12 px-3 py-3"><input type="checkbox" checked={allSelected} onChange={() => setSelectedIds(allSelected ? [] : tickets.map((ticket) => ticket.id))} aria-label="选择当前页全部客户工单" /></th>
-              <th className="w-[190px] px-3 py-3 font-medium">客户</th>
+              <th className="w-[180px] px-3 py-3 font-medium">客户</th>
               <th className="px-3 py-3 font-medium">工单</th>
-              <th className="w-[110px] px-3 py-3 font-medium">分类</th>
-              <th className="w-[200px] px-3 py-3 font-medium">状态</th>
-              <th className="w-[115px] px-3 py-3 font-medium">更新时间</th>
-              <th className="w-[350px] px-3 py-3 font-medium">操作</th>
+              <th className="w-[100px] px-3 py-3 font-medium">分类</th>
+              <th className="w-[190px] px-3 py-3 font-medium">状态</th>
+              <th className="w-[330px] px-3 py-3 font-medium">操作</th>
             </tr>
           </thead>
           <tbody>
@@ -198,13 +197,12 @@ export function CustomerTicketsTable({
               const priority = normalizeContactPriority(ticket.priority);
               return (
                 <tr key={ticket.id} className={cn("border-t align-top", (ticket.status === "new" || hasUnreadReply) && "bg-amber-50/40", ticket.status === "archived" && "bg-muted/30 text-muted-foreground")}>
-                  <td className="px-3 py-4"><input type="checkbox" checked={selectedIds.includes(ticket.id)} onChange={() => setSelectedIds((current) => current.includes(ticket.id) ? current.filter((id) => id !== ticket.id) : [...current, ticket.id])} aria-label={`选择工单 ${ticket.subject || ticket.id}`} /></td>
-                  <td className="px-3 py-4"><p className="break-words font-medium">{ticket.user?.name || ticket.name || "客户"}</p><p className="mt-1 break-all text-xs text-muted-foreground">{ticket.user?.email || ticket.email}</p><p className="mt-2 text-xs text-muted-foreground">提交于 {formatDateTime(ticket.createdAt)}</p></td>
-                  <td className="px-3 py-4"><p className="line-clamp-2 font-medium">{ticket.subject || "无主题"}</p><p className="mt-2 line-clamp-2 whitespace-pre-wrap text-xs leading-5 text-muted-foreground">{ticket.message}</p><p className="mt-2 text-xs text-muted-foreground">{ticket._count.replies} 条回复</p></td>
-                  <td className="px-3 py-4 text-xs">{contactCategoryLabels[category]}</td>
-                  <td className="px-3 py-4"><TicketBadges ticket={ticket} /></td>
-                  <td className="px-3 py-4 text-xs text-muted-foreground">{formatDateTime(ticket.updatedAt)}</td>
-                  <td className="px-3 py-4"><div className="flex flex-nowrap items-center gap-2 whitespace-nowrap"><Button asChild size="sm"><Link href={buildCustomerTicketDetailHref(ticket.id, returnTo)}>查看详情</Link></Button><Button size="sm" variant="outline" disabled={pending} onClick={() => quickUpdate(ticket, { status: next.status })}>{next.label}</Button>{priority !== "high" && priority !== "urgent" ? <Button size="sm" variant="outline" disabled={pending} onClick={() => quickUpdate(ticket, { priority: "high" })}>设为高优先级</Button> : null}</div></td>
+                  <td className="px-3 py-3"><input type="checkbox" checked={selectedIds.includes(ticket.id)} onChange={() => setSelectedIds((current) => current.includes(ticket.id) ? current.filter((id) => id !== ticket.id) : [...current, ticket.id])} aria-label={`选择工单 ${ticket.subject || ticket.id}`} /></td>
+                  <td className="px-3 py-3"><p className="break-words font-medium">{ticket.user?.name || ticket.name || "客户"}</p><p className="mt-1 break-all text-xs text-muted-foreground">{ticket.user?.email || ticket.email}</p><p className="mt-1.5 text-xs text-muted-foreground">提交于 {formatDateTime(ticket.createdAt)}</p></td>
+                  <td className="px-3 py-3"><p className="line-clamp-2 font-medium">{ticket.subject || "无主题"}</p><p className="mt-1.5 line-clamp-2 whitespace-pre-wrap text-xs leading-5 text-muted-foreground">{ticket.message}</p><div className="mt-1.5 flex flex-wrap gap-x-2 gap-y-1 text-xs text-muted-foreground"><span>{ticket._count.replies} 条回复</span><span>更新于 {formatDateTime(ticket.updatedAt)}</span></div></td>
+                  <td className="px-3 py-3 text-xs">{contactCategoryLabels[category]}</td>
+                  <td className="px-3 py-3"><TicketBadges ticket={ticket} /></td>
+                  <td className="px-3 py-3"><div className="flex flex-nowrap items-center gap-2 whitespace-nowrap"><Button asChild size="sm"><Link href={buildCustomerTicketDetailHref(ticket.id, returnTo)}>查看详情</Link></Button><Button size="sm" variant="outline" disabled={pending} onClick={() => quickUpdate(ticket, { status: next.status })}>{next.label}</Button>{priority !== "high" && priority !== "urgent" ? <Button size="sm" variant="outline" disabled={pending} onClick={() => quickUpdate(ticket, { priority: "high" })}>设为高优先级</Button> : null}</div></td>
                 </tr>
               );
             })}
