@@ -169,14 +169,25 @@ export function ContactMessagesTable({
     });
   }
 
-  function RowActions({ message }: { message: ContactTableMessage }) {
+  function RowActions({
+    message,
+    layout = "desktop"
+  }: {
+    message: ContactTableMessage;
+    layout?: "desktop" | "mobile";
+  }) {
     const next = nextLeadAction(message.status);
     const priority = normalizeContactPriority(message.priority);
     return (
-      <div className="flex flex-wrap gap-2">
-        <Button asChild size="sm"><Link href={buildGuestInquiryDetailHref(message.id, returnTo)}>查看详情</Link></Button>
-        <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => quickUpdate(message.id, { status: next.status })}>{next.label}</Button>
-        {priority !== "high" && priority !== "urgent" ? <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => quickUpdate(message.id, { priority: "high" })}>设为高优先级</Button> : null}
+      <div className={cn(
+        "flex gap-2",
+        layout === "desktop"
+          ? "flex-nowrap items-center whitespace-nowrap"
+          : "flex-wrap"
+      )}>
+        <Button asChild size="sm" className="shrink-0"><Link href={buildGuestInquiryDetailHref(message.id, returnTo)}>查看详情</Link></Button>
+        <Button type="button" size="sm" variant="outline" className="shrink-0" disabled={pending} onClick={() => quickUpdate(message.id, { status: next.status })}>{next.label}</Button>
+        {priority !== "high" && priority !== "urgent" ? <Button type="button" size="sm" variant="outline" className="shrink-0" disabled={pending} onClick={() => quickUpdate(message.id, { priority: "high" })}>设为高优先级</Button> : null}
       </div>
     );
   }
@@ -208,10 +219,10 @@ export function ContactMessagesTable({
         </div>
       ) : null}
 
-      <div className="hidden overflow-hidden rounded-xl border lg:block">
-        <table className="w-full table-fixed text-left text-sm">
+      <div className="hidden overflow-x-auto rounded-xl border lg:block">
+        <table className="w-full min-w-[990px] table-fixed text-left text-sm">
           <thead className="bg-muted/40">
-            <tr><th className="w-12 px-3 py-3"><input type="checkbox" checked={allSelected} onChange={toggleSelectAll} aria-label="选择当前页全部询盘" className="h-4 w-4" /></th><th className="w-[20%] px-3 py-3 font-medium">客户</th><th className="w-[27%] px-3 py-3 font-medium">询盘</th><th className="w-[15%] px-3 py-3 font-medium">来源</th><th className="w-[10%] px-3 py-3 font-medium">优先级</th><th className="w-[11%] px-3 py-3 font-medium">状态</th><th className="px-3 py-3 font-medium">操作</th></tr>
+            <tr><th className="w-12 px-3 py-3"><input type="checkbox" checked={allSelected} onChange={toggleSelectAll} aria-label="选择当前页全部询盘" className="h-4 w-4" /></th><th className="w-[145px] px-3 py-3 font-medium">客户</th><th className="w-[185px] px-3 py-3 font-medium">询盘</th><th className="w-[100px] px-3 py-3 font-medium">来源</th><th className="w-[82px] px-3 py-3 font-medium">优先级</th><th className="w-[90px] px-3 py-3 font-medium">状态</th><th className="w-[340px] px-3 py-3 font-medium">操作</th></tr>
           </thead>
           <tbody>
             {messages.map((message) => {
@@ -227,7 +238,7 @@ export function ContactMessagesTable({
                   <td className="px-3 py-4"><span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">{inquiry.context ? "产品咨询" : "联系我们"}</span>{inquiry.context ? <p className="mt-2 truncate text-xs text-muted-foreground" title={inquiry.context.productTitle}>{inquiry.context.productTitle}</p> : null}</td>
                   <td className="px-3 py-4"><span className={cn("inline-flex rounded-full px-2 py-1 text-xs font-medium", priorityBadgeClass(priority))}>{contactPriorityLabels[priority]}</span></td>
                   <td className="px-3 py-4"><span className={cn("inline-flex rounded-full px-2 py-1 text-xs font-medium", statusBadgeClass(status))}>{contactStatusLabels[status]}</span>{message.replies.length ? <span className="mt-2 inline-flex rounded-full bg-fuchsia-600 px-2 py-1 text-xs font-medium text-white">有新回复</span> : null}</td>
-                  <td className="px-3 py-4"><RowActions message={message} /></td>
+                  <td className="px-3 py-4"><RowActions message={message} layout="desktop" /></td>
                 </tr>
               );
             })}
@@ -245,7 +256,7 @@ export function ContactMessagesTable({
               <h4 className="mt-4 break-words font-medium">{valueOrDash(message.subject)}</h4><p className="mt-2 line-clamp-3 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{inquiry.customerMessage}</p>
               <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground"><span>{inquiry.context ? `产品咨询 · ${inquiry.context.productTitle}` : "联系我们"}</span><span>{message._count.replies} 条回复</span><span>{message._count.followUpNotes} 条跟进</span>{message.adminNote ? <span>有内部备注</span> : null}</div>
               <div className="mt-4 space-y-1 text-sm"><p className="break-all">{message.email}</p>{phone ? <p className="break-all text-muted-foreground">{phone}</p> : null}<p className="text-xs text-muted-foreground">{formatDateTime(message.createdAt)}</p></div>
-              <div className="mt-4"><RowActions message={message} /></div>
+              <div className="mt-4"><RowActions message={message} layout="mobile" /></div>
             </article>
           );
         })}

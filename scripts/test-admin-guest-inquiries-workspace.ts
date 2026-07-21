@@ -126,13 +126,39 @@ assert.doesNotMatch(editorSource, /deleteContactMessage|删除此留言|Trash2/)
 for (const heading of ["客户", "询盘", "来源", "优先级", "状态", "操作"]) {
   assert.match(listComponentSource, new RegExp(`>${heading}<`));
 }
-assert.match(listComponentSource, /hidden overflow-hidden rounded-xl border lg:block/);
+assert.doesNotMatch(listComponentSource, /hidden overflow-hidden rounded-xl border lg:block/);
 assert.match(listComponentSource, /grid gap-3 lg:hidden/);
 assert.match(listComponentSource, /selectedIds\.length \?/);
 assert.match(listComponentSource, /AdminToast/);
 assert.match(listPageSource, /id="contact-results"/);
 assert.match(listPageSource, /guestInquiryPageWindow/);
 assert.match(listPageSource, /<details open=\{advancedOpen\}/);
+
+const rowActionsStart = listComponentSource.indexOf("function RowActions");
+const emptyStateStart = listComponentSource.indexOf("if (!messages.length)", rowActionsStart);
+const rowActionsSource = listComponentSource.slice(rowActionsStart, emptyStateStart);
+assert.match(rowActionsSource, /layout\?: "desktop" \| "mobile"/);
+assert.match(rowActionsSource, /layout === "desktop"[\s\S]*?"flex-nowrap items-center whitespace-nowrap"[\s\S]*?: "flex-wrap"/);
+assert.equal((rowActionsSource.match(/className="shrink-0"/g) || []).length, 3);
+assert.doesNotMatch(rowActionsSource, /layout === "desktop"[\s\S]*?\? "[^"]*flex-wrap/);
+assert.match(listComponentSource, /<RowActions message=\{message\} layout="desktop" \/>/);
+assert.match(listComponentSource, /<RowActions message=\{message\} layout="mobile" \/>/);
+assert.match(listComponentSource, /hidden overflow-x-auto rounded-xl border lg:block/);
+assert.match(listComponentSource, /min-w-\[990px\]/);
+assert.match(listComponentSource, /w-\[340px\][^>]*>操作</);
+
+const desktopHeaderStart = listComponentSource.indexOf("<thead");
+const desktopHeaderEnd = listComponentSource.indexOf("</thead>", desktopHeaderStart);
+const desktopHeaderSource = listComponentSource.slice(desktopHeaderStart, desktopHeaderEnd);
+assert.equal((desktopHeaderSource.match(/<th(?:\s|>)/g) || []).length, 7);
+for (const label of ["查看详情", "设为跟进中", "设为已处理", "设为已关闭", "恢复为新询盘", "设为高优先级"]) {
+  assert.match(listComponentSource, new RegExp(label));
+}
+assert.match(rowActionsSource, /priority !== "high" && priority !== "urgent"/);
+assert.match(rowActionsSource, /quickUpdate\(message\.id, \{ status: next\.status \}\)/);
+assert.match(rowActionsSource, /quickUpdate\(message\.id, \{ priority: "high" \}\)/);
+assert.match(rowActionsSource, /buildGuestInquiryDetailHref\(message\.id, returnTo\)/);
+assert.match(rowActionsSource, /disabled=\{pending\}/);
 
 assert.match(actionsSource, /const sendResult = await sendConfiguredEmail/);
 const sendIndex = actionsSource.indexOf("const sendResult = await sendConfiguredEmail");
