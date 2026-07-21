@@ -15,7 +15,7 @@ export function MediaSeoAuditRefreshButton() {
       disabled={pending}
       onClick={() => startTransition(() => router.refresh())}
     >
-      {pending ? "检查中..." : "刷新检查"}
+      {pending ? "重新计算中..." : "重新计算"}
     </Button>
   );
 }

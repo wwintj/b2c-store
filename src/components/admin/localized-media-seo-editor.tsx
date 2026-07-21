@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { AdminToast } from "@/components/admin/admin-toast";
 import { useAdminUnsavedChanges } from "@/components/admin/unsaved-changes-provider";
 import { Button } from "@/components/ui/button";
@@ -59,11 +60,13 @@ export function LocalizedMediaSeoEditor({
   enabledLocales,
   defaultLocale,
   showRecommendedFileName = true,
-  compact = false
+  compact = false,
+  onSaved,
+  returnContext
 }: {
   id: string;
   productId?: string;
-  source: "library" | "productImage";
+  source: "library" | "productImage" | "productMetadata";
   initialLocalizedSeo: MediaLocalizedSeo;
   fallbackLocalizedSeo?: MediaLocalizedSeo;
   legacyValues?: Partial<MediaLocalizedSeoEntry>;
@@ -72,7 +75,10 @@ export function LocalizedMediaSeoEditor({
   defaultLocale: Locale;
   showRecommendedFileName?: boolean;
   compact?: boolean;
+  onSaved?: () => void;
+  returnContext?: string;
 }) {
+  const router = useRouter();
   const locales = useMemo(() => orderedLocales(enabledLocales.length ? enabledLocales : [defaultLocale], defaultLocale), [defaultLocale, enabledLocales]);
   const [activeLocale, setActiveLocale] = useState<Locale>(locales[0] ?? defaultLocale);
   const [drafts, setDrafts] = useState<MediaLocalizedSeo>(() => normalizeMediaLocalizedSeo(initialLocalizedSeo));
@@ -90,6 +96,11 @@ export function LocalizedMediaSeoEditor({
   const [aiDraft, setAiDraft] = useState<AiDraftItem[] | null>(null);
   const [feedback, setFeedback] = useState<{ id: number; type: "success" | "error"; message: string } | null>(null);
   const { setUnsavedChangesSource } = useAdminUnsavedChanges();
+
+  function refreshAuditAfterSave() {
+    onSaved?.();
+    router.refresh();
+  }
 
   const values = draftEntryForLocale(drafts, activeLocale);
   const dirtyLocales = useMemo(() => getDirtyMediaSeoLocales(drafts, savedSeo, locales), [drafts, locales, savedSeo]);
@@ -174,6 +185,7 @@ export function LocalizedMediaSeoEditor({
       setSavedFileName(fileName.trim());
       setLocaleErrors({});
       setFeedback({ id: Date.now(), type: "success", message: successMessage });
+      refreshAuditAfterSave();
       return true;
     } catch {
       setFeedback({ id: Date.now(), type: "error", message: "图片 SEO 保存请求失败，请稍后重试。" });
@@ -210,6 +222,7 @@ export function LocalizedMediaSeoEditor({
         setSavedFileName(fileName.trim());
         setLocaleErrors((current) => ({ ...current, [activeLocale]: undefined }));
         setFeedback({ id: Date.now(), type: "success", message: `${localeLabels[activeLocale]} 图片 SEO 信息已保存。` });
+        refreshAuditAfterSave();
       } catch {
         setFeedback({ id: Date.now(), type: "error", message: "图片 SEO 保存请求失败，请稍后重试。" });
       }
@@ -409,7 +422,7 @@ export function LocalizedMediaSeoEditor({
 
       <details className="rounded-md border bg-muted/10">
         <summary className="cursor-pointer px-3 py-2 text-sm font-medium">图片 SEO 完整度摘要</summary>
-        <div className="space-y-3 border-t p-3 text-sm"><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{fields.map((field) => <p key={field}><span className="font-medium">{field === "alt" ? "ALT" : field[0].toUpperCase() + field.slice(1)}：</span>{coverage.counts[field]} / {locales.length}</p>)}</div>{summaryIssues.length ? <ul className="list-disc space-y-1 ps-5 text-muted-foreground">{summaryIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul> : <p className="text-emerald-700">所有启用语言的图片 SEO 字段均已填写。</p>}<a href={`/admin/media/seo-audit?locale=${activeLocale}`} className="inline-flex text-primary hover:underline">展开详细检查</a></div>
+        <div className="space-y-3 border-t p-3 text-sm"><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{fields.map((field) => <p key={field}><span className="font-medium">{field === "alt" ? "ALT" : field[0].toUpperCase() + field.slice(1)}：</span>{coverage.counts[field]} / {locales.length}</p>)}</div>{summaryIssues.length ? <ul className="list-disc space-y-1 ps-5 text-muted-foreground">{summaryIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul> : <p className="text-emerald-700">所有启用语言的图片 SEO 字段均已填写。</p>}<a href={returnContext || `/admin/media/seo-audit?locale=${activeLocale}`} className="inline-flex text-primary hover:underline">展开详细检查</a></div>
       </details>
     </section>
   );

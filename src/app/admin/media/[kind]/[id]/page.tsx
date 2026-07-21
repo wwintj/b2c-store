@@ -10,6 +10,7 @@ import { MediaImageOptimizationButton } from "@/components/admin/media-image-opt
 import { Button } from "@/components/ui/button";
 import { getMediaItem, type MediaKind } from "@/lib/admin/media-library";
 import { buildMediaLibraryHref, parseMediaLibraryFilters } from "@/lib/admin/media-library-ui";
+import { safeMediaSeoAuditReturnTo } from "@/lib/admin/media-seo-audit-ui";
 import { getSiteLanguageSettings } from "@/lib/settings/site-language-settings";
 
 const kindLabels: Record<MediaKind, string> = { image: "图片", video: "视频", attachment: "附件" };
@@ -40,7 +41,7 @@ export default async function AdminMediaDetailPage({
   searchParams
 }: {
   params: Promise<{ kind: string; id: string }>;
-  searchParams: Promise<{ kind?: string; q?: string; sort?: string; productId?: string; source?: string; optimization?: string; page?: string }>;
+  searchParams: Promise<{ kind?: string; q?: string; sort?: string; productId?: string; source?: string; optimization?: string; page?: string; returnTo?: string }>;
 }) {
   const { kind: kindParam, id } = await params;
   const query = await searchParams;
@@ -50,14 +51,15 @@ export default async function AdminMediaDetailPage({
   if (!item) notFound();
 
   const detailPath = `/admin/media/${mediaKindToRouteKind[item.kind]}/${item.id}`;
-  const backHref = buildMediaLibraryHref(parseMediaLibraryFilters(query));
+  const auditReturnTo = safeMediaSeoAuditReturnTo(query.returnTo);
+  const backHref = auditReturnTo || buildMediaLibraryHref(parseMediaLibraryFilters(query));
   const optimizableImage = item.kind === "image" && /\.(?:jpe?g|png|webp)(?:\?|$)/i.test(item.url);
   const productReferences = item.reliableReferences.filter((reference): reference is typeof reference & { productId: string } => reference.type === "product" && Boolean(reference.productId));
 
   return (
     <AdminShell title="媒体详情" description="先维护文件公共信息，再集中完成多语言图片 SEO。" callbackUrl={detailPath}>
       <div className="mb-5 flex flex-wrap gap-2">
-        <Button asChild variant="outline"><Link href={backHref}>返回媒体库</Link></Button>
+        <Button asChild variant="outline"><Link href={backHref}>{auditReturnTo ? "返回图片 SEO 检查" : "返回媒体库"}</Link></Button>
         <Button asChild variant="outline"><a href={item.url} download>下载文件</a></Button>
       </div>
 
@@ -78,7 +80,7 @@ export default async function AdminMediaDetailPage({
         </div>
       </section>
 
-      {item.kind === "image" && (item.source === "library" || item.source === "productImage") ? (
+      {item.kind === "image" ? (
         <div className="mt-6">
           <LocalizedMediaSeoEditor
             id={item.id}
@@ -90,6 +92,7 @@ export default async function AdminMediaDetailPage({
             enabledLocales={languageSettings.enabledLocales}
             defaultLocale={languageSettings.defaultLocale}
             showRecommendedFileName={false}
+            returnContext={auditReturnTo || undefined}
           />
         </div>
       ) : null}

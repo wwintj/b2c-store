@@ -22,6 +22,7 @@ import {
   validateMediaSeoEntry
 } from "@/lib/media-localized-seo";
 import { getSiteLanguageSettings } from "@/lib/settings/site-language-settings";
+import { updateProductMetadataMediaLocalizedSeo } from "@/lib/admin/product-metadata-media-seo";
 
 function text(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -304,7 +305,7 @@ export async function updateLocalizedMediaSeoMetadata(formData: FormData) {
   const localeValue = text(formData.get("locale"));
   const hasRecommendedFileName = formData.has("recommendedFileName");
   const recommendedFileName = text(formData.get("recommendedFileName"));
-  if (!id || !isMediaSeoLocale(localeValue) || !["library", "productImage"].includes(source)) {
+  if (!id || !isMediaSeoLocale(localeValue) || !["library", "productImage", "productMetadata"].includes(source)) {
     return { ok: false, error: "invalid_media" } as const;
   }
   if (recommendedFileName.length > 1000) {
@@ -343,7 +344,7 @@ export async function updateLocalizedMediaSeoMetadata(formData: FormData) {
           hasDescription: Boolean(validation.entry.description)
         }
       });
-    } else {
+    } else if (source === "productImage") {
       if (!productId) return { ok: false, error: "invalid_media" } as const;
       const image = await prisma.productImage.findFirst({
         where: { id, productId },
@@ -389,6 +390,41 @@ export async function updateLocalizedMediaSeoMetadata(formData: FormData) {
         }
       });
       revalidateLocalizedMediaSeoPaths({ id, productId, product: image.product });
+    } else {
+      if (!productId) return { ok: false, error: "invalid_media" } as const;
+      const product = await prisma.product.findUnique({
+        where: { id: productId },
+        select: { metadata: true, slug: true, translations: { select: { locale: true, slug: true } } }
+      });
+      if (!product) return { ok: false, error: "not_found" } as const;
+      const mutation = updateProductMetadataMediaLocalizedSeo({
+        metadata: product.metadata,
+        mediaId: id,
+        locale: localeValue,
+        entry: validation.entry,
+        ...(hasRecommendedFileName ? { recommendedFileName } : {})
+      });
+      if (!mutation) return { ok: false, error: "not_found" } as const;
+      await prisma.product.update({
+        where: { id: productId },
+        data: { metadata: mutation.metadata as Prisma.InputJsonValue }
+      });
+      await writeAuditLog({
+        action: "update_localized_media_seo",
+        entityType: "product_media",
+        entityId: id,
+        after: {
+          productId,
+          locale: localeValue,
+          status: mediaSeoLocaleStatus(mutation.localizedSeo, localeValue),
+          hasAlt: Boolean(validation.entry.alt),
+          hasTitle: Boolean(validation.entry.title),
+          hasCaption: Boolean(validation.entry.caption),
+          hasDescription: Boolean(validation.entry.description),
+          usedAiTranslation: false
+        }
+      });
+      revalidateLocalizedMediaSeoPaths({ id, productId, product });
     }
   } catch (error) {
     console.warn("Localized media SEO update failed", {
@@ -417,7 +453,7 @@ export async function updateAllLocalizedMediaSeoMetadata(formData: FormData) {
   const hasRecommendedFileName = formData.has("recommendedFileName");
   const recommendedFileName = text(formData.get("recommendedFileName"));
   const usedAiTranslation = text(formData.get("usedAiTranslation")) === "true";
-  if (!id || !["library", "productImage"].includes(source) || !entriesJson || entriesJson.length > 120_000) {
+  if (!id || !["library", "productImage", "productMetadata"].includes(source) || !entriesJson || entriesJson.length > 120_000) {
     return { ok: false, error: "invalid_media" } as const;
   }
   if (recommendedFileName.length > 1000) {
@@ -470,6 +506,41 @@ export async function updateAllLocalizedMediaSeoMetadata(formData: FormData) {
     }
 
     if (!productId) return { ok: false, error: "invalid_media" } as const;
+    if (source === "productMetadata") {
+      const product = await prisma.product.findUnique({
+        where: { id: productId },
+        select: { metadata: true, slug: true, translations: { select: { locale: true, slug: true } } }
+      });
+      if (!product) return { ok: false, error: "not_found" } as const;
+      const mutation = updateProductMetadataMediaLocalizedSeo({
+        metadata: product.metadata,
+        mediaId: id,
+        entries: validation.entries,
+        ...(hasRecommendedFileName ? { recommendedFileName } : {})
+      });
+      if (!mutation) return { ok: false, error: "not_found" } as const;
+      await prisma.product.update({
+        where: { id: productId },
+        data: { metadata: mutation.metadata as Prisma.InputJsonValue }
+      });
+      await writeAuditLog({
+        action: "update_localized_media_seo",
+        entityType: "product_media",
+        entityId: id,
+        after: {
+          productId,
+          locales,
+          statuses: Object.fromEntries(locales.map((locale) => [locale, mediaSeoLocaleStatus(mutation.localizedSeo, locale)])),
+          hasAlt: locales.some((locale) => Boolean(validation.entries[locale]?.alt)),
+          hasTitle: locales.some((locale) => Boolean(validation.entries[locale]?.title)),
+          hasCaption: locales.some((locale) => Boolean(validation.entries[locale]?.caption)),
+          hasDescription: locales.some((locale) => Boolean(validation.entries[locale]?.description)),
+          usedAiTranslation
+        }
+      });
+      revalidateLocalizedMediaSeoPaths({ id, productId, product });
+      return { ok: true, entries: validation.entries, localizedSeo: mutation.localizedSeo, locales } as const;
+    }
     const image = await prisma.productImage.findFirst({
       where: { id, productId },
       select: {

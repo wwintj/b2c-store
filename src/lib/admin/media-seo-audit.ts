@@ -1,49 +1,94 @@
 import "server-only";
 
 import { unstable_noStore as noStore } from "next/cache";
-import { prisma } from "@/lib/prisma";
-import { getLibraryMediaAssets } from "@/lib/admin/media-assets";
 import type { Locale } from "@/i18n/routing";
-import { isMediaSeoLocale, mediaSeoEntryForLocale, normalizeMediaLocalizedSeo, type MediaLocalizedSeo } from "@/lib/media-localized-seo";
-import { getSiteLanguageSettings } from "@/lib/settings/site-language-settings";
-import { getMediaCanonicalKey, type MediaKind, type MediaReference } from "@/lib/admin/media-library";
+import { getLibraryMediaAssets } from "@/lib/admin/media-assets";
+import type { MediaKind } from "@/lib/admin/media-library";
+import {
+  parseMediaSeoAuditFilters,
+  type MediaSeoAuditFilters
+} from "@/lib/admin/media-seo-audit-ui";
+import { groupMediaSeoUsageDrafts } from "@/lib/admin/media-seo-audit-model";
+import { prisma } from "@/lib/prisma";
 import { imageVariantWidths, readImageOptimization, type ImageOptimization } from "@/lib/media-image-variants";
 import {
-  auditMediaSeoQuality,
+  mediaSeoEntryForLocale,
+  normalizeMediaLocalizedSeo,
+  type MediaLocalizedSeo,
+  type MediaLocalizedSeoEntry
+} from "@/lib/media-localized-seo";
+import {
+  auditMediaSeoContent,
+  auditMediaSeoFile,
+  combineMediaSeoAudits,
+  type MediaSeoContentAudit,
+  type MediaSeoFileAudit,
   type MediaSeoIssueType,
   type MediaSeoQualityResult,
   type MediaSeoStatus
 } from "@/lib/media-seo-quality";
+import { getSiteLanguageSettings } from "@/lib/settings/site-language-settings";
 
-export type MediaSeoAuditFilter =
-  | "all"
-  | MediaSeoIssueType
-  | "poor"
-  | "good";
+export type MediaSeoUsageSource = "library" | "productImage" | "productMetadata";
 
-export type MediaSeoAuditItem = {
+export type MediaSeoUsageContext = {
+  key: string;
+  source: MediaSeoUsageSource;
   id: string;
-  kind: Extract<MediaKind, "image">;
-  url: string;
-  fileName: string;
-  displayName: string;
-  recommendedFileName: string;
+  productId: string;
+  productTitle: string;
+  locale: Locale;
   alt: string;
   title: string;
   caption: string;
   description: string;
   localizedSeo: MediaLocalizedSeo;
+  legacyValues: MediaLocalizedSeoEntry;
+  recommendedFileName: string;
   usesLegacyFallback: boolean;
+  audit: MediaSeoContentAudit;
+  quality: MediaSeoQualityResult;
+};
+
+export type MediaSeoAuditItem = {
+  id: string;
+  canonicalKey: string;
+  url: string;
+  displayName: string;
+  actualFileName: string;
+  recommendedFileName: string;
+  contentType: string;
+  size: number | null;
+  imageOptimization: ImageOptimization | null;
+  createdAt: Date;
+  detailSource: MediaSeoUsageSource;
+  detailProductId: string;
+  fileAudit: MediaSeoFileAudit;
+  usageContexts: MediaSeoUsageContext[];
+  overallScore: number;
+  overallStatus: MediaSeoStatus;
+  accessibilityScore: number;
+  contentScore: number;
+  technicalScore: number;
+  worstContentScore: number;
+  issues: MediaSeoQualityResult["issues"];
+};
+
+export type MediaSeoAuditDraft = {
+  id: string;
+  source: MediaSeoUsageSource;
+  url: string;
+  displayName: string;
+  actualFileName: string;
+  recommendedFileName: string;
+  legacyValues: MediaLocalizedSeoEntry;
+  localizedSeo: MediaLocalizedSeo;
   contentType: string;
   size: number | null;
   imageOptimization: ImageOptimization | null;
   productId: string;
   productTitle: string;
-  source: "productImage" | "productMetadata" | "library";
   createdAt: Date;
-  canonicalKey: string;
-  references: MediaReference[];
-  audit: MediaSeoQualityResult;
 };
 
 type MediaMetadata = {
@@ -64,24 +109,6 @@ type MediaMetadata = {
   size?: number;
 };
 
-const defaultPageSize = 20;
-const supportedPageSizes = new Set([10, 20, 50, 100]);
-const supportedFilters = new Set<MediaSeoAuditFilter>([
-  "all",
-  "missing-alt",
-  "missing-title",
-  "missing-caption",
-  "missing-description",
-  "bad-file-name",
-  "large-file",
-  "format",
-  "missing-optimized-variants",
-  "incomplete-responsive-variants",
-  "large-optimized-variant",
-  "poor",
-  "good"
-]);
-
 function readObject(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
@@ -95,67 +122,22 @@ function readNumber(value: unknown) {
   return Number.isFinite(numberValue) && numberValue >= 0 ? numberValue : null;
 }
 
-function usesFieldLevelLegacyFallback(
-  localized: Record<"alt" | "title" | "caption" | "description", string>,
-  legacy: Record<"alt" | "title" | "caption" | "description", string>
-) {
-  return (Object.keys(localized) as Array<keyof typeof localized>).some(
+function fileNameFromUrl(url: string) {
+  try {
+    return decodeURIComponent(url.split(/[?#]/, 1)[0].split("/").pop() ?? url);
+  } catch {
+    return url.split(/[?#]/, 1)[0].split("/").pop() ?? url;
+  }
+}
+
+function readProductTitle(product: { slug: string; translations: Array<{ locale: string; name: string }> }) {
+  return product.translations.find((item) => item.locale === "en")?.name ?? product.translations[0]?.name ?? product.slug;
+}
+
+function usesFieldLevelLegacyFallback(localized: MediaLocalizedSeoEntry, legacy: MediaLocalizedSeoEntry) {
+  return (Object.keys(localized) as Array<keyof MediaLocalizedSeoEntry>).some(
     (field) => !localized[field] && Boolean(legacy[field])
   );
-}
-
-function fileNameFromUrl(url: string) {
-  return decodeURIComponent(url.split("/").pop() ?? url);
-}
-
-function readProductTitle(product: {
-  slug: string;
-  translations: Array<{ locale: string; name: string }>;
-}) {
-  return (
-    product.translations.find((item) => item.locale === "en")?.name ??
-    product.translations[0]?.name ??
-    product.slug
-  );
-}
-
-function referenceSummary(references: MediaReference[]) {
-  const independent = references.some((reference) => reference.type === "independent");
-  const products = references.filter((reference) => reference.type === "product");
-  if (independent && products.length === 1) return `独立媒体 + ${products[0]?.label}`;
-  if (independent && products.length > 1) return `独立媒体 + ${products.length} 个产品`;
-  if (independent) return "独立媒体";
-  if (products.length === 1) return products[0]?.label ?? "未关联";
-  if (products.length > 1) return `被 ${products.length} 个产品使用`;
-  return "未关联";
-}
-
-function uniqueReferences(references: MediaReference[]) {
-  const seen = new Set<string>();
-  return references.filter((reference) => {
-    const key = `${reference.type}:${reference.productId ?? reference.label}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}
-
-function withAudit(item: Omit<MediaSeoAuditItem, "audit">): MediaSeoAuditItem {
-  return {
-    ...item,
-    audit: auditMediaSeoQuality({
-      fileName: item.fileName,
-      displayName: item.displayName,
-      recommendedFileName: item.recommendedFileName,
-      alt: item.alt,
-      title: item.title,
-      caption: item.caption,
-      description: item.description,
-      contentType: item.contentType,
-      size: item.size,
-      responsive: responsiveInput(item.imageOptimization)
-    })
-  };
 }
 
 function responsiveInput(optimization: ImageOptimization | null) {
@@ -165,325 +147,278 @@ function responsiveInput(optimization: ImageOptimization | null) {
     : configuredWidths;
   const normalizedExpectedWidths = expectedWidths.length
     ? expectedWidths
-    : optimization?.original.width
-      ? [Math.max(1, optimization.original.width)]
-      : configuredWidths;
-
+    : optimization?.original.width ? [Math.max(1, optimization.original.width)] : configuredWidths;
   return optimization
     ? {
         original: optimization.original,
-        variants: (Object.entries(optimization.variants) as Array<[string, ImageOptimization["variants"][keyof ImageOptimization["variants"]]]>)
-          .flatMap(([label, variant]) => variant ? [{
-            label,
-            url: variant.url,
-            width: variant.width,
-            height: variant.height,
-            sizeBytes: variant.sizeBytes,
-            format: variant.format,
-            mimeType: "image/webp"
-          }] : []),
+        variants: Object.entries(optimization.variants).flatMap(([label, variant]) => variant ? [{
+          label,
+          url: variant.url,
+          width: variant.width,
+          height: variant.height,
+          sizeBytes: variant.sizeBytes,
+          format: variant.format,
+          mimeType: "image/webp"
+        }] : []),
         expectedWidths: normalizedExpectedWidths
       }
-    : {
-        variants: [],
-        expectedWidths: normalizedExpectedWidths
-      };
+    : { variants: [], expectedWidths: normalizedExpectedWidths };
 }
 
-function mergeAuditItems(items: Array<Omit<MediaSeoAuditItem, "audit">>) {
-  const grouped = new Map<string, Omit<MediaSeoAuditItem, "audit">>();
-  for (const item of items) {
-    if (!item.canonicalKey) continue;
-    const current = grouped.get(item.canonicalKey);
-    if (!current) {
-      grouped.set(item.canonicalKey, item);
-      continue;
-    }
-
-    const references = uniqueReferences([...current.references, ...item.references]);
-    grouped.set(item.canonicalKey, {
-      ...current,
-      displayName: current.displayName || item.displayName,
-      recommendedFileName: current.recommendedFileName || item.recommendedFileName,
-      alt: current.alt || item.alt,
-      title: current.title || item.title,
-      caption: current.caption || item.caption,
-      description: current.description || item.description,
-      localizedSeo: current.localizedSeo,
-      usesLegacyFallback: current.usesLegacyFallback,
-      contentType: current.contentType || item.contentType,
-      size: current.size ?? item.size,
-      imageOptimization: current.imageOptimization || item.imageOptimization,
-      productTitle: referenceSummary(references),
-      references
+export function createMediaSeoAuditItems(drafts: MediaSeoAuditDraft[], locale: Locale) {
+  return groupMediaSeoUsageDrafts(drafts).map(({ canonicalKey, contexts }): MediaSeoAuditItem => {
+    const representative = contexts.find((context) => context.source === "library") ?? contexts[0];
+    const imageOptimization = contexts.find((context) => context.imageOptimization)?.imageOptimization ?? representative.imageOptimization;
+    const size = contexts.find((context) => context.size !== null)?.size ?? representative.size;
+    const contentType = contexts.find((context) => context.contentType)?.contentType ?? representative.contentType;
+    const recommendedFileName = contexts.find((context) => context.recommendedFileName)?.recommendedFileName ?? "";
+    const firstSelectedSeo = mediaSeoEntryForLocale(representative.localizedSeo, locale);
+    const fileAudit = auditMediaSeoFile({
+      fileName: representative.actualFileName,
+      displayName: representative.displayName,
+      recommendedFileName,
+      ...firstSelectedSeo,
+      contentType,
+      size,
+      responsive: responsiveInput(imageOptimization)
     });
+    const usageContexts = contexts.map((context): MediaSeoUsageContext => {
+      const selectedSeo = mediaSeoEntryForLocale(context.localizedSeo, locale);
+      const audit = auditMediaSeoContent(selectedSeo);
+      return {
+        key: `${context.source}:${context.productId || "standalone"}:${context.id}:${locale}`,
+        source: context.source,
+        id: context.id,
+        productId: context.productId,
+        productTitle: context.productTitle,
+        locale,
+        ...selectedSeo,
+        localizedSeo: context.localizedSeo,
+        legacyValues: context.legacyValues,
+        recommendedFileName: context.recommendedFileName,
+        usesLegacyFallback: usesFieldLevelLegacyFallback(selectedSeo, context.legacyValues),
+        audit,
+        quality: combineMediaSeoAudits(fileAudit, audit)
+      };
+    });
+    const worstContext = [...usageContexts].sort((left, right) => left.quality.overallScore - right.quality.overallScore)[0];
+    const uniqueIssues = new Map<string, MediaSeoQualityResult["issues"][number]>();
+    for (const issue of [...fileAudit.issues, ...usageContexts.flatMap((context) => context.audit.issues)]) {
+      uniqueIssues.set(`${issue.type}:${issue.label}`, issue);
+    }
+    return {
+      id: representative.id,
+      canonicalKey,
+      url: representative.url,
+      displayName: representative.displayName,
+      actualFileName: representative.actualFileName,
+      recommendedFileName,
+      contentType,
+      size,
+      imageOptimization,
+      createdAt: new Date(Math.max(...contexts.map((context) => context.createdAt.getTime()))),
+      detailSource: representative.source,
+      detailProductId: representative.productId,
+      fileAudit,
+      usageContexts,
+      overallScore: worstContext?.quality.overallScore ?? fileAudit.score,
+      overallStatus: worstContext?.quality.overallStatus ?? fileAudit.status,
+      accessibilityScore: worstContext?.audit.accessibilityScore ?? 100,
+      contentScore: worstContext?.audit.completenessScore ?? 100,
+      technicalScore: fileAudit.score,
+      worstContentScore: worstContext?.audit.score ?? 100,
+      issues: Array.from(uniqueIssues.values())
+    };
+  });
+}
+
+function sourceMatches(item: MediaSeoAuditItem, source: MediaSeoAuditFilters["source"]) {
+  if (source === "all") return true;
+  if (source === "mixed") {
+    return item.usageContexts.length > 1 || new Set(item.usageContexts.map((context) => context.source)).size > 1;
   }
-
-  return Array.from(grouped.values()).map(withAudit);
+  return item.usageContexts.some((context) => context.source === source);
 }
 
-function normalizeFilter(issue?: string): MediaSeoAuditFilter {
-  return supportedFilters.has(issue as MediaSeoAuditFilter) ? issue as MediaSeoAuditFilter : "all";
-}
-
-function matchesFilter(item: MediaSeoAuditItem, filter: MediaSeoAuditFilter) {
-  if (filter === "all") return true;
-  if (filter === "poor") return item.audit.status === "poor";
-  if (filter === "good") return item.audit.status === "good";
-  return item.audit.issues.some((issue) => issue.type === filter);
+function queryMatches(item: MediaSeoAuditItem, query: string) {
+  if (!query) return true;
+  const haystack = [
+    item.displayName,
+    item.actualFileName,
+    item.recommendedFileName,
+    item.url,
+    ...item.usageContexts.flatMap((context) => [
+      context.alt, context.title, context.caption, context.description, context.productTitle
+    ])
+  ].join("\n").toLowerCase();
+  return haystack.includes(query.toLowerCase());
 }
 
 function summarize(items: MediaSeoAuditItem[]) {
-  const issueCounts: Record<MediaSeoIssueType, number> = {
-    "missing-alt": 0,
-    "missing-title": 0,
-    "missing-caption": 0,
-    "missing-description": 0,
-    "bad-file-name": 0,
-    "large-file": 0,
-    format: 0,
-    "missing-optimized-variants": 0,
-    "incomplete-responsive-variants": 0,
-    "missing-webp-variants": 0,
-    "large-optimized-variant": 0,
-    "original-large-but-optimized": 0
-  };
-  const statusCounts: Record<MediaSeoStatus, number> = {
-    good: 0,
-    needs_attention: 0,
-    poor: 0
-  };
-
+  const issueCounts = Object.fromEntries([
+    "missing-alt", "missing-title", "missing-caption", "missing-description", "bad-file-name", "large-file", "format",
+    "missing-optimized-variants", "incomplete-responsive-variants", "missing-webp-variants", "large-optimized-variant", "original-large-but-optimized"
+  ].map((issue) => [issue, 0])) as Record<MediaSeoIssueType, number>;
+  const statusCounts: Record<MediaSeoStatus, number> = { good: 0, needs_attention: 0, poor: 0 };
   for (const item of items) {
-    statusCounts[item.audit.status] += 1;
-    const countedTypes = new Set<MediaSeoIssueType>();
-    for (const issue of item.audit.issues) {
-      countedTypes.add(issue.type);
-    }
-    countedTypes.forEach((type) => {
-      issueCounts[type] += 1;
-    });
+    statusCounts[item.overallStatus] += 1;
+    new Set(item.issues.map((issue) => issue.type)).forEach((issue) => { issueCounts[issue] += 1; });
   }
-
-  const averageScore = items.length
-    ? Math.round(items.reduce((sum, item) => sum + item.audit.score, 0) / items.length)
-    : 0;
-  const optimizedCount = items.filter((item) => item.audit.responsive.status === "optimized").length;
-  const missingOptimizedCount = items.filter((item) => item.audit.responsive.status === "missing").length;
-  const incompleteOptimizedCount = items.filter((item) => item.audit.responsive.status === "incomplete").length;
-  const allWebpCount = items.filter((item) =>
-    item.audit.responsive.variantCount > 0
-    && item.audit.responsive.webpVariantCount === item.audit.responsive.variantCount
-  ).length;
-  const largeOptimizedVariantCount = items.filter((item) =>
-    item.audit.issues.some((issue) => issue.type === "large-optimized-variant")
-  ).length;
-  const originalLargeButOptimizedCount = items.filter((item) =>
-    item.audit.issues.some((issue) => issue.type === "original-large-but-optimized")
-  ).length;
-  const averageVariantCount = items.length
-    ? Number((items.reduce((sum, item) => sum + item.audit.responsive.variantCount, 0) / items.length).toFixed(1))
-    : 0;
-
   return {
     totalImages: items.length,
-    averageScore,
+    averageScore: items.length ? Math.round(items.reduce((sum, item) => sum + item.overallScore, 0) / items.length) : 0,
     issueCounts,
     statusCounts,
     responsiveCounts: {
-      optimized: optimizedCount,
-      missing: missingOptimizedCount,
-      incomplete: incompleteOptimizedCount,
-      allWebp: allWebpCount,
-      largeOptimizedVariant: largeOptimizedVariantCount,
-      originalLargeButOptimized: originalLargeButOptimizedCount,
-      averageVariantCount
+      optimized: items.filter((item) => item.fileAudit.responsive.status === "optimized").length,
+      missing: items.filter((item) => item.fileAudit.responsive.status === "missing" || item.fileAudit.responsive.status === "unknown").length,
+      incomplete: items.filter((item) => item.fileAudit.responsive.status === "incomplete").length,
+      allWebp: items.filter((item) => item.fileAudit.responsive.variantCount > 0 && item.fileAudit.responsive.webpVariantCount === item.fileAudit.responsive.variantCount).length,
+      largeOptimizedVariant: items.filter((item) => item.fileAudit.issues.some((issue) => issue.type === "large-optimized-variant")).length,
+      originalLargeButOptimized: items.filter((item) => item.fileAudit.issues.some((issue) => issue.type === "original-large-but-optimized")).length,
+      averageVariantCount: items.length ? Number((items.reduce((sum, item) => sum + item.fileAudit.responsive.variantCount, 0) / items.length).toFixed(1)) : 0
     }
   };
 }
 
-function clampPage(value?: string) {
-  const page = Number.parseInt(value ?? "1", 10);
-  return Number.isFinite(page) && page > 0 ? page : 1;
+function sortItems(items: MediaSeoAuditItem[], sort: MediaSeoAuditFilters["sort"]) {
+  return [...items].sort((left, right) => {
+    if (sort === "best") return right.overallScore - left.overallScore || left.worstContentScore - right.worstContentScore;
+    if (sort === "newest") return right.createdAt.getTime() - left.createdAt.getTime();
+    if (sort === "oldest") return left.createdAt.getTime() - right.createdAt.getTime();
+    if (sort === "largest") return (right.size ?? -1) - (left.size ?? -1);
+    if (sort === "smallest") return (left.size ?? Number.MAX_SAFE_INTEGER) - (right.size ?? Number.MAX_SAFE_INTEGER);
+    return left.overallScore - right.overallScore
+      || left.worstContentScore - right.worstContentScore
+      || right.createdAt.getTime() - left.createdAt.getTime();
+  });
 }
 
-function normalizePageSize(value?: string) {
-  const nextPageSize = Number.parseInt(value ?? String(defaultPageSize), 10);
-  return supportedPageSizes.has(nextPageSize) ? nextPageSize : defaultPageSize;
-}
-
-export async function getMediaSeoAuditData({
-  issue,
-  page,
-  pageSize,
-  locale
-}: {
-  issue?: string;
-  page?: string;
-  pageSize?: string;
-  locale?: string;
-} = {}) {
+export async function getMediaSeoAuditData(input: Record<string, string | undefined> = {}) {
   noStore();
-
   const [images, products, libraryAssets, languageSettings] = await Promise.all([
-    prisma.productImage.findMany({
-      include: {
-        product: {
-          include: {
-            translations: true
-          }
-        }
-      },
-      orderBy: {
-        createdAt: "desc"
-      }
-    }),
+    prisma.productImage.findMany({ include: { product: { include: { translations: true } } }, orderBy: { createdAt: "desc" } }),
     prisma.product.findMany({
-      where: {
-        deletedAt: null
-      },
-      select: {
-        id: true,
-        slug: true,
-        metadata: true,
-        createdAt: true,
-        translations: {
-          select: {
-            locale: true,
-            name: true
-          }
-        }
-      },
-      orderBy: {
-        createdAt: "desc"
-      }
+      where: { deletedAt: null },
+      select: { id: true, slug: true, metadata: true, createdAt: true, translations: { select: { locale: true, name: true } } },
+      orderBy: { createdAt: "desc" }
     }),
     getLibraryMediaAssets(),
     getSiteLanguageSettings()
   ]);
-  const selectedLocale: Locale = isMediaSeoLocale(locale) && languageSettings.enabledLocales.includes(locale)
-    ? locale
-    : languageSettings.defaultLocale;
+  const filters = parseMediaSeoAuditFilters(input, languageSettings.enabledLocales, languageSettings.defaultLocale);
 
-  const productImageItems = images.map((image) => {
+  const productImageDrafts: MediaSeoAuditDraft[] = images.map((image) => {
     const metadata = readObject(image.metadata);
-    const fileName = readString(metadata.originalFileName) || readString(metadata.fileName) || fileNameFromUrl(image.url);
-    const productTitle = readProductTitle(image.product);
-    const localizedSeo = normalizeMediaLocalizedSeo(metadata.localizedSeo);
-    const selectedSeo = mediaSeoEntryForLocale(localizedSeo, selectedLocale);
-    const legacy = {
-      alt: image.alt ?? readString(metadata.alt),
-      title: readString(metadata.title),
-      caption: readString(metadata.caption),
-      description: readString(metadata.description)
-    };
-
+    const actualFileName = readString(metadata.fileName) || fileNameFromUrl(image.url);
     return {
       id: image.id,
-      kind: "image" as const,
+      source: "productImage",
       url: image.url,
-      fileName,
-      displayName: readString(metadata.displayName) || fileName,
+      displayName: readString(metadata.displayName) || readString(metadata.originalFileName) || actualFileName,
+      actualFileName,
       recommendedFileName: readString(metadata.recommendedFileName),
-      ...selectedSeo,
-      localizedSeo,
-      usesLegacyFallback: usesFieldLevelLegacyFallback(selectedSeo, legacy),
+      legacyValues: {
+        alt: image.alt ?? readString(metadata.alt),
+        title: readString(metadata.title),
+        caption: readString(metadata.caption),
+        description: readString(metadata.description)
+      },
+      localizedSeo: normalizeMediaLocalizedSeo(metadata.localizedSeo),
       contentType: readString(metadata.mimeType) || "image",
       size: readNumber(metadata.size),
       imageOptimization: readImageOptimization(metadata),
       productId: image.productId,
-      productTitle,
-      source: "productImage" as const,
-      createdAt: image.createdAt,
-      canonicalKey: getMediaCanonicalKey(image.url),
-      references: [{ type: "product" as const, label: productTitle, productId: image.productId }]
+      productTitle: readProductTitle(image.product),
+      createdAt: image.createdAt
     };
   });
 
-  const productMetadataItems = products.flatMap((product) => {
+  const productMetadataDrafts: MediaSeoAuditDraft[] = products.flatMap((product) => {
     const metadata = readObject(product.metadata);
     const media = Array.isArray(metadata.media) ? metadata.media as MediaMetadata[] : [];
     const productTitle = readProductTitle(product);
-
-    return media
-      .filter((item) => item.id && item.url && item.kind === "image")
-      .map((item) => {
-        const fileName = item.originalFileName || item.fileName || fileNameFromUrl(item.url || "");
-        const localizedSeo = normalizeMediaLocalizedSeo(item.localizedSeo);
-        const selectedSeo = mediaSeoEntryForLocale(localizedSeo, selectedLocale);
-        const legacy = { alt: readString(item.alt), title: readString(item.title), caption: readString(item.caption), description: readString(item.description) };
-        return {
-          id: item.id || "",
-          kind: "image" as const,
-          url: item.url || "",
-          fileName,
-          displayName: readString(item.displayName) || fileName,
-          recommendedFileName: readString(item.recommendedFileName),
-          ...selectedSeo,
-          localizedSeo,
-          usesLegacyFallback: usesFieldLevelLegacyFallback(selectedSeo, legacy),
-          contentType: item.mimeType || item.contentType || "image",
-          size: readNumber(item.size),
-          imageOptimization: readImageOptimization(item),
-          productId: product.id,
-          productTitle,
-          source: "productMetadata" as const,
-          createdAt: product.createdAt,
-          canonicalKey: getMediaCanonicalKey(item.url || ""),
-          references: [{ type: "product" as const, label: productTitle, productId: product.id }]
-        };
-      });
+    return media.filter((item) => item.id && item.url && item.kind === "image").map((item) => {
+      const url = item.url ?? "";
+      const actualFileName = readString(item.fileName) || fileNameFromUrl(url);
+      return {
+        id: item.id ?? "",
+        source: "productMetadata" as const,
+        url,
+        displayName: readString(item.displayName) || readString(item.originalFileName) || actualFileName,
+        actualFileName,
+        recommendedFileName: readString(item.recommendedFileName),
+        legacyValues: {
+          alt: readString(item.alt), title: readString(item.title), caption: readString(item.caption), description: readString(item.description)
+        },
+        localizedSeo: normalizeMediaLocalizedSeo(item.localizedSeo),
+        contentType: readString(item.mimeType) || readString(item.contentType) || "image",
+        size: readNumber(item.size),
+        imageOptimization: readImageOptimization(item),
+        productId: product.id,
+        productTitle,
+        createdAt: product.createdAt
+      };
+    });
   });
 
-  const libraryItems = libraryAssets
-    .filter((asset) => asset.kind === "image")
-    .map((asset) => {
-      const selectedSeo = mediaSeoEntryForLocale(asset.localizedSeo, selectedLocale);
-      const legacy = { alt: asset.alt, title: asset.title, caption: asset.caption, description: asset.description };
-      return {
-      id: asset.id,
-      kind: "image" as const,
-      url: asset.url,
-      fileName: asset.fileName || asset.originalFileName || fileNameFromUrl(asset.url),
-      displayName: asset.displayName || asset.fileName || fileNameFromUrl(asset.url),
-      recommendedFileName: asset.recommendedFileName,
-      ...selectedSeo,
-      localizedSeo: asset.localizedSeo,
-      usesLegacyFallback: usesFieldLevelLegacyFallback(selectedSeo, legacy),
-      contentType: asset.mimeType || "image",
-      size: readNumber(asset.size),
-      imageOptimization: asset.imageOptimization,
-      productId: "",
-      productTitle: "独立媒体",
-      source: "library" as const,
-      createdAt: new Date(asset.createdAt),
-      canonicalKey: getMediaCanonicalKey(asset.url),
-      references: [{ type: "independent" as const, label: "独立媒体" }]
-    };
-    });
+  const libraryDrafts: MediaSeoAuditDraft[] = libraryAssets.filter((asset) => asset.kind === "image").map((asset) => ({
+    id: asset.id,
+    source: "library",
+    url: asset.url,
+    displayName: asset.displayName || asset.originalFileName || asset.fileName,
+    actualFileName: asset.fileName || fileNameFromUrl(asset.url),
+    recommendedFileName: asset.recommendedFileName,
+    legacyValues: { alt: asset.alt, title: asset.title, caption: asset.caption, description: asset.description },
+    localizedSeo: asset.localizedSeo,
+    contentType: asset.mimeType || "image",
+    size: readNumber(asset.size),
+    imageOptimization: asset.imageOptimization,
+    productId: "",
+    productTitle: "独立媒体",
+    createdAt: new Date(asset.createdAt)
+  }));
 
-  const items = mergeAuditItems([...libraryItems, ...productImageItems, ...productMetadataItems])
-    .sort((left, right) => left.audit.score - right.audit.score || right.createdAt.getTime() - left.createdAt.getTime());
-  const selectedIssue = normalizeFilter(issue);
-  const selectedPageSize = normalizePageSize(pageSize);
-  const summary = summarize(items);
-  const filteredItems = items.filter((item) => matchesFilter(item, selectedIssue));
-  const selectedPage = clampPage(page);
-  const totalPages = Math.max(1, Math.ceil(filteredItems.length / selectedPageSize));
-  const currentPage = Math.min(selectedPage, totalPages);
-  const pageStart = (currentPage - 1) * selectedPageSize;
+  const allItems = createMediaSeoAuditItems([...libraryDrafts, ...productImageDrafts, ...productMetadataDrafts], filters.locale);
+  const baseItems = allItems.filter((item) =>
+    queryMatches(item, filters.q)
+    && (!filters.productId || item.usageContexts.some((context) => context.productId === filters.productId))
+    && sourceMatches(item, filters.source)
+  );
+  // Core statistics follow search/product/source/locale context, but intentionally ignore status/issue/delivery/page.
+  const summary = summarize(baseItems);
+  const filteredItems = sortItems(baseItems.filter((item) => {
+    if (filters.status !== "all" && item.overallStatus !== filters.status) return false;
+    if (filters.issue !== "all" && !item.issues.some((issue) => issue.type === filters.issue)) return false;
+    if (filters.delivery !== "all") {
+      const delivery = item.fileAudit.responsive.status === "unknown" ? "missing" : item.fileAudit.responsive.status;
+      if (delivery !== filters.delivery) return false;
+    }
+    return true;
+  }), filters.sort);
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / filters.pageSize));
+  const page = Math.min(filters.page, totalPages);
+  const offset = (page - 1) * filters.pageSize;
+  const productOptions = Array.from(new Map(
+    allItems.flatMap((item) => item.usageContexts)
+      .filter((context) => context.productId)
+      .map((context) => [context.productId, { productId: context.productId, productTitle: context.productTitle }])
+  ).values()).sort((left, right) => left.productTitle.localeCompare(right.productTitle));
 
   return {
-    items: filteredItems.slice(pageStart, pageStart + selectedPageSize),
+    items: filteredItems.slice(offset, offset + filters.pageSize),
     summary,
-    selectedIssue,
-    page: currentPage,
-    pageSize: selectedPageSize,
+    filters: { ...filters, page },
+    selectedIssue: filters.issue,
+    selectedLocale: filters.locale,
+    page,
+    pageSize: filters.pageSize,
     totalPages,
     totalMatching: filteredItems.length,
-    selectedLocale,
+    totalImages: allItems.length,
     enabledLocales: languageSettings.enabledLocales,
     defaultLocale: languageSettings.defaultLocale,
-    legacyFallbackCount: items.filter((item) => item.usesLegacyFallback).length
+    productOptions,
+    legacyFallbackCount: baseItems.filter((item) => item.usageContexts.some((context) => context.usesLegacyFallback)).length
   };
 }

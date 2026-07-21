@@ -7,13 +7,28 @@ import { Button } from "@/components/ui/button";
 export function MediaSeoAuditResultCard({
   summary,
   actions,
-  details
+  details,
+  itemKey,
+  defaultOpen = false
 }: {
   summary: ReactNode;
   actions?: ReactNode;
   details: ReactNode;
+  itemKey: string;
+  defaultOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
+
+  function toggle() {
+    setOpen((current) => {
+      const next = !current;
+      const url = new URL(window.location.href);
+      if (next) url.searchParams.set("open", itemKey);
+      else if (url.searchParams.get("open") === itemKey) url.searchParams.delete("open");
+      window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+      return next;
+    });
+  }
 
   return (
     <article className="overflow-hidden rounded-md border bg-card">
@@ -24,8 +39,8 @@ export function MediaSeoAuditResultCard({
           </div>
           <div className="flex shrink-0 flex-wrap gap-2 lg:justify-end">
             {actions}
-            <Button type="button" size="sm" variant="outline" onClick={() => setOpen((current) => !current)}>
-              {open ? "收起" : "展开"}
+            <Button type="button" size="sm" variant="outline" onClick={toggle}>
+              {open ? "收起修复" : "展开修复"}
             </Button>
           </div>
         </div>

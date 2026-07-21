@@ -37,11 +37,33 @@ export type MediaSeoQualityInput = {
 };
 
 export type MediaSeoQualityResult = {
+  overallScore: number;
+  overallStatus: MediaSeoStatus;
+  accessibilityScore: number;
+  contentScore: number;
+  technicalScore: number;
   score: number;
   status: MediaSeoStatus;
   issues: MediaSeoIssue[];
   suggestedFileName: string;
   responsive: ResponsiveImageAudit;
+};
+
+export type MediaSeoContentAudit = {
+  accessibilityScore: number;
+  completenessScore: number;
+  score: number;
+  status: MediaSeoStatus;
+  issues: MediaSeoIssue[];
+};
+
+export type MediaSeoFileAudit = {
+  score: number;
+  status: MediaSeoStatus;
+  issues: MediaSeoIssue[];
+  responsive: ResponsiveImageAudit;
+  actualFileName: string;
+  suggestedFileName: string;
 };
 
 export type ResponsiveImageVariantAudit = {
@@ -127,7 +149,7 @@ function looksLikeRandomDigits(value: string) {
   return digits.length >= 8 && digits.length >= Math.max(8, Math.floor(value.length * 0.55));
 }
 
-function isBadFileName(fileName: string) {
+export function isBadFileName(fileName: string) {
   const baseName = extensionlessFileName(fileName);
   if (!baseName || baseName.length < 6) return true;
   if (/\s/.test(baseName)) return true;
@@ -162,7 +184,8 @@ function slugifySuggestion(value: string) {
 
 function suggestedFileName(input: MediaSeoQualityInput) {
   const extension = (input.fileName.match(/\.([a-z0-9]+)(?:[?#].*)?$/i)?.[1] ?? "webp").toLowerCase();
-  const source = readText(input.recommendedFileName)
+  const recommendation = readText(input.recommendedFileName);
+  const source = (recommendation ? extensionlessFileName(recommendation) : "")
     || readText(input.title)
     || readText(input.alt)
     || readText(input.displayName)
@@ -303,20 +326,17 @@ function auditResponsiveDelivery(input: ResponsiveImageAuditInput | null | undef
   };
 }
 
-export function auditMediaSeoQuality(input: MediaSeoQualityInput): MediaSeoQualityResult {
+export function auditMediaSeoContent(input: Pick<MediaSeoQualityInput, "alt" | "title" | "caption" | "description">): MediaSeoContentAudit {
   const issues: MediaSeoIssue[] = [];
-  let score = 100;
+  let accessibilityScore = 100;
+  let completenessScore = 100;
   const alt = readText(input.alt);
   const title = readText(input.title);
   const caption = readText(input.caption);
   const description = readText(input.description);
-  const seoFileName = readText(input.recommendedFileName) || input.fileName;
-  const contentType = readText(input.contentType).toLowerCase();
-  const responsive = auditResponsiveDelivery(input.responsive);
-  const hasOptimizedDelivery = responsive.status === "optimized" && responsive.webpVariantCount >= 2;
 
   if (!alt) {
-    score -= 30;
+    accessibilityScore = 0;
     addIssue(issues, {
       type: "missing-alt",
       severity: "failed",
@@ -325,7 +345,7 @@ export function auditMediaSeoQuality(input: MediaSeoQualityInput): MediaSeoQuali
     });
   } else {
     if (alt.length < 6 || alt.length > 140) {
-      score -= 10;
+      accessibilityScore -= 25;
       addIssue(issues, {
         type: "missing-alt",
         severity: "warning",
@@ -334,6 +354,7 @@ export function auditMediaSeoQuality(input: MediaSeoQualityInput): MediaSeoQuali
       });
     }
     if (hasKeywordStuffing(alt)) {
+      accessibilityScore -= 20;
       addIssue(issues, {
         type: "missing-alt",
         severity: "warning",
@@ -344,7 +365,7 @@ export function auditMediaSeoQuality(input: MediaSeoQualityInput): MediaSeoQuali
   }
 
   if (!title) {
-    score -= 10;
+    completenessScore -= 25;
     addIssue(issues, {
       type: "missing-title",
       severity: "warning",
@@ -361,7 +382,7 @@ export function auditMediaSeoQuality(input: MediaSeoQualityInput): MediaSeoQuali
   }
 
   if (!caption) {
-    score -= 8;
+    completenessScore -= 15;
     addIssue(issues, {
       type: "missing-caption",
       severity: "warning",
@@ -371,7 +392,7 @@ export function auditMediaSeoQuality(input: MediaSeoQualityInput): MediaSeoQuali
   }
 
   if (!description) {
-    score -= 12;
+    completenessScore -= 35;
     addIssue(issues, {
       type: "missing-description",
       severity: "warning",
@@ -379,7 +400,7 @@ export function auditMediaSeoQuality(input: MediaSeoQualityInput): MediaSeoQuali
       detail: "图片描述可以补充用途、场景或产品语义。"
     });
   } else if (description.length < 20) {
-    score -= 6;
+    completenessScore -= 10;
     addIssue(issues, {
       type: "missing-description",
       severity: "warning",
@@ -395,13 +416,26 @@ export function auditMediaSeoQuality(input: MediaSeoQualityInput): MediaSeoQuali
     });
   }
 
-  if (isBadFileName(seoFileName)) {
-    score -= 15;
+  accessibilityScore = Math.max(0, Math.min(100, accessibilityScore));
+  completenessScore = Math.max(0, Math.min(100, completenessScore));
+  const score = Math.round(accessibilityScore * 0.67 + completenessScore * 0.33);
+  return { accessibilityScore, completenessScore, score, status: statusFromScore(score), issues };
+}
+
+export function auditMediaSeoFile(input: MediaSeoQualityInput): MediaSeoFileAudit {
+  const issues: MediaSeoIssue[] = [];
+  let score = 100;
+  const contentType = readText(input.contentType).toLowerCase();
+  const responsive = auditResponsiveDelivery(input.responsive);
+  const hasOptimizedDelivery = responsive.status === "optimized" && responsive.webpVariantCount >= 2;
+
+  if (isBadFileName(input.fileName)) {
+    score -= 20;
     addIssue(issues, {
       type: "bad-file-name",
       severity: "warning",
-      label: "文件名不够友好",
-      detail: "建议使用有语义的 lowercase-kebab-case 文件名或推荐文件名。"
+      label: "真实文件名需要优化",
+      detail: "真实文件名不够友好；Recommended File Name 只作为后续重命名建议，不会改变本项判断。"
     });
   }
 
@@ -460,7 +494,36 @@ export function auditMediaSeoQuality(input: MediaSeoQualityInput): MediaSeoQuali
     score: finalScore,
     status: statusFromScore(finalScore),
     issues,
+    actualFileName: input.fileName,
     suggestedFileName: suggestedFileName(input),
     responsive
   };
+}
+
+export function combineMediaSeoAudits(file: MediaSeoFileAudit, content: MediaSeoContentAudit): MediaSeoQualityResult {
+  let overallScore = Math.round(
+    content.accessibilityScore * 0.4
+    + content.completenessScore * 0.2
+    + file.score * 0.4
+  );
+  if (content.issues.some((issue) => issue.type === "missing-alt" && issue.severity === "failed")) {
+    overallScore = Math.min(overallScore, 49);
+  }
+  const overallStatus = statusFromScore(overallScore);
+  return {
+    overallScore,
+    overallStatus,
+    accessibilityScore: content.accessibilityScore,
+    contentScore: content.completenessScore,
+    technicalScore: file.score,
+    score: overallScore,
+    status: overallStatus,
+    issues: [...content.issues, ...file.issues],
+    suggestedFileName: file.suggestedFileName,
+    responsive: file.responsive
+  };
+}
+
+export function auditMediaSeoQuality(input: MediaSeoQualityInput): MediaSeoQualityResult {
+  return combineMediaSeoAudits(auditMediaSeoFile(input), auditMediaSeoContent(input));
 }
