@@ -296,16 +296,29 @@ export async function bulkUpdateCustomerTickets(
     return { ok: false, message: "没有找到可更新的客户工单。" };
   }
 
+  const scopedIds = tickets.map((ticket) => ticket.id);
   const now = new Date();
   await prisma.$transaction(async (tx) => {
     await tx.contactMessage.updateMany({
-      where: { id: { in: tickets.map((ticket) => ticket.id) }, userId: { not: null } },
+      where: { id: { in: scopedIds }, userId: { not: null } },
       data: {
         status,
         handledAt: status === "new" || status === "read" ? null : now,
         handledById: status === "new" || status === "read" ? null : admin.user.id,
       },
     });
+    if (action === "read") {
+      await tx.contactMessageReply.updateMany({
+        where: {
+          contactMessageId: { in: scopedIds },
+          contactMessage: { userId: { not: null } },
+          senderType: "customer",
+          isInternal: false,
+          readByAdminAt: null,
+        },
+        data: { readByAdminAt: now, readAt: now },
+      });
+    }
     const activityData = tickets
       .filter((ticket) => ticket.status !== status)
       .map((ticket) => ({
@@ -328,12 +341,19 @@ export async function bulkUpdateCustomerTickets(
     action: "bulk_update_customer_tickets",
     entityType: "contact_message",
     entityId: "batch",
-    metadata: { count: tickets.length, ids: tickets.map((ticket) => ticket.id), status },
+    metadata: {
+      count: scopedIds.length,
+      ids: scopedIds,
+      status,
+      customerRepliesMarkedRead: action === "read",
+    },
   });
   revalidateCustomerTicketPaths();
   return {
     ok: true,
-    message: `已将 ${tickets.length} 条客户工单标记为${statusLabels[status] ?? status}。`,
+    message: action === "read"
+      ? `已将 ${scopedIds.length} 条客户工单及其客户新回复标记为已读。`
+      : `已将 ${scopedIds.length} 条客户工单标记为${statusLabels[status] ?? status}。`,
   };
 }
 

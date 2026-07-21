@@ -66,6 +66,7 @@ export default async function AdminCustomerTicketDetailPage({
   const customerName = message.user?.name || message.name || "客户";
   const customerEmail = message.user?.email || message.email;
   const hasUnreadCustomerReply = message.replies.some((reply) => reply.senderType === "customer" && !reply.readByAdminAt);
+  const replyDisabled = status === "archived" || status === "spam";
 
   return (
     <AdminShell title="客户工单详情" description="处理登录客户的站内对话、状态与内部备注。" callbackUrl={returnTo}>
@@ -124,7 +125,7 @@ export default async function AdminCustomerTicketDetailPage({
             </div>
           </section>
 
-          <CustomerTicketReplyForm id={message.id} archived={status === "archived"} returnTo={returnTo} />
+          <CustomerTicketReplyForm id={message.id} replyDisabled={replyDisabled} returnTo={returnTo} />
 
           <details className="rounded-xl border bg-card">
             <summary className="cursor-pointer px-5 py-4 font-medium">活动记录（{message.activities.length}）</summary>

@@ -15,6 +15,7 @@ const accountDetail = readFileSync("src/app/[locale]/account/messages/[id]/page.
 const accountList = readFileSync("src/app/[locale]/account/messages/page.tsx", "utf8");
 const accountForm = readFileSync("src/components/account/contact-ticket-form.tsx", "utf8");
 const replyForm = readFileSync("src/components/account/contact-message-thread-reply-form.tsx", "utf8");
+const customerReadMarker = readFileSync("src/components/account/mark-customer-ticket-admin-replies-read.tsx", "utf8");
 const notificationSource = readFileSync("src/lib/notifications/lead-notifications.ts", "utf8");
 
 const adminReply = functionSource(adminActions, "export async function replyCustomerTicket", "export async function markCustomerTicketRepliesRead");
@@ -56,9 +57,14 @@ const customerRead = functionSource(customerActions, "export async function mark
 assert.match(customerRead, /contactMessage: \{ userId: session\.user\.id \}/);
 assert.match(customerRead, /senderType: "admin"/);
 assert.match(customerRead, /readByCustomerAt: null/);
+assert.match(customerReadMarker, /useRouter/);
+assert.match(customerReadMarker, /markCustomerTicketAdminRepliesRead\(formData\)[\s\S]*?\.then\([\s\S]*?router\.refresh\(\)/);
+assert.match(customerReadMarker, /\.catch\(\(\) => undefined\)/);
 
 assert.doesNotMatch(accountDetail, /contactMessageReply\.updateMany/);
+assert.doesNotMatch(accountDetail, /prisma\.[a-zA-Z]+\.(?:create|update|updateMany|delete|deleteMany)/);
 assert.match(accountDetail, /MarkCustomerTicketAdminRepliesRead/);
+assert.match(accountDetail, /hasUnreadAdminReply \? <MarkCustomerTicketAdminRepliesRead/);
 assert.doesNotMatch(accountDetail, /contactStatusLabels|contactCategoryLabels/);
 assert.match(accountList, /contactMessage\.count/);
 assert.match(accountList, /skip: \(page - 1\) \* pageSize/);
