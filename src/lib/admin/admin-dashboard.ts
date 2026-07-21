@@ -341,12 +341,14 @@ async function loadOrderSummary(now: Date, defaultCurrency: string, timeZone: st
 
 async function loadInquirySummary(now: Date, timeZone: string) {
   const { sevenDaysStart } = getDashboardDateRange(now, timeZone);
+  const guestOnly = { userId: null } as const;
   const [total, recent7Days, pending, latest, recent, customers] = await Promise.all([
-    prisma.contactMessage.count(),
-    prisma.contactMessage.count({ where: { createdAt: { gte: sevenDaysStart, lte: now } } }),
-    prisma.contactMessage.count({ where: { status: { in: ["new", "in_progress"] } } }),
-    prisma.contactMessage.findFirst({ select: { createdAt: true }, orderBy: { createdAt: "desc" } }),
+    prisma.contactMessage.count({ where: guestOnly }),
+    prisma.contactMessage.count({ where: { ...guestOnly, createdAt: { gte: sevenDaysStart, lte: now } } }),
+    prisma.contactMessage.count({ where: { ...guestOnly, status: { in: ["new", "in_progress"] } } }),
+    prisma.contactMessage.findFirst({ where: guestOnly, select: { createdAt: true }, orderBy: { createdAt: "desc" } }),
     prisma.contactMessage.findMany({
+      where: guestOnly,
       orderBy: { createdAt: "desc" },
       take: 5,
       select: {
@@ -373,7 +375,7 @@ async function loadInquirySummary(now: Date, timeZone: string) {
       title: message.name || maskEmail(message.email),
       meta: message.companyName?.trim() || maskEmail(message.email),
       description: truncate(message.message),
-      statusLabel: message.status === "new" ? "新询盘" : message.status === "in_progress" ? "处理中" : message.status === "resolved" ? "已解决" : message.status,
+      statusLabel: message.status === "new" ? "新询盘" : message.status === "in_progress" ? "跟进中" : message.status === "resolved" ? "已处理" : message.status,
       status: message.status === "new" ? "critical" as const : message.status === "in_progress" ? "warning" as const : "good" as const,
       timestamp: formatDashboardDate(message.createdAt, false, timeZone),
       href: `/admin/contact/messages/${message.id}`

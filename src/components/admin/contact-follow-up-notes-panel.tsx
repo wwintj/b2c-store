@@ -43,7 +43,7 @@ const statusLabels: Record<string, string> = {
   new: "新询盘",
   read: "已读",
   in_progress: "跟进中",
-  resolved: "已回复",
+  resolved: "已处理",
   archived: "已关闭",
   spam: "垃圾信息"
 };
@@ -56,11 +56,11 @@ const priorityLabels: Record<string, string> = {
 };
 
 const noteActivityTypes = ["follow_up_note_created", "follow_up_note_updated", "follow_up_note_deleted"];
-const visibleProcessActivityTypes = ["status_changed", "priority_changed"];
+const visibleProcessActivityTypes = ["status_changed", "priority_changed", "reply_sent"];
 
 function formatDateTime(value: Date | string) {
   const date = value instanceof Date ? value : new Date(value);
-  return new Intl.DateTimeFormat("zh-TW", {
+  return new Intl.DateTimeFormat("zh-CN", {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -230,6 +230,7 @@ export function ContactFollowUpNotesPanel({
   contactMessageId,
   notes,
   activities = [],
+  returnTo = "/admin/contact/messages",
   mode = "page",
   limit,
   detailHref,
@@ -239,6 +240,7 @@ export function ContactFollowUpNotesPanel({
   contactMessageId: string;
   notes: FollowUpNote[];
   activities?: ContactActivity[];
+  returnTo?: string;
   mode?: "modal" | "page";
   limit?: number;
   detailHref?: string;
@@ -313,6 +315,7 @@ export function ContactFollowUpNotesPanel({
       const formData = new FormData();
       formData.append("contactMessageId", contactMessageId);
       formData.append("content", content);
+      formData.append("returnTo", returnTo);
 
       try {
         const result = await createContactMessageFollowUpNote(formData);
@@ -353,6 +356,7 @@ export function ContactFollowUpNotesPanel({
       const formData = new FormData();
       formData.append("noteId", noteId);
       formData.append("content", content);
+      formData.append("returnTo", returnTo);
 
       try {
         const result = await updateContactMessageFollowUpNote(formData);
@@ -381,6 +385,7 @@ export function ContactFollowUpNotesPanel({
     startTransition(async () => {
       const formData = new FormData();
       formData.append("noteId", noteId);
+      formData.append("returnTo", returnTo);
 
       try {
         const result = await softDeleteContactMessageFollowUpNote(formData);

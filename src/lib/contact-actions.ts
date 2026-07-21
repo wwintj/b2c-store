@@ -11,7 +11,9 @@ import { sendConfiguredEmail } from "@/lib/notifications";
 import { contactAutoReplyEmail } from "@/lib/notifications/email-templates";
 import { sendLeadNotificationIfEnabled } from "@/lib/notifications/lead-notifications";
 import { writeAuditLog } from "@/lib/admin/audit-log";
+import { safeGuestInquiryReturnTo } from "@/lib/admin/contact-messages-ui";
 import { prisma } from "@/lib/prisma";
+import { getPublicSiteName } from "@/lib/site-url";
 import {
   buildContactSourceMessage,
   buildProductInquiryMessage,
@@ -32,7 +34,7 @@ import { getNotificationSettings } from "@/lib/settings/notification-settings";
 import type { Locale } from "@/i18n/routing";
 import { localePathFor } from "@/i18n/locale-detection";
 
-const defaultSuccessMessage = "您的留言已提交，我們會盡快聯絡您。";
+const defaultSuccessMessage = "您的留言已提交，我们会尽快联系您。";
 
 type ContactActionCopy = {
   formDisabled: string;
@@ -136,16 +138,18 @@ function escapeHtml(value: string) {
 function contactReplyEmail({
   customerName,
   body,
-  messageId
+  messageId,
+  siteName
 }: {
   customerName: string;
   body: string;
   messageId: string;
+  siteName: string;
 }) {
   const greeting = customerName ? `Hello ${customerName},` : "Hello,";
   const footer = [
     "---",
-    "This message is a reply to your contact request on B2C Store.",
+    `This message is a reply to your contact request on ${siteName}.`,
     `Original message reference: #${messageId.slice(0, 8)}`
   ].join("\n");
   const text = [greeting, "", body, "", footer].join("\n");
@@ -161,14 +165,31 @@ function contactReplyEmail({
 
 function contactReplyErrorMessage(error: string | undefined) {
   if (error === "email_disabled" || error === "smtp_not_configured" || error === "gmail_not_configured") {
-    return "郵件發送未配置，請先到通知設置中配置 SMTP 或 Gmail。";
+    return "邮件发送未配置，请先到通知设置中配置 SMTP 或 Gmail。";
   }
 
   if (error?.startsWith("gmail_")) {
-    return "Gmail 發送失敗，請檢查通知設置。";
+    return "Gmail 发送失败，请检查通知设置。";
   }
 
-  return "郵件發送失敗，請稍後再試。";
+  return "邮件发送失败，请稍后再试。";
+}
+
+function isEmailDeliveryConfigured(settings: Awaited<ReturnType<typeof getNotificationSettings>>) {
+  if (!settings.emailEnabled || settings.emailProvider === "disabled") return false;
+  if (settings.emailProvider === "gmail_api") {
+    return Boolean(
+      settings.gmailClientId &&
+      settings.gmailClientSecret &&
+      settings.gmailRefreshToken &&
+      settings.gmailSenderEmail
+    );
+  }
+  return Boolean(settings.smtpHost && settings.smtpPort && settings.smtpUser && settings.smtpPassword);
+}
+
+function guestInquiryReturnToFrom(formData: FormData) {
+  return safeGuestInquiryReturnTo(formData.get("returnTo"));
 }
 
 function customerDisplayName(user: { name?: string | null; email?: string | null }) {
@@ -419,7 +440,7 @@ export async function submitContactMessage(formData: FormData) {
 }
 
 export async function updateContactMessage(formData: FormData) {
-  const session = await requireSuperAdmin("/admin/contact/messages");
+  const session = await requireSuperAdmin(guestInquiryReturnToFrom(formData));
   const actor = activityActorData(session);
 
   const id = readString(formData.get("id"));
@@ -440,8 +461,8 @@ export async function updateContactMessage(formData: FormData) {
     };
   }
 
-  const beforeMessage = await prisma.contactMessage.findUnique({
-    where: { id },
+  const beforeMessage = await prisma.contactMessage.findFirst({
+    where: { id, userId: null },
     select: {
       id: true,
       email: true,
@@ -554,7 +575,7 @@ export async function updateContactMessage(formData: FormData) {
 }
 
 export async function updateContactMessageLeadFields(formData: FormData) {
-  const session = await requireSuperAdmin("/admin/contact/messages");
+  const session = await requireSuperAdmin(guestInquiryReturnToFrom(formData));
   const actor = activityActorData(session);
 
   const id = readString(formData.get("id"));
@@ -573,8 +594,8 @@ export async function updateContactMessageLeadFields(formData: FormData) {
     return { ok: false, message: "没有需要更新的内容。" };
   }
 
-  const beforeMessage = await prisma.contactMessage.findUnique({
-    where: { id },
+  const beforeMessage = await prisma.contactMessage.findFirst({
+    where: { id, userId: null },
     select: {
       id: true,
       email: true,
@@ -697,7 +718,7 @@ function revalidateContactMessageAdminPaths(contactMessageId: string) {
 }
 
 export async function createContactMessageFollowUpNote(formData: FormData) {
-  const session = await requireSuperAdmin("/admin/contact/messages");
+  const session = await requireSuperAdmin(guestInquiryReturnToFrom(formData));
   const actor = activityActorData(session);
 
   const contactMessageId = readString(formData.get("contactMessageId"));
@@ -711,8 +732,8 @@ export async function createContactMessageFollowUpNote(formData: FormData) {
     return { ok: false, message: "请填写跟进记录内容。" };
   }
 
-  const contactMessage = await prisma.contactMessage.findUnique({
-    where: { id: contactMessageId },
+  const contactMessage = await prisma.contactMessage.findFirst({
+    where: { id: contactMessageId, userId: null },
     select: { id: true, email: true, name: true, subject: true, message: true }
   });
 
@@ -785,7 +806,7 @@ export async function createContactMessageFollowUpNote(formData: FormData) {
 }
 
 export async function updateContactMessageFollowUpNote(formData: FormData) {
-  const session = await requireSuperAdmin("/admin/contact/messages");
+  const session = await requireSuperAdmin(guestInquiryReturnToFrom(formData));
   const actor = activityActorData(session);
 
   const noteId = readString(formData.get("noteId"));
@@ -808,12 +829,12 @@ export async function updateContactMessageFollowUpNote(formData: FormData) {
       createdAt: true,
       updatedAt: true,
       contactMessage: {
-        select: { email: true, name: true, subject: true, message: true }
+        select: { email: true, name: true, subject: true, message: true, userId: true }
       }
     }
   });
 
-  if (!beforeNote) {
+  if (!beforeNote || beforeNote.contactMessage.userId !== null) {
     return { ok: false, message: "跟进记录不存在或已删除。" };
   }
 
@@ -898,7 +919,7 @@ export async function updateContactMessageFollowUpNote(formData: FormData) {
 }
 
 export async function softDeleteContactMessageFollowUpNote(formData: FormData) {
-  const session = await requireSuperAdmin("/admin/contact/messages");
+  const session = await requireSuperAdmin(guestInquiryReturnToFrom(formData));
   const actor = activityActorData(session);
 
   const noteId = readString(formData.get("noteId"));
@@ -915,12 +936,12 @@ export async function softDeleteContactMessageFollowUpNote(formData: FormData) {
       content: true,
       deletedAt: true,
       contactMessage: {
-        select: { email: true, name: true, subject: true, message: true }
+        select: { email: true, name: true, subject: true, message: true, userId: true }
       }
     }
   });
 
-  if (!note) {
+  if (!note || note.contactMessage.userId !== null) {
     return { ok: false, message: "跟进记录不存在。" };
   }
 
@@ -982,100 +1003,121 @@ export async function softDeleteContactMessageFollowUpNote(formData: FormData) {
 }
 
 export async function replyContactMessage(formData: FormData) {
-  const session = await requireSuperAdmin("/admin/contact/messages");
+  const session = await requireSuperAdmin(guestInquiryReturnToFrom(formData));
 
   const id = readString(formData.get("id"));
   const subject = sanitizeEmailSubject(readString(formData.get("subject")));
   const body = readString(formData.get("body"));
   const nextStatus = normalizeContactStatus(readString(formData.get("nextStatus")) || "resolved");
-  const shouldSendEmail = readString(formData.get("sendEmail")) === "true";
 
   if (!id) {
-    return { ok: false, message: "留言不存在。" };
+    return { ok: false, message: "访客询盘不存在。" };
   }
 
   if (!body) {
-    return { ok: false, message: "請填寫回覆內容。" };
+    return { ok: false, message: "请填写回复内容。" };
   }
 
   if (body.length > 10000) {
-    return { ok: false, message: "回覆內容不能超過 10000 字。" };
+    return { ok: false, message: "回复内容不能超过 10000 字。" };
   }
 
   if (nextStatus !== "in_progress" && nextStatus !== "resolved") {
-    return { ok: false, message: "回覆後狀態不正確。" };
+    return { ok: false, message: "回复后状态不正确。" };
   }
 
-  const message = await prisma.contactMessage.findUnique({
-    where: { id },
+  const message = await prisma.contactMessage.findFirst({
+    where: { id, userId: null },
     select: {
       id: true,
       name: true,
       email: true,
       subject: true,
-      status: true,
-      userId: true
+      status: true
     }
   });
 
   if (!message) {
-    return { ok: false, message: "留言不存在。" };
+    return { ok: false, message: "访客询盘不存在。" };
   }
 
   if (normalizeContactStatus(message.status) === "archived") {
-    return { ok: false, message: "此留言已歸檔，請先恢復狀態後再回覆。" };
+    return { ok: false, message: "该询盘已关闭，请先恢复状态后再回复。" };
   }
 
   if (!subject) {
-    return { ok: false, message: "請填寫郵件主題。" };
+    return { ok: false, message: "请填写邮件主题。" };
   }
 
-  const emailValid = isValidEmail(message.email);
+  if (!isValidEmail(message.email)) {
+    return {
+      ok: false,
+      message: "访客邮箱无效，无法发送回复。请通过电话、WhatsApp 或其他方式联系，并在跟进记录中记录结果。"
+    };
+  }
+
   const settings = await getNotificationSettings();
-  const toUserId = message.userId ?? null;
+  if (!isEmailDeliveryConfigured(settings)) {
+    return {
+      ok: false,
+      message: "当前无法回复访客：请先在通知设置中配置 SMTP 或 Gmail。"
+    };
+  }
+
   const email = contactReplyEmail({
     customerName: message.name,
     body,
-    messageId: message.id
+    messageId: message.id,
+    siteName: getPublicSiteName()
   });
-  let sentByEmail = false;
-  let emailSentAt: Date | null = null;
-  let emailWarning = "";
+  const sendResult = await sendConfiguredEmail(settings, {
+    to: message.email,
+    subject,
+    text: email.text,
+    html: email.html
+  });
 
-  if (shouldSendEmail) {
-    if (!emailValid) {
-      emailWarning = "客戶郵箱無效，郵件未發送。";
-    } else {
-      const sendResult = await sendConfiguredEmail(settings, {
-        to: message.email,
+  if (!sendResult.ok) {
+    await writeAuditLog({
+      action: "reply_contact_message_delivery_failed",
+      entityType: "contact_message",
+      entityId: message.id,
+      entityLabel: message.email,
+      before: { status: message.status },
+      metadata: {
+        contactMessageId: message.id,
+        toEmail: message.email,
         subject,
-        text: email.text,
-        html: email.html
-      });
-
-      if (sendResult.ok) {
-        sentByEmail = true;
-        emailSentAt = new Date();
-      } else {
-        emailWarning = contactReplyErrorMessage(sendResult.error);
+        deliveryError: sendResult.error || "unknown"
       }
-    }
+    });
+    return {
+      ok: false,
+      message: `${contactReplyErrorMessage(sendResult.error)} 询盘状态和回复记录均未更改。`
+    };
   }
 
   const sentAt = new Date();
+  const replyActor = activityActorData(session);
+  const replyStatusActivity = statusActivityData({
+    contactMessageId: message.id,
+    fromStatus: message.status,
+    toStatus: nextStatus,
+    actor: replyActor
+  });
   const { reply, updatedMessage } = await prisma.$transaction(async (tx) => {
     const createdReply = await tx.contactMessageReply.create({
       data: {
         contactMessageId: message.id,
         adminUserId: session.user.id ?? null,
         senderType: "admin",
-        toUserId,
+        toUserId: null,
         toEmail: message.email,
         subject,
         body,
         isInternal: false,
-        sentByEmail,
-        emailSentAt,
+        sentByEmail: true,
+        emailSentAt: sentAt,
         readByAdminAt: sentAt,
         sentAt
       }
@@ -1084,10 +1126,9 @@ export async function replyContactMessage(formData: FormData) {
     const nextMessage = await tx.contactMessage.update({
       where: { id: message.id },
       data: {
-        userId: message.userId,
         status: nextStatus,
-        handledAt: nextStatus === "resolved" ? sentAt : null,
-        handledById: nextStatus === "resolved" ? session.user.id : null
+        handledAt: sentAt,
+        handledById: session.user.id
       },
       select: {
         id: true,
@@ -1096,6 +1137,22 @@ export async function replyContactMessage(formData: FormData) {
         handledById: true
       }
     });
+
+    await tx.contactMessageActivity.create({
+      data: {
+        contactMessageId: message.id,
+        type: "reply_sent",
+        title: "回复邮件已发送",
+        description: `已向 ${message.email} 发送回复邮件`,
+        fromValue: message.status,
+        toValue: nextStatus,
+        ...replyActor
+      }
+    });
+
+    if (replyStatusActivity) {
+      await tx.contactMessageActivity.create({ data: replyStatusActivity });
+    }
 
     return { reply: createdReply, updatedMessage: nextMessage };
   });
@@ -1120,9 +1177,7 @@ export async function replyContactMessage(formData: FormData) {
       subject,
       oldStatus: message.status,
       newStatus: nextStatus,
-      sentByEmail,
-      requestedEmail: shouldSendEmail,
-      emailFailed: Boolean(emailWarning)
+      sentByEmail: true
     }
   });
 
@@ -1134,11 +1189,7 @@ export async function replyContactMessage(formData: FormData) {
 
   return {
     ok: true,
-    message: emailWarning
-      ? `站內回覆已保存，但郵件未發送：${emailWarning}`
-      : sentByEmail
-        ? "回覆已保存並通過郵件發送。"
-        : "站內回覆已保存。"
+    message: "回复已通过邮件发送并保存。"
   };
 }
 
@@ -1148,7 +1199,7 @@ export async function createContactTicket(formData: FormData) {
   if (!session?.user?.id || !session.user.email) {
     return {
       ok: false,
-      message: "請先登入後再提交消息。"
+      message: "请先登录后再提交消息。"
     };
   }
 
@@ -1159,14 +1210,14 @@ export async function createContactTicket(formData: FormData) {
   if (!subject || !message) {
     return {
       ok: false,
-      message: "請填寫主題和消息內容。"
+      message: "请填写主题和消息内容。"
     };
   }
 
   if (message.length > 10000) {
     return {
       ok: false,
-      message: "消息內容不能超過 10000 字。"
+      message: "消息内容不能超过 10000 字。"
     };
   }
 
@@ -1224,7 +1275,7 @@ export async function replyCustomerContactMessage(formData: FormData) {
   if (!session?.user?.id || !session.user.email) {
     return {
       ok: false,
-      message: "請先登入後再回覆。"
+      message: "请先登录后再回复。"
     };
   }
 
@@ -1241,14 +1292,14 @@ export async function replyCustomerContactMessage(formData: FormData) {
   if (!body) {
     return {
       ok: false,
-      message: "請填寫回覆內容。"
+      message: "请填写回复内容。"
     };
   }
 
   if (body.length > 10000) {
     return {
       ok: false,
-      message: "回覆內容不能超過 10000 字。"
+      message: "回复内容不能超过 10000 字。"
     };
   }
 
@@ -1269,14 +1320,14 @@ export async function replyCustomerContactMessage(formData: FormData) {
   if (!message) {
     return {
       ok: false,
-      message: "消息不存在或無權回覆。"
+      message: "消息不存在或无权回复。"
     };
   }
 
   if (normalizeContactStatus(message.status) === "archived") {
     return {
       ok: false,
-      message: "此消息已歸檔，暫時不能回覆。"
+      message: "此消息已归档，暂时不能回复。"
     };
   }
 
@@ -1334,12 +1385,12 @@ export async function replyCustomerContactMessage(formData: FormData) {
 
   return {
     ok: true,
-    message: "回覆已發送。"
+    message: "回复已发送。"
   };
 }
 
 export async function bulkUpdateContactMessages(formData: FormData) {
-  const session = await requireSuperAdmin("/admin/contact/messages");
+  const session = await requireSuperAdmin(guestInquiryReturnToFrom(formData));
   const actor = activityActorData(session);
 
   const action = readString(formData.get("action"));
@@ -1351,248 +1402,146 @@ export async function bulkUpdateContactMessages(formData: FormData) {
   if (!ids.length) {
     return {
       ok: false,
-      message: "請先選擇至少一條留言。"
+      message: "请先选择至少一条询盘。"
     };
   }
 
   if (action === "delete") {
-    const messages = await prisma.contactMessage.findMany({
-      where: { id: { in: ids } },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        subject: true,
-        message: true,
-        status: true
-      }
-    });
-
-    await prisma.contactMessage.deleteMany({
-      where: {
-        id: {
-          in: ids
-        }
-      }
-    });
-
-    await writeAuditLog({
-      action: "delete_contact_message",
-      entityType: "contact_message",
-      metadata: {
-        count: ids.length,
-        ids,
-        messages
-      },
-      after: { deleted: true }
-    });
-
-    if (messages.length > 1) {
-      await sendLeadNotificationIfEnabled("message_deleted", {
-        adminPath: "/admin/contact/messages",
-        actorName: actor.actorName,
-        batch: {
-          count: messages.length,
-          samples: messages.slice(0, 5).map((message) => ({
-            name: message.name,
-            email: message.email
-          })),
-          remainingCount: Math.max(messages.length - 5, 0)
-        }
-      });
-    } else {
-      await Promise.all(
-        messages.map((message) =>
-          sendLeadNotificationIfEnabled("message_deleted", {
-            id: message.id,
-            adminPath: "/admin/contact/messages",
-            name: message.name,
-            email: message.email,
-            subject: message.subject,
-            message: message.message,
-            fromStatus: message.status,
-            actorName: actor.actorName
-          })
-        )
-      );
-    }
-  } else {
-    const nextStatus =
-      action === "read"
-        ? "read"
-        : action === "in_progress"
-          ? "in_progress"
-          : action === "resolved" || action === "replied"
-            ? "resolved"
-            : action === "archived"
-              ? "archived"
-              : action === "spam"
-                ? "spam"
-                : action === "new"
-                  ? "new"
-                  : null;
-
-    if (!nextStatus) {
-      return {
-        ok: false,
-        message: "不支援的批量操作。"
-      };
-    }
-
-    const messages = await prisma.contactMessage.findMany({
-      where: { id: { in: ids } },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        subject: true,
-        message: true,
-        status: true,
-        priority: true
-      }
-    });
-    const activityData = messages
-      .map((message) =>
-        statusActivityData({
-          contactMessageId: message.id,
-          fromStatus: message.status,
-          toStatus: nextStatus,
-          actor
-        })
-      )
-      .filter((activity): activity is NonNullable<typeof activity> => Boolean(activity));
-
-    await prisma.$transaction(async (tx) => {
-      await tx.contactMessage.updateMany({
-        where: {
-          id: {
-            in: ids
-          }
-        },
-        data: {
-          status: nextStatus,
-          ...(nextStatus === "new" || nextStatus === "read"
-            ? { handledAt: null, handledById: null }
-            : { handledAt: new Date(), handledById: session.user.id })
-        }
-      });
-
-      if (activityData.length) {
-        await tx.contactMessageActivity.createMany({
-          data: activityData
-        });
-      }
-    });
-
-    await writeAuditLog({
-      action: "bulk_update_contact_messages",
-      entityType: "contact_message",
-      metadata: {
-        count: ids.length,
-        ids,
-        status: nextStatus
-      }
-    });
-
-    const changedMessages = messages.filter((message) => message.status !== nextStatus);
-
-    if (nextStatus === "spam" && changedMessages.length > 1) {
-      const batchPayload = {
-        adminPath: "/admin/contact/messages",
-        toStatus: nextStatus,
-        actorName: actor.actorName,
-        batch: {
-          count: changedMessages.length,
-          samples: changedMessages.slice(0, 5).map((message) => ({
-            name: message.name,
-            email: message.email,
-            fromStatus: message.status
-          })),
-          remainingCount: Math.max(changedMessages.length - 5, 0)
-        }
-      };
-      const markedSpamResult = await sendLeadNotificationIfEnabled("marked_spam", batchPayload);
-
-      if (markedSpamResult.reason === "event_disabled") {
-        await sendLeadNotificationIfEnabled("status_changed", batchPayload);
-      }
-    } else {
-      await Promise.all(
-        changedMessages.map((message) =>
-          sendContactChangeNotifications({
-            id: message.id,
-            name: message.name,
-            email: message.email,
-            subject: message.subject,
-            message: message.message,
-            fromStatus: message.status,
-            toStatus: nextStatus,
-            fromPriority: message.priority,
-            toPriority: message.priority,
-            actorName: actor.actorName
-          })
-        )
-      );
-    }
-  }
-
-  revalidatePath("/admin/contact/messages");
-  revalidatePath("/admin/customers/tickets");
-  revalidatePath("/admin");
-
-  return {
-    ok: true
-  };
-}
-
-export async function deleteContactMessage(formData: FormData) {
-  const session = await requireSuperAdmin("/admin/contact/messages");
-  const actor = activityActorData(session);
-
-  const id = readString(formData.get("id"));
-  if (!id) {
     return {
-      ok: false
+      ok: false,
+      message: "当前不支持永久删除访客询盘，请使用“已关闭”或“垃圾信息”状态。"
     };
   }
 
-  const message = await prisma.contactMessage.delete({
-    where: {
-      id
+  const nextStatus =
+    action === "read"
+      ? "read"
+      : action === "in_progress"
+        ? "in_progress"
+        : action === "resolved" || action === "replied"
+          ? "resolved"
+          : action === "archived"
+            ? "archived"
+            : action === "spam"
+              ? "spam"
+              : action === "new"
+                ? "new"
+                : null;
+
+  if (!nextStatus) {
+    return { ok: false, message: "不支持的批量操作。" };
+  }
+
+  const messages = await prisma.contactMessage.findMany({
+    where: { id: { in: ids }, userId: null },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      subject: true,
+      message: true,
+      status: true,
+      priority: true
     }
   });
 
-  await writeAuditLog({
-    action: "delete_contact_message",
-    entityType: "contact_message",
-    entityId: id,
-    entityLabel: message.email,
-    before: {
-      email: message.email,
-      name: message.name,
-      subject: message.subject,
-      status: message.status
-    },
-    after: { deleted: true }
+  if (!messages.length) {
+    return { ok: false, message: "未找到可处理的访客询盘。" };
+  }
+
+  const scopedIds = messages.map((message) => message.id);
+  const activityData = messages
+    .map((message) => statusActivityData({
+      contactMessageId: message.id,
+      fromStatus: message.status,
+      toStatus: nextStatus,
+      actor
+    }))
+    .filter((activity): activity is NonNullable<typeof activity> => Boolean(activity));
+
+  await prisma.$transaction(async (tx) => {
+    await tx.contactMessage.updateMany({
+      where: { id: { in: scopedIds }, userId: null },
+      data: {
+        status: nextStatus,
+        ...(nextStatus === "new" || nextStatus === "read"
+          ? { handledAt: null, handledById: null }
+          : { handledAt: new Date(), handledById: session.user.id })
+      }
+    });
+    if (activityData.length) await tx.contactMessageActivity.createMany({ data: activityData });
   });
 
-  await sendLeadNotificationIfEnabled("message_deleted", {
-    id,
-    adminPath: "/admin/contact/messages",
-    name: message.name,
-    email: message.email,
-    subject: message.subject,
-    message: message.message,
-    fromStatus: message.status,
-    actorName: actor.actorName
+  await writeAuditLog({
+    action: "bulk_update_contact_messages",
+    entityType: "contact_message",
+    metadata: { count: scopedIds.length, ids: scopedIds, status: nextStatus }
   });
+
+  const changedMessages = messages.filter((message) => message.status !== nextStatus);
+  if (nextStatus === "spam" && changedMessages.length > 1) {
+    const batchPayload = {
+      adminPath: "/admin/contact/messages",
+      toStatus: nextStatus,
+      actorName: actor.actorName,
+      batch: {
+        count: changedMessages.length,
+        samples: changedMessages.slice(0, 5).map((message) => ({
+          name: message.name,
+          email: message.email,
+          fromStatus: message.status
+        })),
+        remainingCount: Math.max(changedMessages.length - 5, 0)
+      }
+    };
+    const markedSpamResult = await sendLeadNotificationIfEnabled("marked_spam", batchPayload);
+    if (markedSpamResult.reason === "event_disabled") {
+      await sendLeadNotificationIfEnabled("status_changed", batchPayload);
+    }
+  } else {
+    await Promise.all(changedMessages.map((message) => sendContactChangeNotifications({
+      id: message.id,
+      name: message.name,
+      email: message.email,
+      subject: message.subject,
+      message: message.message,
+      fromStatus: message.status,
+      toStatus: nextStatus,
+      fromPriority: message.priority,
+      toPriority: message.priority,
+      actorName: actor.actorName
+    })));
+  }
 
   revalidatePath("/admin/contact/messages");
-  revalidatePath(`/admin/contact/messages/${id}`);
-  revalidatePath("/admin/customers/tickets");
-  revalidatePath(`/admin/customers/tickets/${id}`);
+  revalidatePath("/admin");
 
   return {
-    ok: true
+    ok: true,
+    message: `已更新 ${scopedIds.length} 条访客询盘。`
   };
+}
+
+export async function markGuestInquiryRepliesRead(formData: FormData) {
+  await requireSuperAdmin(guestInquiryReturnToFrom(formData));
+  const id = readString(formData.get("id"));
+  if (!id) return { ok: false };
+
+  const message = await prisma.contactMessage.findFirst({
+    where: { id, userId: null },
+    select: { id: true }
+  });
+  if (!message) return { ok: false };
+
+  await prisma.contactMessageReply.updateMany({
+    where: {
+      contactMessageId: id,
+      senderType: "customer",
+      readByAdminAt: null
+    },
+    data: { readByAdminAt: new Date() }
+  });
+
+  revalidateContactMessageAdminPaths(id);
+  return { ok: true };
 }
