@@ -1,7 +1,13 @@
 import "server-only";
 
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import {
+  addMediaAssetToCollection,
+  removeMediaAssetFromCollection,
+  runMediaAssetMutationWithRetry,
+  updateMediaAssetInCollection
+} from "@/lib/admin/media-asset-mutation";
 import { readImageOptimization, type ImageOptimization } from "@/lib/media-image-variants";
 import { normalizeMediaLocalizedSeo, type MediaLocalizedSeo } from "@/lib/media-localized-seo";
 
@@ -68,32 +74,51 @@ export async function getLibraryMediaAssets() {
   });
 }
 
+type MediaAssetMutationResult<T> = { assets: LibraryMediaAsset[]; result: T };
+
+export async function mutateLibraryMediaAssets<T>(
+  mutate: (assets: LibraryMediaAsset[]) => MediaAssetMutationResult<T>
+) {
+  return runMediaAssetMutationWithRetry(() => prisma.$transaction(async (tx) => {
+    const setting = await tx.systemSetting.findUnique({ where: { key: settingKey }, select: { value: true } });
+    const current = (Array.isArray(setting?.value) ? setting.value : []).flatMap((value) => {
+      const asset = normalize(value);
+      return asset ? [asset] : [];
+    });
+    const mutation = mutate(current);
+    const uniqueAssets = Array.from(new Map(mutation.assets.map((asset) => [asset.id, asset])).values());
+    await tx.systemSetting.upsert({
+      where: { key: settingKey },
+      update: { value: uniqueAssets as unknown as Prisma.InputJsonValue, description: "Standalone public media library assets." },
+      create: { key: settingKey, value: uniqueAssets as unknown as Prisma.InputJsonValue, description: "Standalone public media library assets." }
+    });
+    return mutation.result;
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));
+}
+
 export async function saveLibraryMediaAssets(assets: LibraryMediaAsset[]) {
-  const value = assets as unknown as Prisma.InputJsonValue;
-  await prisma.systemSetting.upsert({
-    where: { key: settingKey },
-    update: { value, description: "Standalone public media library assets." },
-    create: { key: settingKey, value, description: "Standalone public media library assets." }
-  });
+  await mutateLibraryMediaAssets(() => ({ assets, result: undefined }));
 }
 
 export async function addLibraryMediaAsset(asset: LibraryMediaAsset) {
-  const assets = await getLibraryMediaAssets();
-  await saveLibraryMediaAssets([asset, ...assets.filter((item) => item.id !== asset.id)]);
+  return mutateLibraryMediaAssets((assets) => ({ assets: addMediaAssetToCollection(assets, asset), result: asset }));
 }
 
 export async function updateLibraryMediaAsset(id: string, update: Partial<LibraryMediaAsset>) {
-  const assets = await getLibraryMediaAssets();
-  const current = assets.find((item) => item.id === id);
-  if (!current) return null;
-  const next = { ...current, ...update, id: current.id, kind: current.kind, url: current.url };
-  await saveLibraryMediaAssets(assets.map((item) => item.id === id ? next : item));
-  return next;
+  return mutateLibraryMediaAssets((assets) => {
+    const current = assets.find((item) => item.id === id);
+    const mutation = updateMediaAssetInCollection(assets, id, current ? {
+      ...update,
+      kind: current.kind,
+      url: current.url
+    } : update);
+    return { assets: mutation.assets, result: mutation.item };
+  });
 }
 
 export async function removeLibraryMediaAsset(id: string) {
-  const assets = await getLibraryMediaAssets();
-  const current = assets.find((item) => item.id === id) ?? null;
-  if (current) await saveLibraryMediaAssets(assets.filter((item) => item.id !== id));
-  return current;
+  return mutateLibraryMediaAssets((assets) => {
+    const mutation = removeMediaAssetFromCollection(assets, id);
+    return { assets: mutation.assets, result: mutation.item };
+  });
 }

@@ -1,4 +1,12 @@
 import path from "path";
+import {
+  MEDIA_ATTACHMENT_EXTENSIONS,
+  MEDIA_ATTACHMENT_MAX_SIZE,
+  MEDIA_IMAGE_EXTENSIONS,
+  MEDIA_IMAGE_MAX_SIZE,
+  MEDIA_VIDEO_EXTENSIONS,
+  MEDIA_VIDEO_MAX_SIZE
+} from "@/lib/uploads/media-upload-policy";
 
 export type UploadVisibility = "public" | "private";
 
@@ -182,28 +190,28 @@ const policies: Record<UploadKind, UploadPolicy> = {
   mediaLibraryImage: {
     kind: "mediaLibraryImage",
     visibility: "public",
-    allowedExtensions: ["jpg", "jpeg", "png", "webp", "gif", "svg"],
+    allowedExtensions: MEDIA_IMAGE_EXTENSIONS,
     allowedMimeTypes: [...imageMimeTypes, "image/gif", "image/svg+xml"],
-    maxSize: 10 * 1024 * 1024
+    maxSize: MEDIA_IMAGE_MAX_SIZE
   },
   mediaLibraryVideo: {
     kind: "mediaLibraryVideo",
     visibility: "public",
-    allowedExtensions: ["mp4", "webm", "mov"],
+    allowedExtensions: MEDIA_VIDEO_EXTENSIONS,
     allowedMimeTypes: ["video/mp4", "video/webm", "video/quicktime"],
-    maxSize: 100 * 1024 * 1024
+    maxSize: MEDIA_VIDEO_MAX_SIZE
   },
   mediaLibraryAttachment: {
     kind: "mediaLibraryAttachment",
     visibility: "public",
-    allowedExtensions: ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv", "zip"],
+    allowedExtensions: MEDIA_ATTACHMENT_EXTENSIONS,
     allowedMimeTypes: [
       "application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       "application/vnd.ms-powerpoint", "application/vnd.openxmlformats-officedocument.presentationml.presentation",
       "text/plain", "text/csv", "application/zip", "application/x-zip-compressed"
     ],
-    maxSize: 100 * 1024 * 1024
+    maxSize: MEDIA_ATTACHMENT_MAX_SIZE
   },
   digitalFile: {
     kind: "digitalFile",
