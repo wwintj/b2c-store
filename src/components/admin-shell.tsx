@@ -1,157 +1,13 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { AdminSidebarNav, type AdminNavSection } from "@/components/admin-sidebar-nav";
+import { AdminSidebarNav } from "@/components/admin-sidebar-nav";
 import { AdminSidebarScroll } from "@/components/admin-sidebar-scroll";
 import { LogoutButton } from "@/components/admin/logout-button";
 import { AdminUnsavedChangesProvider } from "@/components/admin/unsaved-changes-provider";
 import { getAdminMenuCounts } from "@/lib/admin/admin-menu-counts";
+import { adminNav } from "@/lib/admin/admin-navigation";
 import { requireSuperAdmin } from "@/lib/auth/guards";
 import { getSiteSettings } from "@/lib/settings/site-settings";
-
-const adminNav: AdminNavSection[] = [
-  {
-    id: "overview",
-    label: "仪表盘",
-    items: [
-      { href: "/admin", label: "站点总览" }
-    ]
-  },
-  {
-    id: "blog",
-    label: "博客管理",
-    items: [
-      { href: "/admin/blog/posts", label: "文章列表" },
-      { href: "/admin/blog/posts/new", label: "新建文章" },
-      { href: "/admin/blog/categories", label: "分类管理" },
-      { href: "/admin/blog/tags", label: "标签管理" },
-      { href: "/admin/blog/settings", label: "Blog 设置" }
-    ]
-  },
-  {
-    id: "products",
-    label: "产品管理",
-    items: [
-      { href: "/admin/products", label: "产品列表" },
-      { href: "/admin/products/new", label: "新增产品" },
-      { href: "/admin/categories", label: "产品分类" },
-      { href: "/admin/products/deleted", label: "已删除产品" },
-      { href: "/admin/reviews", label: "商品评价", badge: "reviews" }
-    ]
-  },
-  {
-    id: "inquiries",
-    label: "询盘管理",
-    items: [
-      { href: "/admin/contact/messages", label: "访客留言 / 询盘", badge: "contactMessages" },
-      { href: "/admin/customers/tickets", label: "客户工单" },
-      { href: "/admin/notifications/leads", label: "询盘通知规则" }
-    ]
-  },
-  {
-    id: "customers",
-    label: "客户管理",
-    items: [
-      { href: "/admin/customers", label: "客户概览" }
-    ]
-  },
-  {
-    id: "orders",
-    label: "订单管理",
-    items: [
-      { href: "/admin/orders", label: "全部订单", badge: "orders" }
-    ]
-  },
-  {
-    id: "media",
-    label: "媒体库",
-    items: [
-      { href: "/admin/media", label: "媒体文件" },
-      { href: "/admin/media/upload", label: "上传媒体" },
-      { href: "/admin/media/seo-audit", label: "Media SEO Audit" }
-    ]
-  },
-  {
-    id: "seo",
-    label: "SEO 管理",
-    items: [
-      { href: "/admin/seo", label: "SEO 设置" },
-      { href: "/admin/seo/check", label: "Live URL Checks" },
-      { href: "/admin/seo/url-lifecycle", label: "URL Lifecycle" },
-      { href: "/admin/seo/search-engines", label: "搜索引擎提交" },
-      { href: "/admin/seo/ai-localization", label: "AI Localization" }
-    ]
-  },
-  {
-    id: "notifications",
-    label: "通知管理",
-    items: [
-      { href: "/admin/notifications", label: "通知概览" },
-      { href: "/admin/notifications/telegram", label: "Telegram 通知" },
-      { href: "/admin/notifications/smtp", label: "SMTP 通知" },
-      { href: "/admin/notifications/gmail", label: "Gmail API 通知" },
-      { href: "/admin/notifications/events", label: "通知事件设置" }
-    ]
-  },
-  {
-    id: "content",
-    label: "页面内容",
-    items: [
-      { href: "/admin/settings/home", label: "首页内容" },
-      { href: "/admin/about", label: "关于我们" },
-      { href: "/admin/content/contact-us", label: "Contact Us 页面" },
-      { href: "/admin/faqs", label: "FAQ 管理" },
-      { href: "/admin/content/policies", label: "政策页面" },
-      { href: "/admin/settings/legal-pages", label: "Legal Pages" },
-      { href: "/admin/seo/cookie-consent", label: "Cookie Consent" }
-    ]
-  },
-  {
-    id: "store-settings",
-    label: "商店设置",
-    items: [
-      { href: "/admin/cart-settings", label: "购物车设置" },
-      { href: "/admin/payments", label: "支付概览" },
-      { href: "/admin/payments/stripe", label: "Stripe" },
-      { href: "/admin/payments/paypal", label: "PayPal" },
-      { href: "/admin/payments/alipay", label: "支付宝" },
-      { href: "/admin/payments/wechat-pay", label: "微信支付" },
-      { href: "/admin/settings/currency", label: "货币与汇率" },
-      { href: "/admin/shipping", label: "配送设置" },
-      { href: "/admin/tax", label: "税费设置" },
-      { href: "/admin/coupons", label: "优惠码管理" },
-      { href: "/admin/marketing/email-subscription", label: "邮件订阅" }
-    ]
-  },
-  {
-    id: "site-config",
-    label: "站点配置",
-    items: [
-      { href: "/admin/settings", label: "设置总览" },
-      { href: "/admin/settings/site", label: "基础设置" },
-      { href: "/admin/settings/languages", label: "语言设置" },
-      { href: "/admin/settings/header", label: "Header 导航" },
-      { href: "/admin/settings/footer", label: "Footer 页脚" }
-    ]
-  },
-  {
-    id: "checks",
-    label: "检查中心",
-    items: [
-      { href: "/admin/settings/launch-checklist", label: "上线检查" },
-      { href: "/admin/settings/production-health", label: "生产健康检查" }
-    ]
-  },
-  {
-    id: "system",
-    label: "系统管理",
-    items: [
-      { href: "/admin/users", label: "用户管理" },
-      { href: "/admin/security/login-attempts", label: "登录安全" },
-      { href: "/admin/change-password", label: "修改密码" },
-      { href: "/admin/audit-logs", label: "操作日志" }
-    ]
-  }
-];
 
 const sidebarOpenGroupsCookieName = "b2c_admin_sidebar_open_groups";
 
@@ -221,6 +77,17 @@ export async function AdminShell({
         </AdminSidebarScroll>
       </aside>
       <main className="p-5 md:ml-56 md:p-8">
+        <details className="mb-5 rounded-lg border bg-card md:hidden">
+          <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">后台导航</summary>
+          <div className="max-h-[70vh] overflow-y-auto border-t p-3">
+            <AdminSidebarNav
+              sections={adminNav}
+              counts={menuCounts}
+              initialOpenGroupIds={initialOpenSidebarGroupIds}
+              preserveScrollPosition={false}
+            />
+          </div>
+        </details>
         <header className="mb-8 flex flex-col gap-4 border-b pb-5 md:flex-row md:items-start md:justify-between">
           <section>
             <h1 className="text-3xl font-semibold">{title}</h1>

@@ -153,7 +153,7 @@ export default async function AdminContactMessagesPage({
 
   return (
     <AdminShell
-      title="访客留言 / 询盘管理"
+      title="访客留言与询盘"
       description="这里显示来自前台 Contact Us 表单的访客留言和询盘。客户登录后提交的售后或支持请求属于客户工单。"
       callbackUrl="/admin/contact/messages"
     >

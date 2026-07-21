@@ -1,0 +1,121 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import {
+  adminNav,
+  findActiveAdminItemHref,
+  findActiveAdminSectionId
+} from "../src/lib/admin/admin-navigation";
+
+async function run() {
+const expectedIds = [
+  "overview",
+  "media",
+  "blog",
+  "products",
+  "orders",
+  "inquiries",
+  "customers",
+  "content",
+  "seo",
+  "notifications",
+  "store-settings",
+  "site-config",
+  "checks",
+  "system"
+];
+const expectedLabels = [
+  "仪表盘",
+  "媒体库",
+  "博客管理",
+  "产品管理",
+  "订单管理",
+  "客户沟通",
+  "客户管理",
+  "页面内容",
+  "SEO 管理",
+  "通知管理",
+  "商店设置",
+  "站点配置",
+  "检查中心",
+  "系统管理"
+];
+
+assert.deepEqual(adminNav.map((section) => section.id), expectedIds, "top-level section IDs must follow the required order");
+assert.deepEqual(adminNav.map((section) => section.label), expectedLabels, "top-level labels must follow the required order");
+assert.equal(adminNav[1].id, "media");
+assert.equal(adminNav[2].id, "blog");
+assert.equal(adminNav[3].id, "products");
+assert.equal(adminNav.at(-1)?.id, "system");
+
+const byId = new Map(adminNav.map((section) => [section.id, section]));
+assert.deepEqual(byId.get("media")?.items.map((item) => item.href), [
+  "/admin/media",
+  "/admin/media/upload",
+  "/admin/media/seo-audit"
+]);
+assert.deepEqual(byId.get("blog")?.items.map((item) => item.label), ["文章列表", "新建文章", "分类管理", "标签管理", "Blog 设置"]);
+assert.deepEqual(byId.get("products")?.items.map((item) => item.label), ["产品列表", "新增产品", "产品分类", "已删除产品", "商品评价"]);
+assert.deepEqual(byId.get("inquiries")?.items.map((item) => [item.href, item.label]), [
+  ["/admin/contact/messages", "访客留言与询盘"],
+  ["/admin/customers/tickets", "客户工单"]
+]);
+assert.deepEqual(byId.get("notifications")?.items.map((item) => item.label), [
+  "通知概览",
+  "Telegram 通知",
+  "SMTP 通知",
+  "Gmail API 通知",
+  "通知事件设置",
+  "询盘通知规则"
+]);
+
+const allItems = adminNav.flatMap((section) => section.items.map((item) => ({ ...item, sectionId: section.id })));
+function matchingItems(href: string) {
+  return allItems.filter((item) => item.href === href);
+}
+
+assert.equal(matchingItems("/admin/contact/messages").length, 1);
+assert.equal(matchingItems("/admin/contact/messages")[0]?.badge, "contactMessages");
+assert.equal(matchingItems("/admin/customers/tickets").length, 1, "customer tickets must remain available exactly once");
+assert.equal(matchingItems("/admin/customers/tickets")[0]?.sectionId, "inquiries");
+assert.equal(matchingItems("/admin/notifications/leads").length, 1, "lead notification rules must not be duplicated");
+assert.equal(matchingItems("/admin/notifications/leads")[0]?.sectionId, "notifications");
+assert.equal(matchingItems("/admin/orders")[0]?.badge, "orders");
+assert.equal(matchingItems("/admin/reviews")[0]?.badge, "reviews");
+
+assert.equal(findActiveAdminItemHref("/admin/customers/tickets"), "/admin/customers/tickets");
+assert.equal(findActiveAdminItemHref("/admin/customers/tickets/ticket-1"), "/admin/customers/tickets");
+assert.equal(findActiveAdminSectionId("/admin/customers/tickets/ticket-1"), "inquiries", "tickets must not activate customer overview");
+assert.equal(findActiveAdminItemHref("/admin/customers/customer-1"), "/admin/customers");
+assert.equal(findActiveAdminSectionId("/admin/customers/customer-1"), "customers");
+assert.equal(findActiveAdminItemHref("/admin/notifications/leads"), "/admin/notifications/leads");
+assert.equal(findActiveAdminSectionId("/admin/notifications/leads"), "notifications");
+assert.equal(findActiveAdminSectionId("/admin/media/seo-audit"), "media");
+assert.equal(findActiveAdminItemHref("/admin"), "/admin");
+
+const shellSource = await readFile("src/components/admin-shell.tsx", "utf8");
+const sidebarSource = await readFile("src/components/admin-sidebar-nav.tsx", "utf8");
+const countsSource = await readFile("src/lib/admin/admin-menu-counts.ts", "utf8");
+const contactPageSource = await readFile("src/app/admin/contact/messages/page.tsx", "utf8");
+const notificationFormSource = await readFile("src/components/admin/notification-settings-form.tsx", "utf8");
+
+assert(shellSource.includes('import { adminNav } from "@/lib/admin/admin-navigation"'));
+assert(shellSource.includes('className="mb-5 rounded-lg border bg-card md:hidden"'), "mobile navigation must consume the shared configuration");
+assert(shellSource.includes("preserveScrollPosition={false}"), "mobile navigation must not overwrite desktop scroll restoration");
+assert(sidebarSource.includes('const sidebarOpenGroupsCookieName = "b2c_admin_sidebar_open_groups"'));
+assert(shellSource.includes('const sidebarOpenGroupsCookieName = "b2c_admin_sidebar_open_groups"'));
+assert(byId.has("inquiries"), "the existing inquiries ID must remain compatible with saved open-group cookies");
+assert(countsSource.includes("contactMessages: newContactMessages + unreadCustomerReplies"));
+assert(countsSource.includes("orders,"));
+assert(countsSource.includes("reviews: pendingReviews + pendingReviewEdits"));
+assert(contactPageSource.includes('title="访客留言与询盘"'));
+assert(!contactPageSource.includes('title="访客留言 / 询盘管理"'));
+assert(notificationFormSource.includes('{ href: "/admin/notifications/events", label: "通知事件设置" }'));
+assert(notificationFormSource.includes('{ href: "/admin/notifications/leads", label: "询盘通知规则" }'));
+
+console.log("Admin sidebar navigation tests passed.");
+}
+
+run().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

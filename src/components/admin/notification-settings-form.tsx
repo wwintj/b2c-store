@@ -49,8 +49,8 @@ const notificationTabs = [
   { href: "/admin/notifications/telegram", label: "Telegram 通知" },
   { href: "/admin/notifications/smtp", label: "SMTP 通知" },
   { href: "/admin/notifications/gmail", label: "Gmail API 通知" },
-  { href: "/admin/notifications/events", label: "通知事件設置" },
-  { href: "/admin/notifications/leads", label: "詢盤通知規則" }
+  { href: "/admin/notifications/events", label: "通知事件设置" },
+  { href: "/admin/notifications/leads", label: "询盘通知规则" }
 ];
 
 const leadNotificationGroups: Array<{

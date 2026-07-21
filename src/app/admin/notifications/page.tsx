@@ -49,14 +49,14 @@ export default async function AdminNotificationsPage() {
       description: "配置 Gmail API OAuth 郵件通道。"
     },
     {
-      title: "通知事件設置",
+      title: "通知事件设置",
       href: "/admin/notifications/events",
       enabled: true,
       configured: true,
       description: "按 Telegram 和郵件分別管理新訂單、留言、訂單狀態等事件開關。"
     },
     {
-      title: "詢盤通知規則",
+      title: "询盘通知规则",
       href: "/admin/notifications/leads",
       enabled: leadSettings.enabled,
       configured: true,

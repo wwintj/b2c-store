@@ -69,11 +69,13 @@ assert.equal(resolveLaunchDisplay(null, 0), "unavailable");
 assert.equal(dashboardStatusLabel("skipped"), "未启用", "skipped should use administrator-friendly copy");
 
 const shellSource = readFileSync("src/components/admin-shell.tsx", "utf8");
+const navigationSource = readFileSync("src/lib/admin/admin-navigation.ts", "utf8");
 const pageSource = readFileSync("src/app/admin/page.tsx", "utf8");
 const dashboardSource = readFileSync("src/lib/admin/admin-dashboard.ts", "utf8");
 
-assert.match(shellSource, /href: "\/admin", label: "站点总览"/, "sidebar should use the new overview name");
-assert.doesNotMatch(shellSource, /运营总览/, "legacy menu label must be removed");
+assert.match(navigationSource, /href: "\/admin", label: "站点总览"/, "sidebar should use the new overview name");
+assert.doesNotMatch(navigationSource, /运营总览/, "legacy menu label must be removed");
+assert.match(shellSource, /sections=\{adminNav\}/, "desktop and mobile navigation should consume the shared configuration");
 assert.match(pageSource, /title="站点总览"/, "page title should be 站点总览");
 assert.match(pageSource, /查看核心业务数据、待处理事项和站点健康状态。/, "page description should explain the new information architecture");
 assert.doesNotMatch(pageSource, /min-h-\[260px\]/, "dashboard cards must not use the old fixed minimum height");

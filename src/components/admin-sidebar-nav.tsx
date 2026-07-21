@@ -3,18 +3,12 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { AdminMenuCounts } from "@/lib/admin/admin-menu-counts";
+import {
+  findActiveAdminItemHref,
+  type AdminNavSection
+} from "@/lib/admin/admin-navigation";
 
-export type AdminNavItem = {
-  href: string;
-  label: string;
-  badge?: keyof AdminMenuCounts;
-};
-
-export type AdminNavSection = {
-  id: string;
-  label: string;
-  items: AdminNavItem[];
-};
+export type { AdminNavItem, AdminNavSection } from "@/lib/admin/admin-navigation";
 
 const sidebarOpenGroupsCookieName = "b2c_admin_sidebar_open_groups";
 const sidebarScrollTopStorageKey = "b2c_admin_sidebar_scroll_top";
@@ -39,23 +33,6 @@ function badgeCount(badge: keyof AdminMenuCounts | undefined, counts: AdminMenuC
   }
 
   return counts[badge] ?? 0;
-}
-
-function isActivePath(pathname: string, href: string) {
-  if (href === "/admin") {
-    return pathname === href;
-  }
-
-  return pathname === href || pathname.startsWith(`${href}/`);
-}
-
-function findActiveItemHref(pathname: string, sections: AdminNavSection[]) {
-  const matchingItems = sections
-    .flatMap((section) => section.items)
-    .filter((item) => isActivePath(pathname, item.href))
-    .sort((a, b) => b.href.length - a.href.length);
-
-  return matchingItems[0]?.href ?? null;
 }
 
 function uniqueValidGroupIds(groupIds: Iterable<string>, validGroupIds: Set<string>) {
@@ -149,15 +126,17 @@ function restoreSidebarScrollTop(scrollTop: number) {
 export function AdminSidebarNav({
   sections,
   counts,
-  initialOpenGroupIds = []
+  initialOpenGroupIds = [],
+  preserveScrollPosition = true
 }: {
   sections: AdminNavSection[];
   counts: AdminMenuCounts;
   initialOpenGroupIds?: string[];
+  preserveScrollPosition?: boolean;
 }) {
   const pathname = usePathname();
   const validGroupIds = useMemo(() => new Set(sections.map((section) => section.id)), [sections]);
-  const activeItemHref = useMemo(() => findActiveItemHref(pathname, sections), [pathname, sections]);
+  const activeItemHref = useMemo(() => findActiveAdminItemHref(pathname, sections), [pathname, sections]);
   const activeGroupIds = useMemo(
     () => sections
       .filter((section) => section.items.some((item) => item.href === activeItemHref))
@@ -174,7 +153,9 @@ export function AdminSidebarNav({
   ), [activeGroupIds, openGroupIds, validGroupIds]);
 
   const toggleGroup = (sectionId: string) => {
-    const previousScrollTop = getSidebarScrollContainer()?.scrollTop ?? 0;
+    const previousScrollTop = preserveScrollPosition
+      ? getSidebarScrollContainer()?.scrollTop ?? 0
+      : null;
 
     setOpenGroupIds((current) => {
       const nextGroups = new Set(current);
@@ -190,10 +171,11 @@ export function AdminSidebarNav({
       return next;
     });
 
-    restoreSidebarScrollTop(previousScrollTop);
+    if (previousScrollTop !== null) restoreSidebarScrollTop(previousScrollTop);
   };
 
   useIsoLayoutEffect(() => {
+    if (!preserveScrollPosition) return;
     const container = getSidebarScrollContainer();
     const storedScrollTop = readStoredSidebarScrollTop();
 
@@ -202,9 +184,10 @@ export function AdminSidebarNav({
     }
 
     container.scrollTop = clampSidebarScrollTop(container, storedScrollTop);
-  }, []);
+  }, [preserveScrollPosition]);
 
   useEffect(() => {
+    if (!preserveScrollPosition) return;
     const container = getSidebarScrollContainer();
     if (!container) {
       return;
@@ -230,10 +213,10 @@ export function AdminSidebarNav({
 
       container.removeEventListener("scroll", handleScroll);
     };
-  }, []);
+  }, [preserveScrollPosition]);
 
   return (
-    <div onClickCapture={persistCurrentSidebarScrollTop} className="space-y-2">
+    <div onClickCapture={preserveScrollPosition ? persistCurrentSidebarScrollTop : undefined} className="space-y-2">
       {sections.map((section) => {
         const isActiveSection = activeGroupIds.includes(section.id);
         const isOpen = openGroups.has(section.id);
