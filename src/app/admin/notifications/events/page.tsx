@@ -1,8 +1,6 @@
 import { AdminShell } from "@/components/admin-shell";
-import {
-  NotificationEventsForm,
-  NotificationSubnav
-} from "@/components/admin/notification-settings-form";
+import { NotificationEventsForm } from "@/components/admin/notification-settings-form";
+import { NotificationSubnav } from "@/components/admin/notification-subnav";
 import {
   getNotificationSettings,
   toPublicNotificationSettings
@@ -13,8 +11,8 @@ export default async function AdminNotificationEventsPage() {
 
   return (
     <AdminShell
-      title="通知事件設置"
-      description="按 Telegram 和郵件分別管理新訂單、留言、註冊、狀態變化和履約更新事件。"
+      title="通知事件设置"
+      description="横向管理 Telegram 与邮件的七类基础通知事件。"
       callbackUrl="/admin/notifications/events"
     >
       <NotificationSubnav />

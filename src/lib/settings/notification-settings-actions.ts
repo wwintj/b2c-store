@@ -18,6 +18,12 @@ import {
 } from "@/lib/settings/lead-notification-settings";
 import { canEncryptSecrets, encryptSecret } from "@/lib/security/secret-crypto";
 import {
+  buildNotificationAuditSummary,
+  getChannelEnablementError,
+  parseAdminNotificationEmails,
+  resolveEmailProviderAfterChannelSave
+} from "@/lib/settings/notification-health";
+import {
   sendLeadNotificationIfEnabled,
   type LeadNotificationEvent
 } from "@/lib/notifications/lead-notifications";
@@ -44,10 +50,7 @@ function isEmail(value: string) {
 }
 
 function parseEmailList(value: string) {
-  return value
-    .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean);
+  return parseAdminNotificationEmails(value);
 }
 
 function finalSecret(newValue: string, currentValue: string, clear: boolean) {
@@ -106,13 +109,14 @@ async function saveSettings(settings: NotificationSettings, action = "update_not
   revalidatePath("/admin/notifications/smtp");
   revalidatePath("/admin/notifications/gmail");
   revalidatePath("/admin/notifications/events");
+  revalidatePath("/admin/notifications/leads");
 
   await writeAuditLog({
     action,
     entityType: "settings",
     entityId: "notification_settings",
-    entityLabel: "通知設定",
-    after: settings
+    entityLabel: "通知设置",
+    after: buildNotificationAuditSummary(settings)
   });
 
   return { ok: true };
@@ -120,15 +124,15 @@ async function saveSettings(settings: NotificationSettings, action = "update_not
 
 function telegramTestErrorMessage(error: string | undefined) {
   if (!error || error === "send_failed") {
-    return "測試通知發送失敗，請檢查 Bot Token 和 Chat ID。";
+    return "测试通知发送失败，请检查 Bot Token 和 Chat ID。";
   }
 
   if (error === "missing_config") {
-    return "請先保存 Telegram Bot Token 和 Chat ID。";
+    return "请先保存 Telegram Bot Token 和 Chat ID。";
   }
 
   if (error === "telegram_timeout") {
-    return "Telegram 連線逾時，請稍後再試或檢查 VPS 是否能連線 Telegram。";
+    return "Telegram 连接超时，请稍后重试或检查 VPS 是否能连接 Telegram。";
   }
 
   return error;
@@ -171,7 +175,14 @@ function testEmailHtml(message: string) {
   return `<div style="font-family:Arial,sans-serif;line-height:1.6"><p>${escapeHtml(message).replace(/\n/g, "<br />")}</p><p>If you received this message, your notification channel is working.</p></div>`;
 }
 
-const diagnosticLeadEvents = ["new_message", "product_inquiry", "high_priority", "status_changed"] as const;
+const diagnosticLeadEvents = [
+  "new_message",
+  "product_inquiry",
+  "customer_ticket",
+  "customer_ticket_reply",
+  "high_priority",
+  "status_changed"
+] as const;
 
 type DiagnosticLeadEvent = (typeof diagnosticLeadEvents)[number];
 
@@ -237,6 +248,17 @@ function diagnosticPayload(event: DiagnosticLeadEvent, formData: FormData) {
     };
   }
 
+  if (event === "customer_ticket" || event === "customer_ticket_reply") {
+    return {
+      ...base,
+      adminPath: "/admin/customers/tickets/demo-ticket",
+      notificationKind: event,
+      category: "general",
+      subject: event === "customer_ticket_reply" ? "客户回复工单诊断" : "新客户工单诊断",
+      message: event === "customer_ticket_reply" ? "这是模拟的客户工单回复，不会创建真实记录。" : "这是模拟的新客户工单，不会创建真实记录。"
+    };
+  }
+
   if (event === "high_priority") {
     return {
       ...base,
@@ -273,9 +295,13 @@ export async function saveTelegramNotificationSettings(formData: FormData) {
     return { ok: false, error: "invalid_chat_id" };
   }
 
+  const telegramEnabled = readBoolean(formData, "telegramEnabled");
+  const telegramConfigError = getChannelEnablementError("telegram", telegramEnabled, [telegramBotToken, telegramChatId]);
+  if (telegramConfigError) return { ok: false, error: telegramConfigError };
+
   return saveSettings({
     ...current,
-    telegramEnabled: readBoolean(formData, "telegramEnabled"),
+    telegramEnabled,
     telegramBotToken,
     telegramChatId
   }, "update_telegram_settings");
@@ -289,8 +315,9 @@ export async function saveSmtpNotificationSettings(formData: FormData) {
   const emailFromAddress = readString(formData.get("emailFromAddress"));
   const smtpPort = readString(formData.get("smtpPort")) || "465";
   const adminEmails = parseEmailList(adminNotificationEmail);
+  const smtpEnabled = readBoolean(formData, "smtpEnabled");
 
-  if (!/^\d+$/.test(smtpPort)) {
+  if (!/^\d+$/.test(smtpPort) || Number(smtpPort) < 1 || Number(smtpPort) > 65535) {
     return { ok: false, error: "invalid_smtp_port" };
   }
 
@@ -302,21 +329,27 @@ export async function saveSmtpNotificationSettings(formData: FormData) {
     return { ok: false, error: "invalid_from_email" };
   }
 
+  const smtpPassword = finalSecret(
+    readString(formData.get("smtpPassword")),
+    current.smtpPassword,
+    readBoolean(formData, "clearSmtpPassword")
+  );
+  const smtpHost = readString(formData.get("smtpHost"));
+  const smtpUser = readString(formData.get("smtpUser"));
+  const smtpConfigError = getChannelEnablementError("smtp", smtpEnabled, [smtpHost, smtpPort, smtpUser, smtpPassword, adminEmails.length]);
+  if (smtpConfigError) return { ok: false, error: smtpConfigError };
+  const provider = resolveEmailProviderAfterChannelSave(current, "smtp", smtpEnabled);
+
   return saveSettings({
     ...current,
-    emailEnabled: readBoolean(formData, "smtpEnabled"),
-    emailProvider: "smtp",
+    ...provider,
     adminNotificationEmail,
     emailFromName: readString(formData.get("emailFromName")) || "B2C Store",
     emailFromAddress,
-    smtpHost: readString(formData.get("smtpHost")),
+    smtpHost,
     smtpPort,
-    smtpUser: readString(formData.get("smtpUser")),
-    smtpPassword: finalSecret(
-      readString(formData.get("smtpPassword")),
-      current.smtpPassword,
-      readBoolean(formData, "clearSmtpPassword")
-    ),
+    smtpUser,
+    smtpPassword,
     smtpSecure: readBoolean(formData, "smtpSecure")
   }, "update_smtp_settings");
 }
@@ -331,21 +364,40 @@ export async function saveGmailNotificationSettings(formData: FormData) {
     readBoolean(formData, "clearGmailRefreshToken")
   );
   const gmailSenderEmail = readString(formData.get("gmailSenderEmail"));
+  const adminNotificationEmail = readString(formData.get("adminNotificationEmail"));
+  const adminEmails = parseEmailList(adminNotificationEmail);
+  const gmailEnabled = readBoolean(formData, "gmailEnabled");
 
   if (gmailSenderEmail && !isEmail(gmailSenderEmail)) {
     return { ok: false, error: "invalid_gmail_sender" };
   }
 
+  if (adminEmails.some((email) => !isEmail(email))) {
+    return { ok: false, error: "invalid_admin_email" };
+  }
+
+  const gmailClientId = readString(formData.get("gmailClientId"));
+  const gmailClientSecret = finalSecret(
+    readString(formData.get("gmailClientSecret")),
+    current.gmailClientSecret,
+    readBoolean(formData, "clearGmailClientSecret")
+  );
+  const gmailConfigError = getChannelEnablementError("gmail", gmailEnabled, [
+    gmailClientId,
+    gmailClientSecret,
+    gmailRefreshToken,
+    gmailSenderEmail,
+    adminEmails.length
+  ]);
+  if (gmailConfigError) return { ok: false, error: gmailConfigError };
+  const provider = resolveEmailProviderAfterChannelSave(current, "gmail_api", gmailEnabled);
+
   return saveSettings({
     ...current,
-    emailEnabled: readBoolean(formData, "gmailEnabled"),
-    emailProvider: "gmail_api",
-    gmailClientId: readString(formData.get("gmailClientId")),
-    gmailClientSecret: finalSecret(
-      readString(formData.get("gmailClientSecret")),
-      current.gmailClientSecret,
-      readBoolean(formData, "clearGmailClientSecret")
-    ),
+    ...provider,
+    adminNotificationEmail,
+    gmailClientId,
+    gmailClientSecret,
     gmailRefreshToken,
     gmailSenderEmail,
     gmailConnectedAt: gmailRefreshToken ? current.gmailConnectedAt || new Date().toISOString() : ""
@@ -362,16 +414,18 @@ export async function saveNotificationEventSettings(formData: FormData) {
     notifyNewOrder: readBoolean(formData, "notifyNewOrder"),
     notifyNewContactMessage: readBoolean(formData, "notifyNewContactMessage"),
     notifyNewUserRegistration: readBoolean(formData, "notifyNewUserRegistration"),
+    notifyNewProductReview: readBoolean(formData, "notifyNewProductReview"),
     notifyOrderStatusChanged: readBoolean(formData, "notifyOrderStatusChanged"),
     notifyPaymentStatusChanged: readBoolean(formData, "notifyPaymentStatusChanged"),
     notifyShipmentUpdated: readBoolean(formData, "notifyShipmentUpdated"),
     emailNotifyNewOrder: readBoolean(formData, "emailNotifyNewOrder"),
     emailNotifyNewContactMessage: readBoolean(formData, "emailNotifyNewContactMessage"),
     emailNotifyNewUserRegistration: readBoolean(formData, "emailNotifyNewUserRegistration"),
+    emailNotifyNewProductReview: readBoolean(formData, "emailNotifyNewProductReview"),
     emailNotifyOrderStatusChanged: readBoolean(formData, "emailNotifyOrderStatusChanged"),
     emailNotifyPaymentStatusChanged: readBoolean(formData, "emailNotifyPaymentStatusChanged"),
     emailNotifyShipmentUpdated: readBoolean(formData, "emailNotifyShipmentUpdated")
-  }, "update_notification_settings");
+  }, "update_notification_event_settings");
 }
 
 export async function saveLeadNotificationSettings(
@@ -392,10 +446,10 @@ export async function saveLeadNotificationSettings(
   revalidatePath("/admin/notifications/leads");
 
   await writeAuditLog({
-    action: "update_lead_notification_settings",
+    action: "update_customer_communication_notification_settings",
     entityType: "settings",
     entityId: leadNotificationSettingsKey,
-    entityLabel: "询盘通知规则",
+    entityLabel: "客户沟通通知规则",
     after: saved
   });
 
@@ -410,7 +464,9 @@ export async function sendLeadNotificationDiagnostic(formData: FormData) {
     return { ok: false, error: "invalid_event" };
   }
 
-  const notificationEvent: LeadNotificationEvent = event === "product_inquiry" ? "new_message" : event;
+  const notificationEvent: LeadNotificationEvent = event === "product_inquiry" || event === "customer_ticket" || event === "customer_ticket_reply"
+    ? "new_message"
+    : event;
   const result = await sendLeadNotificationIfEnabled(notificationEvent, diagnosticPayload(event, formData));
   const channels = (result.channels ?? []).map(sanitizeDiagnosticChannel);
   const response = {
@@ -428,7 +484,7 @@ export async function sendLeadNotificationDiagnostic(formData: FormData) {
     action: "simulate_lead_notification",
     entityType: "settings",
     entityId: leadNotificationSettingsKey,
-    entityLabel: "询盘通知诊断",
+    entityLabel: "客户沟通通知诊断",
     after: {
       event,
       sent: response.sent,
@@ -472,7 +528,7 @@ export async function sendSmtpTestNotification(formData: FormData) {
     !settings.smtpPort ? "SMTP Port" : "",
     !settings.smtpUser ? "SMTP User" : "",
     !settings.smtpPassword ? "SMTP Password" : "",
-    !recipients.length ? "測試收件郵箱" : ""
+    !recipients.length ? "测试收件邮箱" : ""
   ].filter(Boolean);
 
   if (missing.length) {
@@ -480,7 +536,7 @@ export async function sendSmtpTestNotification(formData: FormData) {
   }
 
   if (recipients.some((email) => !isEmail(email))) {
-    return { ok: false, error: "測試收件郵箱格式不正確。" };
+    return { ok: false, error: "测试收件邮箱格式不正确。" };
   }
 
   const message = readString(formData.get("testMessage")) || testNotificationText("smtp");
@@ -493,7 +549,7 @@ export async function sendSmtpTestNotification(formData: FormData) {
 
   return result.ok
     ? { ok: true }
-    : { ok: false, error: result.error || "SMTP 測試郵件發送失敗，請檢查配置。" };
+    : { ok: false, error: result.error || "SMTP 测试邮件发送失败，请检查配置。" };
 }
 
 export async function sendGmailTestNotification(formData: FormData) {
@@ -506,7 +562,7 @@ export async function sendGmailTestNotification(formData: FormData) {
     !settings.gmailClientSecret ? "Client Secret" : "",
     !settings.gmailRefreshToken ? "Refresh Token" : "",
     !settings.gmailSenderEmail ? "Gmail Sender Email" : "",
-    !recipients.length ? "測試收件郵箱" : ""
+    !recipients.length ? "测试收件邮箱" : ""
   ].filter(Boolean);
 
   if (missing.length) {
@@ -514,7 +570,7 @@ export async function sendGmailTestNotification(formData: FormData) {
   }
 
   if (recipients.some((email) => !isEmail(email))) {
-    return { ok: false, error: "測試收件郵箱格式不正確。" };
+    return { ok: false, error: "测试收件邮箱格式不正确。" };
   }
 
   const message = readString(formData.get("testMessage")) || testNotificationText("gmail");
@@ -527,5 +583,5 @@ export async function sendGmailTestNotification(formData: FormData) {
 
   return result.ok
     ? { ok: true }
-    : { ok: false, error: result.error || "Gmail API 測試郵件發送失敗，請檢查配置。" };
+    : { ok: false, error: result.error || "Gmail API 测试邮件发送失败，请检查配置。" };
 }

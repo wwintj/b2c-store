@@ -1,7 +1,5 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useState, useTransition } from "react";
 import { AdminToast } from "@/components/admin/admin-toast";
 import { useAdminUnsavedChanges } from "@/components/admin/unsaved-changes-provider";
@@ -20,10 +18,14 @@ import {
 } from "@/lib/settings/notification-settings-actions";
 import type { PublicNotificationSettings } from "@/lib/settings/notification-settings";
 import type { LeadNotificationSettings } from "@/lib/settings/lead-notification-settings";
+import {
+  getNotificationChannelHealth,
+  type NotificationChannelHealth
+} from "@/lib/settings/notification-health";
 
 type Status = "idle" | "success" | "error" | "test-success" | "test-error";
 type SaveStatus = "idle" | "success" | "error";
-type LeadDiagnosticEvent = "new_message" | "product_inquiry" | "high_priority" | "status_changed";
+type LeadDiagnosticEvent = "new_message" | "product_inquiry" | "customer_ticket" | "customer_ticket_reply" | "high_priority" | "status_changed";
 type LeadDiagnosticResult =
   | {
       ok: true;
@@ -45,14 +47,6 @@ type LeadDiagnosticResult =
       error: string;
     };
 
-const notificationTabs = [
-  { href: "/admin/notifications/telegram", label: "Telegram 通知" },
-  { href: "/admin/notifications/smtp", label: "SMTP 通知" },
-  { href: "/admin/notifications/gmail", label: "Gmail API 通知" },
-  { href: "/admin/notifications/events", label: "通知事件设置" },
-  { href: "/admin/notifications/leads", label: "询盘通知规则" }
-];
-
 const leadNotificationGroups: Array<{
   title: string;
   description: string;
@@ -60,9 +54,11 @@ const leadNotificationGroups: Array<{
 }> = [
   {
     title: "重要通知",
-    description: "建议开启，避免漏掉重要询盘。",
+    description: "建议开启，避免漏掉重要客户沟通。",
     events: [
-      { key: "new_message", label: "新访客留言" },
+      { key: "new_message", label: "新访客留言 / 产品咨询" },
+      { key: "customer_ticket_created", label: "新客户工单" },
+      { key: "customer_ticket_reply", label: "客户回复工单" },
       { key: "high_priority", label: "高优先级询盘" }
     ]
   },
@@ -90,13 +86,15 @@ const leadNotificationGroups: Array<{
 const leadDiagnosticEvents: Array<{ value: LeadDiagnosticEvent; label: string }> = [
   { value: "new_message", label: "新访客留言" },
   { value: "product_inquiry", label: "产品咨询样例" },
+  { value: "customer_ticket", label: "新客户工单" },
+  { value: "customer_ticket_reply", label: "客户回复工单" },
   { value: "high_priority", label: "高优先级询盘" },
   { value: "status_changed", label: "状态变化" }
 ];
 
 const reasonLabels: Record<string, string> = {
-  lead_notifications_disabled: "询盘通知总开关未启用",
-  event_disabled: "该询盘事件未启用",
+  lead_notifications_disabled: "客户沟通通知总开关未启用",
+  event_disabled: "该客户沟通事件未启用",
   notification_channel_skipped: "没有可用通知通道或通道被跳过",
   send_failed: "通知发送失败",
   email_disabled: "邮件通知未启用",
@@ -160,9 +158,9 @@ function useAdminFeedback({
     status === "success"
       ? successMessage
       : status === "test-success"
-        ? testSuccessMessage || "測試發送成功。"
+        ? testSuccessMessage || "测试发送成功。"
         : status === "error" || status === "test-error"
-          ? message || "操作失敗，請稍後再試。"
+          ? message || "操作失败，请稍后重试。"
           : "";
 
   return {
@@ -236,41 +234,78 @@ function textareaClass() {
 }
 
 function formErrorMessage(error: string | undefined) {
-  if (error === "invalid_token") return "Telegram Bot Token 格式不正確。";
-  if (error === "invalid_chat_id") return "Telegram Chat ID 格式不正確。";
-  if (error === "invalid_admin_email") return "管理員通知郵箱格式不正確。";
-  if (error === "invalid_from_email") return "發件人郵箱格式不正確。";
-  if (error === "invalid_gmail_sender") return "Gmail 發件郵箱格式不正確。";
-  if (error === "invalid_smtp_port") return "SMTP Port 必須是數字。";
+  if (error === "invalid_token") return "Telegram Bot Token 格式不正确。";
+  if (error === "invalid_chat_id") return "Telegram Chat ID 格式不正确。";
+  if (error === "invalid_admin_email") return "管理员通知邮箱格式不正确。";
+  if (error === "invalid_from_email") return "发件人邮箱格式不正确。";
+  if (error === "invalid_gmail_sender") return "Gmail 发件邮箱格式不正确。";
+  if (error === "invalid_smtp_port") return "SMTP Port 必须是 1-65535 的数字。";
+  if (error === "incomplete_telegram_config") return "启用 Telegram 前必须填写 Bot Token 和 Chat ID。";
+  if (error === "incomplete_smtp_config") return "启用 SMTP 前必须填写 Host、Port、User、Password 和管理员通知邮箱。";
+  if (error === "incomplete_gmail_config") return "启用 Gmail API 前必须填写 Client ID、Client Secret、Refresh Token、Sender Email 和管理员通知邮箱。";
   if (error === "missing_crypto_secret") {
-    return "服務器缺少 APP_ENCRYPTION_KEY，無法保存敏感配置。請先配置後再保存。";
+    return "服务器缺少 APP_ENCRYPTION_KEY，无法保存敏感配置。请先配置后再保存。";
   }
 
-  return error || "保存失敗，請稍後再試。";
+  return error || "保存失败，请稍后重试。";
 }
 
-export function NotificationSubnav() {
-  const pathname = usePathname();
+const notificationEvents = [
+  { label: "新订单", telegram: "notifyNewOrder", email: "emailNotifyNewOrder" },
+  {
+    label: "客户沟通消息",
+    description: "具体事件由“客户沟通通知规则”控制。",
+    telegram: "notifyNewContactMessage",
+    email: "emailNotifyNewContactMessage"
+  },
+  { label: "新用户注册", telegram: "notifyNewUserRegistration", email: "emailNotifyNewUserRegistration" },
+  { label: "新商品评价", telegram: "notifyNewProductReview", email: "emailNotifyNewProductReview" },
+  { label: "订单状态变化", telegram: "notifyOrderStatusChanged", email: "emailNotifyOrderStatusChanged" },
+  { label: "支付状态变化", telegram: "notifyPaymentStatusChanged", email: "emailNotifyPaymentStatusChanged" },
+  { label: "发货 / 履约更新", telegram: "notifyShipmentUpdated", email: "emailNotifyShipmentUpdated" }
+] as const satisfies ReadonlyArray<{
+  label: string;
+  description?: string;
+  telegram: keyof PublicNotificationSettings;
+  email: keyof PublicNotificationSettings;
+}>;
 
+function ChannelStatusCard({
+  title,
+  status,
+  description,
+  healthy
+}: {
+  title: string;
+  status: string;
+  description: string;
+  healthy: boolean;
+}) {
   return (
-    <nav className="mb-6 flex flex-wrap gap-2 rounded-md border bg-card p-2 text-sm">
-      {notificationTabs.map((tab) => {
-        const active = pathname === tab.href;
-        return (
-          <Link
-            key={tab.href}
-            href={tab.href}
-            className={`rounded-md px-3 py-2 transition ${
-              active
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground"
-            }`}
-          >
-            {tab.label}
-          </Link>
-        );
-      })}
-    </nav>
+    <section className="flex flex-col gap-3 rounded-md border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <h2 className="font-semibold">{title}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+      </div>
+      <span
+        className={`inline-flex w-fit rounded-full border px-3 py-1 text-xs font-semibold ${
+          healthy
+            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+            : "border-amber-200 bg-amber-50 text-amber-700"
+        }`}
+      >
+        {status}
+      </span>
+    </section>
+  );
+}
+
+function EventCheckbox({ name, defaultChecked, label }: { name: string; defaultChecked: boolean; label: string }) {
+  return (
+    <label className="flex items-center gap-2 text-sm">
+      <input type="checkbox" name={name} value="true" defaultChecked={defaultChecked} className="h-4 w-4" />
+      <span className="md:sr-only">{label}</span>
+    </label>
   );
 }
 
@@ -283,9 +318,10 @@ export function TelegramNotificationForm({
 }) {
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const { hasUnsavedChanges, setHasUnsavedChanges } = useAdminUnsavedChanges();
+  const health = getNotificationChannelHealth(settings).telegram;
   const feedback = useAdminFeedback({
-    successMessage: "Telegram 設置已保存。",
-    testSuccessMessage: "Telegram 測試通知發送成功。"
+    successMessage: "Telegram 设置已保存。",
+    testSuccessMessage: "Telegram 测试通知发送成功。"
   });
   const markDirty = () => {
     setSaveStatus("idle");
@@ -295,6 +331,12 @@ export function TelegramNotificationForm({
   return (
     <div className="space-y-6">
       {feedback.toast}
+      <ChannelStatusCard
+        title="Telegram 通道状态"
+        status={health.runtimeLabel}
+        description={`配置状态：${health.configurationLabel}${maskedToken ? `；Token：${maskedToken}` : ""}`}
+        healthy={health.available}
+      />
       <form
         className="space-y-4 rounded-md border bg-card p-4"
         onChange={markDirty}
@@ -325,33 +367,25 @@ export function TelegramNotificationForm({
       >
         <ToggleField
           name="telegramEnabled"
-          title="啟用 Telegram 通知"
-          description="開啟後，已啟用的 Telegram 事件會嘗試發送通知。"
+          title="启用 Telegram 通知"
+          description="启用前必须保存有效的 Bot Token 和 Chat ID。"
           defaultChecked={settings.telegramEnabled}
         />
         <Field
           label="Telegram Bot Token"
-          hint="保存和發送時會自動去除前後空格；留空則保留已保存 Token。"
+          hint="保存和发送时会自动去除首尾空格；留空则保留已保存 Token。"
         >
-          {maskedToken ? (
-            <span className="mb-2 block rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
-              目前保存：{maskedToken}
-            </span>
-          ) : null}
+          <span className="mb-2 block rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+            {settings.hasTelegramBotToken ? "Token 已保存。" : "Token 未保存。"}
+          </span>
           <input
             name="telegramBotToken"
             type="password"
             autoComplete="off"
-            placeholder={maskedToken ? "留空則保留目前 Token" : "例如 123456:ABC..."}
+            placeholder={maskedToken ? "留空则保留已保存 Token" : "例如 123456:ABC..."}
             className={inputClass()}
           />
         </Field>
-        <ToggleField
-          name="clearTelegramBotToken"
-          title="清除目前 Telegram Bot Token"
-          description="勾選後保存會移除已保存的 Token。"
-          defaultChecked={false}
-        />
         <Field label="Telegram Chat ID">
           <input
             name="telegramChatId"
@@ -367,9 +401,20 @@ export function TelegramNotificationForm({
             saveStatus={saveStatus === "success" ? "saved" : saveStatus === "error" ? "error" : "idle"}
           />
           <Button type="submit" disabled={feedback.pending}>
-            {feedback.pending ? "保存中..." : "保存 Telegram 設置"}
+            {feedback.pending ? "保存中..." : "保存 Telegram 设置"}
           </Button>
         </div>
+        <details className="rounded-md border border-red-200 bg-red-50/50 p-3 text-sm">
+          <summary className="cursor-pointer font-medium text-red-700">危险操作</summary>
+          <div className="mt-3">
+            <ToggleField
+              name="clearTelegramBotToken"
+              title="清除已保存的 Telegram Bot Token"
+              description="勾选后保存会移除 Token；如果同时启用通道，保存会被配置完整性校验阻止。"
+              defaultChecked={false}
+            />
+          </div>
+        </details>
       </form>
 
       <form
@@ -382,7 +427,7 @@ export function TelegramNotificationForm({
           feedback.startTesting(async () => {
             try {
               const result = await sendTelegramTestNotification(formData);
-              if (!result.ok) feedback.setMessage(result.error || "Telegram 測試通知發送失敗。");
+              if (!result.ok) feedback.setMessage(result.error || "Telegram 测试通知发送失败。");
               feedback.setStatus(result.ok ? "test-success" : "test-error");
             } catch {
               feedback.setStatus("test-error");
@@ -391,9 +436,9 @@ export function TelegramNotificationForm({
         }}
       >
         <p className="rounded-md border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-          測試按鈕會使用目前已保存的 Telegram 配置，不會保存本頁未提交的修改。
+          测试只使用当前已保存的 Telegram 配置，不会保存本页尚未提交的修改。
         </p>
-        <Field label="測試消息內容">
+        <Field label="测试消息内容">
           <textarea
             name="testMessage"
             defaultValue={`B2C Store 测试通知\n\n这是一条来自网站通知设置的 Telegram 测试消息。`}
@@ -401,7 +446,7 @@ export function TelegramNotificationForm({
           />
         </Field>
         <Button type="submit" variant="outline" disabled={feedback.testing}>
-          {feedback.testing ? "發送中..." : "發送 Telegram 測試通知"}
+          {feedback.testing ? "发送中..." : "发送 Telegram 测试通知"}
         </Button>
       </form>
     </div>
@@ -411,9 +456,10 @@ export function TelegramNotificationForm({
 export function SmtpNotificationForm({ settings }: { settings: PublicNotificationSettings }) {
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const { hasUnsavedChanges, setHasUnsavedChanges } = useAdminUnsavedChanges();
+  const health = getNotificationChannelHealth(settings).smtp;
   const feedback = useAdminFeedback({
-    successMessage: "SMTP 設置已保存。",
-    testSuccessMessage: "SMTP 測試郵件發送成功。"
+    successMessage: "SMTP 设置已保存。",
+    testSuccessMessage: "SMTP 测试邮件发送成功。"
   });
   const markDirty = () => {
     setSaveStatus("idle");
@@ -423,6 +469,12 @@ export function SmtpNotificationForm({ settings }: { settings: PublicNotificatio
   return (
     <div className="space-y-6">
       {feedback.toast}
+      <ChannelStatusCard
+        title="SMTP 通道状态"
+        status={health.runtimeLabel}
+        description={`配置状态：${health.configurationLabel}；密码${settings.hasSmtpPassword ? "已保存" : "未保存"}`}
+        healthy={health.current && health.configured}
+      />
       <form
         className="space-y-4 rounded-md border bg-card p-4"
         onChange={markDirty}
@@ -453,8 +505,8 @@ export function SmtpNotificationForm({ settings }: { settings: PublicNotificatio
       >
         <ToggleField
           name="smtpEnabled"
-          title="啟用 SMTP 郵件通知"
-          description="保存本頁只會更新 SMTP 相關配置，不會改動 Telegram 或 Gmail API。"
+          title="将 SMTP 设为当前邮件通道"
+          description="启用后会切换到 SMTP；关闭备用 SMTP 不会停用当前 Gmail API。"
           defaultChecked={settings.emailEnabled && settings.emailProvider === "smtp"}
         />
         <div className="grid gap-4 md:grid-cols-[1fr_140px]">
@@ -471,27 +523,25 @@ export function SmtpNotificationForm({ settings }: { settings: PublicNotificatio
           </Field>
           <Field
             label="SMTP Password"
-            hint="密碼不會明文顯示；留空則保留已保存密碼。Gmail 請使用 App Password。"
+            hint="密码不会明文显示；留空则保留已保存密码。Gmail SMTP 请使用 App Password。"
           >
-            {settings.hasSmtpPassword ? (
-              <span className="mb-2 block rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
-                目前已保存 SMTP 密碼。
-              </span>
-            ) : null}
+            <span className="mb-2 block rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+              SMTP 密码{settings.hasSmtpPassword ? "已保存" : "未保存"}。
+            </span>
             <input
               name="smtpPassword"
               type="password"
               autoComplete="new-password"
-              placeholder={settings.hasSmtpPassword ? "留空保留已保存密碼" : "輸入 SMTP 密碼"}
+              placeholder={settings.hasSmtpPassword ? "留空保留已保存密码" : "输入 SMTP 密码"}
               className={inputClass()}
             />
           </Field>
         </div>
         <div className="grid gap-4 md:grid-cols-2">
-          <Field label="發件人名稱">
+          <Field label="发件人名称">
             <input name="emailFromName" defaultValue={settings.emailFromName} placeholder="B2C Store" className={inputClass()} />
           </Field>
-          <Field label="發件人郵箱">
+          <Field label="发件人邮箱">
             <input
               name="emailFromAddress"
               type="email"
@@ -501,7 +551,7 @@ export function SmtpNotificationForm({ settings }: { settings: PublicNotificatio
             />
           </Field>
         </div>
-        <Field label="管理員通知郵箱" hint="多個郵箱請用英文逗號分隔。">
+        <Field label="管理员通知邮箱" hint="多个邮箱请用英文逗号分隔。">
           <input
             name="adminNotificationEmail"
             defaultValue={settings.adminNotificationEmail}
@@ -509,20 +559,12 @@ export function SmtpNotificationForm({ settings }: { settings: PublicNotificatio
             className={inputClass()}
           />
         </Field>
-        <div className="grid gap-3 md:grid-cols-2">
-          <ToggleField
-            name="smtpSecure"
-            title="使用 SSL / TLS"
-            description="端口 465 通常需要開啟。"
-            defaultChecked={settings.smtpSecure}
-          />
-          <ToggleField
-            name="clearSmtpPassword"
-            title="清除已保存 SMTP 密碼"
-            description="勾選後保存會移除已保存密碼。"
-            defaultChecked={false}
-          />
-        </div>
+        <ToggleField
+          name="smtpSecure"
+          title="使用 SSL / TLS"
+          description="端口 465 通常需要开启。"
+          defaultChecked={settings.smtpSecure}
+        />
         <div className="flex flex-wrap items-center gap-3">
           <UnsavedStatusIndicator
             isDirty={hasUnsavedChanges}
@@ -530,9 +572,20 @@ export function SmtpNotificationForm({ settings }: { settings: PublicNotificatio
             saveStatus={saveStatus === "success" ? "saved" : saveStatus === "error" ? "error" : "idle"}
           />
           <Button type="submit" disabled={feedback.pending}>
-            {feedback.pending ? "保存中..." : "保存 SMTP 設置"}
+            {feedback.pending ? "保存中..." : "保存 SMTP 设置"}
           </Button>
         </div>
+        <details className="rounded-md border border-red-200 bg-red-50/50 p-3 text-sm">
+          <summary className="cursor-pointer font-medium text-red-700">危险操作</summary>
+          <div className="mt-3">
+            <ToggleField
+              name="clearSmtpPassword"
+              title="清除已保存的 SMTP 密码"
+              description="勾选后保存会移除密码；启用 SMTP 时必须先提供新密码。"
+              defaultChecked={false}
+            />
+          </div>
+        </details>
       </form>
 
       <form
@@ -545,7 +598,7 @@ export function SmtpNotificationForm({ settings }: { settings: PublicNotificatio
           feedback.startTesting(async () => {
             try {
               const result = await sendSmtpTestNotification(formData);
-              if (!result.ok) feedback.setMessage(result.error || "SMTP 測試郵件發送失敗。");
+              if (!result.ok) feedback.setMessage(result.error || "SMTP 测试邮件发送失败。");
               feedback.setStatus(result.ok ? "test-success" : "test-error");
             } catch {
               feedback.setStatus("test-error");
@@ -554,12 +607,12 @@ export function SmtpNotificationForm({ settings }: { settings: PublicNotificatio
         }}
       >
         <p className="rounded-md border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-          測試按鈕會使用目前已保存的 SMTP 配置，不會保存本頁未提交的修改。
+          测试只使用当前已保存的 SMTP 配置，不会保存本页尚未提交的修改。
         </p>
-        <Field label="測試收件郵箱" hint="留空則使用已保存的管理員通知郵箱。">
+        <Field label="测试收件邮箱" hint="留空则使用已保存的管理员通知邮箱。">
           <input name="testEmail" defaultValue={settings.adminNotificationEmail} className={inputClass()} />
         </Field>
-        <Field label="測試郵件內容">
+        <Field label="测试邮件内容">
           <textarea
             name="testMessage"
             defaultValue={`B2C Store 测试通知\n\n这是一条来自网站通知设置的 SMTP 测试邮件。\n如果你收到这封邮件，说明该通知渠道工作正常。`}
@@ -567,7 +620,7 @@ export function SmtpNotificationForm({ settings }: { settings: PublicNotificatio
           />
         </Field>
         <Button type="submit" variant="outline" disabled={feedback.testing}>
-          {feedback.testing ? "發送中..." : "發送 SMTP 測試郵件"}
+          {feedback.testing ? "发送中..." : "发送 SMTP 测试邮件"}
         </Button>
       </form>
     </div>
@@ -577,9 +630,10 @@ export function SmtpNotificationForm({ settings }: { settings: PublicNotificatio
 export function GmailNotificationForm({ settings }: { settings: PublicNotificationSettings }) {
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const { hasUnsavedChanges, setHasUnsavedChanges } = useAdminUnsavedChanges();
+  const health = getNotificationChannelHealth(settings).gmail;
   const feedback = useAdminFeedback({
-    successMessage: "Gmail API 設置已保存。",
-    testSuccessMessage: "Gmail API 測試郵件發送成功。"
+    successMessage: "Gmail API 设置已保存。",
+    testSuccessMessage: "Gmail API 测试邮件发送成功。"
   });
   const markDirty = () => {
     setSaveStatus("idle");
@@ -589,6 +643,12 @@ export function GmailNotificationForm({ settings }: { settings: PublicNotificati
   return (
     <div className="space-y-6">
       {feedback.toast}
+      <ChannelStatusCard
+        title="Gmail API 通道状态"
+        status={health.runtimeLabel}
+        description={`配置状态：${health.configurationLabel}；Client Secret ${settings.hasGmailClientSecret ? "已保存" : "未保存"}；Refresh Token ${settings.hasGmailRefreshToken ? "已保存" : "未保存"}`}
+        healthy={health.current && health.configured}
+      />
       <form
         className="space-y-4 rounded-md border bg-card p-4"
         onChange={markDirty}
@@ -619,29 +679,27 @@ export function GmailNotificationForm({ settings }: { settings: PublicNotificati
       >
         <ToggleField
           name="gmailEnabled"
-          title="啟用 Gmail API 郵件通知"
-          description="保存本頁只會更新 Gmail API 相關配置，不會改動 Telegram 或 SMTP。"
+          title="将 Gmail API 设为当前邮件通道"
+          description="启用后会切换到 Gmail API；关闭备用 Gmail API 不会停用当前 SMTP。"
           defaultChecked={settings.emailEnabled && settings.emailProvider === "gmail_api"}
         />
         <div className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
           OAuth Redirect URI：<code>/api/admin/notifications/gmail/callback</code>
-          <span className="ml-2">目前先支持手動填寫 Refresh Token。</span>
+          <span className="ml-2">当前支持手动填写 Refresh Token。</span>
         </div>
         <Field label="Google OAuth Client ID">
           <input name="gmailClientId" defaultValue={settings.gmailClientId} placeholder="Client ID" className={inputClass()} />
         </Field>
         <div className="grid gap-4 md:grid-cols-2">
-          <Field label="Google OAuth Client Secret" hint="留空則保留已保存密鑰。">
-            {settings.hasGmailClientSecret ? (
-              <span className="mb-2 block rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
-                目前已保存 Client Secret。
-              </span>
-            ) : null}
+          <Field label="Google OAuth Client Secret" hint="留空则保留已保存密钥。">
+            <span className="mb-2 block rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+              Client Secret {settings.hasGmailClientSecret ? "已保存" : "未保存"}。
+            </span>
             <input
               name="gmailClientSecret"
               type="password"
               autoComplete="new-password"
-              placeholder={settings.hasGmailClientSecret ? "留空保留已保存密鑰" : "輸入 Client Secret"}
+              placeholder={settings.hasGmailClientSecret ? "留空保留已保存密钥" : "输入 Client Secret"}
               className={inputClass()}
             />
           </Field>
@@ -655,33 +713,25 @@ export function GmailNotificationForm({ settings }: { settings: PublicNotificati
             />
           </Field>
         </div>
-        <Field label="Gmail Refresh Token" hint="留空則保留已保存 Refresh Token。">
-          {settings.hasGmailRefreshToken ? (
-            <span className="mb-2 block rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
-              目前已連接 Gmail{settings.gmailSenderEmail ? `：${settings.gmailSenderEmail}` : ""}。
-              {settings.gmailConnectedAt ? ` 連接時間：${settings.gmailConnectedAt}` : ""}
-            </span>
-          ) : null}
+        <Field label="Gmail Refresh Token" hint="留空则保留已保存 Refresh Token。">
+          <span className="mb-2 block rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+            Refresh Token {settings.hasGmailRefreshToken ? "已保存" : "未保存"}。
+            {settings.gmailConnectedAt ? ` 连接时间：${settings.gmailConnectedAt}` : ""}
+          </span>
           <textarea
             name="gmailRefreshToken"
-            placeholder={settings.hasGmailRefreshToken ? "留空保留已保存 Refresh Token" : "輸入 Refresh Token"}
+            placeholder={settings.hasGmailRefreshToken ? "留空保留已保存 Refresh Token" : "输入 Refresh Token"}
             className={textareaClass()}
           />
         </Field>
-        <div className="grid gap-3 md:grid-cols-2">
-          <ToggleField
-            name="clearGmailClientSecret"
-            title="清除 Gmail Client Secret"
-            description="勾選後保存會移除已保存密鑰。"
-            defaultChecked={false}
+        <Field label="管理员通知邮箱" hint="多个邮箱请用英文逗号分隔；SMTP 与 Gmail API 共用此收件人列表。">
+          <input
+            name="adminNotificationEmail"
+            defaultValue={settings.adminNotificationEmail}
+            placeholder="admin@example.com, ops@example.com"
+            className={inputClass()}
           />
-          <ToggleField
-            name="clearGmailRefreshToken"
-            title="斷開 Gmail / 清除 Refresh Token"
-            description="勾選後保存會清除 Gmail API 授權。"
-            defaultChecked={false}
-          />
-        </div>
+        </Field>
         <div className="flex flex-wrap items-center gap-3">
           <UnsavedStatusIndicator
             isDirty={hasUnsavedChanges}
@@ -689,9 +739,26 @@ export function GmailNotificationForm({ settings }: { settings: PublicNotificati
             saveStatus={saveStatus === "success" ? "saved" : saveStatus === "error" ? "error" : "idle"}
           />
           <Button type="submit" disabled={feedback.pending}>
-            {feedback.pending ? "保存中..." : "保存 Gmail API 設置"}
+            {feedback.pending ? "保存中..." : "保存 Gmail API 设置"}
           </Button>
         </div>
+        <details className="rounded-md border border-red-200 bg-red-50/50 p-3 text-sm">
+          <summary className="cursor-pointer font-medium text-red-700">危险操作</summary>
+          <div className="mt-3 grid gap-3 md:grid-cols-2">
+            <ToggleField
+              name="clearGmailClientSecret"
+              title="清除 Gmail Client Secret"
+              description="勾选后保存会移除已保存密钥。"
+              defaultChecked={false}
+            />
+            <ToggleField
+              name="clearGmailRefreshToken"
+              title="断开 Gmail / 清除 Refresh Token"
+              description="勾选后保存会清除 Gmail API 授权。"
+              defaultChecked={false}
+            />
+          </div>
+        </details>
       </form>
 
       <form
@@ -704,7 +771,7 @@ export function GmailNotificationForm({ settings }: { settings: PublicNotificati
           feedback.startTesting(async () => {
             try {
               const result = await sendGmailTestNotification(formData);
-              if (!result.ok) feedback.setMessage(result.error || "Gmail API 測試郵件發送失敗。");
+              if (!result.ok) feedback.setMessage(result.error || "Gmail API 测试邮件发送失败。");
               feedback.setStatus(result.ok ? "test-success" : "test-error");
             } catch {
               feedback.setStatus("test-error");
@@ -713,12 +780,12 @@ export function GmailNotificationForm({ settings }: { settings: PublicNotificati
         }}
       >
         <p className="rounded-md border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-          測試按鈕會使用目前已保存的 Gmail API 配置，不會保存本頁未提交的修改。
+          测试只使用当前已保存的 Gmail API 配置，不会保存本页尚未提交的修改。
         </p>
-        <Field label="測試收件郵箱" hint="留空則使用已保存的管理員通知郵箱。">
+        <Field label="测试收件邮箱" hint="留空则使用已保存的管理员通知邮箱。">
           <input name="testEmail" defaultValue={settings.adminNotificationEmail} className={inputClass()} />
         </Field>
-        <Field label="測試郵件內容">
+        <Field label="测试邮件内容">
           <textarea
             name="testMessage"
             defaultValue={`B2C Store 测试通知\n\n这是一条来自网站通知设置的 Gmail API 测试邮件。\n如果你收到这封邮件，说明该通知渠道工作正常。`}
@@ -726,7 +793,7 @@ export function GmailNotificationForm({ settings }: { settings: PublicNotificati
           />
         </Field>
         <Button type="submit" variant="outline" disabled={feedback.testing}>
-          {feedback.testing ? "發送中..." : "發送 Gmail API 測試郵件"}
+          {feedback.testing ? "发送中..." : "发送 Gmail API 测试邮件"}
         </Button>
       </form>
     </div>
@@ -734,73 +801,114 @@ export function GmailNotificationForm({ settings }: { settings: PublicNotificati
 }
 
 export function NotificationEventsForm({ settings }: { settings: PublicNotificationSettings }) {
-  const feedback = useAdminFeedback({ successMessage: "通知事件設置已保存。" });
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
+  const { hasUnsavedChanges, setHasUnsavedChanges } = useAdminUnsavedChanges();
+  const feedback = useAdminFeedback({ successMessage: "通知事件设置已保存。" });
+  const health = getNotificationChannelHealth(settings);
+  const emailColumnLabel = `邮件（${health.currentEmailLabel}）`;
+  const markDirty = () => {
+    setSaveStatus("idle");
+    setHasUnsavedChanges(true);
+  };
 
   return (
     <div className="space-y-6">
       {feedback.toast}
       <form
         className="space-y-6"
+        onChange={markDirty}
         onSubmit={(event) => {
           event.preventDefault();
           feedback.setStatus("idle");
+          setSaveStatus("idle");
           const formData = new FormData(event.currentTarget);
           feedback.startTransition(async () => {
             try {
               const result = await saveNotificationEventSettings(formData);
-              if (!result.ok) feedback.setMessage(formErrorMessage(result.error));
+              if (!result.ok) {
+                feedback.setMessage(formErrorMessage(result.error));
+                setHasUnsavedChanges(true);
+                setSaveStatus("error");
+              } else {
+                setHasUnsavedChanges(false);
+                setSaveStatus("success");
+              }
               feedback.setStatus(result.ok ? "success" : "error");
             } catch {
+              setHasUnsavedChanges(true);
+              setSaveStatus("error");
               feedback.setStatus("error");
             }
           });
         }}
       >
-        <section className="space-y-4 rounded-md border bg-card p-4">
-          <h2 className="text-lg font-semibold">Telegram 事件</h2>
-          <div className="grid gap-3 md:grid-cols-2">
-            <ToggleField name="notifyNewOrder" title="新訂單通知" defaultChecked={settings.notifyNewOrder} />
-            <ToggleField name="notifyNewContactMessage" title="新留言通知" defaultChecked={settings.notifyNewContactMessage} />
-            <ToggleField name="notifyNewUserRegistration" title="新用戶註冊通知" defaultChecked={settings.notifyNewUserRegistration} />
-            <ToggleField name="notifyOrderStatusChanged" title="訂單狀態變化通知" defaultChecked={settings.notifyOrderStatusChanged} />
-            <ToggleField name="notifyPaymentStatusChanged" title="支付狀態變化通知" defaultChecked={settings.notifyPaymentStatusChanged} />
-            <ToggleField name="notifyShipmentUpdated" title="發貨 / 履約更新通知" defaultChecked={settings.notifyShipmentUpdated} />
+        <section className="overflow-hidden rounded-md border bg-card">
+          <div className="border-b p-4">
+            <h2 className="text-lg font-semibold">业务事件与发送通道</h2>
+            <p className="mt-1 text-sm text-muted-foreground">每个事件可独立选择 Telegram 和邮件通知。</p>
+          </div>
+          <div className="hidden grid-cols-[minmax(0,1fr)_140px_140px] gap-4 border-b bg-muted/40 px-4 py-3 text-xs font-semibold text-muted-foreground md:grid">
+            <span>业务事件</span>
+            <span>Telegram{settings.telegramEnabled ? "" : "（未启用）"}</span>
+            <span>{emailColumnLabel}</span>
+          </div>
+          <div className="divide-y">
+            {notificationEvents.map((item) => (
+              <div
+                key={item.telegram}
+                className="grid grid-cols-2 gap-3 px-4 py-4 md:grid-cols-[minmax(0,1fr)_140px_140px] md:items-center md:gap-4"
+              >
+                <div className="col-span-2 md:col-span-1">
+                  <p className="font-medium">{item.label}</p>
+                  {"description" in item ? <p className="mt-1 text-xs text-muted-foreground">{item.description}</p> : null}
+                </div>
+                <EventCheckbox
+                  name={item.telegram}
+                  defaultChecked={Boolean(settings[item.telegram])}
+                  label={settings.telegramEnabled ? "Telegram" : "Telegram（未启用）"}
+                />
+                <EventCheckbox name={item.email} defaultChecked={Boolean(settings[item.email])} label={emailColumnLabel} />
+              </div>
+            ))}
           </div>
         </section>
 
-        <section className="space-y-4 rounded-md border bg-card p-4">
-          <h2 className="text-lg font-semibold">郵件事件</h2>
-          <div className="grid gap-3 md:grid-cols-2">
-            <ToggleField name="emailNotifyNewOrder" title="新訂單郵件" defaultChecked={settings.emailNotifyNewOrder} />
-            <ToggleField name="emailNotifyNewContactMessage" title="新留言郵件" defaultChecked={settings.emailNotifyNewContactMessage} />
-            <ToggleField name="emailNotifyNewUserRegistration" title="新用戶註冊郵件" defaultChecked={settings.emailNotifyNewUserRegistration} />
-            <ToggleField name="emailNotifyOrderStatusChanged" title="訂單狀態變化郵件" defaultChecked={settings.emailNotifyOrderStatusChanged} />
-            <ToggleField name="emailNotifyPaymentStatusChanged" title="支付狀態變化郵件" defaultChecked={settings.emailNotifyPaymentStatusChanged} />
-            <ToggleField name="emailNotifyShipmentUpdated" title="發貨 / 履約更新郵件" defaultChecked={settings.emailNotifyShipmentUpdated} />
-          </div>
-        </section>
-
-        <Button type="submit" disabled={feedback.pending}>
-          {feedback.pending ? "保存中..." : "保存通知事件設置"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <UnsavedStatusIndicator
+            isDirty={hasUnsavedChanges}
+            isSaving={feedback.pending}
+            saveStatus={saveStatus === "success" ? "saved" : saveStatus === "error" ? "error" : "idle"}
+          />
+          <Button type="submit" disabled={feedback.pending}>
+            {feedback.pending ? "保存中..." : "保存通知事件设置"}
+          </Button>
+        </div>
       </form>
     </div>
   );
 }
 
 export function LeadNotificationSettingsForm({
-  settings
+  settings,
+  notificationSettings,
+  health
 }: {
   settings: LeadNotificationSettings;
+  notificationSettings: PublicNotificationSettings;
+  health: NotificationChannelHealth;
 }) {
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const [diagnosticResult, setDiagnosticResult] = useState<LeadDiagnosticResult | null>(null);
   const { hasUnsavedChanges, setHasUnsavedChanges } = useAdminUnsavedChanges();
   const feedback = useAdminFeedback({
-    successMessage: "询盘通知规则已保存。",
-    testSuccessMessage: "询盘通知诊断已完成。"
+    successMessage: "客户沟通通知规则已保存。",
+    testSuccessMessage: "客户沟通通知诊断已完成。"
   });
   const summary = diagnosticSummary(diagnosticResult);
+  const anyRuleEnabled = Object.values(settings.events).some(Boolean);
+  const contactEventDisabled =
+    !notificationSettings.notifyNewContactMessage
+    && !notificationSettings.emailNotifyNewContactMessage;
   const markDirty = () => {
     setSaveStatus("idle");
     setHasUnsavedChanges(true);
@@ -837,17 +945,45 @@ export function LeadNotificationSettingsForm({
           });
         }}
       >
+        <section className="grid gap-3 md:grid-cols-3">
+          <div className="rounded-md border bg-card p-4">
+            <p className="text-xs text-muted-foreground">Telegram</p>
+            <p className="mt-1 font-semibold">{health.telegram.available ? "可用" : health.telegram.runtimeLabel}</p>
+          </div>
+          <div className="rounded-md border bg-card p-4">
+            <p className="text-xs text-muted-foreground">邮件</p>
+            <p className="mt-1 font-semibold">
+              {health.emailAvailable ? `${health.currentEmailLabel} 可用` : health.currentEmailLabel === "未启用" ? "未启用" : "配置不完整"}
+            </p>
+          </div>
+          <div className="rounded-md border bg-card p-4">
+            <p className="text-xs text-muted-foreground">通知总开关</p>
+            <p className="mt-1 font-semibold">{settings.enabled ? "已启用" : "已关闭"}</p>
+          </div>
+        </section>
+
+        {settings.enabled && !health.telegram.available && !health.emailAvailable ? (
+          <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+            客户沟通通知已启用，但当前没有可用的 Telegram 或邮件通道。请先完成通道配置。
+          </p>
+        ) : null}
+        {settings.enabled && anyRuleEnabled && contactEventDisabled ? (
+          <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+            客户沟通规则已启用，但“新访客留言”在通知事件矩阵中的 Telegram 和邮件通道均已关闭。
+          </p>
+        ) : null}
+
         <section className="space-y-4 rounded-md border bg-card p-4">
           <div>
-            <h2 className="text-lg font-semibold">询盘通知规则</h2>
+            <h2 className="text-lg font-semibold">客户沟通通知规则</h2>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              选择哪些询盘事件需要发送后台通知。通知会使用当前已配置并启用的 Telegram、SMTP 或 Gmail API 通道。
+              选择访客留言、产品咨询和客户工单中的哪些事件需要发送管理员通知。
             </p>
           </div>
           <ToggleField
             name="enabled"
-            title="启用询盘通知"
-            description="关闭后，所有询盘事件都不会触发通知。事件开关会保留，方便后续重新启用。"
+            title="启用客户沟通通知"
+            description="关闭后，所有客户沟通事件都不会触发通知；各事件开关会保留。"
             defaultChecked={settings.enabled}
           />
         </section>
@@ -879,7 +1015,7 @@ export function LeadNotificationSettingsForm({
             saveStatus={saveStatus === "success" ? "saved" : saveStatus === "error" ? "error" : "idle"}
           />
           <Button type="submit" disabled={feedback.pending}>
-            {feedback.pending ? "保存中..." : "保存询盘通知规则"}
+            {feedback.pending ? "保存中..." : "保存客户沟通通知规则"}
           </Button>
         </div>
       </form>
@@ -915,9 +1051,9 @@ export function LeadNotificationSettingsForm({
         }}
       >
         <div>
-          <h2 className="text-lg font-semibold">询盘通知诊断</h2>
+          <h2 className="text-lg font-semibold">客户沟通通知诊断</h2>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            这里会使用当前已保存的询盘通知规则和通知通道配置发送一条模拟业务通知。不会创建真实询盘，不会保存本页未提交的修改。如刚修改规则，请先保存后再测试。
+            这里会使用当前已保存的客户沟通规则和通知通道配置发送一条模拟通知。不会创建真实留言或工单，也不会保存本页尚未提交的修改。如刚修改规则，请先保存后再测试。
             选择“产品咨询样例”时，如留言内容仍是默认测试文本，系统会自动发送带产品上下文的样例。
           </p>
         </div>
@@ -958,7 +1094,7 @@ export function LeadNotificationSettingsForm({
         </Field>
 
         <Button type="submit" disabled={feedback.testing}>
-          {feedback.testing ? "发送中..." : "发送模拟询盘通知"}
+          {feedback.testing ? "发送中..." : "发送模拟客户沟通通知"}
         </Button>
 
         {diagnosticResult ? (

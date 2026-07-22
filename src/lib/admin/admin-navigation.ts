@@ -101,7 +101,7 @@ export const adminNav: AdminNavSection[] = [
       { href: "/admin/notifications/smtp", label: "SMTP 通知" },
       { href: "/admin/notifications/gmail", label: "Gmail API 通知" },
       { href: "/admin/notifications/events", label: "通知事件设置" },
-      { href: "/admin/notifications/leads", label: "询盘通知规则" }
+      { href: "/admin/notifications/leads", label: "客户沟通通知规则" }
     ]
   },
   {

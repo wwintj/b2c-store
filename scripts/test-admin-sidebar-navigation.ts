@@ -65,7 +65,7 @@ assert.deepEqual(byId.get("notifications")?.items.map((item) => item.label), [
   "SMTP 通知",
   "Gmail API 通知",
   "通知事件设置",
-  "询盘通知规则"
+  "客户沟通通知规则"
 ]);
 assert.deepEqual(byId.get("seo")?.items.map((item) => [item.href, item.label]), [
   ["/admin/seo", "SEO 概览"],
@@ -111,7 +111,7 @@ const shellSource = await readFile("src/components/admin-shell.tsx", "utf8");
 const sidebarSource = await readFile("src/components/admin-sidebar-nav.tsx", "utf8");
 const countsSource = await readFile("src/lib/admin/admin-menu-counts.ts", "utf8");
 const contactPageSource = await readFile("src/app/admin/contact/messages/page.tsx", "utf8");
-const notificationFormSource = await readFile("src/components/admin/notification-settings-form.tsx", "utf8");
+const notificationSubnavSource = await readFile("src/components/admin/notification-subnav.tsx", "utf8");
 
 assert(shellSource.includes('import { adminNav } from "@/lib/admin/admin-navigation"'));
 assert(shellSource.includes('className="mb-5 rounded-lg border bg-card md:hidden"'), "mobile navigation must consume the shared configuration");
@@ -125,8 +125,8 @@ assert(countsSource.includes("orders,"));
 assert(countsSource.includes("reviews: pendingReviews + pendingReviewEdits"));
 assert(contactPageSource.includes('title="访客留言与询盘"'));
 assert(!contactPageSource.includes('title="访客留言 / 询盘管理"'));
-assert(notificationFormSource.includes('{ href: "/admin/notifications/events", label: "通知事件设置" }'));
-assert(notificationFormSource.includes('{ href: "/admin/notifications/leads", label: "询盘通知规则" }'));
+assert(notificationSubnavSource.includes('{ href: "/admin/notifications/events", label: "通知事件设置" }'));
+assert(notificationSubnavSource.includes('{ href: "/admin/notifications/leads", label: "客户沟通通知规则" }'));
 
 console.log("Admin sidebar navigation tests passed.");
 }

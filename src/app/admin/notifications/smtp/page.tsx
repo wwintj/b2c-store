@@ -1,8 +1,6 @@
 import { AdminShell } from "@/components/admin-shell";
-import {
-  NotificationSubnav,
-  SmtpNotificationForm
-} from "@/components/admin/notification-settings-form";
+import { SmtpNotificationForm } from "@/components/admin/notification-settings-form";
+import { NotificationSubnav } from "@/components/admin/notification-subnav";
 import {
   getNotificationSettings,
   toPublicNotificationSettings
@@ -14,7 +12,7 @@ export default async function AdminSmtpNotificationsPage() {
   return (
     <AdminShell
       title="SMTP 通知"
-      description="獨立配置 SMTP / Gmail App Password 郵件通知，並發送 SMTP 測試郵件。"
+      description="独立配置 SMTP / Gmail App Password 邮件通知，并发送 SMTP 测试邮件。"
       callbackUrl="/admin/notifications/smtp"
     >
       <NotificationSubnav />

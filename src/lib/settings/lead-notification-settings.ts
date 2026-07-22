@@ -8,6 +8,8 @@ export const leadNotificationSettingsKey = "lead_notification_settings";
 
 export const leadNotificationEventKeys = [
   "new_message",
+  "customer_ticket_created",
+  "customer_ticket_reply",
   "high_priority",
   "status_changed",
   "priority_changed",
@@ -29,6 +31,8 @@ export const defaultLeadNotificationSettings: LeadNotificationSettings = {
   enabled: true,
   events: {
     new_message: true,
+    customer_ticket_created: true,
+    customer_ticket_reply: true,
     high_priority: true,
     status_changed: false,
     priority_changed: false,
@@ -86,12 +90,12 @@ export async function saveLeadNotificationSettingsValue(settings: LeadNotificati
     where: { key: leadNotificationSettingsKey },
     update: {
       value: normalized,
-      description: "Controls visitor inquiry notification rules."
+      description: "Controls visitor inquiry and customer ticket notification rules."
     },
     create: {
       key: leadNotificationSettingsKey,
       value: normalized,
-      description: "Controls visitor inquiry notification rules."
+      description: "Controls visitor inquiry and customer ticket notification rules."
     }
   });
 

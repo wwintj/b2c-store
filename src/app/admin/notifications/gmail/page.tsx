@@ -1,8 +1,6 @@
 import { AdminShell } from "@/components/admin-shell";
-import {
-  GmailNotificationForm,
-  NotificationSubnav
-} from "@/components/admin/notification-settings-form";
+import { GmailNotificationForm } from "@/components/admin/notification-settings-form";
+import { NotificationSubnav } from "@/components/admin/notification-subnav";
 import {
   getNotificationSettings,
   toPublicNotificationSettings
@@ -14,7 +12,7 @@ export default async function AdminGmailNotificationsPage() {
   return (
     <AdminShell
       title="Gmail API 通知"
-      description="獨立配置 Gmail API OAuth 郵件通知。當前支持手動填寫 Refresh Token。"
+      description="独立配置 Gmail API OAuth 邮件通知。当前支持手动填写 Refresh Token。"
       callbackUrl="/admin/notifications/gmail"
     >
       <NotificationSubnav />

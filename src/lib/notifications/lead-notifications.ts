@@ -8,6 +8,7 @@ import {
 } from "@/lib/contact";
 import { parseProductInquiryNotificationContext } from "@/lib/contact-product-context";
 import { adminUrl, notifyAdmin, type NotificationChannelResult } from "@/lib/notifications";
+import { resolveLeadNotificationRule } from "@/lib/notifications/lead-notification-routing";
 import {
   getLeadNotificationSettings,
   type LeadNotificationEventKey
@@ -444,7 +445,8 @@ export async function sendLeadNotificationIfEnabled(
       return { sent: false, skipped: true, failed: false, reason: "lead_notifications_disabled", attempted: false, channels: [] };
     }
 
-    if (!settings.events[event]) {
+    const rule = resolveLeadNotificationRule(event, payload.notificationKind);
+    if (!settings.events[rule]) {
       return { sent: false, skipped: true, failed: false, reason: "event_disabled", attempted: false, channels: [] };
     }
 

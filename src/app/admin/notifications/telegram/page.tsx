@@ -1,8 +1,6 @@
 import { AdminShell } from "@/components/admin-shell";
-import {
-  NotificationSubnav,
-  TelegramNotificationForm
-} from "@/components/admin/notification-settings-form";
+import { TelegramNotificationForm } from "@/components/admin/notification-settings-form";
+import { NotificationSubnav } from "@/components/admin/notification-subnav";
 import {
   getNotificationSettings,
   maskTelegramToken,
@@ -15,7 +13,7 @@ export default async function AdminTelegramNotificationsPage() {
   return (
     <AdminShell
       title="Telegram 通知"
-      description="獨立配置 Telegram Bot Token、Chat ID，並發送 Telegram 測試通知。"
+      description="独立配置 Telegram Bot Token、Chat ID，并发送 Telegram 测试通知。"
       callbackUrl="/admin/notifications/telegram"
     >
       <NotificationSubnav />
