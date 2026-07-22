@@ -180,7 +180,7 @@ assert.match(detailSource, /RestoreOrderButton orderId=\{order\.id\} returnTo=\{
 assert.equal((detailSource.match(/<form\b/g) ?? []).length, (detailSource.match(/name="returnTo"/g) ?? []).length, "every inline detail form must preserve returnTo");
 assert.match(actionSource, /returnToFrom\(formData\)/);
 assert.match(actionSource, /buildAdminOrderDetailHref/);
-assert.match(actionSource, /consumeOrderCouponReservation/);
+assert.match(actionSource, /transitionOrderToPaidInTransaction/);
 assert.match(actionSource, /reason: "cancelled"/);
 
 console.log("Admin orders workspace checks passed.");

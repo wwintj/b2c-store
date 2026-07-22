@@ -245,6 +245,7 @@ export async function createCheckoutOrder(formData: FormData) {
 
   try {
     const order = await prisma.$transaction(async (tx) => {
+      // New-order lock order: Coupon -> CustomerUsage -> create Order -> Redemption.
       const coupon = couponCode
         ? await reserveCouponForCheckout({
             code: couponCode,

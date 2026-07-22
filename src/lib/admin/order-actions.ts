@@ -10,7 +10,7 @@ import {
 } from "@/lib/admin/order-status";
 import { requireSuperAdmin } from "@/lib/auth/guards";
 import { adminUrl, notifyAdmin, notifyCustomer, storefrontUrl } from "@/lib/notifications";
-import { deductInventoryForOrder, restoreInventoryForOrder } from "@/lib/inventory";
+import { restoreInventoryForOrder } from "@/lib/inventory";
 import {
   orderStatusUpdatedEmail,
   paymentStatusUpdatedEmail,
@@ -26,9 +26,12 @@ import {
 import { formatOrderAmount, formatOrderDate } from "@/lib/order-format";
 import { prisma } from "@/lib/prisma";
 import {
-  consumeOrderCouponReservation,
   releaseOrderCouponReservation
 } from "@/lib/coupons/coupon-lifecycle";
+import {
+  lockOrderForUpdate,
+  transitionOrderToPaidInTransaction
+} from "@/lib/payments/order-payment-transition";
 
 function text(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -121,37 +124,94 @@ export async function updateAdminOrderStatus(formData: FormData) {
     redirect(orderDetailPath(id, returnTo, { error: "deleted_order" }));
   }
 
-  const shouldMarkPaid = paymentStatus === "paid";
-  const nextPaidAt = shouldMarkPaid ? (order.paidAt ?? new Date()) : order.paidAt;
-  const shouldSyncPaymentReview = shouldMarkPaid && order.paymentReviewStatus !== "approved";
-  const nextPaymentReviewedAt = shouldSyncPaymentReview ? (order.paymentReviewedAt ?? new Date()) : order.paymentReviewedAt;
+  const now = new Date();
+  const transition = await prisma.$transaction(async (tx) => {
+    let previousOrder;
+    let updatedOrder;
+    let paymentChanged = false;
 
-  await prisma.$transaction(async (tx) => {
-    await tx.order.update({
-      where: { id },
-      data: {
-        status,
-        paymentStatus,
-        ...(shouldMarkPaid ? { paidAt: nextPaidAt } : {}),
-        ...(shouldSyncPaymentReview
-          ? {
-              paymentReviewStatus: "approved",
-              paymentReviewedAt: nextPaymentReviewedAt
-            }
-          : {})
-      }
-    });
-
-    if (order.paymentStatus !== "paid" && paymentStatus === "paid") {
-      await consumeOrderCouponReservation({
+    if (paymentStatus === "paid") {
+      const paidResult = await transitionOrderToPaidInTransaction({
         client: tx,
         orderId: id,
-        source: "admin_status_update"
+        source: "admin_status_update",
+        orderUpdates: {
+          status,
+          paymentReviewStatus: "approved",
+          paymentReviewedAt: now
+        },
+        now
       });
-      await deductInventoryForOrder(tx, id);
+      previousOrder = paidResult.previousOrder ?? paidResult.order;
+      if (!previousOrder || previousOrder.deletedAt) return null;
+      paymentChanged = paidResult.changed;
+      updatedOrder = paidResult.order;
+
+      if (!paidResult.changed && (
+        previousOrder.status !== status ||
+        previousOrder.paymentReviewStatus !== "approved"
+      )) {
+        updatedOrder = await tx.order.update({
+          where: { id },
+          data: {
+            status,
+            paymentReviewStatus: "approved",
+            paymentReviewedAt: previousOrder.paymentReviewedAt ?? now
+          },
+          select: {
+            id: true,
+            orderNumber: true,
+            email: true,
+            name: true,
+            currency: true,
+            totalAmount: true,
+            status: true,
+            paymentStatus: true,
+            paymentProvider: true,
+            paymentReference: true,
+            paidAt: true,
+            paymentReviewStatus: true,
+            paymentReviewedAt: true,
+            paymentReviewNote: true,
+            adminNote: true,
+            deletedAt: true
+          }
+        });
+      }
+    } else {
+      previousOrder = await lockOrderForUpdate(tx, id);
+      if (!previousOrder || previousOrder.deletedAt) return null;
+      paymentChanged = previousOrder.paymentStatus !== paymentStatus;
+      updatedOrder = await tx.order.update({
+        where: { id },
+        data: { status, paymentStatus },
+        select: {
+          id: true,
+          orderNumber: true,
+          email: true,
+          name: true,
+          currency: true,
+          totalAmount: true,
+          status: true,
+          paymentStatus: true,
+          paymentProvider: true,
+          paymentReference: true,
+          paidAt: true,
+          paymentReviewStatus: true,
+          paymentReviewedAt: true,
+          paymentReviewNote: true,
+          adminNote: true,
+          deletedAt: true
+        }
+      });
     }
 
-    if (order.status !== "cancelled" && status === "cancelled") {
+    if (!updatedOrder) return null;
+
+    const statusChanged = previousOrder.status !== status;
+    const paymentReviewChanged = paymentStatus === "paid" && previousOrder.paymentReviewStatus !== "approved";
+
+    if (statusChanged && status === "cancelled") {
       if (paymentStatus !== "paid") {
         await releaseOrderCouponReservation({
           client: tx,
@@ -162,57 +222,66 @@ export async function updateAdminOrderStatus(formData: FormData) {
       }
       await restoreInventoryForOrder(tx, id);
     }
+
+    return { previousOrder, updatedOrder, statusChanged, paymentChanged, paymentReviewChanged };
   });
 
-  if (order.status !== status) {
+  if (!transition) {
+    redirect(orderDetailPath(id, returnTo, { error: "deleted_order" }));
+  }
+
+  const previousOrder = transition.previousOrder;
+  const updatedOrder = transition.updatedOrder;
+
+  if (transition.statusChanged) {
     await writeAuditLog({
       action: "update_order_status",
       entityType: "order",
-      entityId: order.id,
-      entityLabel: order.orderNumber,
-      before: { status: order.status },
+      entityId: previousOrder.id,
+      entityLabel: previousOrder.orderNumber,
+      before: { status: previousOrder.status },
       after: { status }
     });
 
     const customerEmail = orderStatusUpdatedEmail({
       siteName: "B2C Store",
-      orderNumber: order.orderNumber,
+      orderNumber: previousOrder.orderNumber,
       status: orderStatusLabels[status as keyof typeof orderStatusLabels] ?? status,
-      orderUrl: storefrontUrl(`/account/orders/${order.id}`)
+      orderUrl: storefrontUrl(`/account/orders/${previousOrder.id}`)
     });
     await notifyCustomer("order_status_changed", {
-      to: order.email,
+      to: previousOrder.email,
       ...customerEmail
     });
     await notifyAdmin("order_status_changed", {
-      subject: `訂單狀態已更新：${order.orderNumber}`,
+      subject: `訂單狀態已更新：${previousOrder.orderNumber}`,
       text: [
         "🔄 訂單狀態已更新",
         "",
-        `訂單號：${order.orderNumber}`,
-        `原狀態：${orderStatusLabels[order.status as keyof typeof orderStatusLabels] ?? order.status}`,
+        `訂單號：${previousOrder.orderNumber}`,
+        `原狀態：${orderStatusLabels[previousOrder.status as keyof typeof orderStatusLabels] ?? previousOrder.status}`,
         `新狀態：${orderStatusLabels[status as keyof typeof orderStatusLabels] ?? status}`,
         `操作時間：${new Date().toISOString()}`,
         "",
-        `後台查看：${adminUrl(`/admin/orders/${order.id}`)}`
+        `後台查看：${adminUrl(`/admin/orders/${previousOrder.id}`)}`
       ].join("\n")
     });
   }
 
-  if (order.paymentStatus !== paymentStatus) {
+  if (transition.paymentChanged) {
     await writeAuditLog({
       action: "update_payment_status",
       entityType: "order",
-      entityId: order.id,
-      entityLabel: order.orderNumber,
-      before: { paymentStatus: order.paymentStatus },
+      entityId: previousOrder.id,
+      entityLabel: previousOrder.orderNumber,
+      before: { paymentStatus: previousOrder.paymentStatus },
       after: {
         paymentStatus,
-        ...(shouldMarkPaid ? { paidAt: nextPaidAt } : {}),
-        ...(shouldSyncPaymentReview
+        ...(paymentStatus === "paid" ? { paidAt: updatedOrder.paidAt } : {}),
+        ...(transition.paymentReviewChanged
           ? {
               paymentReviewStatus: "approved",
-              paymentReviewedAt: nextPaymentReviewedAt
+              paymentReviewedAt: updatedOrder.paymentReviewedAt
             }
           : {})
       }
@@ -220,42 +289,42 @@ export async function updateAdminOrderStatus(formData: FormData) {
 
     const customerEmail = paymentStatusUpdatedEmail({
       siteName: "B2C Store",
-      orderNumber: order.orderNumber,
+      orderNumber: previousOrder.orderNumber,
       paymentStatus: paymentStatusLabels[paymentStatus as keyof typeof paymentStatusLabels] ?? paymentStatus,
-      orderUrl: storefrontUrl(`/account/orders/${order.id}`)
+      orderUrl: storefrontUrl(`/account/orders/${previousOrder.id}`)
     });
     await notifyCustomer("payment_status_changed", {
-      to: order.email,
+      to: previousOrder.email,
       ...customerEmail
     });
     await notifyAdmin("payment_status_changed", {
-      subject: `支付狀態已更新：${order.orderNumber}`,
+      subject: `支付狀態已更新：${previousOrder.orderNumber}`,
       text: [
         "💳 支付狀態已更新",
         "",
-        `訂單號：${order.orderNumber}`,
-        `原支付狀態：${paymentStatusLabels[order.paymentStatus as keyof typeof paymentStatusLabels] ?? order.paymentStatus}`,
+        `訂單號：${previousOrder.orderNumber}`,
+        `原支付狀態：${paymentStatusLabels[previousOrder.paymentStatus as keyof typeof paymentStatusLabels] ?? previousOrder.paymentStatus}`,
         `新支付狀態：${paymentStatusLabels[paymentStatus as keyof typeof paymentStatusLabels] ?? paymentStatus}`,
         `操作時間：${new Date().toISOString()}`,
         "",
-        `後台查看：${adminUrl(`/admin/orders/${order.id}`)}`
+        `後台查看：${adminUrl(`/admin/orders/${previousOrder.id}`)}`
       ].join("\n")
     });
   }
 
-  if (shouldSyncPaymentReview) {
+  if (transition.paymentReviewChanged) {
     await writeAuditLog({
       action: "sync_payment_review_status",
       entityType: "order",
-      entityId: order.id,
-      entityLabel: order.orderNumber,
+      entityId: previousOrder.id,
+      entityLabel: previousOrder.orderNumber,
       before: {
-        paymentReviewStatus: order.paymentReviewStatus,
-        paymentReviewedAt: order.paymentReviewedAt
+        paymentReviewStatus: previousOrder.paymentReviewStatus,
+        paymentReviewedAt: previousOrder.paymentReviewedAt
       },
       after: {
         paymentReviewStatus: "approved",
-        paymentReviewedAt: nextPaymentReviewedAt
+        paymentReviewedAt: updatedOrder.paymentReviewedAt
       },
       metadata: {
         paymentStatus,
@@ -623,6 +692,7 @@ export async function reviewManualPaymentProof(formData: FormData) {
       paymentReference: true,
       paymentProofImageUrl: true,
       paymentReviewStatus: true,
+      paymentStatus: true,
       deletedAt: true
     }
   });
@@ -649,53 +719,88 @@ export async function reviewManualPaymentProof(formData: FormData) {
   const now = new Date();
   const isApproved = decision === "approved";
 
-  await prisma.$transaction(async (tx) => {
+  const reviewResult = await prisma.$transaction(async (tx) => {
+    const previousOrder = await lockOrderForUpdate(tx, id);
+    if (!previousOrder || previousOrder.deletedAt || previousOrder.paymentReviewStatus !== "submitted") {
+      return { changed: false as const, previousOrder };
+    }
+
+    if (isApproved) {
+      const paidResult = await transitionOrderToPaidInTransaction({
+        client: tx,
+        orderId: id,
+        source: `${order.paymentProvider ?? "manual_qr"}_proof_approved`,
+        provider: order.paymentProvider,
+        reference: order.paymentReference,
+        orderUpdates: {
+          paymentReviewStatus: "approved",
+          paymentReviewedAt: now,
+          paymentReviewNote: paymentReviewNote || null
+        },
+        now
+      });
+      if (paidResult.changed) {
+        return { changed: true as const, previousOrder, paymentStatusChanged: true as const };
+      }
+
+      await tx.order.update({
+        where: { id },
+        data: {
+          paymentReviewStatus: "approved",
+          paymentReviewedAt: now,
+          paymentReviewNote: paymentReviewNote || null
+        }
+      });
+      return { changed: true as const, previousOrder, paymentStatusChanged: false as const };
+    }
+
+    if (previousOrder.paymentStatus === "paid") {
+      return { changed: false as const, previousOrder };
+    }
     await tx.order.update({
       where: { id },
       data: {
-        paymentReviewStatus: decision,
+        paymentReviewStatus: "rejected",
         paymentReviewedAt: now,
         paymentReviewNote: paymentReviewNote || null,
-        paymentStatus: isApproved ? "paid" : "unpaid",
-        paidAt: isApproved ? now : null
+        paymentStatus: "unpaid",
+        paidAt: null
       }
     });
-
-    if (isApproved) {
-      await consumeOrderCouponReservation({
-        client: tx,
-        orderId: id,
-        source: `${order.paymentProvider ?? "manual_qr"}_proof_approved`
-      });
-      await deductInventoryForOrder(tx, id);
-    }
+    return { changed: true as const, previousOrder, paymentStatusChanged: false as const };
   });
 
-  const customerEmail = paymentStatusUpdatedEmail({
-    siteName: "B2C Store",
-    orderNumber: order.orderNumber,
-    paymentStatus: isApproved ? "Paid" : "Payment proof rejected",
-    orderUrl: storefrontUrl(`/account/orders/${order.id}`)
-  });
-  await notifyCustomer("payment_status_changed", {
-    to: order.email,
-    ...customerEmail
-  });
+  if (!reviewResult.changed) {
+    redirect(orderDetailPath(id, returnTo, { saved: isApproved ? "payment_approved" : "payment_rejected" }));
+  }
 
-  await notifyAdmin("payment_status_changed", {
-    subject: isApproved ? `付款已確認：${order.orderNumber}` : `付款憑證已拒絕：${order.orderNumber}`,
-    text: [
-      isApproved ? "✅ 付款已確認" : "❌ 付款憑證已拒絕",
-      "",
-      `訂單號：${order.orderNumber}`,
-      `金額：${formatOrderAmount(order.totalAmount, order.currency, "zh")}`,
-      `支付方式：${paymentProviderLabel(order.paymentProvider)}`,
-      `客戶：${order.name} <${order.email}>`,
-      paymentReviewNote ? `審核備註：${paymentReviewNote}` : "",
-      "",
-      `後台查看：${adminUrl(`/admin/orders/${order.id}`)}`
-    ].filter(Boolean).join("\n")
-  });
+  if (!isApproved || reviewResult.paymentStatusChanged) {
+    const customerEmail = paymentStatusUpdatedEmail({
+      siteName: "B2C Store",
+      orderNumber: order.orderNumber,
+      paymentStatus: isApproved ? "Paid" : "Payment proof rejected",
+      orderUrl: storefrontUrl(`/account/orders/${order.id}`)
+    });
+    await notifyCustomer("payment_status_changed", {
+      to: order.email,
+      ...customerEmail
+    });
+
+    await notifyAdmin("payment_status_changed", {
+      subject: isApproved ? `付款已確認：${order.orderNumber}` : `付款憑證已拒絕：${order.orderNumber}`,
+      text: [
+        isApproved ? "✅ 付款已確認" : "❌ 付款憑證已拒絕",
+        "",
+        `訂單號：${order.orderNumber}`,
+        `金額：${formatOrderAmount(order.totalAmount, order.currency, "zh")}`,
+        `支付方式：${paymentProviderLabel(order.paymentProvider)}`,
+        `客戶：${order.name} <${order.email}>`,
+        paymentReviewNote ? `審核備註：${paymentReviewNote}` : "",
+        "",
+        `後台查看：${adminUrl(`/admin/orders/${order.id}`)}`
+      ].filter(Boolean).join("\n")
+    });
+  }
 
   await writeAuditLog({
     action: isApproved ? "approve_payment_proof" : "reject_payment_proof",
@@ -703,8 +808,8 @@ export async function reviewManualPaymentProof(formData: FormData) {
     entityId: order.id,
     entityLabel: order.orderNumber,
     before: {
-      paymentReviewStatus: order.paymentReviewStatus,
-      paymentStatus: "unpaid"
+      paymentReviewStatus: reviewResult.previousOrder.paymentReviewStatus,
+      paymentStatus: reviewResult.previousOrder.paymentStatus
     },
     after: {
       paymentReviewStatus: decision,
@@ -774,26 +879,24 @@ export async function markOrderPaidManually(formData: FormData) {
     ? [order.adminNote, `手動確認收款：${adminNote}`].filter(Boolean).join("\n\n")
     : order.adminNote;
 
-  await prisma.$transaction(async (tx) => {
-    await tx.order.update({
-      where: { id },
-      data: {
-        status: nextStatus,
-        paymentStatus: "paid",
-        paidAt: now,
-        paymentReviewStatus: "approved",
-        paymentReviewedAt: now,
-        adminNote: nextAdminNote || null
-      }
-    });
+  const paidResult = await prisma.$transaction((tx) => transitionOrderToPaidInTransaction({
+    client: tx,
+    orderId: id,
+    source: "admin_manual_paid",
+    provider: order.paymentProvider,
+    reference: order.paymentReference,
+    orderUpdates: {
+      status: nextStatus,
+      paymentReviewStatus: "approved",
+      paymentReviewedAt: now,
+      adminNote: nextAdminNote || null
+    },
+    now
+  }));
 
-    await consumeOrderCouponReservation({
-      client: tx,
-      orderId: id,
-      source: "admin_manual_paid"
-    });
-    await deductInventoryForOrder(tx, id);
-  });
+  if (!paidResult.changed) {
+    redirect(orderDetailPath(id, returnTo, { saved: "manual_paid" }));
+  }
 
   await writeAuditLog({
     action: "mark_order_paid_manually",

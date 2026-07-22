@@ -38,6 +38,7 @@ const orderActions = readFileSync("src/lib/order-actions.ts", "utf8");
 const paymentService = readFileSync("src/lib/payment-service.ts", "utf8");
 const paymentActions = readFileSync("src/lib/payment-actions.ts", "utf8");
 const adminOrderActions = readFileSync("src/lib/admin/order-actions.ts", "utf8");
+const paymentTransition = readFileSync("src/lib/payments/order-payment-transition.ts", "utf8");
 
 for (const locale of ["zh", "en", "es", "fr", "ru", "ar"]) {
   const messages = JSON.parse(readFileSync(`messages/${locale}.json`, "utf8")) as {
@@ -64,14 +65,15 @@ assert.ok(reserveIndex >= 0 && reserveIndex < createOrderIndex && createOrderInd
 assert.doesNotMatch(orderActions.slice(reserveIndex, redemptionIndex), /usageCount:\s*\{\s*increment/);
 assert.match(orderActions, /assertOrderCouponReservationPayable\(\{ orderId: currentOrder\.id \}\)/);
 
-assert.match(paymentService, /consumeOrderCouponReservation\(\{[\s\S]*source: `\$\{provider\}_payment`/);
-assert.ok((paymentService.match(/assertOrderCouponReservationPayable/g) ?? []).length >= 4);
+assert.match(paymentService, /transitionOrderToPaidInTransaction/);
+assert.match(paymentTransition, /consumeOrderCouponReservation\(\{ client, orderId, source \}\)/);
+assert.ok((paymentService.match(/assertOrderCouponReservationPayable/g) ?? []).length >= 3);
 assert.match(paymentActions, /selectManualQrPayment[\s\S]*assertOrderCouponReservationPayable/);
-assert.match(adminOrderActions, /updateAdminOrderStatus[\s\S]*consumeOrderCouponReservation/);
+assert.match(adminOrderActions, /updateAdminOrderStatus[\s\S]*transitionOrderToPaidInTransaction/);
 assert.match(adminOrderActions, /updateAdminOrderStatus[\s\S]*releaseOrderCouponReservation/);
 assert.match(adminOrderActions, /deleteAdminOrder[\s\S]*reason: "deleted"/);
-assert.match(adminOrderActions, /reviewManualPaymentProof[\s\S]*consumeOrderCouponReservation/);
-assert.match(adminOrderActions, /markOrderPaidManually[\s\S]*consumeOrderCouponReservation/);
+assert.match(adminOrderActions, /reviewManualPaymentProof[\s\S]*transitionOrderToPaidInTransaction/);
+assert.match(adminOrderActions, /markOrderPaidManually[\s\S]*transitionOrderToPaidInTransaction/);
 
 console.log("Coupon lifecycle pure-function and source-contract checks passed.");
 console.log("MySQL row-lock concurrency and rollback behavior still require a deployment test database.");

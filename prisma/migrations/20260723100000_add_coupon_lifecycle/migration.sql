@@ -1,3 +1,14 @@
+CREATE TEMPORARY TABLE `_coupon_redemption_order_guard` (
+  `orderId` VARCHAR(191) NOT NULL,
+  UNIQUE INDEX `_coupon_redemption_order_guard_orderId_key` (`orderId`)
+);
+
+INSERT INTO `_coupon_redemption_order_guard` (`orderId`)
+SELECT `orderId`
+FROM `coupon_redemptions`;
+
+DROP TEMPORARY TABLE `_coupon_redemption_order_guard`;
+
 ALTER TABLE `coupons`
   ADD COLUMN `reserved_count` INTEGER NOT NULL DEFAULT 0;
 

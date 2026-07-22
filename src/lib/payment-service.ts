@@ -2,7 +2,6 @@ import { createHmac, timingSafeEqual } from "crypto";
 import { revalidatePath } from "next/cache";
 import { adminUrl, notifyAdmin, notifyCustomer, storefrontUrl } from "@/lib/notifications";
 import { paymentStatusLabels } from "@/lib/admin/order-status";
-import { deductInventoryForOrder } from "@/lib/inventory";
 import { paymentStatusUpdatedEmail } from "@/lib/notifications/email-templates";
 import { formatOrderAmount } from "@/lib/order-format";
 import { prisma } from "@/lib/prisma";
@@ -10,8 +9,9 @@ import { getPublicSiteUrl } from "@/lib/site-url";
 import { getPaymentSettings } from "@/lib/settings/payment-settings";
 import {
   assertOrderCouponReservationPayable,
-  consumeOrderCouponReservation
 } from "@/lib/coupons/coupon-lifecycle";
+import { decimalAmountToMinor, gatewayPaymentMatchesOrder } from "@/lib/payments/payment-amount";
+import { transitionOrderToPaidInTransaction } from "@/lib/payments/order-payment-transition";
 
 function appUrl() {
   return getPublicSiteUrl();
@@ -19,11 +19,6 @@ function appUrl() {
 
 function localizedPath(locale: string, path: string) {
   return `${locale === "zh" ? "" : `/${locale}`}${path}`;
-}
-
-function toCents(value: { toString(): string }) {
-  const [whole, fraction = ""] = value.toString().split(".");
-  return Number.parseInt(whole, 10) * 100 + Number.parseInt(fraction.padEnd(2, "0").slice(0, 2) || "0", 10);
 }
 
 function decimalString(value: { toString(): string }) {
@@ -74,51 +69,41 @@ export async function markOrderPaid({
   reference
 }: {
   orderId: string;
-  provider: "stripe" | "paypal";
+  provider: "stripe" | "paypal" | "free_order";
   reference: string;
 }) {
-  const order = await prisma.order.findUnique({
-    where: { id: orderId },
-    select: { id: true, paymentStatus: true }
-  });
-
-  if (!order || order.paymentStatus === "paid") {
-    return;
-  }
-
-  await prisma.$transaction(async (tx) => {
-    await tx.order.update({
-      where: { id: orderId },
-      data: {
-        paymentStatus: "paid",
-        paymentProvider: provider,
-        paymentReference: reference,
-        paidAt: new Date()
-      }
-    });
-    await consumeOrderCouponReservation({
-      client: tx,
-      orderId,
-      source: `${provider}_payment`
-    });
-    await deductInventoryForOrder(tx, orderId);
-  });
+  const result = await prisma.$transaction((tx) => transitionOrderToPaidInTransaction({
+    client: tx,
+    orderId,
+    source: `${provider}_payment`,
+    provider,
+    reference
+  }));
+  if (!result.changed) return result;
 
   revalidatePath("/admin/orders");
   revalidatePath(`/admin/orders/${orderId}`);
   revalidatePath("/account/orders");
   await notifyPaidOrder(orderId);
+  return result;
 }
 
 export async function createStripeCheckoutSession(orderId: string, locale = "zh") {
-  const settings = await getPaymentSettings();
-  if (!settings.stripe.enabled || !settings.stripe.secretKey) {
-    return { ok: false, error: "stripe_disabled" };
-  }
-
   const order = await prisma.order.findUnique({
     where: { id: orderId },
-    include: { items: true }
+    select: {
+      id: true,
+      orderNumber: true,
+      currency: true,
+      totalAmount: true,
+      subtotalAmount: true,
+      shippingAmount: true,
+      taxAmount: true,
+      discountAmount: true,
+      couponCode: true,
+      deletedAt: true,
+      paymentStatus: true
+    }
   });
 
   if (!order || order.deletedAt || order.paymentStatus === "paid") {
@@ -127,6 +112,17 @@ export async function createStripeCheckoutSession(orderId: string, locale = "zh"
 
   const reservation = await assertOrderCouponReservationPayable({ orderId });
   if (!reservation.ok) return reservation;
+  const totalAmountMinor = decimalAmountToMinor(order.totalAmount, order.currency);
+  if (totalAmountMinor === null) return { ok: false, error: "invalid_order_amount" };
+  if (totalAmountMinor === BigInt(0)) {
+    await markOrderPaid({ orderId, provider: "free_order", reference: "coupon_zero_total" });
+    return { ok: true as const, free: true as const };
+  }
+
+  const settings = await getPaymentSettings();
+  if (!settings.stripe.enabled || !settings.stripe.secretKey) {
+    return { ok: false, error: "stripe_disabled" };
+  }
 
   const params = new URLSearchParams();
   params.set("mode", "payment");
@@ -134,12 +130,15 @@ export async function createStripeCheckoutSession(orderId: string, locale = "zh"
   params.set("cancel_url", `${appUrl()}${localizedPath(locale, `/checkout/cancel?order=${order.id}`)}`);
   params.set("metadata[orderId]", order.id);
   params.set("metadata[orderNumber]", order.orderNumber);
-  order.items.forEach((item, index) => {
-    params.set(`line_items[${index}][quantity]`, String(item.quantity));
-    params.set(`line_items[${index}][price_data][currency]`, order.currency.toLowerCase());
-    params.set(`line_items[${index}][price_data][unit_amount]`, String(toCents(item.unitPrice)));
-    params.set(`line_items[${index}][price_data][product_data][name]`, item.productName);
-  });
+  params.set("metadata[subtotalAmount]", decimalString(order.subtotalAmount));
+  params.set("metadata[shippingAmount]", decimalString(order.shippingAmount));
+  params.set("metadata[taxAmount]", decimalString(order.taxAmount));
+  params.set("metadata[discountAmount]", decimalString(order.discountAmount));
+  if (order.couponCode) params.set("metadata[couponCode]", order.couponCode);
+  params.set("line_items[0][quantity]", "1");
+  params.set("line_items[0][price_data][currency]", order.currency.toLowerCase());
+  params.set("line_items[0][price_data][unit_amount]", totalAmountMinor.toString());
+  params.set("line_items[0][price_data][product_data][name]", `Order ${order.orderNumber}`);
 
   const response = await fetch("https://api.stripe.com/v1/checkout/sessions", {
     method: "POST",
@@ -202,6 +201,12 @@ export async function createPaypalOrder(orderId: string, locale = "zh") {
 
   const reservation = await assertOrderCouponReservationPayable({ orderId });
   if (!reservation.ok) return reservation;
+  const totalAmountMinor = decimalAmountToMinor(order.totalAmount, order.currency);
+  if (totalAmountMinor === null) return { ok: false, error: "invalid_order_amount" };
+  if (totalAmountMinor === BigInt(0)) {
+    await markOrderPaid({ orderId, provider: "free_order", reference: "coupon_zero_total" });
+    return { ok: true as const, free: true as const };
+  }
 
   const auth = await paypalAccessToken();
   if (!auth.ok) return auth;
@@ -243,6 +248,13 @@ export async function createPaypalOrder(orderId: string, locale = "zh") {
 }
 
 export async function capturePaypalOrder(paypalOrderId: string, expectedOrderId: string) {
+  const order = await prisma.order.findUnique({
+    where: { id: expectedOrderId },
+    select: { id: true, currency: true, totalAmount: true, deletedAt: true, paymentStatus: true }
+  });
+  if (!order || order.deletedAt) return { ok: false, error: "invalid_order" };
+  if (order.paymentStatus === "paid") return { ok: true as const, alreadyPaid: true as const };
+
   const reservation = await assertOrderCouponReservationPayable({ orderId: expectedOrderId });
   if (!reservation.ok) return reservation;
 
@@ -257,13 +269,43 @@ export async function capturePaypalOrder(paypalOrderId: string, expectedOrderId:
     }
   });
   const payload = (await response.json().catch(() => null)) as
-    | { id?: string; status?: string; purchase_units?: Array<{ custom_id?: string; payments?: { captures?: Array<{ id?: string }> } }>; message?: string }
+    | {
+        id?: string;
+        status?: string;
+        purchase_units?: Array<{
+          custom_id?: string;
+          payments?: { captures?: Array<{
+            id?: string;
+            status?: string;
+            amount?: { currency_code?: string; value?: string };
+          }> };
+        }>;
+        message?: string;
+      }
     | null;
   const customId = payload?.purchase_units?.[0]?.custom_id;
-  const captureId = payload?.purchase_units?.[0]?.payments?.captures?.[0]?.id || payload?.id || paypalOrderId;
+  const capture = payload?.purchase_units?.[0]?.payments?.captures?.[0];
+  const captureId = capture?.id || payload?.id || paypalOrderId;
 
-  if (!response.ok || customId !== expectedOrderId) {
+  if (!response.ok || payload?.status !== "COMPLETED" || capture?.status !== "COMPLETED" || customId !== expectedOrderId) {
     return { ok: false, error: payload?.message || "paypal_capture_failed" };
+  }
+  const capturedAmountMinor = capture.amount?.value && capture.amount.currency_code
+    ? decimalAmountToMinor(capture.amount.value, capture.amount.currency_code)
+    : null;
+  const paymentMatch = gatewayPaymentMatchesOrder({
+    orderAmount: order.totalAmount,
+    orderCurrency: order.currency,
+    gatewayAmountMinor: capturedAmountMinor,
+    gatewayCurrency: capture.amount?.currency_code
+  });
+  if (!paymentMatch.valid) {
+    console.error("PayPal capture did not match the local order", {
+      orderId: expectedOrderId,
+      paypalOrderId,
+      reason: paymentMatch.reason
+    });
+    return { ok: false, error: "paypal_payment_mismatch" };
   }
 
   await markOrderPaid({ orderId: expectedOrderId, provider: "paypal", reference: captureId });
