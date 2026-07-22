@@ -6,10 +6,10 @@ import { runSeoReadinessLiveChecks } from "@/lib/admin/seo-live-checks-actions";
 import type { SeoLiveCheckItem, SeoLiveCheckStatus, SeoLiveChecksResult } from "@/lib/admin/seo-live-checks";
 
 const statusLabels: Record<SeoLiveCheckStatus, string> = {
-  passed: "Passed",
-  warning: "Warning",
-  failed: "Failed",
-  skipped: "Skipped"
+  passed: "通过",
+  warning: "警告",
+  failed: "失败",
+  skipped: "已跳过"
 };
 
 const statusClasses: Record<SeoLiveCheckStatus, string> = {
@@ -22,7 +22,7 @@ const statusClasses: Record<SeoLiveCheckStatus, string> = {
 function formatCheckedAt(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleString("zh-Hant", { hour12: false });
+  return date.toLocaleString("zh-CN", { hour12: false });
 }
 
 function ResultSummary({ result }: { result: SeoLiveChecksResult }) {
@@ -30,14 +30,14 @@ function ResultSummary({ result }: { result: SeoLiveChecksResult }) {
     <div className="rounded-lg border bg-background p-4 text-sm">
       <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <p className="font-medium">
-          Live Checks: {result.passed} passed / {result.warnings} warnings / {result.failed} failed / {result.skipped} skipped
+          真实访问验证：{result.passed} 项通过 / {result.warnings} 项警告 / {result.failed} 项失败 / {result.skipped} 项跳过
         </p>
         <p className="text-muted-foreground">
           {formatCheckedAt(result.checkedAt)}
         </p>
       </div>
       {result.siteUrl ? (
-        <p className="mt-2 break-all text-xs text-muted-foreground">Site URL: {result.siteUrl}</p>
+        <p className="mt-2 break-all text-xs text-muted-foreground">站点 URL：{result.siteUrl}</p>
       ) : null}
     </div>
   );
@@ -58,25 +58,25 @@ function ResultItem({ item }: { item: SeoLiveCheckItem }) {
       <dl className="mt-3 grid gap-2 text-sm md:grid-cols-2">
         {typeof item.httpStatus === "number" ? (
           <div>
-            <dt className="text-xs font-medium text-muted-foreground">HTTP status</dt>
+            <dt className="text-xs font-medium text-muted-foreground">HTTP 状态</dt>
             <dd>{item.httpStatus}</dd>
           </div>
         ) : null}
         {typeof item.durationMs === "number" ? (
           <div>
-            <dt className="text-xs font-medium text-muted-foreground">Duration</dt>
+            <dt className="text-xs font-medium text-muted-foreground">耗时</dt>
             <dd>{item.durationMs} ms</dd>
           </div>
         ) : null}
         {item.details ? (
           <div className="md:col-span-2">
-            <dt className="text-xs font-medium text-muted-foreground">Details</dt>
+            <dt className="text-xs font-medium text-muted-foreground">详情</dt>
             <dd className="mt-1 leading-6">{item.details}</dd>
           </div>
         ) : null}
         {item.suggestion ? (
           <div className="md:col-span-2">
-            <dt className="text-xs font-medium text-muted-foreground">Suggestion</dt>
+            <dt className="text-xs font-medium text-muted-foreground">建议</dt>
             <dd className="mt-1 leading-6 text-muted-foreground">{item.suggestion}</dd>
           </div>
         ) : null}
@@ -138,10 +138,22 @@ export function SeoLiveChecksPanel() {
         <div className="space-y-4">
           <ResultSummary result={result} />
           <ul className="grid gap-3 xl:grid-cols-2">
-            {result.items.map((item) => (
+            {result.items.filter((item) => item.status === "failed" || item.status === "warning").map((item) => (
               <ResultItem key={item.id} item={item} />
             ))}
           </ul>
+          {result.items.some((item) => item.status === "passed" || item.status === "skipped") ? (
+            <details className="rounded-lg border bg-muted/20">
+              <summary className="cursor-pointer px-4 py-3 text-sm font-medium">
+                已通过与已跳过（{result.items.filter((item) => item.status === "passed" || item.status === "skipped").length}）
+              </summary>
+              <ul className="grid gap-3 border-t p-3 xl:grid-cols-2">
+                {result.items.filter((item) => item.status === "passed" || item.status === "skipped").map((item) => (
+                  <ResultItem key={item.id} item={item} />
+                ))}
+              </ul>
+            </details>
+          ) : null}
         </div>
       ) : null}
     </section>

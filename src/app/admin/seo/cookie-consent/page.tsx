@@ -14,13 +14,13 @@ export default async function AdminCookieConsentPage() {
     >
       <div className="mb-6 flex flex-wrap gap-3">
         <Link href="/admin/seo" className="rounded-md border px-4 py-2 text-sm hover:bg-muted">
-          返回 SEO 設置
+          返回 SEO 概览
         </Link>
         <Link href="/admin/seo/search-engines" className="rounded-md border px-4 py-2 text-sm hover:bg-muted">
-          Search Engines
+          搜索引擎
         </Link>
         <Link href="/admin/seo/url-lifecycle" className="rounded-md border px-4 py-2 text-sm hover:bg-muted">
-          URL Lifecycle
+          URL 管理
         </Link>
       </div>
       <CookieConsentSettingsForm settings={settings} />

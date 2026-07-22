@@ -77,18 +77,19 @@ export const adminNav: AdminNavSection[] = [
       { href: "/admin/faqs", label: "FAQ 管理" },
       { href: "/admin/content/policies", label: "政策页面" },
       { href: "/admin/settings/legal-pages", label: "Legal Pages" },
-      { href: "/admin/seo/cookie-consent", label: "Cookie Consent" }
+      { href: "/admin/seo/cookie-consent", label: "Cookie Consent" },
+      { href: "/admin/seo/ai-localization", label: "AI 多语言与 SEO 生成" }
     ]
   },
   {
     id: "seo",
     label: "SEO 管理",
     items: [
-      { href: "/admin/seo", label: "SEO 设置" },
-      { href: "/admin/seo/check", label: "Live URL Checks" },
-      { href: "/admin/seo/url-lifecycle", label: "URL Lifecycle" },
-      { href: "/admin/seo/search-engines", label: "搜索引擎提交" },
-      { href: "/admin/seo/ai-localization", label: "AI Localization" }
+      { href: "/admin/seo", label: "SEO 概览" },
+      { href: "/admin/seo/settings", label: "基础 SEO 设置" },
+      { href: "/admin/seo/check", label: "SEO 综合检查" },
+      { href: "/admin/seo/url-lifecycle", label: "URL 管理" },
+      { href: "/admin/seo/search-engines", label: "搜索引擎" }
     ]
   },
   {
@@ -127,6 +128,7 @@ export const adminNav: AdminNavSection[] = [
       { href: "/admin/settings", label: "设置总览" },
       { href: "/admin/settings/site", label: "基础设置" },
       { href: "/admin/settings/languages", label: "语言设置" },
+      { href: "/admin/settings/analytics", label: "数据统计与集成" },
       { href: "/admin/settings/header", label: "Header 导航" },
       { href: "/admin/settings/footer", label: "Footer 页脚" }
     ]

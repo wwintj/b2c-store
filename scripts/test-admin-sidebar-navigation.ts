@@ -67,6 +67,16 @@ assert.deepEqual(byId.get("notifications")?.items.map((item) => item.label), [
   "通知事件设置",
   "询盘通知规则"
 ]);
+assert.deepEqual(byId.get("seo")?.items.map((item) => [item.href, item.label]), [
+  ["/admin/seo", "SEO 概览"],
+  ["/admin/seo/settings", "基础 SEO 设置"],
+  ["/admin/seo/check", "SEO 综合检查"],
+  ["/admin/seo/url-lifecycle", "URL 管理"],
+  ["/admin/seo/search-engines", "搜索引擎"]
+]);
+assert.equal(byId.get("content")?.items.some((item) => item.href === "/admin/seo/ai-localization" && item.label === "AI 多语言与 SEO 生成"), true);
+assert.equal(byId.get("seo")?.items.some((item) => item.href === "/admin/seo/ai-localization"), false);
+assert.equal(byId.get("site-config")?.items.some((item) => item.href === "/admin/settings/analytics" && item.label === "数据统计与集成"), true);
 
 const allItems = adminNav.flatMap((section) => section.items.map((item) => ({ ...item, sectionId: section.id })));
 function matchingItems(href: string) {
@@ -91,6 +101,10 @@ assert.equal(findActiveAdminSectionId("/admin/customers/customer-1"), "customers
 assert.equal(findActiveAdminItemHref("/admin/notifications/leads"), "/admin/notifications/leads");
 assert.equal(findActiveAdminSectionId("/admin/notifications/leads"), "notifications");
 assert.equal(findActiveAdminSectionId("/admin/media/seo-audit"), "media");
+assert.equal(findActiveAdminItemHref("/admin/seo/settings"), "/admin/seo/settings");
+assert.equal(findActiveAdminSectionId("/admin/seo/settings"), "seo");
+assert.equal(findActiveAdminSectionId("/admin/seo/ai-localization"), "content");
+assert.equal(findActiveAdminSectionId("/admin/settings/analytics"), "site-config");
 assert.equal(findActiveAdminItemHref("/admin"), "/admin");
 
 const shellSource = await readFile("src/components/admin-shell.tsx", "utf8");

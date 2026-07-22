@@ -1,0 +1,37 @@
+import { AdminShell } from "@/components/admin-shell";
+import { ProductStructuredDataSettingsForm } from "@/components/admin/google-integration-section-forms";
+import { SeoCrawlSettingsForm, SeoCoreSettingsForm, SeoSitemapSettingsForm } from "@/components/admin/seo-settings-sections";
+import { SeoSubnav } from "@/components/admin/seo-subnav";
+import { getSeoSettings } from "@/lib/seo/seo-settings";
+import { getGoogleIntegrationsSettings } from "@/lib/settings/google-integrations-settings";
+
+export default async function AdminSeoSettingsPage() {
+  const [settings, googleSettings] = await Promise.all([
+    getSeoSettings(),
+    getGoogleIntegrationsSettings()
+  ]);
+
+  return (
+    <AdminShell
+      title="基础 SEO 设置"
+      description="分别管理核心元数据、产品结构化数据、Sitemap 和高级抓取规则。"
+      callbackUrl="/admin/seo/settings"
+    >
+      <div className="space-y-6">
+        <SeoSubnav active="settings" />
+        <SeoCoreSettingsForm settings={settings} />
+        <ProductStructuredDataSettingsForm settings={googleSettings} />
+        <SeoSitemapSettingsForm settings={settings} />
+        <details className="rounded-xl border bg-card">
+          <summary className="cursor-pointer px-5 py-4 text-lg font-semibold">
+            高级抓取、Robots 与 Noindex 设置
+          </summary>
+          <p className="border-t px-5 pt-4 text-sm text-amber-700">
+            错误规则可能阻止搜索引擎抓取或收录页面，请确认路径后再保存。
+          </p>
+          <SeoCrawlSettingsForm settings={settings} />
+        </details>
+      </div>
+    </AdminShell>
+  );
+}

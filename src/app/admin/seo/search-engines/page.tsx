@@ -1,31 +1,30 @@
-import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
+import { SearchConsoleSettingsForm } from "@/components/admin/google-integration-section-forms";
 import { SearchEngineSubmissionForm } from "@/components/admin/search-engine-submission-form";
+import { SeoSubnav } from "@/components/admin/seo-subnav";
 import { getSeoSettings } from "@/lib/seo/seo-settings";
 import { getSearchEngineSubmissionSettings } from "@/lib/seo/search-engine-submission-settings";
+import { getGoogleIntegrationsSettings } from "@/lib/settings/google-integrations-settings";
 
 export default async function AdminSearchEnginesPage() {
-  const [settings, seoSettings] = await Promise.all([
+  const [settings, seoSettings, googleSettings] = await Promise.all([
     getSearchEngineSubmissionSettings(),
-    getSeoSettings()
+    getSeoSettings(),
+    getGoogleIntegrationsSettings()
   ]);
   const siteUrl = seoSettings.siteUrl.replace(/\/+$/g, "");
 
   return (
     <AdminShell
-      title="Search Engines"
-      description="配置 Bing、Yandex、百度驗證，並通過 IndexNow 手動提交站內 URL。"
+      title="搜索引擎"
+      description="管理 Google、Bing、Yandex、百度验证，以及 IndexNow 手动 URL 提交。"
       callbackUrl="/admin/seo/search-engines"
     >
-      <div className="mb-6 flex flex-wrap gap-3">
-        <Link href="/admin/seo" className="rounded-md border px-4 py-2 text-sm hover:bg-muted">
-          返回 SEO 設置
-        </Link>
-        <Link href="/admin/seo/url-lifecycle" className="rounded-md border px-4 py-2 text-sm hover:bg-muted">
-          URL Lifecycle
-        </Link>
+      <div className="space-y-6">
+        <SeoSubnav active="search" />
+        <SearchConsoleSettingsForm settings={googleSettings} />
+        <SearchEngineSubmissionForm settings={settings} siteUrl={siteUrl} />
       </div>
-      <SearchEngineSubmissionForm settings={settings} siteUrl={siteUrl} />
     </AdminShell>
   );
 }

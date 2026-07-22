@@ -22,21 +22,21 @@ const inputClass = "h-10 w-full rounded-md border bg-background px-3 text-sm";
 const textareaClass = "min-h-24 w-full rounded-md border bg-background px-3 py-2 text-sm";
 
 function messageFor(error?: string) {
-  if (error === "invalid_indexnow_key") return "IndexNow key 只能包含字母、数字、短横線和下劃線，長度 32-64 位。";
-  if (error === "invalid_site_url") return "Site URL 無效，請先到 SEO 設置中配置正確站點域名。";
-  if (error === "indexnow_disabled") return "請先啟用 IndexNow。";
-  if (error === "missing_indexnow_key") return "請先生成或填寫 IndexNow key。";
-  if (error === "invalid_submission_url") return "提交 URL 無效，只允許當前站點的公開前台 URL。";
-  if (error === "submission_failed") return "IndexNow 返回失敗，請查看最近一次提交結果。";
-  if (error === "network_error") return "IndexNow 請求失敗，請查看最近一次提交結果。";
-  return "操作失敗，請稍後再試。";
+  if (error === "invalid_indexnow_key") return "IndexNow Key 只能包含字母、数字、短横线和下划线，长度为 32-64 位。";
+  if (error === "invalid_site_url") return "站点 URL 无效，请先到基础 SEO 设置中配置正确域名。";
+  if (error === "indexnow_disabled") return "请先启用 IndexNow。";
+  if (error === "missing_indexnow_key") return "请先生成或填写 IndexNow Key。";
+  if (error === "invalid_submission_url") return "提交 URL 无效，只允许当前站点的公开前台 URL。";
+  if (error === "submission_failed") return "IndexNow 返回失败，请查看最近一次提交结果。";
+  if (error === "network_error") return "IndexNow 请求失败，请查看最近一次提交结果。";
+  return "操作失败，请稍后重试。";
 }
 
 function formatDate(value: string) {
   if (!value) return "-";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "-";
-  return date.toLocaleString("zh-Hant", { hour12: false });
+  return date.toLocaleString("zh-CN", { hour12: false });
 }
 
 export function SearchEngineSubmissionForm({
@@ -84,20 +84,20 @@ export function SearchEngineSubmissionForm({
 
             setHasUnsavedChanges(false);
             setSaveStatus("success");
-            setFeedback({ type: "success", message: "Search Engine Submission 設置已保存。" });
+            setFeedback({ type: "success", message: "搜索引擎验证与 IndexNow 设置已保存。" });
           });
         }}
       >
         <section className="space-y-4 rounded-xl border bg-card p-5">
           <div>
-            <h2 className="text-xl font-semibold">Search Engine Verification</h2>
+            <h2 className="text-xl font-semibold">其他搜索引擎验证</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              支持 Bing、Yandex、百度驗證。可以粘貼完整 meta tag，保存時會自動提取 content 值，不會輸出 HTML 原文。
+              支持 Bing、Yandex、百度验证。可以粘贴完整 meta 标签，保存时会自动提取 content 值，不会输出 HTML 原文。
             </p>
           </div>
           <div className="grid gap-4 md:grid-cols-3">
             <label className="space-y-2 text-sm">
-              <span className="font-medium">Bing verification code</span>
+              <span className="font-medium">Bing 验证码</span>
               <input
                 name="bingVerification"
                 defaultValue={settings.verification.bing}
@@ -106,7 +106,7 @@ export function SearchEngineSubmissionForm({
               />
             </label>
             <label className="space-y-2 text-sm">
-              <span className="font-medium">Yandex verification code</span>
+              <span className="font-medium">Yandex 验证码</span>
               <input
                 name="yandexVerification"
                 defaultValue={settings.verification.yandex}
@@ -115,7 +115,7 @@ export function SearchEngineSubmissionForm({
               />
             </label>
             <label className="space-y-2 text-sm">
-              <span className="font-medium">Baidu verification code</span>
+              <span className="font-medium">百度验证码</span>
               <input
                 name="baiduVerification"
                 defaultValue={settings.verification.baidu}
@@ -128,9 +128,9 @@ export function SearchEngineSubmissionForm({
 
         <section className="space-y-4 rounded-xl border bg-card p-5">
           <div>
-            <h2 className="text-xl font-semibold">IndexNow Settings</h2>
+            <h2 className="text-xl font-semibold">IndexNow 设置</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              IndexNow 可用於通知 Bing、Yandex 等支持的搜索引擎 URL 已新增、更新或刪除。Google 仍建議通過 Search Console、sitemap 和高質量可抓取內容管理收錄。
+              IndexNow 可通知 Bing、Yandex 等支持的搜索引擎 URL 已新增、更新或删除。Google 仍建议通过 Search Console、Sitemap 和高质量可抓取内容管理收录。
             </p>
           </div>
           <label className="flex items-start gap-3 rounded-md border bg-muted/30 p-4 text-sm">
@@ -142,8 +142,8 @@ export function SearchEngineSubmissionForm({
               className="mt-1 h-4 w-4"
             />
             <span>
-              <span className="block font-medium">Enable IndexNow</span>
-              <span className="mt-1 block text-muted-foreground">啟用後才會提供 key file 並允許手動提交 URL。</span>
+              <span className="block font-medium">启用 IndexNow</span>
+              <span className="mt-1 block text-muted-foreground">启用后才会提供 Key 文件并允许手动提交 URL。</span>
             </span>
           </label>
           <div className="grid gap-4 md:grid-cols-[1fr_auto] md:items-end">
@@ -157,10 +157,10 @@ export function SearchEngineSubmissionForm({
                   markDirty();
                 }}
                 className={inputClass}
-                placeholder="點擊 Generate Key 自動生成"
+                placeholder="点击生成 Key 自动创建"
               />
               <span className="block text-xs text-muted-foreground">
-                只允許字母、數字、短橫線和下劃線，長度 32-64 位。
+                只允许字母、数字、短横线和下划线，长度为 32-64 位。
               </span>
             </label>
             <button
@@ -176,26 +176,26 @@ export function SearchEngineSubmissionForm({
                     markDirty();
                   }
                   setFeedback(result.ok
-                    ? { type: "success", message: "IndexNow key 已生成。" }
+                    ? { type: "success", message: "IndexNow Key 已生成。" }
                     : { type: "error", message: messageFor(result.error) });
                 });
               }}
               className="inline-flex h-10 items-center rounded-md border px-4 text-sm hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Generate Key
+              生成 Key
             </button>
           </div>
         </section>
 
         <section className="space-y-3 rounded-xl border bg-card p-5">
-          <h2 className="text-xl font-semibold">IndexNow Key File</h2>
+          <h2 className="text-xl font-semibold">IndexNow Key 文件</h2>
           {keyFileUrl ? (
             <>
               <p className="font-mono text-sm break-all">{keyFileUrl}</p>
-              <p className="text-sm text-muted-foreground">保存並啟用 IndexNow 後，此 URL 應返回純文本 key。</p>
+              <p className="text-sm text-muted-foreground">保存并启用 IndexNow 后，此 URL 应返回纯文本 Key。</p>
             </>
           ) : (
-            <p className="text-sm text-muted-foreground">尚未生成 IndexNow key。</p>
+            <p className="text-sm text-muted-foreground">尚未生成 IndexNow Key。</p>
           )}
         </section>
 
@@ -204,7 +204,7 @@ export function SearchEngineSubmissionForm({
           disabled={savePending}
           className="inline-flex h-10 items-center rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {savePending ? "保存中..." : "保存 Search Engine 設置"}
+          {savePending ? "保存中..." : "保存搜索引擎与 IndexNow 设置"}
         </button>
         <UnsavedStatusIndicator
           isDirty={hasUnsavedChanges}
@@ -215,9 +215,9 @@ export function SearchEngineSubmissionForm({
 
       <section className="space-y-4 rounded-xl border bg-card p-5">
         <div>
-          <h2 className="text-xl font-semibold">Manual Submit</h2>
+          <h2 className="text-xl font-semibold">手动 URL 提交</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            第一版只支持手動提交當前站點的公開 URL，例如 /blog/article-slug 或完整站內 URL。
+            仅支持手动提交当前站点的公开 URL，例如 /blog/article-slug 或完整站内 URL。不会在页面加载时自动提交。
           </p>
         </div>
         <form
@@ -252,17 +252,17 @@ export function SearchEngineSubmissionForm({
       </section>
 
       <section className="space-y-4 rounded-xl border bg-card p-5">
-        <h2 className="text-xl font-semibold">最近一次提交結果</h2>
+          <h2 className="text-xl font-semibold">最近一次提交结果</h2>
         {lastSubmission ? (
           <dl className="grid gap-3 text-sm md:grid-cols-2">
             <div>
-              <dt className="font-medium text-muted-foreground">Submitted at</dt>
+              <dt className="font-medium text-muted-foreground">提交时间</dt>
               <dd>{formatDate(lastSubmission.submittedAt)}</dd>
             </div>
             <div>
-              <dt className="font-medium text-muted-foreground">Status</dt>
+              <dt className="font-medium text-muted-foreground">状态</dt>
               <dd className={lastSubmission.success ? "text-green-700" : "text-red-700"}>
-                {lastSubmission.success ? "Success" : "Failed"} / HTTP {lastSubmission.status || "-"}
+                {lastSubmission.success ? "成功" : "失败"} / HTTP {lastSubmission.status || "-"}
               </dd>
             </div>
             <div className="md:col-span-2">
@@ -272,12 +272,12 @@ export function SearchEngineSubmissionForm({
               </dd>
             </div>
             <div className="md:col-span-2">
-              <dt className="font-medium text-muted-foreground">Message</dt>
+              <dt className="font-medium text-muted-foreground">消息</dt>
               <dd>{lastSubmission.message || "-"}</dd>
             </div>
           </dl>
         ) : (
-          <p className="rounded-md border bg-muted/20 p-5 text-sm text-muted-foreground">暫無提交記錄。</p>
+          <p className="rounded-md border bg-muted/20 p-5 text-sm text-muted-foreground">暂无提交记录。</p>
         )}
       </section>
     </div>

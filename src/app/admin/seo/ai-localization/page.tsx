@@ -7,8 +7,8 @@ export default async function AdminAiLocalizationPage() {
 
   return (
     <AdminShell
-      title="AI Localization"
-      description="配置并测试 DeepSeek，用于为 Blog、产品和分类生成多语言草稿与 SEO 字段。"
+      title="AI 多语言与 SEO 生成"
+      description="配置并测试 DeepSeek，用于为 Blog、产品和分类生成多语言草稿与 SEO 字段。此功能属于内容生产，不属于 SEO 基础设置。"
       callbackUrl="/admin/seo/ai-localization"
     >
       <AiLocalizationSettingsForm settings={toPublicAiLocalizationSettings(settings)} />
