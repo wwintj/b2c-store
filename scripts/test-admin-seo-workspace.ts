@@ -25,7 +25,8 @@ async function run() {
     seoChecker,
     classification,
     liveChecks,
-    liveRules
+    liveRules,
+    liveFetch
   ] = await Promise.all([
     source("src/app/admin/seo/page.tsx"),
     source("src/app/admin/seo/settings/page.tsx"),
@@ -44,7 +45,8 @@ async function run() {
     source("src/lib/admin/seo-checker.ts"),
     source("src/lib/admin/seo-check-classification.ts"),
     source("src/lib/admin/seo-live-checks.ts"),
-    source("src/lib/admin/seo-live-check-rules.ts")
+    source("src/lib/admin/seo-live-check-rules.ts"),
+    source("src/lib/admin/seo-live-fetch.ts")
   ]);
 
   const seoItems = adminNav.find((section) => section.id === "seo")?.items ?? [];
@@ -165,7 +167,10 @@ async function run() {
   assert(classification.includes("Canonical 与多语言"));
   assert(liveChecks.includes("checkHomepage(homepageResult)"));
   assert(liveChecks.includes("skippedHomepageCheck"));
-  assert(liveChecks.includes("isSameOriginUrl(finalUrl, siteUrl)"));
+  assert(liveChecks.includes("fetchSeoLiveText"));
+  assert(liveFetch.includes('redirect: "manual"'));
+  assert(!liveFetch.includes('redirect: "follow"'));
+  assert(liveFetch.includes("validateTarget(redirectUrl"));
   assert(liveRules.includes("checkCanonical"));
   assert(liveRules.includes("checkHreflang"));
   assert(liveRules.includes("checkRobots"));

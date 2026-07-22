@@ -1,14 +1,12 @@
 import "server-only";
 
-import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
 import { requireSuperAdmin } from "@/lib/auth/guards";
+import { fetchSeoLiveText } from "@/lib/admin/seo-live-fetch";
 import {
   checkCanonical,
   checkHomepage,
   checkHreflang,
   checkRobots,
-  isSameOriginUrl,
   liveCheckItem,
   skippedHomepageCheck,
   type FetchTextResult,
@@ -33,10 +31,6 @@ export type SeoLiveChecksResult = {
   items: SeoLiveCheckItem[];
 };
 
-const liveCheckUserAgent = "B2C-Store-SEO-Live-Checks/1.0";
-const maxTextBytes = 2 * 1024 * 1024;
-const timeoutMs = 8000;
-
 function absoluteUrl(pathOrUrl: string, siteUrl: string) {
   if (pathOrUrl.startsWith("http://") || pathOrUrl.startsWith("https://")) {
     return normalizeSameSiteUrl(pathOrUrl, siteUrl);
@@ -54,35 +48,6 @@ function normalizeSameSiteUrl(value: string, siteUrl: string) {
   }
 }
 
-function isPrivateAddress(address: string) {
-  const normalized = address.toLowerCase();
-  if (normalized === "::1" || normalized === "::" || normalized.startsWith("fc") || normalized.startsWith("fd") || normalized.startsWith("fe8") || normalized.startsWith("fe9") || normalized.startsWith("fea") || normalized.startsWith("feb")) {
-    return true;
-  }
-  const ipv4 = normalized.startsWith("::ffff:") ? normalized.slice(7) : normalized;
-  const parts = ipv4.split(".").map(Number);
-  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part))) return false;
-  return parts[0] === 10
-    || parts[0] === 127
-    || parts[0] === 0
-    || (parts[0] === 169 && parts[1] === 254)
-    || (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31)
-    || (parts[0] === 192 && parts[1] === 168);
-}
-
-async function isSafePublicSiteUrl(siteUrl: string) {
-  try {
-    const url = new URL(siteUrl);
-    if (!["http:", "https:"].includes(url.protocol) || url.hostname === "localhost" || url.hostname.endsWith(".localhost")) return false;
-    const addresses = isIP(url.hostname)
-      ? [{ address: url.hostname }]
-      : await lookup(url.hostname, { all: true, verbatim: true });
-    return addresses.length > 0 && addresses.every(({ address }) => !isPrivateAddress(address));
-  } catch {
-    return false;
-  }
-}
-
 function summarize(items: SeoLiveCheckItem[], siteUrl: string): SeoLiveChecksResult {
   return {
     checkedAt: new Date().toISOString(),
@@ -94,78 +59,6 @@ function summarize(items: SeoLiveCheckItem[], siteUrl: string): SeoLiveChecksRes
     total: items.length,
     items
   };
-}
-
-async function readLimitedText(response: Response) {
-  if (!response.body) return "";
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let totalBytes = 0;
-  let text = "";
-
-  while (totalBytes < maxTextBytes) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    const remaining = maxTextBytes - totalBytes;
-    const chunk = value.byteLength > remaining ? value.subarray(0, remaining) : value;
-    totalBytes += chunk.byteLength;
-    text += decoder.decode(chunk, { stream: totalBytes < maxTextBytes });
-    if (value.byteLength > remaining) {
-      await reader.cancel();
-      break;
-    }
-  }
-
-  return text + decoder.decode();
-}
-
-async function fetchText(url: string, siteUrl: string): Promise<FetchTextResult> {
-  const startedAt = Date.now();
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
-
-  try {
-    const response = await fetch(url, {
-      cache: "no-store",
-      redirect: "follow",
-      signal: controller.signal,
-      headers: {
-        "user-agent": liveCheckUserAgent,
-        accept: "text/html,text/plain,application/xml,text/xml,*/*;q=0.8"
-      }
-    });
-    const finalUrl = response.url || url;
-    if (!isSameOriginUrl(finalUrl, siteUrl)) {
-      return {
-        ok: false,
-        requestedUrl: url,
-        url: finalUrl,
-        status: response.status,
-        error: "最终响应跳转到其他域名，已停止解析。",
-        durationMs: Date.now() - startedAt
-      };
-    }
-    const text = await readLimitedText(response);
-    return {
-      ok: response.ok,
-      requestedUrl: url,
-      url: finalUrl,
-      status: response.status,
-      text,
-      durationMs: Date.now() - startedAt
-    };
-  } catch (error) {
-    const aborted = error instanceof Error && error.name === "AbortError";
-    return {
-      ok: false,
-      requestedUrl: url,
-      url,
-      error: aborted ? "请求超时。" : "请求失败。",
-      durationMs: Date.now() - startedAt
-    };
-  } finally {
-    clearTimeout(timeout);
-  }
 }
 
 function checkSitemap(result: FetchTextResult): SeoLiveCheckItem {
@@ -300,7 +193,7 @@ export async function buildSeoLiveChecks(): Promise<SeoLiveChecksResult> {
   ]);
   const siteUrl = normalizeSiteUrl(seoSettings.siteUrl);
 
-  if (!siteUrl || !(await isSafePublicSiteUrl(siteUrl))) {
+  if (!siteUrl) {
     return summarize([
       liveCheckItem("site-url", "Site URL", "core", "failed", {
         details: "Site URL 缺失、无效，或指向本机/私有网络地址。",
@@ -322,12 +215,12 @@ export async function buildSeoLiveChecks(): Promise<SeoLiveChecksResult> {
     : policyUrl(cookieSettings.cookiePolicyUrl, "", siteUrl);
 
   const [sitemapResult, robotsResult, indexNowResult, privacyResult, cookieResult, homepageResult] = await Promise.all([
-    fetchText(sitemapUrl, siteUrl),
-    fetchText(robotsUrl, siteUrl),
-    indexNowUrl ? fetchText(indexNowUrl, siteUrl) : Promise.resolve(null),
-    privacyUrl ? fetchText(privacyUrl, siteUrl) : Promise.resolve(null),
-    cookieUrl ? fetchText(cookieUrl, siteUrl) : Promise.resolve(null),
-    fetchText(homepageUrl, siteUrl)
+    fetchSeoLiveText(sitemapUrl, siteUrl),
+    fetchSeoLiveText(robotsUrl, siteUrl),
+    indexNowUrl ? fetchSeoLiveText(indexNowUrl, siteUrl) : Promise.resolve(null),
+    privacyUrl ? fetchSeoLiveText(privacyUrl, siteUrl) : Promise.resolve(null),
+    cookieUrl ? fetchSeoLiveText(cookieUrl, siteUrl) : Promise.resolve(null),
+    fetchSeoLiveText(homepageUrl, siteUrl)
   ]);
 
   const homepageAvailable = homepageResult.ok;
