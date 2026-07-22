@@ -11,8 +11,11 @@ import {
   type PaymentProofMode,
   type PaymentSettings,
   type PaypalMode,
-  type StripeMode
+  type StripeMode,
+  toPublicPaymentSettings
 } from "@/lib/settings/payment-settings";
+import { buildPaymentAuditSummary, getPaymentEnablementError } from "@/lib/settings/store-health";
+import { isCurrencyCode } from "@/lib/currency";
 import { canEncryptSecrets, encryptSecret } from "@/lib/security/secret-crypto";
 import { savePublicImageUpload } from "@/lib/uploads/image-storage";
 
@@ -170,6 +173,7 @@ async function save(settings: PaymentSettings, action = "update_payment_settings
   });
 
   revalidatePath("/admin/payments");
+  revalidatePath("/admin/store-settings");
   revalidatePath("/admin/payments/stripe");
   revalidatePath("/admin/payments/paypal");
   revalidatePath("/admin/payments/alipay");
@@ -179,8 +183,8 @@ async function save(settings: PaymentSettings, action = "update_payment_settings
     action,
     entityType: "settings",
     entityId: "payment.settings",
-    entityLabel: "支付設置",
-    after: settings
+    entityLabel: "支付设置",
+    after: buildPaymentAuditSummary(toPublicPaymentSettings(settings))
   });
 
   return { ok: true };
@@ -192,11 +196,11 @@ export async function saveStripePaymentSettings(formData: FormData) {
   const current = await getPaymentSettings();
   const currency = (text(formData.get("currency")) || "USD").toUpperCase();
 
-  if (!/^[A-Z]{3}$/.test(currency)) {
+  if (!isCurrencyCode(currency)) {
     return { ok: false, error: "invalid_currency" };
   }
 
-  return save({
+  const next = {
     ...current,
     stripe: {
       enabled: bool(formData, "enabled"),
@@ -214,7 +218,9 @@ export async function saveStripePaymentSettings(formData: FormData) {
       ),
       currency
     }
-  }, "update_stripe_settings");
+  } satisfies PaymentSettings;
+  const error = getPaymentEnablementError("stripe", toPublicPaymentSettings(next));
+  return error ? { ok: false, error } : save(next, "update_stripe_settings");
 }
 
 export async function savePaypalPaymentSettings(formData: FormData) {
@@ -223,11 +229,11 @@ export async function savePaypalPaymentSettings(formData: FormData) {
   const current = await getPaymentSettings();
   const currency = (text(formData.get("currency")) || "USD").toUpperCase();
 
-  if (!/^[A-Z]{3}$/.test(currency)) {
+  if (!isCurrencyCode(currency)) {
     return { ok: false, error: "invalid_currency" };
   }
 
-  return save({
+  const next = {
     ...current,
     paypal: {
       enabled: bool(formData, "enabled"),
@@ -240,7 +246,9 @@ export async function savePaypalPaymentSettings(formData: FormData) {
       ),
       currency
     }
-  }, "update_paypal_settings");
+  } satisfies PaymentSettings;
+  const error = getPaymentEnablementError("paypal", toPublicPaymentSettings(next));
+  return error ? { ok: false, error } : save(next, "update_paypal_settings");
 }
 
 export async function saveAlipayPaymentSettings(formData: FormData) {
@@ -249,9 +257,13 @@ export async function saveAlipayPaymentSettings(formData: FormData) {
   const current = await getPaymentSettings();
   const currency = (text(formData.get("currency")) || "CNY").toUpperCase();
 
-  if (!/^[A-Z]{3}$/.test(currency)) {
+  if (!isCurrencyCode(currency)) {
     return { ok: false, error: "invalid_currency" };
   }
+
+  const enabled = bool(formData, "enabled");
+  const mode = chinaPayMode(text(formData.get("mode")));
+  if (enabled && mode === "api") return { ok: false, error: "unsupported_payment_mode" };
 
   let qrCode: Awaited<ReturnType<typeof readQrCodeUpload>>;
   try {
@@ -260,11 +272,11 @@ export async function saveAlipayPaymentSettings(formData: FormData) {
     return { ok: false, error: "invalid_qr_code" };
   }
 
-  return save({
+  const next = {
     ...current,
     alipay: {
-      enabled: bool(formData, "enabled"),
-      mode: chinaPayMode(text(formData.get("mode"))),
+      enabled,
+      mode,
       environment: chinaPayEnvironment(text(formData.get("environment"))),
       appId: text(formData.get("appId")),
       appPrivateKey: finalSecret(
@@ -283,7 +295,9 @@ export async function saveAlipayPaymentSettings(formData: FormData) {
       paymentInstructions: text(formData.get("paymentInstructions")),
       paymentProofMode: paymentProofMode(text(formData.get("paymentProofMode")))
     }
-  }, "update_alipay_settings");
+  } satisfies PaymentSettings;
+  const error = getPaymentEnablementError("alipay", toPublicPaymentSettings(next));
+  return error ? { ok: false, error } : save(next, "update_alipay_settings");
 }
 
 export async function saveWechatPayPaymentSettings(formData: FormData) {
@@ -292,9 +306,13 @@ export async function saveWechatPayPaymentSettings(formData: FormData) {
   const current = await getPaymentSettings();
   const currency = (text(formData.get("currency")) || "CNY").toUpperCase();
 
-  if (!/^[A-Z]{3}$/.test(currency)) {
+  if (!isCurrencyCode(currency)) {
     return { ok: false, error: "invalid_currency" };
   }
+
+  const enabled = bool(formData, "enabled");
+  const mode = chinaPayMode(text(formData.get("mode")));
+  if (enabled && mode === "api") return { ok: false, error: "unsupported_payment_mode" };
 
   let qrCode: Awaited<ReturnType<typeof readQrCodeUpload>>;
   try {
@@ -303,11 +321,11 @@ export async function saveWechatPayPaymentSettings(formData: FormData) {
     return { ok: false, error: "invalid_qr_code" };
   }
 
-  return save({
+  const next = {
     ...current,
     wechatPay: {
-      enabled: bool(formData, "enabled"),
-      mode: chinaPayMode(text(formData.get("mode"))),
+      enabled,
+      mode,
       environment: chinaPayEnvironment(text(formData.get("environment"))),
       appId: text(formData.get("appId")),
       mchId: text(formData.get("mchId")),
@@ -332,7 +350,9 @@ export async function saveWechatPayPaymentSettings(formData: FormData) {
       paymentInstructions: text(formData.get("paymentInstructions")),
       paymentProofMode: paymentProofMode(text(formData.get("paymentProofMode")))
     }
-  }, "update_wechat_pay_settings");
+  } satisfies PaymentSettings;
+  const error = getPaymentEnablementError("wechatPay", toPublicPaymentSettings(next));
+  return error ? { ok: false, error } : save(next, "update_wechat_pay_settings");
 }
 
 export async function testStripeConnection() {
@@ -340,7 +360,7 @@ export async function testStripeConnection() {
 
   const settings = await getPaymentSettings();
   if (!settings.stripe.secretKey) {
-    return { ok: false, error: "請先保存 Stripe Secret Key。" };
+    return { ok: false, error: "请先保存 Stripe Secret Key。" };
   }
 
   try {
@@ -353,9 +373,9 @@ export async function testStripeConnection() {
 
     return response.ok
       ? { ok: true }
-      : { ok: false, error: payload?.error?.message || "Stripe 連線測試失敗。" };
+      : { ok: false, error: payload?.error?.message || "Stripe 连接测试失败。" };
   } catch {
-    return { ok: false, error: "Stripe 連線測試失敗。" };
+    return { ok: false, error: "Stripe 连接测试失败。" };
   }
 }
 
@@ -364,7 +384,7 @@ export async function testPaypalConnection() {
 
   const settings = await getPaymentSettings();
   if (!settings.paypal.clientId || !settings.paypal.clientSecret) {
-    return { ok: false, error: "請先保存 PayPal Client ID 和 Client Secret。" };
+    return { ok: false, error: "请先保存 PayPal Client ID 和 Client Secret。" };
   }
 
   try {
@@ -381,18 +401,8 @@ export async function testPaypalConnection() {
 
     return response.ok
       ? { ok: true }
-      : { ok: false, error: payload?.error_description || payload?.error || "PayPal 連線測試失敗。" };
+      : { ok: false, error: payload?.error_description || payload?.error || "PayPal 连接测试失败。" };
   } catch {
-    return { ok: false, error: "PayPal 連線測試失敗。" };
+    return { ok: false, error: "PayPal 连接测试失败。" };
   }
-}
-
-export async function testAlipayConnection() {
-  await requireSuperAdmin("/admin/payments/alipay");
-  return { ok: false, error: "支付宝 API 测试暂未启用；manual_qr 模式可直接保存二维码配置。" };
-}
-
-export async function testWechatPayConnection() {
-  await requireSuperAdmin("/admin/payments/wechat-pay");
-  return { ok: false, error: "微信支付 API 测试暂未启用；manual_qr 模式可直接保存二维码配置。" };
 }

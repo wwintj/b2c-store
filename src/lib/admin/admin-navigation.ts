@@ -108,6 +108,7 @@ export const adminNav: AdminNavSection[] = [
     id: "store-settings",
     label: "商店设置",
     items: [
+      { href: "/admin/store-settings", label: "商店概览" },
       { href: "/admin/cart-settings", label: "购物车设置" },
       { href: "/admin/payments", label: "支付概览" },
       { href: "/admin/payments/stripe", label: "Stripe" },

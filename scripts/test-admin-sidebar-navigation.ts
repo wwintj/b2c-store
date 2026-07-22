@@ -67,6 +67,20 @@ assert.deepEqual(byId.get("notifications")?.items.map((item) => item.label), [
   "通知事件设置",
   "客户沟通通知规则"
 ]);
+assert.deepEqual(byId.get("store-settings")?.items.map((item) => [item.href, item.label]), [
+  ["/admin/store-settings", "商店概览"],
+  ["/admin/cart-settings", "购物车设置"],
+  ["/admin/payments", "支付概览"],
+  ["/admin/payments/stripe", "Stripe"],
+  ["/admin/payments/paypal", "PayPal"],
+  ["/admin/payments/alipay", "支付宝"],
+  ["/admin/payments/wechat-pay", "微信支付"],
+  ["/admin/settings/currency", "货币与汇率"],
+  ["/admin/shipping", "配送设置"],
+  ["/admin/tax", "税费设置"],
+  ["/admin/coupons", "优惠码管理"],
+  ["/admin/marketing/email-subscription", "邮件订阅"]
+]);
 assert.deepEqual(byId.get("seo")?.items.map((item) => [item.href, item.label]), [
   ["/admin/seo", "SEO 概览"],
   ["/admin/seo/settings", "基础 SEO 设置"],

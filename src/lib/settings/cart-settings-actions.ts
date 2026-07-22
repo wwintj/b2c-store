@@ -33,7 +33,7 @@ export async function updateCartSettings(formData: FormData) {
     action: "update_cart_settings",
     entityType: "settings",
     entityId: "cart_settings",
-    entityLabel: "購物車設定",
+    entityLabel: "购物车设置",
     after: { enabled }
   });
 
