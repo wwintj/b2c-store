@@ -17,6 +17,8 @@ export const highRiskAuditActions = new Set([
   "delete_product",
   "delete_user",
   "update_payment_status",
+  "restore_trashed_order_after_payment",
+  "late_payment_received",
   "approve_payment_proof",
   "reject_payment_proof",
   "approve_review",

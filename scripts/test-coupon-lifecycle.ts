@@ -66,7 +66,7 @@ assert.doesNotMatch(orderActions.slice(reserveIndex, redemptionIndex), /usageCou
 assert.match(orderActions, /assertOrderCouponReservationPayable\(\{ orderId: currentOrder\.id \}\)/);
 
 assert.match(paymentService, /transitionOrderToPaidInTransaction/);
-assert.match(paymentTransition, /consumeOrderCouponReservation\(\{ client, orderId, source \}\)/);
+assert.match(paymentTransition, /consumeOrderCouponReservation\(\{[\s\S]*client,[\s\S]*orderId,[\s\S]*source,[\s\S]*latePaymentContext/);
 assert.ok((paymentService.match(/assertOrderCouponReservationPayable/g) ?? []).length >= 3);
 assert.match(paymentActions, /selectManualQrPayment[\s\S]*assertOrderCouponReservationPayable/);
 assert.match(adminOrderActions, /updateAdminOrderStatus[\s\S]*transitionOrderToPaidInTransaction/);

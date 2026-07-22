@@ -30,6 +30,7 @@ export default async function CheckoutSuccessPage({
   const query = (await searchParams) ?? {};
   const currentLocale = locale as Locale;
   const orderId = firstSearchParam(query.order);
+  const paymentSyncPending = firstSearchParam(query.paymentSyncPending) === "1";
   const [t, session] = await Promise.all([
     getTranslations({ locale, namespace: "checkout" }),
     auth()
@@ -69,12 +70,23 @@ export default async function CheckoutSuccessPage({
     <StorefrontShell locale={currentLocale}>
       <section className="py-10">
         <div className="mx-auto max-w-2xl rounded-2xl border bg-card p-8 text-center shadow-sm">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-green-100 text-2xl text-green-700">
-            ✓
+          <div className={`mx-auto flex h-14 w-14 items-center justify-center rounded-full text-2xl ${
+            paymentSyncPending ? "bg-amber-100 text-amber-700" : "bg-green-100 text-green-700"
+          }`}>
+            {paymentSyncPending ? "!" : "✓"}
           </div>
           <h1 className="mt-5 text-3xl font-semibold">
-            {order.paymentStatus === "paid" ? t("paymentSuccessful") : t("orderPlacedSuccessfully")}
+            {paymentSyncPending
+              ? t("paymentConfirmationPending")
+              : order.paymentStatus === "paid"
+                ? t("paymentSuccessful")
+                : t("orderPlacedSuccessfully")}
           </h1>
+          {paymentSyncPending ? (
+            <p className="mt-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+              {t("paymentCapturedSyncPending")}
+            </p>
+          ) : null}
           <dl className="mt-6 grid gap-3 rounded-xl bg-muted/40 p-5 text-left sm:grid-cols-2">
             <div>
               <dt className="text-sm text-muted-foreground">{t("orderNumber")}</dt>
@@ -124,7 +136,7 @@ export default async function CheckoutSuccessPage({
               <dd className="mt-1 font-medium">{t(`paymentStatuses.${order.paymentStatus}`)}</dd>
             </div>
           </dl>
-          {order.paymentStatus === "paid" ? null : (
+          {order.paymentStatus === "paid" || paymentSyncPending ? null : (
             <p className="mt-4 text-sm text-muted-foreground">{t("awaitingPaymentNote")}</p>
           )}
           <div className="mt-7 flex flex-wrap justify-center gap-3">

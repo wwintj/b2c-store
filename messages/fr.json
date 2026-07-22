@@ -406,6 +406,8 @@
     "returnToPayment": "Retour au paiement",
     "createdButUnpaid": "Votre commande a été créée mais n’est pas encore payée.",
     "paymentStartFailed": "Impossible de démarrer le paiement. Veuillez réessayer.",
+    "paymentConfirmationPending": "Paiement reçu, confirmation en attente",
+    "paymentCapturedSyncPending": "Le prestataire a confirmé le paiement, mais le statut de la commande n’est pas encore synchronisé. Ne payez pas à nouveau ; un administrateur va vérifier la commande.",
     "couponReservationExpired": "La réservation du coupon de cette commande a expiré. Veuillez créer une nouvelle commande avant de payer.",
     "alipay": "Alipay",
     "wechatPay": "WeChat Pay",

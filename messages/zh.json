@@ -340,6 +340,8 @@
     "returnToPayment": "返回支付",
     "createdButUnpaid": "你的订单已创建，但尚未支付。",
     "paymentStartFailed": "无法发起支付，请稍后再试。",
+    "paymentConfirmationPending": "付款已收到，正在核对",
+    "paymentCapturedSyncPending": "支付平台已确认收款，但订单状态暂未同步。请勿重复付款，管理员会尽快人工核对。",
     "couponReservationExpired": "此订单的优惠名额已过期，请重新创建订单后再付款。",
     "alipay": "支付宝",
     "wechatPay": "微信支付",

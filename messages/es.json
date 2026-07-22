@@ -406,6 +406,8 @@
     "returnToPayment": "Volver al pago",
     "createdButUnpaid": "Tu pedido se ha creado, pero aún no está pagado.",
     "paymentStartFailed": "No se pudo iniciar el pago. Inténtalo de nuevo.",
+    "paymentConfirmationPending": "Pago recibido, confirmación pendiente",
+    "paymentCapturedSyncPending": "El proveedor confirmó el pago, pero el estado del pedido aún no se ha sincronizado. No vuelvas a pagar; un administrador lo verificará pronto.",
     "couponReservationExpired": "La reserva del cupón de este pedido ha caducado. Crea un pedido nuevo antes de pagar.",
     "alipay": "Alipay",
     "wechatPay": "WeChat Pay",

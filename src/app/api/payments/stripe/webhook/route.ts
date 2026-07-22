@@ -45,7 +45,7 @@ export async function POST(request: Request) {
       where: { id: orderId },
       select: { id: true, orderNumber: true, currency: true, totalAmount: true, deletedAt: true }
     });
-    const paymentMatch = order && !order.deletedAt
+    const paymentMatch = order
       ? gatewayPaymentMatchesOrder({
           orderAmount: order.totalAmount,
           orderCurrency: order.currency,
@@ -63,11 +63,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "payment_mismatch" }, { status: 400 });
     }
 
-    await markOrderPaid({
+    const localResult = await markOrderPaid({
       orderId,
       provider: "stripe",
-      reference: String(session.payment_intent || session.id)
+      reference: String(session.payment_intent || session.id),
+      restoreDeletedOrder: true
     });
+    if (!localResult.order || localResult.order.paymentStatus !== "paid") {
+      console.error("Stripe payment passed validation but was not recorded locally", {
+        orderId,
+        sessionId: session.id
+      });
+      return NextResponse.json({ error: "payment_sync_failed" }, { status: 500 });
+    }
   }
 
   return NextResponse.json({ received: true });

@@ -56,6 +56,9 @@ export async function capturePaypalCheckout(paypalOrderId: string, orderId: stri
   const result = await capturePaypalOrder(paypalOrderId, orderId);
 
   if (!result.ok) {
+    if (result.error === "paypal_captured_local_sync_failed") {
+      redirect(`${localePathFor("/checkout/success", locale)}?order=${orderId}&paymentSyncPending=1`);
+    }
     const error = result.error === "coupon_reservation_expired" ? result.error : "paypal_capture";
     redirect(`${localePathFor("/checkout/payment", locale)}?order=${orderId}&error=${error}`);
   }

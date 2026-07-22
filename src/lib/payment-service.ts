@@ -63,21 +63,64 @@ async function notifyPaidOrder(orderId: string) {
   });
 }
 
+export async function notifyRestoredOrderPayment({
+  orderId,
+  provider,
+  reference,
+  previousDeletedAt,
+  previousStatus,
+  couponLatePayment
+}: {
+  orderId: string;
+  provider: string | null;
+  reference: string | null;
+  previousDeletedAt: Date;
+  previousStatus: string;
+  couponLatePayment: boolean;
+}) {
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    select: { id: true, orderNumber: true, currency: true, totalAmount: true }
+  });
+  if (!order) return;
+
+  await notifyAdmin("payment_status_changed", {
+    subject: `⚠️ 回收站订单收到真实付款：${order.orderNumber}`,
+    text: [
+      "⚠️ 回收站订单收到真实付款",
+      "",
+      `订单号：${order.orderNumber}`,
+      `支付渠道：${provider || "未知"}`,
+      `支付流水：${reference || "-"}`,
+      `支付金额：${formatOrderAmount(order.totalAmount, order.currency, "zh")}`,
+      `原删除时间：${previousDeletedAt.toISOString()}`,
+      `原订单状态：${previousStatus}`,
+      `优惠码迟到付款：${couponLatePayment ? "已将释放记录转为核销" : "无"}`,
+      "处理提示：请确认库存和后续履约，已取消订单仍保持取消状态。",
+      "",
+      `后台查看：${adminUrl(`/admin/orders/${order.id}`)}`
+    ].join("\n")
+  });
+}
+
 export async function markOrderPaid({
   orderId,
   provider,
-  reference
+  reference,
+  restoreDeletedOrder = false
 }: {
   orderId: string;
   provider: "stripe" | "paypal" | "free_order";
   reference: string;
+  restoreDeletedOrder?: boolean;
 }) {
   const result = await prisma.$transaction((tx) => transitionOrderToPaidInTransaction({
     client: tx,
     orderId,
     source: `${provider}_payment`,
     provider,
-    reference
+    reference,
+    restoreDeletedOrder: provider === "free_order" ? false : restoreDeletedOrder
   }));
   if (!result.changed) return result;
 
@@ -85,6 +128,16 @@ export async function markOrderPaid({
   revalidatePath(`/admin/orders/${orderId}`);
   revalidatePath("/account/orders");
   await notifyPaidOrder(orderId);
+  if (result.restoredFromTrash && result.previousDeletedAt && result.previousOrder) {
+    await notifyRestoredOrderPayment({
+      orderId,
+      provider: result.order.paymentProvider,
+      reference: result.order.paymentReference,
+      previousDeletedAt: result.previousDeletedAt,
+      previousStatus: result.previousOrder.status,
+      couponLatePayment: result.couponLatePayment
+    });
+  }
   return result;
 }
 
@@ -308,6 +361,39 @@ export async function capturePaypalOrder(paypalOrderId: string, expectedOrderId:
     return { ok: false, error: "paypal_payment_mismatch" };
   }
 
-  await markOrderPaid({ orderId: expectedOrderId, provider: "paypal", reference: captureId });
-  return { ok: true };
+  try {
+    const localResult = await markOrderPaid({
+      orderId: expectedOrderId,
+      provider: "paypal",
+      reference: captureId,
+      restoreDeletedOrder: true
+    });
+    if (!localResult.order || localResult.order.paymentStatus !== "paid") {
+      throw new Error("paypal_capture_not_recorded");
+    }
+    return { ok: true };
+  } catch (error) {
+    const candidate = error && typeof error === "object"
+      ? error as { name?: unknown; code?: unknown }
+      : null;
+    console.error("PayPal capture succeeded but local payment synchronization failed", {
+      orderId: expectedOrderId,
+      paypalOrderId,
+      captureId,
+      name: typeof candidate?.name === "string" ? candidate.name : "UnknownError",
+      code: typeof candidate?.code === "string" ? candidate.code : "local_sync_failed"
+    });
+    await notifyAdmin("payment_status_changed", {
+      subject: `⚠️ PayPal 已扣款但本地订单同步失败：${expectedOrderId}`,
+      text: [
+        "PayPal Capture 已成功，但本地订单未能确认已支付。",
+        `订单 ID：${expectedOrderId}`,
+        `PayPal Order ID：${paypalOrderId}`,
+        `Capture ID：${captureId}`,
+        "请人工核对，勿要求客户重复付款。",
+        `后台查看：${adminUrl(`/admin/orders/${expectedOrderId}`)}`
+      ].join("\n")
+    }).catch(() => undefined);
+    return { ok: false as const, error: "paypal_captured_local_sync_failed" as const, captured: true as const };
+  }
 }

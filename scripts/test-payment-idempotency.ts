@@ -14,8 +14,8 @@ const consumeIndex = transitionBody.indexOf("consumeOrderCouponReservation");
 const inventoryIndex = transitionBody.indexOf("deductInventoryForOrder");
 assert.ok(lockIndex >= 0 && lockIndex < paidCheckIndex);
 assert.ok(paidCheckIndex < paidUpdateIndex && paidUpdateIndex < consumeIndex && consumeIndex < inventoryIndex);
-assert.match(transitionBody, /paymentStatus === "paid"\) \{\s*return \{ changed: false as const, order \}/);
-assert.match(transitionBody, /return \{ changed: true as const, order: updatedOrder, previousOrder: order \}/);
+assert.match(transitionBody, /order\.paymentStatus === "paid"\) \{\s*return \{ changed: false as const, order, \.\.\.baseResult \}/);
+assert.match(transitionBody, /changed: true as const,[\s\S]*order: updatedOrder,[\s\S]*previousOrder: order/);
 assert.match(transitionBody, /Order -> Coupon -> CustomerUsage -> Redemption -> Inventory/);
 
 const markStart = paymentService.indexOf("export async function markOrderPaid");

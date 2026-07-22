@@ -262,11 +262,16 @@ export async function consumeOrderCouponReservation({
   client,
   orderId,
   source,
+  latePaymentContext,
   now = new Date()
 }: {
   client: Tx;
   orderId: string;
   source: string;
+  latePaymentContext?: {
+    orderWasDeleted: boolean;
+    previousDeletedAt: Date | null;
+  };
   now?: Date;
 }) {
   const initial = await redemptionSnapshot(client, orderId);
@@ -326,7 +331,13 @@ export async function consumeOrderCouponReservation({
     source,
     reservedCount: nextReservedCount,
     usageCount: nextUsageCount,
-    extra: wasReleased ? { paymentSource: source, exceededUsageLimit, exceededPerUserLimit } : undefined
+    extra: wasReleased ? {
+      orderWasDeleted: latePaymentContext?.orderWasDeleted ?? false,
+      previousDeletedAt: latePaymentContext?.previousDeletedAt?.toISOString() ?? null,
+      paymentSource: source,
+      exceededUsageLimit,
+      exceededPerUserLimit
+    } : undefined
   });
   return { changed: true, previousStatus: redemption.status, latePayment: wasReleased };
 }

@@ -344,6 +344,8 @@
     "returnToPayment": "Return to payment",
     "createdButUnpaid": "Your order has been created but not paid yet.",
     "paymentStartFailed": "Could not start payment. Please try again.",
+    "paymentConfirmationPending": "Payment received, confirmation pending",
+    "paymentCapturedSyncPending": "The payment provider confirmed your payment, but the order status has not synced yet. Do not pay again; an administrator will verify it shortly.",
     "couponReservationExpired": "The coupon reservation for this order has expired. Please create a new order before paying.",
     "alipay": "Alipay",
     "wechatPay": "WeChat Pay",

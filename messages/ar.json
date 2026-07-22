@@ -406,6 +406,8 @@
     "returnToPayment": "العودة إلى الدفع",
     "createdButUnpaid": "تم إنشاء طلبك لكنه لم يُدفع بعد.",
     "paymentStartFailed": "تعذر بدء الدفع. يرجى المحاولة مرة أخرى.",
+    "paymentConfirmationPending": "تم استلام الدفع والتأكيد قيد المراجعة",
+    "paymentCapturedSyncPending": "أكد مزود الدفع استلام المبلغ، لكن حالة الطلب لم تتزامن بعد. لا تدفع مرة أخرى؛ سيتحقق المسؤول من الطلب قريبًا.",
     "couponReservationExpired": "انتهت صلاحية حجز القسيمة لهذا الطلب. يرجى إنشاء طلب جديد قبل الدفع.",
     "alipay": "Alipay",
     "wechatPay": "WeChat Pay",

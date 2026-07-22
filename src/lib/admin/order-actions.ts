@@ -32,6 +32,7 @@ import {
   lockOrderForUpdate,
   transitionOrderToPaidInTransaction
 } from "@/lib/payments/order-payment-transition";
+import { notifyRestoredOrderPayment } from "@/lib/payment-service";
 
 function text(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -721,7 +722,7 @@ export async function reviewManualPaymentProof(formData: FormData) {
 
   const reviewResult = await prisma.$transaction(async (tx) => {
     const previousOrder = await lockOrderForUpdate(tx, id);
-    if (!previousOrder || previousOrder.deletedAt || previousOrder.paymentReviewStatus !== "submitted") {
+    if (!previousOrder || previousOrder.paymentReviewStatus !== "submitted") {
       return { changed: false as const, previousOrder };
     }
 
@@ -737,10 +738,18 @@ export async function reviewManualPaymentProof(formData: FormData) {
           paymentReviewedAt: now,
           paymentReviewNote: paymentReviewNote || null
         },
+        restoreDeletedOrder: true,
         now
       });
       if (paidResult.changed) {
-        return { changed: true as const, previousOrder, paymentStatusChanged: true as const };
+        return {
+          changed: true as const,
+          previousOrder,
+          paymentStatusChanged: true as const,
+          restoredFromTrash: paidResult.restoredFromTrash,
+          previousDeletedAt: paidResult.previousDeletedAt,
+          couponLatePayment: paidResult.couponLatePayment
+        };
       }
 
       await tx.order.update({
@@ -751,7 +760,14 @@ export async function reviewManualPaymentProof(formData: FormData) {
           paymentReviewNote: paymentReviewNote || null
         }
       });
-      return { changed: true as const, previousOrder, paymentStatusChanged: false as const };
+      return {
+        changed: true as const,
+        previousOrder,
+        paymentStatusChanged: false as const,
+        restoredFromTrash: false,
+        previousDeletedAt: null,
+        couponLatePayment: false
+      };
     }
 
     if (previousOrder.paymentStatus === "paid") {
@@ -767,7 +783,14 @@ export async function reviewManualPaymentProof(formData: FormData) {
         paidAt: null
       }
     });
-    return { changed: true as const, previousOrder, paymentStatusChanged: false as const };
+    return {
+      changed: true as const,
+      previousOrder,
+      paymentStatusChanged: false as const,
+      restoredFromTrash: false,
+      previousDeletedAt: null,
+      couponLatePayment: false
+    };
   });
 
   if (!reviewResult.changed) {
@@ -801,6 +824,16 @@ export async function reviewManualPaymentProof(formData: FormData) {
       ].filter(Boolean).join("\n")
     });
   }
+  if (reviewResult.restoredFromTrash && reviewResult.previousDeletedAt) {
+    await notifyRestoredOrderPayment({
+      orderId: id,
+      provider: order.paymentProvider,
+      reference: order.paymentReference,
+      previousDeletedAt: reviewResult.previousDeletedAt,
+      previousStatus: reviewResult.previousOrder.status,
+      couponLatePayment: reviewResult.couponLatePayment
+    });
+  }
 
   await writeAuditLog({
     action: isApproved ? "approve_payment_proof" : "reject_payment_proof",
@@ -818,7 +851,9 @@ export async function reviewManualPaymentProof(formData: FormData) {
     metadata: {
       paymentProvider: order.paymentProvider,
       paymentReference: order.paymentReference,
-      hasReviewNote: Boolean(paymentReviewNote)
+      hasReviewNote: Boolean(paymentReviewNote),
+      restoredFromTrash: reviewResult.restoredFromTrash,
+      previousDeletedAt: reviewResult.previousDeletedAt
     }
   });
 
@@ -891,11 +926,23 @@ export async function markOrderPaidManually(formData: FormData) {
       paymentReviewedAt: now,
       adminNote: nextAdminNote || null
     },
+    restoreDeletedOrder: true,
     now
   }));
 
   if (!paidResult.changed) {
     redirect(orderDetailPath(id, returnTo, { saved: "manual_paid" }));
+  }
+
+  if (paidResult.restoredFromTrash && paidResult.previousDeletedAt && paidResult.previousOrder) {
+    await notifyRestoredOrderPayment({
+      orderId: id,
+      provider: paidResult.order.paymentProvider,
+      reference: paidResult.order.paymentReference,
+      previousDeletedAt: paidResult.previousDeletedAt,
+      previousStatus: paidResult.previousOrder.status,
+      couponLatePayment: paidResult.couponLatePayment
+    });
   }
 
   await writeAuditLog({
@@ -919,7 +966,9 @@ export async function markOrderPaidManually(formData: FormData) {
     metadata: {
       paymentProvider: order.paymentProvider,
       paymentReference: order.paymentReference,
-      hasAdminNote: Boolean(adminNote)
+      hasAdminNote: Boolean(adminNote),
+      restoredFromTrash: paidResult.restoredFromTrash,
+      previousDeletedAt: paidResult.previousDeletedAt
     }
   });
 
