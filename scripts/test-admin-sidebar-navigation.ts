@@ -14,7 +14,6 @@ const expectedIds = [
   "blog",
   "products",
   "orders",
-  "inquiries",
   "customers",
   "content",
   "seo",
@@ -30,7 +29,6 @@ const expectedLabels = [
   "博客管理",
   "产品管理",
   "订单管理",
-  "客户沟通",
   "客户管理",
   "页面内容",
   "SEO 管理",
@@ -56,14 +54,16 @@ assert.deepEqual(byId.get("media")?.items.map((item) => item.href), [
 ]);
 assert.deepEqual(byId.get("blog")?.items.map((item) => item.label), ["文章列表", "新建文章", "分类管理", "标签管理", "Blog 设置"]);
 assert.deepEqual(byId.get("products")?.items.map((item) => item.label), ["产品列表", "新增产品", "产品分类", "已删除产品", "商品评价"]);
-assert.deepEqual(byId.get("inquiries")?.items.map((item) => [item.href, item.label]), [
-  ["/admin/contact/messages", "访客留言与询盘"],
-  ["/admin/customers/tickets", "客户工单"]
-]);
 assert.deepEqual(byId.get("customers")?.items.map((item) => [item.href, item.label]), [
   ["/admin/customers", "客户概览"],
+  ["/admin/contact/messages", "访客留言与询盘"],
+  ["/admin/customers/tickets", "客户工单"],
   ["/admin/marketing/email-subscription", "邮件订阅"]
 ]);
+assert.deepEqual(byId.get("customers")?.badgeKeys, ["contactMessages", "customerTickets"]);
+assert.equal(byId.get("customers")?.autoOpenWhenBadged, true);
+assert.equal(byId.has("inquiries"), false);
+assert.equal(adminNav.some((section) => section.label === "客户沟通"), false);
 assert.deepEqual(byId.get("notifications")?.items.map((item) => item.label), [
   "通知概览",
   "Telegram 通知",
@@ -130,7 +130,8 @@ for (const href of ["/admin/seo", "/admin/seo/check", "/admin/seo/settings", "/a
 assert.equal(matchingItems("/admin/contact/messages").length, 1);
 assert.equal(matchingItems("/admin/contact/messages")[0]?.badge, "contactMessages");
 assert.equal(matchingItems("/admin/customers/tickets").length, 1, "customer tickets must remain available exactly once");
-assert.equal(matchingItems("/admin/customers/tickets")[0]?.sectionId, "inquiries");
+assert.equal(matchingItems("/admin/contact/messages")[0]?.sectionId, "customers");
+assert.equal(matchingItems("/admin/customers/tickets")[0]?.sectionId, "customers");
 assert.equal(matchingItems("/admin/customers/tickets")[0]?.badge, "customerTickets");
 assert.equal(matchingItems("/admin/notifications/leads").length, 1, "lead notification rules must not be duplicated");
 assert.equal(matchingItems("/admin/notifications/leads")[0]?.sectionId, "notifications");
@@ -141,7 +142,9 @@ assert.equal(matchingItems("/admin/reviews")[0]?.badge, "reviews");
 
 assert.equal(findActiveAdminItemHref("/admin/customers/tickets"), "/admin/customers/tickets");
 assert.equal(findActiveAdminItemHref("/admin/customers/tickets/ticket-1"), "/admin/customers/tickets");
-assert.equal(findActiveAdminSectionId("/admin/customers/tickets/ticket-1"), "inquiries", "tickets must not activate customer overview");
+assert.equal(findActiveAdminSectionId("/admin/customers/tickets/ticket-1"), "customers", "tickets must activate customer management");
+assert.equal(findActiveAdminItemHref("/admin/contact/messages/message-1"), "/admin/contact/messages");
+assert.equal(findActiveAdminSectionId("/admin/contact/messages/message-1"), "customers");
 assert.equal(findActiveAdminItemHref("/admin/customers/customer-1"), "/admin/customers");
 assert.equal(findActiveAdminSectionId("/admin/customers/customer-1"), "customers");
 assert.equal(findActiveAdminItemHref("/admin/marketing/email-subscription"), "/admin/marketing/email-subscription");
@@ -196,8 +199,8 @@ assert(shellSource.includes('import { adminNav } from "@/lib/admin/admin-navigat
 assert(shellSource.includes('className="mb-5 rounded-lg border bg-card md:hidden"'), "mobile navigation must consume the shared configuration");
 assert(shellSource.includes("preserveScrollPosition={false}"), "mobile navigation must not overwrite desktop scroll restoration");
 assert(sidebarSource.includes('const sidebarOpenGroupsCookieName = "b2c_admin_sidebar_open_groups"'));
+assert(sidebarSource.includes('const sidebarBadgeStateStorageKey = "b2c_admin_sidebar_badge_state"'));
 assert(shellSource.includes('const sidebarOpenGroupsCookieName = "b2c_admin_sidebar_open_groups"'));
-assert(byId.has("inquiries"), "the existing inquiries ID must remain compatible with saved open-group cookies");
 assert(countsSource.includes("contactMessages: newContactMessages + unreadGuestReplies"));
 assert(countsSource.includes("customerTickets: newCustomerTickets + unreadCustomerReplies"));
 assert(countsSource.includes("orders,"));

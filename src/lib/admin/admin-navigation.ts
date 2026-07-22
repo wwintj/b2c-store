@@ -11,6 +11,8 @@ export type AdminNavSection = {
   id: string;
   label: string;
   items: AdminNavItem[];
+  badgeKeys?: Array<keyof AdminMenuCounts>;
+  autoOpenWhenBadged?: boolean;
 };
 
 export const adminNav: AdminNavSection[] = [
@@ -56,18 +58,14 @@ export const adminNav: AdminNavSection[] = [
     items: [{ href: "/admin/orders", label: "全部订单", badge: "orders" }]
   },
   {
-    id: "inquiries",
-    label: "客户沟通",
-    items: [
-      { href: "/admin/contact/messages", label: "访客留言与询盘", badge: "contactMessages" },
-      { href: "/admin/customers/tickets", label: "客户工单", badge: "customerTickets" }
-    ]
-  },
-  {
     id: "customers",
     label: "客户管理",
+    badgeKeys: ["contactMessages", "customerTickets"],
+    autoOpenWhenBadged: true,
     items: [
       { href: "/admin/customers", label: "客户概览" },
+      { href: "/admin/contact/messages", label: "访客留言与询盘", badge: "contactMessages" },
+      { href: "/admin/customers/tickets", label: "客户工单", badge: "customerTickets" },
       { href: "/admin/marketing/email-subscription", label: "邮件订阅" }
     ]
   },

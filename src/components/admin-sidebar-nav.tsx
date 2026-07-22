@@ -7,11 +7,23 @@ import {
   findActiveAdminItemHref,
   type AdminNavSection
 } from "@/lib/admin/admin-navigation";
+import {
+  formatAdminMenuBadgeCount,
+  getSectionBadgeCount,
+  observeSidebarBadgeCount,
+  parseSidebarBadgeState,
+  setSidebarBadgeDismissed,
+  shouldAutoOpenBadgedSection,
+  type SidebarBadgeState
+} from "@/lib/admin/admin-sidebar-badges";
 
 export type { AdminNavItem, AdminNavSection } from "@/lib/admin/admin-navigation";
 
 const sidebarOpenGroupsCookieName = "b2c_admin_sidebar_open_groups";
+const sidebarOpenGroupsEventName = "b2c-admin-sidebar-open-groups";
 const sidebarScrollTopStorageKey = "b2c_admin_sidebar_scroll_top";
+const sidebarBadgeStateStorageKey = "b2c_admin_sidebar_badge_state";
+const sidebarBadgeStateEventName = "b2c-admin-sidebar-badge-state";
 const sidebarScrollContainerSelector = "[data-admin-sidebar-scroll-container='true']";
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
@@ -21,8 +33,11 @@ function AdminMenuBadge({ count }: { count: number }) {
   }
 
   return (
-    <span className="ml-2 inline-flex min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white">
-      {count > 99 ? "99+" : count}
+    <span
+      aria-label={`${Math.max(0, Math.trunc(count))} 个待处理项目`}
+      className="inline-flex min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white"
+    >
+      {formatAdminMenuBadgeCount(count)}
     </span>
   );
 }
@@ -48,6 +63,32 @@ function uniqueValidGroupIds(groupIds: Iterable<string>, validGroupIds: Set<stri
 function persistSidebarOpenGroups(groupIds: Set<string>, validGroupIds: Set<string>) {
   const values = Array.from(groupIds).filter((id) => validGroupIds.has(id));
   document.cookie = `${sidebarOpenGroupsCookieName}=${encodeURIComponent(values.join(","))}; Path=/admin; Max-Age=31536000; SameSite=Lax`;
+  window.dispatchEvent(new CustomEvent<string[]>(sidebarOpenGroupsEventName, { detail: values }));
+}
+
+function readSidebarBadgeState() {
+  if (typeof window === "undefined") return {};
+  try {
+    return parseSidebarBadgeState(window.sessionStorage.getItem(sidebarBadgeStateStorageKey));
+  } catch {
+    return {};
+  }
+}
+
+function persistSidebarBadgeState(state: SidebarBadgeState) {
+  if (typeof window === "undefined") return;
+
+  try {
+    if (Object.keys(state).length) {
+      window.sessionStorage.setItem(sidebarBadgeStateStorageKey, JSON.stringify(state));
+    } else {
+      window.sessionStorage.removeItem(sidebarBadgeStateStorageKey);
+    }
+  } catch {
+    // Storage can be unavailable in restricted browser modes.
+  }
+
+  window.dispatchEvent(new CustomEvent<SidebarBadgeState>(sidebarBadgeStateEventName, { detail: state }));
 }
 
 function getSidebarScrollContainer() {
@@ -147,32 +188,82 @@ export function AdminSidebarNav({
     [...initialOpenGroupIds, ...activeGroupIds],
     validGroupIds
   ));
+  const [badgeState, setBadgeState] = useState<SidebarBadgeState>({});
+  const [badgeStateReady, setBadgeStateReady] = useState(false);
+  const sectionBadgeCounts = useMemo(() => new Map(
+    sections.map((section) => [section.id, getSectionBadgeCount(section, counts)])
+  ), [counts, sections]);
+  const autoOpenGroupIds = useMemo(() => {
+    if (!badgeStateReady) return [];
+    return sections
+      .filter((section) => shouldAutoOpenBadgedSection({
+        count: sectionBadgeCounts.get(section.id) ?? 0,
+        previousCount: badgeState[section.id]?.lastCount ?? null,
+        dismissedAtCount: badgeState[section.id]?.dismissedAtCount ?? null,
+        active: activeGroupIds.includes(section.id),
+        enabled: section.autoOpenWhenBadged === true
+      }))
+      .map((section) => section.id);
+  }, [activeGroupIds, badgeState, badgeStateReady, sectionBadgeCounts, sections]);
   const openGroups = useMemo(() => uniqueValidGroupIds(
-    [...openGroupIds, ...activeGroupIds],
+    [...openGroupIds, ...autoOpenGroupIds, ...activeGroupIds],
     validGroupIds
-  ), [activeGroupIds, openGroupIds, validGroupIds]);
+  ), [activeGroupIds, autoOpenGroupIds, openGroupIds, validGroupIds]);
 
-  const toggleGroup = (sectionId: string) => {
+  const toggleGroup = (section: AdminNavSection, isOpen: boolean, sectionCount: number) => {
     const previousScrollTop = preserveScrollPosition
       ? getSidebarScrollContainer()?.scrollTop ?? 0
       : null;
 
-    setOpenGroupIds((current) => {
-      const nextGroups = new Set(current);
-      if (nextGroups.has(sectionId)) {
-        nextGroups.delete(sectionId);
-      } else {
-        nextGroups.add(sectionId);
-      }
+    const nextGroups = new Set(openGroupIds);
+    if (isOpen) {
+      nextGroups.delete(section.id);
+    } else {
+      nextGroups.add(section.id);
+    }
+    activeGroupIds.forEach((activeGroupId) => nextGroups.add(activeGroupId));
+    const nextOpenGroupIds = uniqueValidGroupIds(nextGroups, validGroupIds);
+    setOpenGroupIds(nextOpenGroupIds);
+    persistSidebarOpenGroups(nextOpenGroupIds, validGroupIds);
 
-      activeGroupIds.forEach((activeGroupId) => nextGroups.add(activeGroupId));
-      const next = uniqueValidGroupIds(nextGroups, validGroupIds);
-      persistSidebarOpenGroups(next, validGroupIds);
-      return next;
-    });
+    if (section.autoOpenWhenBadged) {
+      const nextBadgeState = setSidebarBadgeDismissed(badgeState, section.id, sectionCount, isOpen);
+      setBadgeState(nextBadgeState);
+      persistSidebarBadgeState(nextBadgeState);
+    }
 
     if (previousScrollTop !== null) restoreSidebarScrollTop(previousScrollTop);
   };
+
+  useIsoLayoutEffect(() => {
+    let next = readSidebarBadgeState();
+    sections.forEach((section) => {
+      if (!section.autoOpenWhenBadged) return;
+      next = observeSidebarBadgeCount(next, section.id, sectionBadgeCounts.get(section.id) ?? 0);
+    });
+    setBadgeState(next);
+    setBadgeStateReady(true);
+    persistSidebarBadgeState(next);
+  }, [sectionBadgeCounts, sections]);
+
+  useEffect(() => {
+    const syncOpenGroups = (event: Event) => {
+      const detail = (event as CustomEvent<string[]>).detail;
+      if (Array.isArray(detail)) {
+        setOpenGroupIds(uniqueValidGroupIds(detail, validGroupIds));
+      }
+    };
+    const syncBadgeState = (event: Event) => {
+      const detail = (event as CustomEvent<SidebarBadgeState>).detail;
+      if (detail) setBadgeState(detail);
+    };
+    window.addEventListener(sidebarOpenGroupsEventName, syncOpenGroups);
+    window.addEventListener(sidebarBadgeStateEventName, syncBadgeState);
+    return () => {
+      window.removeEventListener(sidebarOpenGroupsEventName, syncOpenGroups);
+      window.removeEventListener(sidebarBadgeStateEventName, syncBadgeState);
+    };
+  }, [validGroupIds]);
 
   useIsoLayoutEffect(() => {
     if (!preserveScrollPosition) return;
@@ -220,12 +311,13 @@ export function AdminSidebarNav({
       {sections.map((section) => {
         const isActiveSection = activeGroupIds.includes(section.id);
         const isOpen = openGroups.has(section.id);
+        const sectionCount = sectionBadgeCounts.get(section.id) ?? 0;
 
         return (
           <section key={section.id} className="space-y-1">
             <button
               type="button"
-              onClick={() => toggleGroup(section.id)}
+              onClick={() => toggleGroup(section, isOpen, sectionCount)}
               aria-expanded={isOpen}
               className={[
                 "flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide transition",
@@ -234,15 +326,19 @@ export function AdminSidebarNav({
                   : "bg-slate-50 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
               ].join(" ")}
             >
-              <span>{section.label}</span>
-              <span className="text-[10px]" aria-hidden="true">
-                {isOpen ? "▾" : "▸"}
+              <span className="min-w-0 truncate">{section.label}</span>
+              <span className="ml-2 flex shrink-0 items-center gap-2">
+                <AdminMenuBadge count={sectionCount} />
+                <span className="text-[10px]" aria-hidden="true">
+                  {isOpen ? "▾" : "▸"}
+                </span>
               </span>
             </button>
             {isOpen ? (
               <div className="space-y-1 border-l border-slate-200 pl-3">
                 {section.items.map((item) => {
                   const isActiveItem = activeItemHref === item.href;
+                  const itemBadgeCount = badgeCount(item.badge, counts);
 
                   return (
                     <a
@@ -258,7 +354,11 @@ export function AdminSidebarNav({
                       ].join(" ")}
                     >
                       <span className="truncate">{item.label}</span>
-                      <AdminMenuBadge count={badgeCount(item.badge, counts)} />
+                      {itemBadgeCount > 0 ? (
+                        <span className="ml-2 shrink-0">
+                          <AdminMenuBadge count={itemBadgeCount} />
+                        </span>
+                      ) : null}
                     </a>
                   );
                 })}
