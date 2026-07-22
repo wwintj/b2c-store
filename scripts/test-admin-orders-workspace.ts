@@ -159,6 +159,8 @@ const trashAction = actionSource.slice(deleteStart, restoreStart);
 const restoreAction = actionSource.slice(restoreStart, fulfillmentStart);
 assert.match(trashAction, /canMoveOrderToTrash\(order\)/);
 assert.match(trashAction, /data: \{ deletedAt \}/);
+assert.match(trashAction, /releaseOrderCouponReservation/);
+assert.match(trashAction, /reason: "deleted"/);
 assert.doesNotMatch(trashAction, /deductInventoryForOrder|restoreInventoryForOrder|notifyCustomer|notifyAdmin/);
 assert.match(trashAction, /action: "move_order_to_trash"/);
 assert.match(trashAction, /returnTo/);
@@ -178,5 +180,7 @@ assert.match(detailSource, /RestoreOrderButton orderId=\{order\.id\} returnTo=\{
 assert.equal((detailSource.match(/<form\b/g) ?? []).length, (detailSource.match(/name="returnTo"/g) ?? []).length, "every inline detail form must preserve returnTo");
 assert.match(actionSource, /returnToFrom\(formData\)/);
 assert.match(actionSource, /buildAdminOrderDetailHref/);
+assert.match(actionSource, /consumeOrderCouponReservation/);
+assert.match(actionSource, /reason: "cancelled"/);
 
 console.log("Admin orders workspace checks passed.");

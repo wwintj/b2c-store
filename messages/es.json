@@ -406,6 +406,7 @@
     "returnToPayment": "Volver al pago",
     "createdButUnpaid": "Tu pedido se ha creado, pero aún no está pagado.",
     "paymentStartFailed": "No se pudo iniciar el pago. Inténtalo de nuevo.",
+    "couponReservationExpired": "La reserva del cupón de este pedido ha caducado. Crea un pedido nuevo antes de pagar.",
     "alipay": "Alipay",
     "wechatPay": "WeChat Pay",
     "wechatCnyOnly": "El pago con código QR de WeChat solo admite CNY. Cambia a CNY para continuar.",
@@ -531,6 +532,7 @@
     "failedToSubmitPaymentProof": "No se pudo enviar el comprobante. Inténtalo de nuevo.",
     "paymentProofInvalidFile": "Sube una imagen JPG, PNG, WebP o un archivo PDF.",
     "paymentProofFileTooLarge": "La captura no puede superar 5 MB.",
+    "couponReservationExpired": "La reserva del cupón de este pedido ha caducado. Crea un pedido nuevo antes de pagar.",
     "paymentReviewStatuses": {
       "none": "No enviado",
       "submitted": "Pendiente de revisión",

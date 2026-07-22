@@ -25,6 +25,10 @@ import {
 } from "@/lib/admin/orders-ui";
 import { formatOrderAmount, formatOrderDate } from "@/lib/order-format";
 import { prisma } from "@/lib/prisma";
+import {
+  consumeOrderCouponReservation,
+  releaseOrderCouponReservation
+} from "@/lib/coupons/coupon-lifecycle";
 
 function text(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -139,10 +143,23 @@ export async function updateAdminOrderStatus(formData: FormData) {
     });
 
     if (order.paymentStatus !== "paid" && paymentStatus === "paid") {
+      await consumeOrderCouponReservation({
+        client: tx,
+        orderId: id,
+        source: "admin_status_update"
+      });
       await deductInventoryForOrder(tx, id);
     }
 
     if (order.status !== "cancelled" && status === "cancelled") {
+      if (paymentStatus !== "paid") {
+        await releaseOrderCouponReservation({
+          client: tx,
+          orderId: id,
+          reason: "cancelled",
+          source: "admin_status_update"
+        });
+      }
       await restoreInventoryForOrder(tx, id);
     }
   });
@@ -398,7 +415,17 @@ export async function deleteAdminOrder(formData: FormData) {
   }
 
   const deletedAt = new Date();
-  await prisma.order.update({ where: { id }, data: { deletedAt } });
+  await prisma.$transaction(async (tx) => {
+    await tx.order.update({ where: { id }, data: { deletedAt } });
+    if (order.paymentStatus !== "paid") {
+      await releaseOrderCouponReservation({
+        client: tx,
+        orderId: id,
+        reason: "deleted",
+        source: "admin_order_trash"
+      });
+    }
+  });
   await writeAuditLog({
     action: "move_order_to_trash",
     entityType: "order",
@@ -635,6 +662,11 @@ export async function reviewManualPaymentProof(formData: FormData) {
     });
 
     if (isApproved) {
+      await consumeOrderCouponReservation({
+        client: tx,
+        orderId: id,
+        source: `${order.paymentProvider ?? "manual_qr"}_proof_approved`
+      });
       await deductInventoryForOrder(tx, id);
     }
   });
@@ -755,6 +787,11 @@ export async function markOrderPaidManually(formData: FormData) {
       }
     });
 
+    await consumeOrderCouponReservation({
+      client: tx,
+      orderId: id,
+      source: "admin_manual_paid"
+    });
     await deductInventoryForOrder(tx, id);
   });
 

@@ -406,6 +406,7 @@
     "returnToPayment": "Retour au paiement",
     "createdButUnpaid": "Votre commande a été créée mais n’est pas encore payée.",
     "paymentStartFailed": "Impossible de démarrer le paiement. Veuillez réessayer.",
+    "couponReservationExpired": "La réservation du coupon de cette commande a expiré. Veuillez créer une nouvelle commande avant de payer.",
     "alipay": "Alipay",
     "wechatPay": "WeChat Pay",
     "wechatCnyOnly": "Le paiement WeChat par QR code accepte uniquement le CNY. Passez en CNY pour continuer.",
@@ -531,6 +532,7 @@
     "failedToSubmitPaymentProof": "Échec de l’envoi de la preuve. Veuillez réessayer.",
     "paymentProofInvalidFile": "Veuillez téléverser une image JPG, PNG, WebP ou un fichier PDF.",
     "paymentProofFileTooLarge": "La capture ne doit pas dépasser 5 Mo.",
+    "couponReservationExpired": "La réservation du coupon de cette commande a expiré. Veuillez créer une nouvelle commande avant de payer.",
     "paymentReviewStatuses": {
       "none": "Non envoyée",
       "submitted": "En attente",

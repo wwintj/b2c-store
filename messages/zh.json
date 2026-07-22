@@ -340,6 +340,7 @@
     "returnToPayment": "返回支付",
     "createdButUnpaid": "你的订单已创建，但尚未支付。",
     "paymentStartFailed": "无法发起支付，请稍后再试。",
+    "couponReservationExpired": "此订单的优惠名额已过期，请重新创建订单后再付款。",
     "alipay": "支付宝",
     "wechatPay": "微信支付",
     "wechatCnyOnly": "微信二维码支付仅支持人民币，请切换为 CNY 后继续。",
@@ -465,6 +466,7 @@
     "failedToSubmitPaymentProof": "提交付款凭证失败，请稍后再试。",
     "paymentProofInvalidFile": "请上传 JPG、PNG、WebP 图片或 PDF 文件。",
     "paymentProofFileTooLarge": "付款截图不能超过 5MB。",
+    "couponReservationExpired": "此订单的优惠名额已过期，请重新创建订单后再付款。",
     "paymentReviewStatuses": {
       "none": "未提交",
       "submitted": "待审核",

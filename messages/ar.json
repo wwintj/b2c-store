@@ -406,6 +406,7 @@
     "returnToPayment": "العودة إلى الدفع",
     "createdButUnpaid": "تم إنشاء طلبك لكنه لم يُدفع بعد.",
     "paymentStartFailed": "تعذر بدء الدفع. يرجى المحاولة مرة أخرى.",
+    "couponReservationExpired": "انتهت صلاحية حجز القسيمة لهذا الطلب. يرجى إنشاء طلب جديد قبل الدفع.",
     "alipay": "Alipay",
     "wechatPay": "WeChat Pay",
     "wechatCnyOnly": "الدفع عبر رمز WeChat QR يدعم CNY فقط. يرجى التبديل إلى CNY للمتابعة.",
@@ -531,6 +532,7 @@
     "failedToSubmitPaymentProof": "فشل إرسال إثبات الدفع. يرجى المحاولة مرة أخرى.",
     "paymentProofInvalidFile": "يرجى رفع صورة JPG أو PNG أو WebP أو ملف PDF.",
     "paymentProofFileTooLarge": "يجب ألا يتجاوز حجم لقطة الدفع 5MB.",
+    "couponReservationExpired": "انتهت صلاحية حجز القسيمة لهذا الطلب. يرجى إنشاء طلب جديد قبل الدفع.",
     "paymentReviewStatuses": {
       "none": "لم يتم الإرسال",
       "submitted": "قيد المراجعة",

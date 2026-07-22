@@ -108,6 +108,7 @@ export default async function OrderDetailPage({
               firstQuery(query.proofMissingFile) ? "proofMissingFile" :
                 firstQuery(query.proofFileTooLarge) ? "proofFileTooLarge" :
                   firstQuery(query.proofInvalidFile) ? "proofInvalidFile" :
+                    firstQuery(query.couponReservationExpired) ? "couponReservationExpired" :
                     undefined;
   const isManualQrOrder =
     order.paymentReference === "manual_qr" &&
@@ -126,6 +127,7 @@ export default async function OrderDetailPage({
           proofMissingFile: t("pleaseUploadPaymentScreenshot"),
           proofFileTooLarge: t("paymentProofFileTooLarge"),
           proofInvalidFile: t("paymentProofInvalidFile"),
+          couponReservationExpired: t("couponReservationExpired"),
           failed: t("failedToSubmitPaymentProof")
         }}
       />

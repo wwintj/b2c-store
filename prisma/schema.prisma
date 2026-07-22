@@ -816,12 +816,14 @@ model Coupon {
   maxDiscountAmount Decimal?           @db.Decimal(10, 2)
   usageLimit        Int?
   usageCount        Int                @default(0)
+  reservedCount     Int                @default(0) @map("reserved_count")
   perUserLimit      Int?
   startsAt          DateTime?
   endsAt            DateTime?
   isActive          Boolean            @default(true)
   adminNote         String?            @db.Text
   redemptions       CouponRedemption[]
+  customerUsages    CouponCustomerUsage[]
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
 
@@ -833,24 +835,53 @@ model Coupon {
 }
 
 model CouponRedemption {
-  id        String   @id @default(cuid())
-  couponId  String
-  orderId   String
-  userId    String?
-  email     String?
-  code      String
-  amount    Decimal  @db.Decimal(10, 2)
-  createdAt DateTime @default(now())
+  id                   String    @id @default(cuid())
+  couponId             String
+  orderId              String
+  userId               String?
+  email                String?
+  code                 String
+  amount               Decimal   @db.Decimal(10, 2)
+  status               String    @default("reserved")
+  reservedAt           DateTime  @default(now()) @map("reserved_at")
+  reservationExpiresAt DateTime? @map("reservation_expires_at")
+  consumedAt           DateTime? @map("consumed_at")
+  releasedAt           DateTime? @map("released_at")
+  releaseReason        String?   @map("release_reason")
+  identityType         String?   @map("identity_type")
+  identityHash         String?   @map("identity_hash")
+  createdAt            DateTime  @default(now())
 
   coupon    Coupon   @relation(fields: [couponId], references: [id], onDelete: Cascade)
   order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
 
+  @@unique([orderId])
   @@index([couponId])
-  @@index([orderId])
+  @@index([couponId, status])
+  @@index([status, reservationExpiresAt])
+  @@index([identityType, identityHash])
   @@index([userId])
   @@index([email])
   @@map("coupon_redemptions")
+}
+
+model CouponCustomerUsage {
+  id            String   @id @default(cuid())
+  couponId      String   @map("coupon_id")
+  identityType  String   @map("identity_type")
+  identityHash  String   @map("identity_hash")
+  reservedCount Int      @default(0) @map("reserved_count")
+  consumedCount Int      @default(0) @map("consumed_count")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  coupon Coupon @relation(fields: [couponId], references: [id], onDelete: Cascade)
+
+  @@unique([couponId, identityType, identityHash])
+  @@index([couponId])
+  @@index([identityType, identityHash])
+  @@map("coupon_customer_usage")
 }
 
 model OrderItem {

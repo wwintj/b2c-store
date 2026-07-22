@@ -344,6 +344,7 @@
     "returnToPayment": "Return to payment",
     "createdButUnpaid": "Your order has been created but not paid yet.",
     "paymentStartFailed": "Could not start payment. Please try again.",
+    "couponReservationExpired": "The coupon reservation for this order has expired. Please create a new order before paying.",
     "alipay": "Alipay",
     "wechatPay": "WeChat Pay",
     "wechatCnyOnly": "WeChat QR payment only supports CNY. Please switch to CNY to continue.",
@@ -469,6 +470,7 @@
     "failedToSubmitPaymentProof": "Failed to submit payment proof. Please try again.",
     "paymentProofInvalidFile": "Please upload a JPG, PNG, WebP image, or PDF file.",
     "paymentProofFileTooLarge": "Payment screenshot must be 5MB or smaller.",
+    "couponReservationExpired": "The coupon reservation for this order has expired. Please create a new order before paying.",
     "paymentReviewStatuses": {
       "none": "Not submitted",
       "submitted": "Pending review",

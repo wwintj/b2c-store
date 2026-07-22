@@ -8,6 +8,10 @@ import { formatOrderAmount } from "@/lib/order-format";
 import { prisma } from "@/lib/prisma";
 import { getPublicSiteUrl } from "@/lib/site-url";
 import { getPaymentSettings } from "@/lib/settings/payment-settings";
+import {
+  assertOrderCouponReservationPayable,
+  consumeOrderCouponReservation
+} from "@/lib/coupons/coupon-lifecycle";
 
 function appUrl() {
   return getPublicSiteUrl();
@@ -92,6 +96,11 @@ export async function markOrderPaid({
         paidAt: new Date()
       }
     });
+    await consumeOrderCouponReservation({
+      client: tx,
+      orderId,
+      source: `${provider}_payment`
+    });
     await deductInventoryForOrder(tx, orderId);
   });
 
@@ -115,6 +124,9 @@ export async function createStripeCheckoutSession(orderId: string, locale = "zh"
   if (!order || order.deletedAt || order.paymentStatus === "paid") {
     return { ok: false, error: "invalid_order" };
   }
+
+  const reservation = await assertOrderCouponReservationPayable({ orderId });
+  if (!reservation.ok) return reservation;
 
   const params = new URLSearchParams();
   params.set("mode", "payment");
@@ -183,13 +195,16 @@ async function paypalAccessToken() {
 }
 
 export async function createPaypalOrder(orderId: string, locale = "zh") {
-  const auth = await paypalAccessToken();
-  if (!auth.ok) return auth;
-
   const order = await prisma.order.findUnique({ where: { id: orderId } });
   if (!order || order.deletedAt || order.paymentStatus === "paid") {
     return { ok: false, error: "invalid_order" };
   }
+
+  const reservation = await assertOrderCouponReservationPayable({ orderId });
+  if (!reservation.ok) return reservation;
+
+  const auth = await paypalAccessToken();
+  if (!auth.ok) return auth;
 
   const response = await fetch(`${auth.baseUrl}/v2/checkout/orders`, {
     method: "POST",
@@ -228,6 +243,9 @@ export async function createPaypalOrder(orderId: string, locale = "zh") {
 }
 
 export async function capturePaypalOrder(paypalOrderId: string, expectedOrderId: string) {
+  const reservation = await assertOrderCouponReservationPayable({ orderId: expectedOrderId });
+  if (!reservation.ok) return reservation;
+
   const auth = await paypalAccessToken();
   if (!auth.ok) return auth;
 

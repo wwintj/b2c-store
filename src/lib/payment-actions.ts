@@ -10,6 +10,7 @@ import {
   createStripeCheckoutSession
 } from "@/lib/payment-service";
 import { prisma } from "@/lib/prisma";
+import { assertOrderCouponReservationPayable } from "@/lib/coupons/coupon-lifecycle";
 
 function text(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -21,7 +22,8 @@ export async function startStripeCheckout(formData: FormData) {
   const result = await createStripeCheckoutSession(orderId, locale);
 
   if (!result.ok || !result.url) {
-    redirect(`${localePathFor("/checkout/payment", locale)}?order=${orderId}&error=stripe`);
+    const error = result.error === "coupon_reservation_expired" ? result.error : "stripe";
+    redirect(`${localePathFor("/checkout/payment", locale)}?order=${orderId}&error=${error}`);
   }
 
   redirect(result.url);
@@ -33,7 +35,8 @@ export async function startPaypalCheckout(formData: FormData) {
   const result = await createPaypalOrder(orderId, locale);
 
   if (!result.ok || !result.url) {
-    redirect(`${localePathFor("/checkout/payment", locale)}?order=${orderId}&error=paypal`);
+    const error = result.error === "coupon_reservation_expired" ? result.error : "paypal";
+    redirect(`${localePathFor("/checkout/payment", locale)}?order=${orderId}&error=${error}`);
   }
 
   redirect(result.url);
@@ -43,7 +46,8 @@ export async function capturePaypalCheckout(paypalOrderId: string, orderId: stri
   const result = await capturePaypalOrder(paypalOrderId, orderId);
 
   if (!result.ok) {
-    redirect(`${localePathFor("/checkout/payment", locale)}?order=${orderId}&error=paypal_capture`);
+    const error = result.error === "coupon_reservation_expired" ? result.error : "paypal_capture";
+    redirect(`${localePathFor("/checkout/payment", locale)}?order=${orderId}&error=${error}`);
   }
 
   redirect(`${localePathFor("/checkout/success", locale)}?order=${orderId}`);
@@ -56,6 +60,11 @@ export async function selectManualQrPayment(formData: FormData) {
 
   if (!orderId || (provider !== "alipay" && provider !== "wechat_pay")) {
     redirect(`${localePathFor("/checkout/payment", locale)}?order=${orderId}&error=manual`);
+  }
+
+  const reservation = await assertOrderCouponReservationPayable({ orderId });
+  if (!reservation.ok) {
+    redirect(`${localePathFor("/checkout/payment", locale)}?order=${orderId}&error=${reservation.error}`);
   }
 
   if (provider === "wechat_pay") {

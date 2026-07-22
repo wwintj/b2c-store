@@ -23,9 +23,13 @@ import { calculateShipping } from "@/lib/shipping/calculate-shipping";
 import { calculateTax } from "@/lib/tax/calculate-tax";
 import { saveUploadedFile } from "@/lib/uploads/file-storage";
 import {
-  validateCouponForCheckout,
   normalizeCouponCode
 } from "@/lib/coupons/coupon-service";
+import {
+  assertOrderCouponReservationPayable,
+  createReservedCouponRedemption,
+  reserveCouponForCheckout
+} from "@/lib/coupons/coupon-lifecycle";
 import { currencyDefinitions, getCurrencyConversionMultiplier, getProductPriceForCurrency, isCurrencyCode, minorToMajor } from "@/lib/currency";
 import { getCurrencySettings, getCurrentCurrency } from "@/lib/settings/currency-settings";
 
@@ -242,13 +246,11 @@ export async function createCheckoutOrder(formData: FormData) {
   try {
     const order = await prisma.$transaction(async (tx) => {
       const coupon = couponCode
-        ? await validateCouponForCheckout({
+        ? await reserveCouponForCheckout({
             code: couponCode,
             userId: session?.user?.id,
             email,
             subtotalCents,
-            shippingCents: shipping.shippingCents,
-            taxCents: tax.taxCents,
             currency,
             client: tx
           })
@@ -321,44 +323,13 @@ export async function createCheckoutOrder(formData: FormData) {
       });
 
       if (coupon?.valid) {
-        if (coupon.coupon.usageLimit !== null) {
-          const updated = await tx.coupon.updateMany({
-            where: {
-              id: coupon.coupon.id,
-              usageCount: {
-                lt: coupon.coupon.usageLimit
-              }
-            },
-            data: {
-              usageCount: {
-                increment: 1
-              }
-            }
-          });
-
-          if (updated.count !== 1) {
-            throw new Error("coupon:usage_limit_reached");
-          }
-        } else {
-          await tx.coupon.update({
-            where: { id: coupon.coupon.id },
-            data: {
-              usageCount: {
-                increment: 1
-              }
-            }
-          });
-        }
-
-        await tx.couponRedemption.create({
-          data: {
-            couponId: coupon.coupon.id,
-            orderId: createdOrder.id,
-            userId: session?.user?.id ?? null,
-            email,
-            code: coupon.code,
-            amount: centsToDecimal(discountCents)
-          }
+        await createReservedCouponRedemption({
+          client: tx,
+          reservation: coupon,
+          orderId: createdOrder.id,
+          userId: session?.user?.id,
+          email,
+          amount: minorToDecimal(discountCents, currency)
         });
       }
 
@@ -538,6 +509,11 @@ export async function submitPaymentProof(formData: FormData) {
     (currentOrder.paymentProvider !== "alipay" && currentOrder.paymentProvider !== "wechat_pay")
   ) {
     redirectWith("proofInvalidPayment");
+  }
+
+  const reservation = await assertOrderCouponReservationPayable({ orderId: currentOrder.id });
+  if (!reservation.ok) {
+    redirectWith("couponReservationExpired");
   }
 
   const paymentSettings = await getPaymentSettings();

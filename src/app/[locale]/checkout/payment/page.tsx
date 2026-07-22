@@ -115,6 +115,7 @@ export default async function CheckoutPaymentPage({
   const currentLocale = locale as Locale;
   const orderId = first(query.order);
   const selectedMethod = first(query.method);
+  const paymentError = first(query.error);
   const proofStatus =
     first(query.proofSubmitted) ? "proofSubmitted" :
       first(query.proofSkipped) ? "proofSkipped" :
@@ -124,7 +125,8 @@ export default async function CheckoutPaymentPage({
               first(query.proofInvalidPayment) ? "proofInvalidPayment" :
                 first(query.proofMissingFile) ? "proofMissingFile" :
                   first(query.proofFileTooLarge) ? "proofFileTooLarge" :
-                    first(query.proofInvalidFile) ? "proofInvalidFile" :
+                      first(query.proofInvalidFile) ? "proofInvalidFile" :
+                        first(query.couponReservationExpired) ? "couponReservationExpired" :
                       undefined;
   const [t, settings] = await Promise.all([
     getTranslations({ locale, namespace: "checkout" }),
@@ -170,6 +172,7 @@ export default async function CheckoutPaymentPage({
           proofMissingFile: t("pleaseUploadPaymentScreenshot"),
           proofFileTooLarge: t("paymentProofFileTooLarge"),
           proofInvalidFile: t("paymentProofInvalidFile"),
+          couponReservationExpired: t("couponReservationExpired"),
           failed: t("failedToSubmitPaymentProof")
         }}
       />
@@ -183,9 +186,9 @@ export default async function CheckoutPaymentPage({
             {formatOrderAmount(order.totalAmount, order.currency, currentLocale)}
           </p>
 
-          {first(query.error) ? (
+          {paymentError ? (
             <p className="mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-              {t("paymentStartFailed")}
+              {paymentError === "coupon_reservation_expired" ? t("couponReservationExpired") : t("paymentStartFailed")}
             </p>
           ) : null}
 

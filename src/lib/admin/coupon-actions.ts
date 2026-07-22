@@ -5,8 +5,15 @@ import { redirect } from "next/navigation";
 import { Prisma } from "@prisma/client";
 import { requireSuperAdmin } from "@/lib/auth/guards";
 import { writeAuditLog } from "@/lib/admin/audit-log";
-import { normalizeCouponCode, isCouponType } from "@/lib/coupons/coupon-service";
+import { isCouponType } from "@/lib/coupons/coupon-service";
+import {
+  assertCouponDateRange,
+  parseBrowserLocalDateTime,
+  parseCouponLimit,
+  validateCouponCode
+} from "@/lib/coupons/coupon-admin-validation";
 import { prisma } from "@/lib/prisma";
+import { getCurrencySettings } from "@/lib/settings/currency-settings";
 
 function text(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -20,30 +27,10 @@ function decimal(value: string) {
   if (!value) return null;
   const number = Number(value);
   if (!Number.isFinite(number) || number < 0) {
-    throw new Error("invalid_amount");
+    throw new Error("invalid_fields");
   }
 
   return new Prisma.Decimal(number.toFixed(2));
-}
-
-function integer(value: string) {
-  if (!value) return null;
-  const number = Number(value);
-  if (!Number.isInteger(number) || number < 0) {
-    throw new Error("invalid_number");
-  }
-
-  return number;
-}
-
-function dateValue(value: string) {
-  if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    throw new Error("invalid_date");
-  }
-
-  return date;
 }
 
 function couponsPath(params: Record<string, string>) {
@@ -56,19 +43,24 @@ function couponPath(id: string, params: Record<string, string>) {
   return `/admin/coupons/${id}${query ? `?${query}` : ""}`;
 }
 
-function readCouponForm(formData: FormData) {
-  const code = normalizeCouponCode(text(formData.get("code")));
+async function readCouponForm(formData: FormData, additionalCurrencies: string[] = []) {
+  const code = validateCouponCode(text(formData.get("code")));
   const type = text(formData.get("type"));
   const currency = (text(formData.get("currency")) || "USD").toUpperCase();
   const value = decimal(text(formData.get("value")));
   const minOrderAmount = decimal(text(formData.get("minOrderAmount")));
-  const maxDiscountAmount = decimal(text(formData.get("maxDiscountAmount")));
-  const usageLimit = integer(text(formData.get("usageLimit")));
-  const perUserLimit = integer(text(formData.get("perUserLimit")));
-  const startsAt = dateValue(text(formData.get("startsAt")));
-  const endsAt = dateValue(text(formData.get("endsAt")));
+  const maxDiscountAmount = type === "percentage"
+    ? decimal(text(formData.get("maxDiscountAmount")))
+    : null;
+  const usageLimit = parseCouponLimit(text(formData.get("usageLimit")), "invalid_usage_limit");
+  const perUserLimit = parseCouponLimit(text(formData.get("perUserLimit")), "invalid_per_user_limit");
+  const timezoneOffset = Number(text(formData.get("timezoneOffset")));
+  const startsAt = parseBrowserLocalDateTime(text(formData.get("startsAt")), timezoneOffset);
+  const endsAt = parseBrowserLocalDateTime(text(formData.get("endsAt")), timezoneOffset);
+  const currencySettings = await getCurrencySettings();
 
-  if (!code || !isCouponType(type) || !value || value.lte(0)) {
+  const allowedCurrencies = new Set<string>([...currencySettings.enabledCurrencies, ...additionalCurrencies]);
+  if (!isCouponType(type) || !value || value.lte(0) || !allowedCurrencies.has(currency)) {
     throw new Error("invalid_fields");
   }
 
@@ -76,9 +68,7 @@ function readCouponForm(formData: FormData) {
     throw new Error("invalid_percentage");
   }
 
-  if (endsAt && startsAt && endsAt < startsAt) {
-    throw new Error("invalid_dates");
-  }
+  assertCouponDateRange(startsAt, endsAt);
 
   return {
     code,
@@ -96,12 +86,33 @@ function readCouponForm(formData: FormData) {
   };
 }
 
+const couponActionErrors = new Set([
+  "duplicate",
+  "invalid_code",
+  "invalid_fields",
+  "invalid_percentage",
+  "invalid_dates",
+  "invalid_usage_limit",
+  "invalid_per_user_limit",
+  "usage_limit_below_current",
+  "per_user_limit_below_current",
+  "coupon_has_history",
+  "not_found",
+  "failed"
+]);
+
+function actionErrorCode(error: unknown) {
+  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return "duplicate";
+  const message = error instanceof Error ? error.message : "failed";
+  return couponActionErrors.has(message) ? message : "failed";
+}
+
 export async function createAdminCoupon(formData: FormData) {
   await requireSuperAdmin("/admin/coupons");
   let redirectTo = "";
 
   try {
-    const data = readCouponForm(formData);
+    const data = await readCouponForm(formData);
     const coupon = await prisma.coupon.create({ data, select: { id: true, code: true } });
     await writeAuditLog({
       action: "create_coupon",
@@ -113,11 +124,7 @@ export async function createAdminCoupon(formData: FormData) {
     revalidatePath("/admin/coupons");
     redirectTo = couponPath(coupon.id, { saved: "1" });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "failed";
-    if (message.includes("Unique constraint")) {
-      redirect("/admin/coupons/new?error=duplicate");
-    }
-    redirect(`/admin/coupons/new?error=${encodeURIComponent(message)}`);
+    redirect(`/admin/coupons/new?error=${encodeURIComponent(actionErrorCode(error))}`);
   }
 
   redirect(redirectTo);
@@ -133,8 +140,34 @@ export async function updateAdminCoupon(formData: FormData) {
   }
 
   try {
-    const data = readCouponForm(formData);
-    const beforeCoupon = await prisma.coupon.findUnique({ where: { id } });
+    const beforeCoupon = await prisma.coupon.findUnique({
+      where: { id },
+      include: {
+        customerUsages: { select: { reservedCount: true, consumedCount: true } }
+      }
+    });
+    if (!beforeCoupon) throw new Error("not_found");
+    const data = await readCouponForm(formData, [beforeCoupon.currency]);
+    const { customerUsages, ...beforeForAudit } = beforeCoupon;
+    if (
+      beforeCoupon.usageCount > 0
+      && (data.code !== beforeCoupon.code || data.type !== beforeCoupon.type || data.currency !== beforeCoupon.currency)
+    ) {
+      throw new Error("coupon_has_history");
+    }
+    if (
+      data.usageLimit !== null
+      && data.usageLimit < beforeCoupon.usageCount + beforeCoupon.reservedCount
+    ) {
+      throw new Error("usage_limit_below_current");
+    }
+    const highestCustomerUsage = customerUsages.reduce(
+      (highest, usage) => Math.max(highest, usage.reservedCount + usage.consumedCount),
+      0
+    );
+    if (data.perUserLimit !== null && data.perUserLimit < highestCustomerUsage) {
+      throw new Error("per_user_limit_below_current");
+    }
     await prisma.coupon.update({
       where: { id },
       data
@@ -144,18 +177,14 @@ export async function updateAdminCoupon(formData: FormData) {
       entityType: "coupon",
       entityId: id,
       entityLabel: data.code,
-      before: beforeCoupon,
+      before: beforeForAudit,
       after: data
     });
     revalidatePath("/admin/coupons");
     revalidatePath(`/admin/coupons/${id}`);
     redirectTo = couponPath(id, { saved: "1" });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "failed";
-    if (message.includes("Unique constraint")) {
-      redirect(couponPath(id, { error: "duplicate" }));
-    }
-    redirect(couponPath(id, { error: message }));
+    redirect(couponPath(id, { error: actionErrorCode(error) }));
   }
 
   redirect(redirectTo);
@@ -188,11 +217,12 @@ export async function deleteAdminCoupon(formData: FormData) {
   const id = text(formData.get("id"));
   if (!id) redirect("/admin/coupons?error=missing_id");
 
-  const redemptionCount = await prisma.couponRedemption.count({
-    where: { couponId: id }
-  });
+  const [redemptionCount, customerUsageCount] = await Promise.all([
+    prisma.couponRedemption.count({ where: { couponId: id } }),
+    prisma.couponCustomerUsage.count({ where: { couponId: id } })
+  ]);
 
-  if (redemptionCount > 0) {
+  if (redemptionCount > 0 || customerUsageCount > 0) {
     const coupon = await prisma.coupon.update({
       where: { id },
       data: { isActive: false },
@@ -203,7 +233,7 @@ export async function deleteAdminCoupon(formData: FormData) {
       entityType: "coupon",
       entityId: coupon.id,
       entityLabel: coupon.code,
-      metadata: { redemptionCount },
+      metadata: { redemptionCount, customerUsageCount },
       after: { isActive: coupon.isActive }
     });
     revalidatePath("/admin/coupons");

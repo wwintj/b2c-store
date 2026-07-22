@@ -1,9 +1,16 @@
 import type { Prisma, Coupon } from "@prisma/client";
+import { buildCouponCustomerIdentity } from "@/lib/coupons/coupon-identity";
 import { prisma } from "@/lib/prisma";
 
 export const couponTypes = ["fixed_amount", "percentage"] as const;
+export const couponRedemptionStatuses = ["reserved", "consumed", "released"] as const;
+export const couponReleaseReasons = ["cancelled", "deleted", "expired", "admin", "payment_rejected"] as const;
+export const couponCodePattern = /^[A-Z0-9_-]{3,32}$/;
 
 export type CouponType = (typeof couponTypes)[number];
+export type CouponRedemptionStatus = (typeof couponRedemptionStatuses)[number];
+export type CouponReleaseReason = (typeof couponReleaseReasons)[number];
+export type CouponAdminStatus = "disabled" | "exhausted" | "scheduled" | "expired" | "active";
 
 export type CouponValidationError =
   | "missing_code"
@@ -16,7 +23,7 @@ export type CouponValidationError =
   | "per_user_limit_reached"
   | "currency_mismatch";
 
-type CouponClient = Prisma.TransactionClient | typeof prisma;
+export type CouponClient = Prisma.TransactionClient | typeof prisma;
 
 export type CouponValidationResult =
   | {
@@ -34,6 +41,10 @@ export type CouponValidationResult =
 
 export function normalizeCouponCode(value: string) {
   return value.trim().toUpperCase();
+}
+
+export function isValidCouponCode(value: string) {
+  return couponCodePattern.test(normalizeCouponCode(value));
 }
 
 export function isCouponType(value: string): value is CouponType {
@@ -68,7 +79,7 @@ export function centsToDecimalString(cents: bigint) {
   return `${sign}${whole.toString()}.${fraction.toString().padStart(2, "0")}`;
 }
 
-function calculateDiscountCents(coupon: Coupon, subtotalCents: bigint) {
+export function calculateCouponDiscountCents(coupon: Coupon, subtotalCents: bigint) {
   if (subtotalCents <= BigInt(0)) {
     return BigInt(0);
   }
@@ -90,6 +101,39 @@ function calculateDiscountCents(coupon: Coupon, subtotalCents: bigint) {
   }
 
   return BigInt(0);
+}
+
+export function getCouponAdminStatus(
+  coupon: Pick<Coupon, "isActive" | "usageLimit" | "usageCount" | "reservedCount" | "startsAt" | "endsAt">,
+  now = new Date()
+): CouponAdminStatus {
+  if (!coupon.isActive) return "disabled";
+  if (coupon.usageLimit !== null && coupon.usageCount + coupon.reservedCount >= coupon.usageLimit) return "exhausted";
+  if (coupon.startsAt && now < coupon.startsAt) return "scheduled";
+  if (coupon.endsAt && now > coupon.endsAt) return "expired";
+  return "active";
+}
+
+export function validateCouponRecord({
+  coupon,
+  subtotalCents,
+  currency,
+  now = new Date()
+}: {
+  coupon: Coupon;
+  subtotalCents: bigint;
+  currency: string;
+  now?: Date;
+}): CouponValidationError | null {
+  if (!coupon.isActive) return "coupon_inactive";
+  if (coupon.startsAt && coupon.startsAt > now) return "coupon_not_started";
+  if (coupon.endsAt && coupon.endsAt < now) return "coupon_expired";
+  if (coupon.currency.toUpperCase() !== currency.toUpperCase()) return "currency_mismatch";
+  if (decimalToCents(coupon.minOrderAmount) > subtotalCents) return "minimum_not_met";
+  if (coupon.usageLimit !== null && coupon.usageCount + coupon.reservedCount >= coupon.usageLimit) {
+    return "usage_limit_reached";
+  }
+  return null;
 }
 
 export async function validateCouponForCheckout({
@@ -133,43 +177,46 @@ export async function validateCouponForCheckout({
   }
 
   const now = new Date();
-  if (!coupon.isActive) {
-    return { valid: false, code: normalizedCode, discountCents: BigInt(0), error: "coupon_inactive" };
+  const expiredReservedCount = await client.couponRedemption.count({
+    where: {
+      couponId: coupon.id,
+      status: "reserved",
+      reservationExpiresAt: { lte: now }
+    }
+  });
+  const effectiveCoupon = {
+    ...coupon,
+    reservedCount: Math.max(0, coupon.reservedCount - expiredReservedCount)
+  };
+  const validationError = validateCouponRecord({ coupon: effectiveCoupon, subtotalCents, currency, now });
+  if (validationError) {
+    return { valid: false, code: normalizedCode, discountCents: BigInt(0), error: validationError };
   }
 
-  if (coupon.startsAt && coupon.startsAt > now) {
-    return { valid: false, code: normalizedCode, discountCents: BigInt(0), error: "coupon_not_started" };
-  }
-
-  if (coupon.endsAt && coupon.endsAt < now) {
-    return { valid: false, code: normalizedCode, discountCents: BigInt(0), error: "coupon_expired" };
-  }
-
-  if (coupon.currency.toUpperCase() !== currency.toUpperCase()) {
-    return { valid: false, code: normalizedCode, discountCents: BigInt(0), error: "currency_mismatch" };
-  }
-
-  const minOrderCents = decimalToCents(coupon.minOrderAmount);
-  if (minOrderCents > BigInt(0) && subtotalCents < minOrderCents) {
-    return { valid: false, code: normalizedCode, discountCents: BigInt(0), error: "minimum_not_met" };
-  }
-
-  if (coupon.usageLimit !== null && coupon.usageCount >= coupon.usageLimit) {
-    return { valid: false, code: normalizedCode, discountCents: BigInt(0), error: "usage_limit_reached" };
-  }
-
-  if (coupon.perUserLimit !== null && (userId || email)) {
-    const usedCount = await client.couponRedemption.count({
+  const identity = buildCouponCustomerIdentity({ userId, email });
+  if (coupon.perUserLimit !== null && identity) {
+    const customerUsage = await client.couponCustomerUsage.findUnique({
+      where: {
+        couponId_identityType_identityHash: {
+          couponId: coupon.id,
+          identityType: identity.identityType,
+          identityHash: identity.identityHash
+        }
+      },
+      select: { reservedCount: true, consumedCount: true }
+    });
+    const expiredCustomerReservations = await client.couponRedemption.count({
       where: {
         couponId: coupon.id,
-        OR: [
-          ...(userId ? [{ userId }] : []),
-          ...(email ? [{ email: email.toLowerCase() }] : [])
-        ]
+        identityType: identity.identityType,
+        identityHash: identity.identityHash,
+        status: "reserved",
+        reservationExpiresAt: { lte: now }
       }
     });
 
-    if (usedCount >= coupon.perUserLimit) {
+    const effectiveCustomerReserved = Math.max(0, (customerUsage?.reservedCount ?? 0) - expiredCustomerReservations);
+    if (effectiveCustomerReserved + (customerUsage?.consumedCount ?? 0) >= coupon.perUserLimit) {
       return {
         valid: false,
         code: normalizedCode,
@@ -179,7 +226,7 @@ export async function validateCouponForCheckout({
     }
   }
 
-  const discountCents = calculateDiscountCents(coupon, subtotalCents);
+  const discountCents = calculateCouponDiscountCents(coupon, subtotalCents);
   return {
     valid: true,
     coupon,
