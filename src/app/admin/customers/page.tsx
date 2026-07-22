@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { Button } from "@/components/ui/button";
+import { getEmailSubscriberStats } from "@/lib/admin/email-subscription";
 import {
   customerSourceMeta,
   getCustomerOverview,
@@ -23,6 +24,14 @@ const sourceFilters = [
 ];
 
 const pageSizeFilters = [20, 50, 100];
+
+async function getSafeEmailSubscriberStats() {
+  try {
+    return await getEmailSubscriberStats();
+  } catch {
+    return { total: 0, confirmed: 0, unsubscribed: 0, today: 0, month: 0 };
+  }
+}
 
 function formatDateTime(value: Date | null) {
   if (!value) return "-";
@@ -82,7 +91,10 @@ export default async function AdminCustomersPage({
   searchParams: Promise<CustomerSearchParams>;
 }) {
   const { q, source, page, pageSize } = await searchParams;
-  const data = await getCustomerOverview({ q, source, page, pageSize });
+  const [data, subscriberStats] = await Promise.all([
+    getCustomerOverview({ q, source, page, pageSize }),
+    getSafeEmailSubscriberStats()
+  ]);
   const currentQuery = {
     q: data.query,
     source: data.selectedSource,
@@ -125,6 +137,30 @@ export default async function AdminCustomersPage({
         <p className="-mt-2 text-xs text-muted-foreground">
           客户来源可重叠，同一客户可能同时来自注册、订单和询盘，因此来源数量相加可能大于客户总数。
         </p>
+
+        <section className="rounded-lg border bg-card p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold">邮件订阅</h2>
+              <p className="mt-1 text-sm text-muted-foreground">管理潜在客户订阅、语言、来源、确认、退订、退信和投诉状态。</p>
+            </div>
+            <Button asChild variant="outline"><Link href="/admin/marketing/email-subscription">进入邮件订阅</Link></Button>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+            {[
+              ["总订阅数", subscriberStats.total],
+              ["已订阅", subscriberStats.confirmed],
+              ["已退订", subscriberStats.unsubscribed],
+              ["今日新增", subscriberStats.today],
+              ["本月新增", subscriberStats.month]
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-md border bg-muted/20 p-3">
+                <p className="text-sm text-muted-foreground">{label}</p>
+                <p className="mt-1 text-xl font-semibold">{value}</p>
+              </div>
+            ))}
+          </div>
+        </section>
 
         <form
           action="/admin/customers"

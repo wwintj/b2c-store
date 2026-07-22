@@ -59,6 +59,10 @@ assert.deepEqual(byId.get("inquiries")?.items.map((item) => [item.href, item.lab
   ["/admin/contact/messages", "访客留言与询盘"],
   ["/admin/customers/tickets", "客户工单"]
 ]);
+assert.deepEqual(byId.get("customers")?.items.map((item) => [item.href, item.label]), [
+  ["/admin/customers", "客户概览"],
+  ["/admin/marketing/email-subscription", "邮件订阅"]
+]);
 assert.deepEqual(byId.get("notifications")?.items.map((item) => item.label), [
   "通知概览",
   "Telegram 通知",
@@ -78,8 +82,7 @@ assert.deepEqual(byId.get("store-settings")?.items.map((item) => [item.href, ite
   ["/admin/settings/currency", "货币与汇率"],
   ["/admin/shipping", "配送设置"],
   ["/admin/tax", "税费设置"],
-  ["/admin/coupons", "优惠码管理"],
-  ["/admin/marketing/email-subscription", "邮件订阅"]
+  ["/admin/coupons", "优惠码管理"]
 ]);
 assert.deepEqual(byId.get("seo")?.items.map((item) => [item.href, item.label]), [
   ["/admin/seo", "SEO 概览"],
@@ -104,6 +107,8 @@ assert.equal(matchingItems("/admin/customers/tickets")[0]?.sectionId, "inquiries
 assert.equal(matchingItems("/admin/customers/tickets")[0]?.badge, "customerTickets");
 assert.equal(matchingItems("/admin/notifications/leads").length, 1, "lead notification rules must not be duplicated");
 assert.equal(matchingItems("/admin/notifications/leads")[0]?.sectionId, "notifications");
+assert.equal(matchingItems("/admin/marketing/email-subscription").length, 1, "email subscription must appear exactly once");
+assert.equal(matchingItems("/admin/marketing/email-subscription")[0]?.sectionId, "customers");
 assert.equal(matchingItems("/admin/orders")[0]?.badge, "orders");
 assert.equal(matchingItems("/admin/reviews")[0]?.badge, "reviews");
 
@@ -112,6 +117,8 @@ assert.equal(findActiveAdminItemHref("/admin/customers/tickets/ticket-1"), "/adm
 assert.equal(findActiveAdminSectionId("/admin/customers/tickets/ticket-1"), "inquiries", "tickets must not activate customer overview");
 assert.equal(findActiveAdminItemHref("/admin/customers/customer-1"), "/admin/customers");
 assert.equal(findActiveAdminSectionId("/admin/customers/customer-1"), "customers");
+assert.equal(findActiveAdminItemHref("/admin/marketing/email-subscription"), "/admin/marketing/email-subscription");
+assert.equal(findActiveAdminSectionId("/admin/marketing/email-subscription"), "customers");
 assert.equal(findActiveAdminItemHref("/admin/notifications/leads"), "/admin/notifications/leads");
 assert.equal(findActiveAdminSectionId("/admin/notifications/leads"), "notifications");
 assert.equal(findActiveAdminSectionId("/admin/media/seo-audit"), "media");

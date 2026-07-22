@@ -98,7 +98,8 @@ async function run() {
     readFile("src/lib/admin/audit-log.ts", "utf8")
   ]);
 
-  for (const label of ["销售模式", "可用支付方式", "默认显示币种", "结账配置", "配置健康检查", "销售与结账", "支付方式", "订单计算", "营销工具"]) assert.ok(overview.includes(label));
+  for (const label of ["销售模式", "可用支付方式", "默认显示币种", "结账配置", "配置健康检查", "销售与结账", "支付方式", "订单计算", "促销工具", "优惠码管理"]) assert.ok(overview.includes(label));
+  for (const removed of ["getEmailSubscriberStats", "getEmailSubscriptionSettings", "confirmedSubscribers", "已确认订阅者", 'href="/admin/marketing/email-subscription"']) assert.equal(overview.includes(removed), false, `store overview must not contain ${removed}`);
   for (const forbidden of ["testStripeConnection(", "testPaypalConnection(", "testAlipayConnection(", "testWechatPayConnection("]) assert.equal(overview.includes(forbidden), false);
   assert.ok(paymentsOverview.includes("getPaymentMethodHealth"));
   assert.ok(paymentsOverview.includes("已启用不等于可用"));

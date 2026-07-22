@@ -2,11 +2,9 @@ import Link from "next/link";
 import { unstable_noStore as noStore } from "next/cache";
 import { AdminShell } from "@/components/admin-shell";
 import { requireSuperAdmin } from "@/lib/auth/guards";
-import { getEmailSubscriberStats } from "@/lib/admin/email-subscription";
 import { prisma } from "@/lib/prisma";
 import { getCartSettings } from "@/lib/settings/cart-settings";
 import { getCurrencySettings } from "@/lib/settings/currency-settings";
-import { getEmailSubscriptionSettings } from "@/lib/settings/email-subscription-settings";
 import { getPaymentSettings, toPublicPaymentSettings } from "@/lib/settings/payment-settings";
 import { getShippingSettings } from "@/lib/settings/shipping-settings";
 import { getStoreHealth } from "@/lib/settings/store-health";
@@ -19,24 +17,21 @@ const paymentLinks = {
   wechatPay: "/admin/payments/wechat-pay"
 } as const;
 
-async function getMarketingSummary() {
+async function getPromotionSummary() {
   const now = new Date();
   try {
-    const [activeCoupons, subscribers] = await Promise.all([
-      prisma.coupon.count({
-        where: {
-          isActive: true,
-          AND: [
-            { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
-            { OR: [{ endsAt: null }, { endsAt: { gte: now } }] }
-          ]
-        }
-      }),
-      getEmailSubscriberStats()
-    ]);
-    return { activeCoupons, confirmedSubscribers: subscribers.confirmed };
+    const activeCoupons = await prisma.coupon.count({
+      where: {
+        isActive: true,
+        AND: [
+          { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
+          { OR: [{ endsAt: null }, { endsAt: { gte: now } }] }
+        ]
+      }
+    });
+    return { activeCoupons };
   } catch {
-    return { activeCoupons: 0, confirmedSubscribers: 0 };
+    return { activeCoupons: 0 };
   }
 }
 
@@ -47,19 +42,18 @@ function SettingLink({ href, children }: { href: string; children: React.ReactNo
 export default async function AdminStoreSettingsPage() {
   noStore();
   await requireSuperAdmin("/admin/store-settings");
-  const [cart, payments, currencies, shipping, tax, subscription, marketing] = await Promise.all([
+  const [cart, payments, currencies, shipping, tax, promotion] = await Promise.all([
     getCartSettings(),
     getPaymentSettings().then(toPublicPaymentSettings),
     getCurrencySettings(),
     getShippingSettings(),
     getTaxSettings(),
-    getEmailSubscriptionSettings(),
-    getMarketingSummary()
+    getPromotionSummary()
   ]);
   const health = getStoreHealth({ cart, payments, currencies, shipping, tax });
 
   return (
-    <AdminShell title="商店概览" description="查看销售模式、支付方式、货币、配送、税费和营销功能的当前状态。" callbackUrl="/admin/store-settings">
+    <AdminShell title="商店概览" description="查看销售模式、支付方式、货币、配送、税费和促销功能的当前状态。" callbackUrl="/admin/store-settings">
       <div className="space-y-5">
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           <section className="rounded-lg border bg-card p-3"><p className="text-xs text-muted-foreground">销售模式</p><p className="mt-1 text-lg font-semibold">{cart.enabled ? "商城销售已启用" : "展示 / 询盘模式"}</p><p className="mt-1 text-xs text-muted-foreground">统一控制价格、会员、购物车和购买按钮</p></section>
@@ -94,9 +88,9 @@ export default async function AdminStoreSettingsPage() {
         </section>
 
         <section className="rounded-lg border bg-card p-5">
-          <h2 className="text-lg font-semibold">营销工具</h2>
-          <div className="mt-4 grid gap-3 sm:grid-cols-3"><div><p className="text-sm text-muted-foreground">有效优惠码</p><p className="text-xl font-semibold">{marketing.activeCoupons}</p></div><div><p className="text-sm text-muted-foreground">邮件订阅</p><p className="font-semibold">{subscription.enabled ? "已启用" : "已关闭"}</p></div><div><p className="text-sm text-muted-foreground">已确认订阅者</p><p className="text-xl font-semibold">{marketing.confirmedSubscribers}</p></div></div>
-          <div className="mt-4 flex flex-wrap gap-2"><SettingLink href="/admin/coupons">优惠码管理</SettingLink><SettingLink href="/admin/marketing/email-subscription">邮件订阅</SettingLink></div>
+          <h2 className="text-lg font-semibold">促销工具</h2>
+          <div className="mt-4"><p className="text-sm text-muted-foreground">有效优惠码</p><p className="text-xl font-semibold">{promotion.activeCoupons}</p></div>
+          <div className="mt-4"><SettingLink href="/admin/coupons">优惠码管理</SettingLink></div>
         </section>
       </div>
     </AdminShell>

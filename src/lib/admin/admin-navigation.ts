@@ -65,7 +65,10 @@ export const adminNav: AdminNavSection[] = [
   {
     id: "customers",
     label: "客户管理",
-    items: [{ href: "/admin/customers", label: "客户概览" }]
+    items: [
+      { href: "/admin/customers", label: "客户概览" },
+      { href: "/admin/marketing/email-subscription", label: "邮件订阅" }
+    ]
   },
   {
     id: "content",
@@ -118,8 +121,7 @@ export const adminNav: AdminNavSection[] = [
       { href: "/admin/settings/currency", label: "货币与汇率" },
       { href: "/admin/shipping", label: "配送设置" },
       { href: "/admin/tax", label: "税费设置" },
-      { href: "/admin/coupons", label: "优惠码管理" },
-      { href: "/admin/marketing/email-subscription", label: "邮件订阅" }
+      { href: "/admin/coupons", label: "优惠码管理" }
     ]
   },
   {
