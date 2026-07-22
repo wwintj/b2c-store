@@ -34,16 +34,28 @@ function formatCheckedAt(value: string) {
 }
 
 function ResultSummary({ result }: { result: SeoLiveChecksResult }) {
+  const cards = [
+    { label: "失败", value: result.failed, className: "text-red-600" },
+    { label: "警告", value: result.warnings, className: "text-amber-600" },
+    { label: "通过", value: result.passed, className: "text-emerald-700" },
+    { label: "跳过", value: result.skipped, className: "text-slate-600" }
+  ];
   return (
-    <div className="rounded-lg border bg-background p-4 text-sm">
-      <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-        <p className="font-medium">
-          本次检查摘要：{result.passed} 项通过 / {result.warnings} 项警告 / {result.failed} 项失败 / {result.skipped} 项跳过
-        </p>
-        <p className="text-muted-foreground">{formatCheckedAt(result.checkedAt)}</p>
+    <section>
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <h3 className="text-lg font-semibold">本次检查状态</h3>
+        <p className="text-xs text-muted-foreground">检查时间：{formatCheckedAt(result.checkedAt)}</p>
       </div>
-      {result.siteUrl ? <p className="mt-2 break-all text-xs text-muted-foreground">站点 URL：{result.siteUrl}</p> : null}
-    </div>
+      <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {cards.map((card) => (
+          <div key={card.label} className="rounded-lg border bg-background p-3">
+            <p className="text-xs text-muted-foreground">{card.label}</p>
+            <p className={`mt-1 text-xl font-semibold ${card.className}`}>{card.value}</p>
+          </div>
+        ))}
+      </div>
+      {result.siteUrl ? <p className="mt-3 break-all text-xs text-muted-foreground">站点 URL：{result.siteUrl}</p> : null}
+    </section>
   );
 }
 
@@ -108,6 +120,9 @@ export function SeoLiveChecksPanel() {
   const [result, setResult] = useState<SeoLiveChecksResult | null>(null);
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
+  const failedItems = result?.items.filter((item) => item.status === "failed") ?? [];
+  const warningItems = result?.items.filter((item) => item.status === "warning") ?? [];
+  const completedItems = result?.items.filter((item) => item.status === "passed" || item.status === "skipped") ?? [];
 
   return (
     <section className="space-y-5 rounded-xl border bg-card p-5">
@@ -132,7 +147,7 @@ export function SeoLiveChecksPanel() {
             });
           }}
         >
-          {pending ? "运行中..." : "运行线上站点验证"}
+          {pending ? "运行中..." : "运行线上验证"}
         </Button>
       </div>
 
@@ -143,17 +158,49 @@ export function SeoLiveChecksPanel() {
       {error ? <div className="rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div> : null}
       {pending ? <div className="rounded-lg border bg-background p-5 text-sm text-muted-foreground">正在访问公开 URL 并检查首页 HTML，请稍候...</div> : null}
 
+      {!result && !pending ? (
+        <div className="rounded-lg border bg-background p-5">
+          <h3 className="font-semibold">本次检查状态</h3>
+          <p className="mt-2 text-sm text-muted-foreground">尚未运行线上验证。</p>
+        </div>
+      ) : null}
+
       {result ? (
-        <div className="space-y-4">
+        <div className="space-y-6">
           <ResultSummary result={result} />
-          <GroupedResults items={result.items.filter((item) => item.status === "failed" || item.status === "warning")} />
-          {result.items.some((item) => item.status === "passed" || item.status === "skipped") ? (
+
+          <section>
+            <h3 className="text-lg font-semibold">需要处理</h3>
+            <p className="mt-1 text-sm text-muted-foreground">失败项目优先于警告项目显示。</p>
+            <div className="mt-3">
+              {failedItems.length || warningItems.length ? (
+                <div className="space-y-5">
+                  {failedItems.length ? (
+                    <div>
+                      <h4 className="mb-3 text-sm font-semibold text-red-700">失败（{failedItems.length}）</h4>
+                      <GroupedResults items={failedItems} />
+                    </div>
+                  ) : null}
+                  {warningItems.length ? (
+                    <div>
+                      <h4 className="mb-3 text-sm font-semibold text-amber-700">警告（{warningItems.length}）</h4>
+                      <GroupedResults items={warningItems} />
+                    </div>
+                  ) : null}
+                </div>
+              ) : (
+                <p className="rounded-lg border bg-emerald-50 p-4 text-sm text-emerald-700">本次线上验证没有发现失败或警告。</p>
+              )}
+            </div>
+          </section>
+
+          {completedItems.length ? (
             <details className="rounded-lg border bg-muted/20">
               <summary className="cursor-pointer px-4 py-3 text-sm font-medium">
-                已通过与已跳过（{result.items.filter((item) => item.status === "passed" || item.status === "skipped").length}）
+                已通过与已跳过（{completedItems.length}）
               </summary>
               <div className="border-t p-3">
-                <GroupedResults items={result.items.filter((item) => item.status === "passed" || item.status === "skipped")} />
+                <GroupedResults items={completedItems} />
               </div>
             </details>
           ) : null}

@@ -26,7 +26,9 @@ async function run() {
     classification,
     liveChecks,
     liveRules,
-    liveFetch
+    liveFetch,
+    checkWorkspace,
+    checkTabs
   ] = await Promise.all([
     source("src/app/admin/seo/page.tsx"),
     source("src/app/admin/seo/settings/page.tsx"),
@@ -46,7 +48,9 @@ async function run() {
     source("src/lib/admin/seo-check-classification.ts"),
     source("src/lib/admin/seo-live-checks.ts"),
     source("src/lib/admin/seo-live-check-rules.ts"),
-    source("src/lib/admin/seo-live-fetch.ts")
+    source("src/lib/admin/seo-live-fetch.ts"),
+    source("src/lib/admin/seo-check-workspace.ts"),
+    source("src/components/admin/seo-check-workspace-tabs.tsx")
   ]);
 
   const seoItems = adminNav.find((section) => section.id === "seo")?.items ?? [];
@@ -112,28 +116,64 @@ async function run() {
   assert(searchPage.includes("SearchConsoleSettingsForm"));
   assert(searchPage.includes("SearchEngineSubmissionForm"));
   assert(analyticsPage.includes("AnalyticsSettingsForm"));
-  assert(checkPage.includes('query.view === "live"'));
-  assert(checkPage.includes("runSeoHealthCheck()"));
-  assert(checkPage.includes("SeoLiveChecksPanel"));
-  assert(checkPage.includes('return item.severity === "error" || item.severity === "warning"'), "actionable must be the default site-check filter");
-  assert(checkPage.includes("配置与内容检查"));
-  assert(checkPage.includes("线上站点验证"));
-  assert(checkPage.includes("站点 SEO 分数"));
-  assert(checkPage.includes("不包含产品、Blog 和媒体问题"));
-  assert(checkPage.indexOf("站点 SEO 状态") < checkPage.indexOf("内容 SEO 摘要"));
-  assert(checkPage.indexOf("内容 SEO 摘要") < checkPage.indexOf("状态筛选"));
-  assert(checkPage.indexOf("状态筛选") < checkPage.indexOf("立即处理"));
-  assert(!checkPage.includes('<h2 className="text-lg font-semibold">优先处理</h2>'));
+  const overviewWorkspace = checkPage.slice(checkPage.indexOf("async function OverviewWorkspace"), checkPage.indexOf("async function SiteWorkspace"));
+  const siteWorkspace = checkPage.slice(checkPage.indexOf("async function SiteWorkspace"), checkPage.indexOf("function LiveWorkspace"));
+  const liveWorkspace = checkPage.slice(checkPage.indexOf("function LiveWorkspace"), checkPage.indexOf("export default async function AdminSeoCheckPage"));
+  assert(checkTabs.includes("检查概览"));
+  assert(checkTabs.includes("站点检查"));
+  assert(checkTabs.includes("线上验证"));
+  assert(checkTabs.includes('aria-current={item.id === view ? "page" : undefined}'));
+  for (const view of ["overview", "site", "live"]) assert(checkTabs.includes(`view=${view}`));
+  assert(checkWorkspace.includes('return value === "site" || value === "live" || value === "overview" ? value : "overview"'));
+  assert(overviewWorkspace.includes("runSeoHealthCheck()"));
+  assert(overviewWorkspace.includes("getMediaSeoAuditData"));
+  assert(!overviewWorkspace.includes("buildSeoLiveChecks"));
+  assert(siteWorkspace.includes("runSeoHealthCheck()"));
+  assert(!siteWorkspace.includes("getMediaSeoAuditData"));
+  assert(!siteWorkspace.includes("buildSeoLiveChecks"));
+  assert(!liveWorkspace.includes("runSeoHealthCheck"));
+  assert(!liveWorkspace.includes("getMediaSeoAuditData"));
+  assert(!liveWorkspace.includes("buildSeoLiveChecks"));
+  assert(liveWorkspace.includes("SeoLiveChecksPanel"));
+  assert(checkPage.includes('if (view === "live") return <LiveWorkspace />'));
+  assert(checkPage.includes('if (view === "site") return <SiteWorkspace query={query} />'));
+  assert(checkPage.includes("return <OverviewWorkspace />"));
+  assert(overviewWorkspace.indexOf("SEO 检查总览") < overviewWorkspace.indexOf("需要立即处理"));
+  assert(overviewWorkspace.indexOf("需要立即处理") < overviewWorkspace.indexOf("SEO 检查范围"));
+  assert(overviewWorkspace.indexOf("SEO 检查范围") < overviewWorkspace.indexOf("建议下一步"));
+  assert(overviewWorkspace.indexOf("建议下一步") < overviewWorkspace.indexOf("检查范围说明"));
+  assert(overviewWorkspace.includes("站点 SEO 分数"));
+  assert(!overviewWorkspace.includes("综合 SEO 分数"));
+  assert(!overviewWorkspace.includes("全站 SEO 分数"));
+  for (const range of ["站点 SEO", "产品 SEO", "Blog SEO", "媒体 SEO"]) assert(overviewWorkspace.includes(range));
+  assert(siteWorkspace.includes("站点 SEO 分数"));
+  assert(siteWorkspace.includes("立即处理"));
+  assert(siteWorkspace.includes("其他待处理"));
+  assert(siteWorkspace.includes("检查模块"));
+  assert(siteWorkspace.includes("查看范围"));
+  assert(siteWorkspace.includes("技术信息"));
+  assert(!siteWorkspace.includes("产品 SEO"));
+  assert(!siteWorkspace.includes("Blog SEO"));
+  assert(!siteWorkspace.includes("媒体 SEO"));
+  assert(!siteWorkspace.includes("内容 SEO 摘要"));
+  assert(!siteWorkspace.includes("站点统计"));
+  assert(siteWorkspace.includes("hasExplicitFilters"));
+  assert(siteWorkspace.includes("defaultActionable.critical"));
+  assert(siteWorkspace.includes("defaultActionable.other"));
+  assert(checkWorkspace.includes("filterSeoSiteChecks"));
+  assert(checkWorkspace.includes("URLSearchParams({ view: \"site\", module, status })"));
   for (const status of ["actionable", "error", "warning", "info", "pass", "all"]) {
     assert(checkPage.includes(`value: "${status}"`));
   }
   assert(checkPage.includes("splitActionableSeoChecks"));
   assert(checkPage.includes("item.fixHref"));
-  assert(checkPage.includes("进入产品管理"));
-  assert(checkPage.includes("进入 Blog 管理"));
-  assert(checkPage.includes("进入媒体 SEO 检查"));
   assert(!checkPage.includes("<table"), "SEO check must use compact entity summaries instead of full tables");
   assert(livePanel.includes("onClick={() =>"), "live checks must remain button-triggered");
+  assert(livePanel.includes("尚未运行线上验证。"));
+  assert(livePanel.indexOf("本次检查状态") < livePanel.indexOf("需要处理"));
+  assert(livePanel.indexOf("需要处理") < livePanel.indexOf("已通过与已跳过"));
+  assert(livePanel.indexOf("failedItems.length") < livePanel.indexOf("warningItems.length"));
+  assert(livePanel.includes("<details"));
   assert(livePanel.includes("核心可访问性"));
   assert(livePanel.includes("首页 SEO 输出"));
   assert(livePanel.includes("搜索引擎"));

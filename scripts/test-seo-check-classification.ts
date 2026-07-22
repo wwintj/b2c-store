@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import {
+  filterSeoChecksByModule,
   groupSeoChecks,
   isCriticalSeoCheck,
+  normalizeSeoAdminModule,
+  seoAdminModuleOptions,
   splitActionableSeoChecks
 } from "../src/lib/admin/seo-check-classification";
 import type { SeoCheckItem, SeoCheckSeverity } from "../src/lib/admin/seo-checker";
@@ -41,5 +44,13 @@ assert.deepEqual(groups.map((group) => group.label), [
   "Canonical 与多语言",
   "结构化数据"
 ]);
+assert.deepEqual(seoAdminModuleOptions.map((option) => option.id), [
+  "all", "site", "sitemap", "crawl", "metadata", "international", "structured"
+]);
+assert.equal(normalizeSeoAdminModule("unknown"), "all");
+assert.deepEqual(filterSeoChecksByModule([
+  item("metadata", "pass", "Metadata"),
+  item("canonical", "pass", "Canonical")
+], "metadata").map((check) => check.id), ["metadata"]);
 
 console.log("SEO check classification tests passed.");

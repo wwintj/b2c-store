@@ -145,8 +145,8 @@ export default async function AdminSeoOverviewPage() {
           <h2 className="text-lg font-semibold">快速入口</h2>
           <div className="mt-3 flex flex-wrap gap-2">
             <Link href="/admin/seo/settings" className="rounded-md border px-3 py-2 text-sm hover:bg-muted">站点 SEO 设置</Link>
-            <Link href="/admin/seo/check?view=site" className="rounded-md border px-3 py-2 text-sm hover:bg-muted">配置与内容检查</Link>
-            <Link href="/admin/seo/check?view=live" className="rounded-md border px-3 py-2 text-sm hover:bg-muted">线上站点验证</Link>
+            <Link href="/admin/seo/check?view=site" className="rounded-md border px-3 py-2 text-sm hover:bg-muted">站点检查</Link>
+            <Link href="/admin/seo/check?view=live" className="rounded-md border px-3 py-2 text-sm hover:bg-muted">线上验证</Link>
             <a href={report.stats.sitemapUrl} target="_blank" rel="noopener noreferrer" className="rounded-md border px-3 py-2 text-sm hover:bg-muted">打开 sitemap.xml</a>
             <a href={report.stats.robotsUrl} target="_blank" rel="noopener noreferrer" className="rounded-md border px-3 py-2 text-sm hover:bg-muted">打开 robots.txt</a>
           </div>
