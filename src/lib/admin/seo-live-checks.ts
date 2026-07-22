@@ -1,24 +1,26 @@
 import "server-only";
 
+import { lookup } from "node:dns/promises";
+import { isIP } from "node:net";
 import { requireSuperAdmin } from "@/lib/auth/guards";
+import {
+  checkCanonical,
+  checkHomepage,
+  checkHreflang,
+  checkRobots,
+  isSameOriginUrl,
+  liveCheckItem,
+  skippedHomepageCheck,
+  type FetchTextResult,
+  type SeoLiveCheckItem
+} from "@/lib/admin/seo-live-check-rules";
 import { getSeoSettings, normalizeSiteUrl } from "@/lib/seo/seo-settings";
 import { getSearchEngineSubmissionSettings } from "@/lib/seo/search-engine-submission-settings";
 import { getCookieConsentSettings } from "@/lib/settings/cookie-consent-settings";
 import { getGoogleIntegrationsSettings } from "@/lib/settings/google-integrations-settings";
 import { getLegalPagesSettings } from "@/lib/settings/legal-pages-settings";
 
-export type SeoLiveCheckStatus = "passed" | "warning" | "failed" | "skipped";
-
-export type SeoLiveCheckItem = {
-  id: string;
-  label: string;
-  status: SeoLiveCheckStatus;
-  url?: string;
-  httpStatus?: number;
-  details?: string;
-  suggestion?: string;
-  durationMs?: number;
-};
+export type { SeoLiveCheckGroup, SeoLiveCheckItem, SeoLiveCheckStatus } from "@/lib/admin/seo-live-check-rules";
 
 export type SeoLiveChecksResult = {
   checkedAt: string;
@@ -29,15 +31,6 @@ export type SeoLiveChecksResult = {
   skipped: number;
   total: number;
   items: SeoLiveCheckItem[];
-};
-
-type FetchTextResult = {
-  ok: boolean;
-  url: string;
-  status?: number;
-  text?: string;
-  error?: string;
-  durationMs: number;
 };
 
 const liveCheckUserAgent = "B2C-Store-SEO-Live-Checks/1.0";
@@ -61,21 +54,33 @@ function normalizeSameSiteUrl(value: string, siteUrl: string) {
   }
 }
 
-function countMatches(value: string, pattern: RegExp) {
-  return value.match(pattern)?.length ?? 0;
+function isPrivateAddress(address: string) {
+  const normalized = address.toLowerCase();
+  if (normalized === "::1" || normalized === "::" || normalized.startsWith("fc") || normalized.startsWith("fd") || normalized.startsWith("fe8") || normalized.startsWith("fe9") || normalized.startsWith("fea") || normalized.startsWith("feb")) {
+    return true;
+  }
+  const ipv4 = normalized.startsWith("::ffff:") ? normalized.slice(7) : normalized;
+  const parts = ipv4.split(".").map(Number);
+  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part))) return false;
+  return parts[0] === 10
+    || parts[0] === 127
+    || parts[0] === 0
+    || (parts[0] === 169 && parts[1] === 254)
+    || (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31)
+    || (parts[0] === 192 && parts[1] === 168);
 }
 
-function maskIndexNowUrl(siteUrl: string, key: string) {
-  return key ? `${siteUrl}/<indexnow-key>.txt` : undefined;
-}
-
-function safeStatus(status: SeoLiveCheckStatus, label: string, overrides: Omit<SeoLiveCheckItem, "id" | "label" | "status"> = {}): SeoLiveCheckItem {
-  return {
-    id: label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
-    label,
-    status,
-    ...overrides
-  };
+async function isSafePublicSiteUrl(siteUrl: string) {
+  try {
+    const url = new URL(siteUrl);
+    if (!["http:", "https:"].includes(url.protocol) || url.hostname === "localhost" || url.hostname.endsWith(".localhost")) return false;
+    const addresses = isIP(url.hostname)
+      ? [{ address: url.hostname }]
+      : await lookup(url.hostname, { all: true, verbatim: true });
+    return addresses.length > 0 && addresses.every(({ address }) => !isPrivateAddress(address));
+  } catch {
+    return false;
+  }
 }
 
 function summarize(items: SeoLiveCheckItem[], siteUrl: string): SeoLiveChecksResult {
@@ -91,7 +96,30 @@ function summarize(items: SeoLiveCheckItem[], siteUrl: string): SeoLiveChecksRes
   };
 }
 
-async function fetchText(url: string): Promise<FetchTextResult> {
+async function readLimitedText(response: Response) {
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let totalBytes = 0;
+  let text = "";
+
+  while (totalBytes < maxTextBytes) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const remaining = maxTextBytes - totalBytes;
+    const chunk = value.byteLength > remaining ? value.subarray(0, remaining) : value;
+    totalBytes += chunk.byteLength;
+    text += decoder.decode(chunk, { stream: totalBytes < maxTextBytes });
+    if (value.byteLength > remaining) {
+      await reader.cancel();
+      break;
+    }
+  }
+
+  return text + decoder.decode();
+}
+
+async function fetchText(url: string, siteUrl: string): Promise<FetchTextResult> {
   const startedAt = Date.now();
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
@@ -106,10 +134,22 @@ async function fetchText(url: string): Promise<FetchTextResult> {
         accept: "text/html,text/plain,application/xml,text/xml,*/*;q=0.8"
       }
     });
-    const text = (await response.text()).slice(0, maxTextBytes);
+    const finalUrl = response.url || url;
+    if (!isSameOriginUrl(finalUrl, siteUrl)) {
+      return {
+        ok: false,
+        requestedUrl: url,
+        url: finalUrl,
+        status: response.status,
+        error: "最终响应跳转到其他域名，已停止解析。",
+        durationMs: Date.now() - startedAt
+      };
+    }
+    const text = await readLimitedText(response);
     return {
       ok: response.ok,
-      url,
+      requestedUrl: url,
+      url: finalUrl,
       status: response.status,
       text,
       durationMs: Date.now() - startedAt
@@ -118,8 +158,9 @@ async function fetchText(url: string): Promise<FetchTextResult> {
     const aborted = error instanceof Error && error.name === "AbortError";
     return {
       ok: false,
+      requestedUrl: url,
       url,
-      error: aborted ? "Request timed out." : "Request failed.",
+      error: aborted ? "请求超时。" : "请求失败。",
       durationMs: Date.now() - startedAt
     };
   } finally {
@@ -129,254 +170,121 @@ async function fetchText(url: string): Promise<FetchTextResult> {
 
 function checkSitemap(result: FetchTextResult): SeoLiveCheckItem {
   if (!result.ok) {
-    return safeStatus("failed", "sitemap.xml", {
+    return liveCheckItem("sitemap", "sitemap.xml", "core", "failed", {
       url: result.url,
       httpStatus: result.status,
       durationMs: result.durationMs,
-      details: result.status ? `sitemap.xml is not reachable. HTTP ${result.status}.` : result.error,
-      suggestion: "確認 /sitemap.xml 路由可公開訪問，並檢查 VPS / Next.js 日誌。"
+      details: result.error || `sitemap.xml 返回 HTTP ${result.status ?? "未知"}。`,
+      suggestion: "请确认 /sitemap.xml 路由可公开访问，并检查部署日志。",
+      fixHref: "/admin/seo/settings"
     });
   }
 
   const text = result.text || "";
-  const hasSitemapStructure = /<urlset[\s>]/i.test(text) || /<sitemapindex[\s>]/i.test(text);
-  if (!hasSitemapStructure) {
-    return safeStatus("warning", "sitemap.xml", {
-      url: result.url,
-      httpStatus: result.status,
-      durationMs: result.durationMs,
-      details: "sitemap.xml is reachable, but no urlset or sitemapindex was detected.",
-      suggestion: "檢查 sitemap XML 輸出是否被錯誤頁、HTML 或空內容替代。"
-    });
-  }
-
-  const urlCount = countMatches(text, /<url\b/gi);
-  const sitemapCount = countMatches(text, /<sitemap\b/gi);
-  return safeStatus("passed", "sitemap.xml", {
+  const valid = /<urlset[\s>]/i.test(text) || /<sitemapindex[\s>]/i.test(text);
+  const count = (text.match(/<(url|sitemap)\b/gi) || []).length;
+  return liveCheckItem("sitemap", "sitemap.xml", "core", valid ? "passed" : "warning", {
     url: result.url,
     httpStatus: result.status,
     durationMs: result.durationMs,
-    details: sitemapCount
-      ? `sitemap.xml is reachable. Found ${sitemapCount} sitemap entries.`
-      : `sitemap.xml is reachable. Found ${urlCount} URLs.`
+    details: valid ? `sitemap.xml 可访问，共检测到 ${count} 个条目。` : "sitemap.xml 可访问，但没有检测到 urlset 或 sitemapindex。",
+    suggestion: valid ? undefined : "请检查 Sitemap XML 是否被错误页、HTML 或空内容替代。",
+    fixHref: "/admin/seo/settings"
   });
 }
 
-function checkRobots(result: FetchTextResult, siteUrl: string): SeoLiveCheckItem {
-  if (!result.ok) {
-    return safeStatus("failed", "robots.txt", {
-      url: result.url,
-      httpStatus: result.status,
-      durationMs: result.durationMs,
-      details: result.status ? `robots.txt is not reachable. HTTP ${result.status}.` : result.error,
-      suggestion: "確認 /robots.txt 路由可公開訪問。"
-    });
-  }
-
-  const text = result.text || "";
-  const hasUserAgent = /(^|\n)\s*user-agent\s*:/i.test(text);
-  const sitemapMatch = text.match(/(^|\n)\s*sitemap\s*:\s*(\S+)/i);
-  const sitemapUrl = sitemapMatch?.[2] || "";
-  const expected = `${siteUrl}/sitemap.xml`;
-  if (!hasUserAgent || !sitemapMatch) {
-    return safeStatus("warning", "robots.txt", {
-      url: result.url,
-      httpStatus: result.status,
-      durationMs: result.durationMs,
-      details: !sitemapMatch
-        ? "robots.txt is reachable, but Sitemap directive is missing."
-        : "robots.txt is reachable, but User-agent directive is missing.",
-      suggestion: "建議 robots.txt 同時包含 User-agent 和 Sitemap directive。"
-    });
-  }
-
-  const sitemapMatchesSite = sitemapUrl.replace(/\/+$/g, "") === expected;
-  return safeStatus(sitemapMatchesSite ? "passed" : "warning", "robots.txt", {
-    url: result.url,
-    httpStatus: result.status,
-    durationMs: result.durationMs,
-    details: sitemapMatchesSite
-      ? "robots.txt is reachable and includes a Sitemap directive."
-      : "robots.txt is reachable, but Sitemap directive does not point to the current site sitemap.",
-    suggestion: sitemapMatchesSite ? undefined : "確認 robots.txt 的 Sitemap 指向目前站點的 /sitemap.xml。"
-  });
+function maskIndexNowUrl(siteUrl: string, key: string) {
+  return key ? `${siteUrl}/<indexnow-key>.txt` : undefined;
 }
 
 function checkIndexNow(result: FetchTextResult | null, siteUrl: string, enabled: boolean, key: string): SeoLiveCheckItem {
   if (!enabled) {
-    return safeStatus("skipped", "IndexNow key file", {
-      details: "IndexNow is disabled.",
-      suggestion: "如需即時通知 Bing / Yandex URL 更新，可在 Search Engines 頁啟用 IndexNow。"
+    return liveCheckItem("indexnow", "IndexNow Key 文件", "search", "skipped", {
+      details: "IndexNow 未启用。",
+      suggestion: "如需即时通知 Bing / Yandex URL 更新，可在搜索引擎页面启用 IndexNow。",
+      fixHref: "/admin/seo/search-engines"
     });
   }
-
   if (!key) {
-    return safeStatus("warning", "IndexNow key file", {
-      details: "IndexNow is enabled, but key is missing.",
-      suggestion: "請先在 Search Engines 頁生成或填寫 IndexNow key。"
+    return liveCheckItem("indexnow", "IndexNow Key 文件", "search", "warning", {
+      details: "IndexNow 已启用，但 Key 缺失。",
+      suggestion: "请先在搜索引擎页面生成或填写 IndexNow Key。",
+      fixHref: "/admin/seo/search-engines"
     });
   }
-
   if (!result?.ok) {
-    return safeStatus("failed", "IndexNow key file", {
+    return liveCheckItem("indexnow", "IndexNow Key 文件", "search", "failed", {
       url: maskIndexNowUrl(siteUrl, key),
       httpStatus: result?.status,
       durationMs: result?.durationMs,
-      details: result?.status ? `IndexNow key file is not reachable. HTTP ${result.status}.` : result?.error,
-      suggestion: "確認 key file 路由公開可訪問，且 IndexNow 已啟用。"
+      details: result?.error || `IndexNow Key 文件返回 HTTP ${result?.status ?? "未知"}。`,
+      suggestion: "请确认 Key 文件路由可公开访问，且 IndexNow 已启用。",
+      fixHref: "/admin/seo/search-engines"
     });
   }
-
   const matches = (result.text || "").trim() === key;
-  return safeStatus(matches ? "passed" : "failed", "IndexNow key file", {
+  return liveCheckItem("indexnow", "IndexNow Key 文件", "search", matches ? "passed" : "failed", {
     url: maskIndexNowUrl(siteUrl, key),
     httpStatus: result.status,
     durationMs: result.durationMs,
-    details: matches
-      ? "IndexNow key file is reachable and matches the configured key."
-      : "IndexNow key file is reachable, but its content does not match the configured key.",
-    suggestion: matches ? undefined : "請重新生成 / 保存 IndexNow key，並確認 key file 返回純文本 key。"
+    details: matches ? "IndexNow Key 文件可访问且内容匹配。" : "IndexNow Key 文件内容与配置不匹配。",
+    suggestion: matches ? undefined : "请重新生成并保存 IndexNow Key。",
+    fixHref: "/admin/seo/search-engines"
   });
 }
 
 function policyUrl(customUrl: string, fallbackPath: string, siteUrl: string) {
-  if (customUrl) {
-    return absoluteUrl(customUrl, siteUrl);
-  }
-  if (!fallbackPath) {
-    return "";
-  }
-  return absoluteUrl(fallbackPath, siteUrl);
+  return customUrl ? absoluteUrl(customUrl, siteUrl) : fallbackPath ? absoluteUrl(fallbackPath, siteUrl) : "";
 }
 
-function checkPolicyPage({
-  label,
-  result,
-  enabled
-}: {
-  label: string;
-  result: FetchTextResult | null;
-  enabled: boolean;
-}): SeoLiveCheckItem {
+function checkPolicyPage(label: string, id: string, result: FetchTextResult | null, enabled: boolean, fixHref: string): SeoLiveCheckItem {
   if (!enabled || !result) {
-    return safeStatus("skipped", label, {
-      details: `${label} is disabled or no same-site URL is configured.`,
-      suggestion: "如需合規頁面，請在 Legal Pages 或 Cookie Consent 中啟用並配置站內 URL。"
+    return liveCheckItem(id, label, "compliance", "skipped", {
+      details: `${label} 未启用或没有配置同源 URL。`,
+      fixHref
     });
   }
-
   if (!result.ok) {
-    return safeStatus("failed", label, {
+    return liveCheckItem(id, label, "compliance", "failed", {
       url: result.url,
       httpStatus: result.status,
       durationMs: result.durationMs,
-      details: result.status ? `${label} is not reachable. HTTP ${result.status}.` : result.error,
-      suggestion: "確認法律頁面已啟用且前台 URL 可公開訪問。"
+      details: result.error || `${label} 返回 HTTP ${result.status ?? "未知"}。`,
+      suggestion: "请确认法律页面已启用且前台 URL 可公开访问。",
+      fixHref
     });
   }
-
   const textLength = (result.text || "").replace(/\s+/g, "").length;
-  return safeStatus(textLength > 500 ? "passed" : "warning", label, {
+  return liveCheckItem(id, label, "compliance", textLength > 500 ? "passed" : "warning", {
     url: result.url,
     httpStatus: result.status,
     durationMs: result.durationMs,
-    details: textLength > 500
-      ? `${label} is reachable and returned readable HTML.`
-      : `${label} is reachable, but content looks very short.`,
-    suggestion: textLength > 500 ? undefined : "確認頁面不是空白頁、錯誤頁或內容過短。"
+    details: textLength > 500 ? `${label} 可访问且返回了可读内容。` : `${label} 可访问，但内容看起来过短。`,
+    suggestion: textLength > 500 ? undefined : "请确认页面不是空白页、错误页或内容过短。",
+    fixHref
   });
 }
 
 function attrValue(tag: string, attr: string) {
-  const match = tag.match(new RegExp(`\\b${attr}\\s*=\\s*["']([^"']+)["']`, "i"));
-  return match?.[1] || "";
+  return tag.match(new RegExp(`\\b${attr}\\s*=\\s*["']([^"']+)["']`, "i"))?.[1] || "";
 }
 
-function metaPresent(html: string, name: string, content: string) {
-  const tags = html.match(/<meta\b[^>]*>/gi) || [];
-  return tags.some((tag) => (
-    attrValue(tag, "name").toLowerCase() === name.toLowerCase() &&
-    attrValue(tag, "content").trim() === content.trim()
-  ));
-}
-
-function checkVerification(htmlResult: FetchTextResult, label: string, metaName: string, configuredValue: string): SeoLiveCheckItem {
+function checkVerification(result: FetchTextResult, id: string, label: string, metaName: string, configuredValue: string): SeoLiveCheckItem {
   if (!configuredValue) {
-    return safeStatus("skipped", label, {
-      details: `${label} is not configured.`
+    return liveCheckItem(id, label, "search", "skipped", {
+      details: `${label} 未配置。`,
+      fixHref: "/admin/seo/search-engines"
     });
   }
-
-  if (!htmlResult.ok) {
-    return safeStatus("failed", label, {
-      url: htmlResult.url,
-      httpStatus: htmlResult.status,
-      durationMs: htmlResult.durationMs,
-      details: htmlResult.status ? `Homepage fetch failed. HTTP ${htmlResult.status}.` : htmlResult.error,
-      suggestion: "先修復首頁可訪問性，再驗證搜索引擎 meta。"
-    });
-  }
-
-  const found = metaPresent(htmlResult.text || "", metaName, configuredValue);
-  return safeStatus(found ? "passed" : "failed", label, {
-    url: htmlResult.url,
-    httpStatus: htmlResult.status,
-    durationMs: htmlResult.durationMs,
-    details: found
-      ? `${label} meta was found in homepage HTML.`
-      : `${label} is configured, but the configured value was not found in homepage HTML.`,
-    suggestion: found ? undefined : "確認首頁 metadata 是否輸出對應 verification meta，並重新部署最新代碼。"
-  });
-}
-
-function checkCanonical(htmlResult: FetchTextResult, siteUrl: string): SeoLiveCheckItem {
-  if (!htmlResult.ok) {
-    return safeStatus("failed", "Homepage canonical", {
-      url: htmlResult.url,
-      httpStatus: htmlResult.status,
-      durationMs: htmlResult.durationMs,
-      details: htmlResult.status ? `Homepage fetch failed. HTTP ${htmlResult.status}.` : htmlResult.error,
-      suggestion: "先修復首頁可訪問性，再檢查 canonical。"
-    });
-  }
-
-  const html = htmlResult.text || "";
-  const canonicalTag = (html.match(/<link\b[^>]*rel=["']canonical["'][^>]*>/i) || html.match(/<link\b[^>]*href=["'][^"']+["'][^>]*rel=["']canonical["'][^>]*>/i))?.[0] || "";
-  const href = canonicalTag ? attrValue(canonicalTag, "href") : "";
-  const valid = Boolean(href && (href.startsWith(siteUrl) || /^https?:\/\//i.test(href)));
-  return safeStatus(valid ? "passed" : "warning", "Homepage canonical", {
-    url: htmlResult.url,
-    httpStatus: htmlResult.status,
-    durationMs: htmlResult.durationMs,
-    details: valid ? "Homepage canonical link was found." : "Homepage canonical link was not found.",
-    suggestion: valid ? undefined : "確認首頁 metadata alternates.canonical 是否正常輸出。"
-  });
-}
-
-function checkHreflang(htmlResult: FetchTextResult): SeoLiveCheckItem {
-  if (!htmlResult.ok) {
-    return safeStatus("failed", "Homepage hreflang", {
-      url: htmlResult.url,
-      httpStatus: htmlResult.status,
-      durationMs: htmlResult.durationMs,
-      details: htmlResult.status ? `Homepage fetch failed. HTTP ${htmlResult.status}.` : htmlResult.error,
-      suggestion: "先修復首頁可訪問性，再檢查 hreflang。"
-    });
-  }
-
-  const html = htmlResult.text || "";
-  const count = countMatches(html, /\bhreflang\s*=/gi);
-  const hasDefault = /\bhreflang\s*=\s*["']x-default["']/i.test(html);
-  return safeStatus(count >= 2 ? "passed" : "warning", "Homepage hreflang", {
-    url: htmlResult.url,
-    httpStatus: htmlResult.status,
-    durationMs: htmlResult.durationMs,
-    details: count >= 2
-      ? `Homepage hreflang tags were found. Found ${count} hreflang links${hasDefault ? " including x-default" : ""}.`
-      : count === 1
-        ? "Only one homepage hreflang tag was found."
-        : "Homepage hreflang tags were not found.",
-    suggestion: count >= 2 ? undefined : "確認多語言 metadata alternates.languages 是否正常輸出。"
+  const tags = (result.text || "").match(/<meta\b[^>]*>/gi) || [];
+  const found = tags.some((tag) => attrValue(tag, "name").toLowerCase() === metaName.toLowerCase() && attrValue(tag, "content").trim() === configuredValue.trim());
+  return liveCheckItem(id, label, "search", found ? "passed" : "failed", {
+    url: result.url,
+    httpStatus: result.status,
+    durationMs: result.durationMs,
+    details: found ? `${label} 已在首页 HTML 中输出。` : `${label} 已配置，但首页 HTML 中没有找到对应值。`,
+    suggestion: found ? undefined : "请确认首页 Metadata 已输出对应验证码，并部署最新代码。",
+    fixHref: "/admin/seo/search-engines"
   });
 }
 
@@ -392,11 +300,12 @@ export async function buildSeoLiveChecks(): Promise<SeoLiveChecksResult> {
   ]);
   const siteUrl = normalizeSiteUrl(seoSettings.siteUrl);
 
-  if (!siteUrl) {
+  if (!siteUrl || !(await isSafePublicSiteUrl(siteUrl))) {
     return summarize([
-      safeStatus("failed", "Site URL", {
-        details: "Site URL is missing or invalid.",
-        suggestion: "請先在 SEO 設置中配置 http/https 站點 URL。"
+      liveCheckItem("site-url", "Site URL", "core", "failed", {
+        details: "Site URL 缺失、无效，或指向本机/私有网络地址。",
+        suggestion: "请先在站点 SEO 设置中配置公开的 HTTP/HTTPS 站点 URL。",
+        fixHref: "/admin/seo/settings"
       })
     ], "");
   }
@@ -404,9 +313,7 @@ export async function buildSeoLiveChecks(): Promise<SeoLiveChecksResult> {
   const sitemapUrl = `${siteUrl}/sitemap.xml`;
   const robotsUrl = `${siteUrl}/robots.txt`;
   const homepageUrl = `${siteUrl}/`;
-  const indexNowUrl = searchSettings.indexNow.enabled && searchSettings.indexNow.key
-    ? `${siteUrl}/${searchSettings.indexNow.key}.txt`
-    : "";
+  const indexNowUrl = searchSettings.indexNow.enabled && searchSettings.indexNow.key ? `${siteUrl}/${searchSettings.indexNow.key}.txt` : "";
   const privacyUrl = legalSettings.enabled && legalSettings.privacyPolicy.enabled
     ? policyUrl(cookieSettings.privacyPolicyUrl, "/privacy-policy", siteUrl)
     : policyUrl(cookieSettings.privacyPolicyUrl, "", siteUrl);
@@ -415,34 +322,28 @@ export async function buildSeoLiveChecks(): Promise<SeoLiveChecksResult> {
     : policyUrl(cookieSettings.cookiePolicyUrl, "", siteUrl);
 
   const [sitemapResult, robotsResult, indexNowResult, privacyResult, cookieResult, homepageResult] = await Promise.all([
-    fetchText(sitemapUrl),
-    fetchText(robotsUrl),
-    indexNowUrl ? fetchText(indexNowUrl) : Promise.resolve(null),
-    privacyUrl ? fetchText(privacyUrl) : Promise.resolve(null),
-    cookieUrl ? fetchText(cookieUrl) : Promise.resolve(null),
-    fetchText(homepageUrl)
+    fetchText(sitemapUrl, siteUrl),
+    fetchText(robotsUrl, siteUrl),
+    indexNowUrl ? fetchText(indexNowUrl, siteUrl) : Promise.resolve(null),
+    privacyUrl ? fetchText(privacyUrl, siteUrl) : Promise.resolve(null),
+    cookieUrl ? fetchText(cookieUrl, siteUrl) : Promise.resolve(null),
+    fetchText(homepageUrl, siteUrl)
   ]);
 
-  const items = [
+  const homepageAvailable = homepageResult.ok;
+  const items: SeoLiveCheckItem[] = [
+    checkHomepage(homepageResult),
     checkSitemap(sitemapResult),
-    checkRobots(robotsResult, siteUrl),
+    checkRobots(robotsResult, siteUrl, seoSettings.indexingEnabled),
+    homepageAvailable ? checkCanonical(homepageResult, siteUrl) : skippedHomepageCheck("homepage-canonical", "首页 Canonical", "homepage", "/admin/seo/settings"),
+    homepageAvailable ? checkHreflang(homepageResult, siteUrl) : skippedHomepageCheck("homepage-hreflang", "首页 Hreflang", "homepage", "/admin/seo/settings"),
+    homepageAvailable ? checkVerification(homepageResult, "google-verification", "Google 验证 Meta", "google-site-verification", googleSettings.searchConsole.verificationCode) : skippedHomepageCheck("google-verification", "Google 验证 Meta", "search", "/admin/seo/search-engines"),
+    homepageAvailable ? checkVerification(homepageResult, "bing-verification", "Bing 验证 Meta", "msvalidate.01", searchSettings.verification.bing) : skippedHomepageCheck("bing-verification", "Bing 验证 Meta", "search", "/admin/seo/search-engines"),
+    homepageAvailable ? checkVerification(homepageResult, "yandex-verification", "Yandex 验证 Meta", "yandex-verification", searchSettings.verification.yandex) : skippedHomepageCheck("yandex-verification", "Yandex 验证 Meta", "search", "/admin/seo/search-engines"),
+    homepageAvailable ? checkVerification(homepageResult, "baidu-verification", "百度验证 Meta", "baidu-site-verification", searchSettings.verification.baidu) : skippedHomepageCheck("baidu-verification", "百度验证 Meta", "search", "/admin/seo/search-engines"),
     checkIndexNow(indexNowResult, siteUrl, searchSettings.indexNow.enabled, searchSettings.indexNow.key),
-    checkPolicyPage({
-      label: "Privacy Policy URL",
-      result: privacyResult,
-      enabled: Boolean(privacyUrl)
-    }),
-    checkPolicyPage({
-      label: "Cookie Policy URL",
-      result: cookieResult,
-      enabled: Boolean(cookieUrl)
-    }),
-    checkVerification(homepageResult, "Google verification meta", "google-site-verification", googleSettings.searchConsole.verificationCode),
-    checkVerification(homepageResult, "Bing verification meta", "msvalidate.01", searchSettings.verification.bing),
-    checkVerification(homepageResult, "Yandex verification meta", "yandex-verification", searchSettings.verification.yandex),
-    checkVerification(homepageResult, "Baidu verification meta", "baidu-site-verification", searchSettings.verification.baidu),
-    checkCanonical(homepageResult, siteUrl),
-    checkHreflang(homepageResult)
+    checkPolicyPage("Privacy Policy", "privacy-policy", privacyResult, Boolean(privacyUrl), "/admin/settings/legal-pages"),
+    checkPolicyPage("Cookie Policy", "cookie-policy", cookieResult, Boolean(cookieUrl), "/admin/settings/legal-pages")
   ];
 
   return summarize(items, siteUrl);

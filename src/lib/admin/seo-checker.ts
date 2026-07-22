@@ -21,38 +21,57 @@ import { getSeoSettings, normalizeSiteUrl, shouldNoindexPath } from "@/lib/seo/s
 export type SeoCheckSeverity = "pass" | "warning" | "error" | "info";
 
 export type SeoCheckItem = {
+  id: string;
   severity: SeoCheckSeverity;
   module: string;
   title: string;
   message: string;
   suggestion?: string;
   href?: string;
+  fixHref?: string;
+  fixLabel?: string;
 };
 
 export type SeoEntityIssue = {
   id: string;
   title: string;
   slug: string;
-  status: "通過" | "警告" | "錯誤";
+  status: "通过" | "警告" | "错误";
   issueCount: number;
   suggestions: string[];
   viewHref?: string;
   editHref?: string;
 };
 
-type AddCheckInput = Omit<SeoCheckItem, "severity"> & {
+type AddCheckInput = Omit<SeoCheckItem, "id" | "severity"> & {
+  id?: string;
   ok?: boolean;
   severity?: SeoCheckSeverity;
 };
 
+function checkId(module: string, title: string) {
+  return `${module}:${title}`;
+}
+
+function defaultFixHref(module: string) {
+  if (["基础设置", "Sitemap", "Robots", "Metadata", "Open Graph", "Canonical", "多语言 SEO", "结构化数据", "隐私页 noindex"].includes(module)) {
+    return "/admin/seo/settings";
+  }
+  return undefined;
+}
+
 function addCheck(items: SeoCheckItem[], input: AddCheckInput) {
+  const severity = input.severity ?? (input.ok ? "pass" : "warning");
   items.push({
-    severity: input.severity ?? (input.ok ? "pass" : "warning"),
+    id: input.id ?? checkId(input.module, input.title),
+    severity,
     module: input.module,
     title: input.title,
     message: input.message,
     suggestion: input.suggestion,
-    href: input.href
+    href: input.href,
+    fixHref: input.fixHref ?? (severity === "pass" ? undefined : defaultFixHref(input.module)),
+    fixLabel: input.fixLabel
   });
 }
 
@@ -85,8 +104,8 @@ function descriptionLengthStatus(value: string) {
 }
 
 function entityStatus(issueCount: number, hasError = false): SeoEntityIssue["status"] {
-  if (hasError) return "錯誤";
-  return issueCount > 0 ? "警告" : "通過";
+  if (hasError) return "错误";
+  return issueCount > 0 ? "警告" : "通过";
 }
 
 function sitemapPublicPathCount(basePathCount: number, dynamicCount: number, localeCount: number) {
@@ -125,66 +144,70 @@ export async function runSeoHealthCheck() {
   const locales = getSupportedLocales();
   const defaultLocale = getDefaultLocale();
   const checks: SeoCheckItem[] = [];
-  const fixedPages = [
-    { path: "/", title: defaults.homeTitle, description: defaults.description, label: "首頁" },
-    { path: "/products", title: "產品", description: "瀏覽產品目錄。", label: "產品列表" },
-    { path: "/blog", title: "部落格", description: "閱讀文章與更新內容。", label: "Blog 列表" },
-    { path: "/about-us", title: "關於我們", description: "了解品牌與產品理念。", label: "About Us" },
-    { path: "/contact-us", title: "聯絡我們", description: "聯絡我們詢問產品或服務。", label: "Contact Us" }
+  const canonicalPages = [
+    { path: "/", label: "首页" },
+    { path: "/products", label: "产品列表" },
+    { path: "/blog", label: "Blog 列表" },
+    { path: "/about-us", label: "About Us" },
+    { path: "/contact-us", label: "Contact Us" }
   ];
 
   addCheck(checks, {
-    module: "基礎設置",
+    id: "site-url",
+    module: "基础设置",
     title: "Site URL",
     ok: Boolean(normalizeSiteUrl(siteUrl)),
     severity: normalizeSiteUrl(siteUrl) ? "pass" : "error",
-    message: normalizeSiteUrl(siteUrl) ? `Site URL 已設置：${siteUrl}` : "Site URL 格式無效或未設置。",
-    suggestion: "請在 SEO 設置中填寫完整站點 URL，例如 https://example.com。"
+    message: normalizeSiteUrl(siteUrl) ? `Site URL 已设置：${siteUrl}` : "Site URL 格式无效或未设置。",
+    suggestion: "请在站点 SEO 设置中填写完整站点 URL，例如 https://example.com。"
   });
   addCheck(checks, {
-    module: "基礎設置",
+    id: "site-https",
+    module: "基础设置",
     title: "HTTPS",
     ok: isHttpsUrl(siteUrl),
     severity: isHttpsUrl(siteUrl) ? "pass" : "warning",
     message: isHttpsUrl(siteUrl) ? "Site URL 使用 HTTPS。" : "Site URL 未使用 HTTPS。",
-    suggestion: "正式站點建議使用 https，避免搜索引擎和瀏覽器降權提示。"
+    suggestion: "正式站点建议使用 HTTPS，避免搜索引擎和浏览器降权提示。"
   });
   addCheck(checks, {
-    module: "基礎設置",
-    title: "默認 SEO Title",
+    module: "基础设置",
+    title: "默认 SEO Title",
     ok: Boolean(settings.defaultTitle.trim()),
-    message: settings.defaultTitle ? "默認 SEO Title 已設置。" : "默認 SEO Title 未設置。",
-    suggestion: "補充默認 title，可作為缺省 metadata fallback。"
+    message: settings.defaultTitle ? "默认 SEO Title 已设置。" : "默认 SEO Title 未设置。",
+    suggestion: "补充默认 Title，可作为缺省 Metadata fallback。"
   });
   addCheck(checks, {
-    module: "基礎設置",
-    title: "默認 SEO Description",
+    module: "基础设置",
+    title: "默认 SEO Description",
     ok: Boolean(settings.defaultDescription.trim()),
-    message: settings.defaultDescription ? "默認 SEO Description 已設置。" : "默認 SEO Description 未設置。",
-    suggestion: "補充默認 description，避免頁面描述空白。"
+    message: settings.defaultDescription ? "默认 SEO Description 已设置。" : "默认 SEO Description 未设置。",
+    suggestion: "补充默认 Description，避免页面描述空白。"
   });
   addCheck(checks, {
     module: "Open Graph",
-    title: "默認 OG Image",
+    title: "默认 OG Image",
     ok: Boolean(settings.defaultOgImage.trim()),
-    message: settings.defaultOgImage ? "默認 Open Graph 圖片已設置。" : "默認 Open Graph 圖片未設置。",
-    suggestion: "建議設置默認 Open Graph 圖片，避免頁面分享時無預覽圖。"
+    message: settings.defaultOgImage ? "默认 Open Graph 图片已设置。" : "默认 Open Graph 图片未设置。",
+    suggestion: "建议设置默认 Open Graph 图片，避免页面分享时无预览图。"
   });
   addCheck(checks, {
-    module: "基礎設置",
-    title: "搜索引擎收錄",
+    id: "indexing-enabled",
+    module: "基础设置",
+    title: "搜索引擎收录",
     ok: settings.indexingEnabled,
     severity: settings.indexingEnabled ? "pass" : "warning",
-    message: settings.indexingEnabled ? "indexingEnabled 已開啟。" : "indexingEnabled 關閉，robots 將阻止全站收錄。",
-    suggestion: "正式上線時通常需要開啟收錄。"
+    message: settings.indexingEnabled ? "搜索引擎收录已开启。" : "搜索引擎收录已关闭，Robots 将阻止全站收录。",
+    suggestion: "正式上线时通常需要开启收录。"
   });
 
   addCheck(checks, {
+    id: "sitemap-enabled",
     module: "Sitemap",
-    title: "Sitemap 啟用",
+    title: "Sitemap 启用",
     ok: settings.sitemap.enabled,
     severity: settings.sitemap.enabled ? "pass" : "warning",
-    message: settings.sitemap.enabled ? "sitemap 已啟用。" : "sitemap 未啟用。",
+    message: settings.sitemap.enabled ? "Sitemap 已启用。" : "Sitemap 未启用。",
     href: `${siteUrl}/sitemap.xml`
   });
   addCheck(checks, {
@@ -202,43 +225,45 @@ export async function runSeoHealthCheck() {
   ].filter(Boolean).length;
   addCheck(checks, {
     module: "Sitemap",
-    title: "固定公開頁",
+    title: "固定公开页",
     ok: enabledFixedPageCount >= 5,
     severity: enabledFixedPageCount >= 5 ? "pass" : "warning",
-    message: `固定公開頁 sitemap 開啟數量：${enabledFixedPageCount}/5。`,
-    suggestion: "建議包含首頁、產品、Blog、關於我們、聯絡我們。"
+    message: `固定公开页 Sitemap 开启数量：${enabledFixedPageCount}/5。`,
+    suggestion: "建议包含首页、产品、Blog、关于我们、联系我们。"
   });
   addCheck(checks, {
     module: "Sitemap",
-    title: "商品詳情",
+    title: "产品详情",
     ok: settings.sitemap.includeProductDetails,
-    message: `公開商品數量：${products.length}，進入 sitemap 商品數量：${settings.sitemap.includeProductDetails ? products.length : 0}。`
+    message: `公开产品数量：${products.length}，进入 Sitemap 的产品数量：${settings.sitemap.includeProductDetails ? products.length : 0}。`
   });
   addCheck(checks, {
     module: "Sitemap",
-    title: "Blog 詳情",
+    title: "Blog 详情",
     ok: settings.sitemap.includeBlogPosts,
-    message: `已發布 Blog 數量：${posts.length}，進入 sitemap Blog 數量：${settings.sitemap.includeBlogPosts ? posts.length : 0}。`
+    message: `已发布 Blog 数量：${posts.length}，进入 Sitemap 的 Blog 数量：${settings.sitemap.includeBlogPosts ? posts.length : 0}。`
   });
   addCheck(checks, {
     module: "Sitemap",
-    title: "多語言 URL",
+    title: "多语言 URL",
     ok: locales.length > 1,
-    message: `多語言 sitemap URL 預估數量：${sitemapPublicPathCount(enabledFixedPageCount, products.length + posts.length, locales.length)}。`
+    message: `多语言 Sitemap URL 预估数量：${sitemapPublicPathCount(enabledFixedPageCount, products.length + posts.length, locales.length)}。`
   });
 
   const disallowPaths = settings.robots.enabled ? settings.robots.disallowPaths : ["/admin/", "/account/", "/cart", "/checkout/", "/api/", "/login", "/register"];
   addCheck(checks, {
+    id: "robots-enabled",
     module: "Robots",
-    title: "Robots 啟用",
+    title: "Robots 启用",
     ok: settings.robots.enabled,
-    message: settings.robots.enabled ? "robots.txt 自動生成已啟用。" : "robots.txt 設置未啟用，會使用默認規則。"
+    message: settings.robots.enabled ? "robots.txt 自动生成已启用。" : "robots.txt 设置未启用，将使用默认规则。"
   });
   addCheck(checks, {
+    id: "robots-sitemap",
     module: "Robots",
-    title: "Sitemap 聲明",
+    title: "Sitemap 声明",
     ok: settings.robots.includeSitemap,
-    message: settings.robots.includeSitemap ? "robots 會聲明 sitemap 地址。" : "robots 未聲明 sitemap 地址。",
+    message: settings.robots.includeSitemap ? "Robots 会声明 Sitemap 地址。" : "Robots 未声明 Sitemap 地址。",
     href: `${siteUrl}/robots.txt`
   });
   ["/admin/", "/account/", "/checkout/", "/api/"].forEach((path) => {
@@ -248,42 +273,50 @@ export async function runSeoHealthCheck() {
       ok: hasDisallowPath(disallowPaths, path),
       severity: hasDisallowPath(disallowPaths, path) ? "pass" : "error",
       message: hasDisallowPath(disallowPaths, path) ? `${path} 已在 robots disallow。` : `${path} 未在 robots disallow。`,
-      suggestion: "隱私或後台路徑不應被搜索引擎索引。"
+      suggestion: "隐私或后台路径不应被搜索引擎索引。"
     });
   });
-  ["/products", "/blog", "/en/products", "/es/blog"].forEach((path) => {
+  ["/products", "/blog", ...locales.flatMap((locale) => [`/${locale}/products`, `/${locale}/blog`])].forEach((path) => {
     addCheck(checks, {
       module: "Robots",
-      title: `未誤封 ${path}`,
+      title: `未误封 ${path}`,
       ok: !hasDisallowPath(disallowPaths, path),
       severity: !hasDisallowPath(disallowPaths, path) ? "pass" : "error",
-      message: !hasDisallowPath(disallowPaths, path) ? `${path} 沒有被 robots 誤封。` : `${path} 可能被 robots 誤封。`
+      message: !hasDisallowPath(disallowPaths, path) ? `${path} 没有被 Robots 误封。` : `${path} 可能被 Robots 误封。`
     });
   });
 
-  fixedPages.forEach((page) => {
-    const titleStatus = titleLengthStatus(page.title);
-    const descriptionStatus = descriptionLengthStatus(page.description);
+  const homeTitleStatus = titleLengthStatus(defaults.homeTitle);
+  const homeDescriptionStatus = descriptionLengthStatus(defaults.description);
+  addCheck(checks, {
+    module: "Metadata",
+    title: "首页 Title",
+    ok: homeTitleStatus === "ok",
+    severity: homeTitleStatus === "missing" ? "error" : homeTitleStatus === "warning" ? "warning" : "pass",
+    message: homeTitleStatus === "ok" ? "首页 Title 长度合理。" : "首页 Title 缺失或长度不理想。"
+  });
+  addCheck(checks, {
+    module: "Metadata",
+    title: "首页 Description",
+    ok: homeDescriptionStatus === "ok",
+    severity: homeDescriptionStatus === "missing" ? "error" : homeDescriptionStatus === "warning" ? "warning" : "pass",
+    message: homeDescriptionStatus === "ok" ? "首页 Description 长度合理。" : "首页 Description 缺失或长度不理想。"
+  });
+  addCheck(checks, {
+    module: "Metadata",
+    title: "固定页面 Metadata",
+    severity: "info",
+    message: "产品列表、Blog、About Us 和 Contact Us 的实际 Metadata 建议通过“线上站点验证”确认。"
+  });
+
+  canonicalPages.forEach((page) => {
     const alternates = buildMetadataAlternates(page.path, defaultLocale, siteUrl);
     addCheck(checks, {
-      module: "Metadata",
-      title: `${page.label} title`,
-      ok: titleStatus === "ok",
-      severity: titleStatus === "missing" ? "error" : titleStatus === "warning" ? "warning" : "pass",
-      message: titleStatus === "ok" ? `${page.label} title 長度合理。` : `${page.label} title 缺失或長度不理想。`
-    });
-    addCheck(checks, {
-      module: "Metadata",
-      title: `${page.label} description`,
-      ok: descriptionStatus === "ok",
-      severity: descriptionStatus === "missing" ? "error" : descriptionStatus === "warning" ? "warning" : "pass",
-      message: descriptionStatus === "ok" ? `${page.label} description 長度合理。` : `${page.label} description 缺失或長度不理想。`
-    });
-    addCheck(checks, {
+      id: page.path === "/" ? "canonical-home" : undefined,
       module: "Canonical",
-      title: `${page.label} canonical`,
+      title: `${page.label} Canonical`,
       ok: Boolean(alternates.canonical?.startsWith(siteUrl)) && !alternates.canonical.includes("?"),
-      message: `${page.label} canonical：${alternates.canonical}`
+      message: `${page.label} Canonical 生成地址：${alternates.canonical}`
     });
   });
 
@@ -291,22 +324,22 @@ export async function runSeoHealthCheck() {
   const productLanguages = buildAlternateLanguages("/products/example", siteUrl);
   const blogLanguages = buildAlternateLanguages("/blog/example", siteUrl);
   addCheck(checks, {
-    module: "多語言 SEO",
-    title: "語言列表",
+    module: "多语言 SEO",
+    title: "语言列表",
     ok: locales.length > 1 && locales.includes(defaultLocale),
-    message: `當前語言：${locales.join(", ")}；默認無前綴語言：${defaultLocale}。`
+    message: `当前语言：${locales.join(", ")}；默认无前缀语言：${defaultLocale}。`
   });
   addCheck(checks, {
-    module: "多語言 SEO",
+    module: "多语言 SEO",
     title: "x-default",
     ok: Boolean(homeLanguages?.["x-default"]),
     message: homeLanguages?.["x-default"] ? `x-default 已配置：${homeLanguages["x-default"]}` : "x-default 未生成。"
   });
   addCheck(checks, {
-    module: "多語言 SEO",
+    module: "多语言 SEO",
     title: "hreflang 生成",
     ok: Boolean(homeLanguages && productLanguages && blogLanguages),
-    message: "首頁、產品頁、Blog 頁可生成 hreflang。"
+    message: "首页、产品页、Blog 页可生成 Hreflang。"
   });
 
   const organizationJsonLd = buildOrganizationJsonLd({
@@ -321,16 +354,16 @@ export async function runSeoHealthCheck() {
     description: defaults.description
   });
   addCheck(checks, {
-    module: "結構化數據",
+    module: "结构化数据",
     title: "Organization JSON-LD",
     ok: Boolean(organizationJsonLd),
-    message: organizationJsonLd ? "首頁可生成 Organization JSON-LD。" : "Organization JSON-LD 生成條件不足。"
+    message: organizationJsonLd ? "首页可生成 Organization JSON-LD。" : "Organization JSON-LD 生成条件不足。"
   });
   addCheck(checks, {
-    module: "結構化數據",
+    module: "结构化数据",
     title: "WebSite JSON-LD",
     ok: Boolean(websiteJsonLd),
-    message: websiteJsonLd ? "首頁可生成 WebSite JSON-LD。" : "WebSite JSON-LD 生成條件不足。"
+    message: websiteJsonLd ? "首页可生成 WebSite JSON-LD。" : "WebSite JSON-LD 生成条件不足。"
   });
   const sampleProduct = products[0];
   const samplePost = posts[0];
@@ -354,10 +387,10 @@ export async function runSeoHealthCheck() {
       })
     : undefined;
   addCheck(checks, {
-    module: "結構化數據",
+    module: "结构化数据",
     title: "Product JSON-LD",
     ok: Boolean(productJsonLd && (productJsonLd as Record<string, unknown>).offers),
-    message: productJsonLd ? "產品詳情可生成 Product JSON-LD 並包含 Offer。" : "目前沒有可檢查的公開商品。"
+    message: productJsonLd ? "产品详情可生成 Product JSON-LD 并包含 Offer。" : "目前没有可检查的公开产品。"
   });
   const articleJsonLd = samplePost
     ? buildArticleJsonLd({
@@ -368,13 +401,13 @@ export async function runSeoHealthCheck() {
       })
     : undefined;
   addCheck(checks, {
-    module: "結構化數據",
+    module: "结构化数据",
     title: "Article JSON-LD",
     ok: Boolean(articleJsonLd),
-    message: articleJsonLd ? "Blog 詳情可生成 Article/BlogPosting JSON-LD。" : "目前沒有可檢查的已發布 Blog。"
+    message: articleJsonLd ? "Blog 详情可生成 Article/BlogPosting JSON-LD。" : "目前没有可检查的已发布 Blog。"
   });
   addCheck(checks, {
-    module: "結構化數據",
+    module: "结构化数据",
     title: "Breadcrumb JSON-LD",
     ok: Boolean(buildBreadcrumbJsonLd({
       items: [
@@ -383,13 +416,13 @@ export async function runSeoHealthCheck() {
       ],
       siteUrl
     })),
-    message: "產品 / Blog 可生成 Breadcrumb JSON-LD。"
+    message: "产品 / Blog 可生成 Breadcrumb JSON-LD。"
   });
   addCheck(checks, {
-    module: "結構化數據",
+    module: "结构化数据",
     title: "清理空字段",
     ok: cleanJsonLd({ a: "", b: undefined, c: null, d: "ok" }) !== undefined,
-    message: "JSON-LD helper 會清理 undefined / null / 空字段。"
+    message: "JSON-LD helper 会清理 undefined / null / 空字段。"
   });
 
   const privatePaths = ["/admin", "/account", "/cart", "/checkout", "/checkout/payment", "/api", "/login", "/register", "/order-lookup/result/example"];
@@ -398,25 +431,26 @@ export async function runSeoHealthCheck() {
     const inRobots = hasDisallowPath(disallowPaths, path);
     const inSitemap = Boolean(buildSitemapAlternates(path, siteUrl));
     addCheck(checks, {
-      module: "隱私頁 noindex",
+      id: `privacy-noindex:${path}`,
+      module: "隐私页 noindex",
       title: path,
       ok: (inNoindex || inRobots) && !inSitemap,
       severity: (inNoindex || inRobots) && !inSitemap ? "pass" : "error",
-      message: `${path} robots：${inRobots ? "已禁止" : "未禁止"}；noindex：${inNoindex ? "已配置" : "未配置"}；sitemap：${inSitemap ? "可能進入" : "未進入"}。`,
-      suggestion: "隱私頁應通過 robots/noindex 控制，且不得進入 sitemap。"
+      message: `${path} Robots：${inRobots ? "已禁止" : "未禁止"}；Noindex：${inNoindex ? "已配置" : "未配置"}；Sitemap：${inSitemap ? "可能进入" : "未进入"}。`,
+      suggestion: "隐私页应通过 Robots/Noindex 控制，且不得进入 Sitemap。"
     });
   });
 
   const productIssues: SeoEntityIssue[] = products.map((product) => {
     const translation = product.translations.find((item) => item.locale === defaultLocale) ?? product.translations[0];
     const suggestions = [
-      !translation?.name ? "缺少商品標題" : "",
-      !translation?.shortDescription ? "缺少商品短描述" : "",
-      !translation?.description ? "缺少商品描述" : "",
-      !product.images[0]?.url ? "缺少商品主圖 / OG 圖片" : "",
-      !translation?.slug ? "缺少本地化 slug" : "",
-      product.basePriceCents <= BigInt(0) ? "商品價格不理想" : "",
-      locales.some((locale) => !product.translations.some((item) => item.locale === locale)) ? "部分語言缺少商品翻譯" : ""
+      !translation?.name ? "缺少产品标题" : "",
+      !translation?.shortDescription ? "缺少产品短描述" : "",
+      !translation?.description ? "缺少产品描述" : "",
+      !product.images[0]?.url ? "缺少产品主图 / OG 图片" : "",
+      !translation?.slug ? "缺少本地化 Slug" : "",
+      product.basePriceCents <= BigInt(0) ? "产品价格不理想" : "",
+      locales.some((locale) => !product.translations.some((item) => item.locale === locale)) ? "部分语言缺少产品翻译" : ""
     ].filter(Boolean);
 
     return {
@@ -433,14 +467,14 @@ export async function runSeoHealthCheck() {
 
   const blogIssues: SeoEntityIssue[] = posts.map((post) => {
     const suggestions = [
-      !post.title ? "缺少文章標題" : "",
+      !post.title ? "缺少文章标题" : "",
       !post.excerpt ? "缺少 excerpt / SEO 摘要" : "",
       !post.content ? "缺少文章正文" : "",
-      !post.coverImageUrl ? "缺少封面圖 / OG 圖片" : "",
-      !post.slug ? "缺少 slug" : "",
-      !post.publishedAt ? "缺少發布時間" : "",
-      !post.seoTitle ? "建議補充 SEO title" : "",
-      !post.seoDescription ? "建議補充 SEO description" : ""
+      !post.coverImageUrl ? "缺少封面图 / OG 图片" : "",
+      !post.slug ? "缺少 Slug" : "",
+      !post.publishedAt ? "缺少发布时间" : "",
+      !post.seoTitle ? "建议补充 SEO Title" : "",
+      !post.seoDescription ? "建议补充 SEO Description" : ""
     ].filter(Boolean);
 
     return {

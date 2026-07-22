@@ -21,7 +21,11 @@ async function run() {
     seoActions,
     googleActions,
     livePanel,
-    searchForm
+    searchForm,
+    seoChecker,
+    classification,
+    liveChecks,
+    liveRules
   ] = await Promise.all([
     source("src/app/admin/seo/page.tsx"),
     source("src/app/admin/seo/settings/page.tsx"),
@@ -36,7 +40,11 @@ async function run() {
     source("src/lib/seo/seo-settings-actions.ts"),
     source("src/lib/settings/google-integrations-settings-actions.ts"),
     source("src/components/admin/seo-live-checks-panel.tsx"),
-    source("src/components/admin/search-engine-submission-form.tsx")
+    source("src/components/admin/search-engine-submission-form.tsx"),
+    source("src/lib/admin/seo-checker.ts"),
+    source("src/lib/admin/seo-check-classification.ts"),
+    source("src/lib/admin/seo-live-checks.ts"),
+    source("src/lib/admin/seo-live-check-rules.ts")
   ]);
 
   const seoItems = adminNav.find((section) => section.id === "seo")?.items ?? [];
@@ -70,10 +78,12 @@ async function run() {
 
   assert(overview.includes("runSeoHealthCheck()"), "overview must reuse the existing site health data");
   assert(overview.includes(".slice(0, 5)"), "overview priority list must be limited to five items");
+  assert(overview.includes("站点 SEO 分数"));
+  assert(overview.includes("不包含产品、Blog 和媒体问题"));
   assert(!overview.includes("SeoSettingsForm"), "overview must not render the legacy settings form");
   assert(!overview.includes("GoogleIntegrationsSettingsForm"), "overview must not render the legacy Google form");
   assert(!overview.includes("SeoLiveChecksPanel"), "overview must not run or render live checks");
-  assert(overview.includes("未配置（可选，不影响 SEO 健康分数）"), "missing GA4 must be informational only");
+  assert(overview.includes("未配置（可选，不影响站点 SEO 分数）"), "missing GA4 must be informational only");
 
   assert(settingsPage.includes("SeoCoreSettingsForm"));
   assert(settingsPage.includes('title="站点 SEO 设置"'));
@@ -104,9 +114,29 @@ async function run() {
   assert(checkPage.includes("runSeoHealthCheck()"));
   assert(checkPage.includes("SeoLiveChecksPanel"));
   assert(checkPage.includes('return item.severity === "error" || item.severity === "warning"'), "actionable must be the default site-check filter");
-  assert(checkPage.includes(".slice(0, 5)"));
+  assert(checkPage.includes("配置与内容检查"));
+  assert(checkPage.includes("线上站点验证"));
+  assert(checkPage.includes("站点 SEO 分数"));
+  assert(checkPage.includes("不包含产品、Blog 和媒体问题"));
+  assert(checkPage.indexOf("站点 SEO 状态") < checkPage.indexOf("内容 SEO 摘要"));
+  assert(checkPage.indexOf("内容 SEO 摘要") < checkPage.indexOf("状态筛选"));
+  assert(checkPage.indexOf("状态筛选") < checkPage.indexOf("立即处理"));
+  assert(!checkPage.includes('<h2 className="text-lg font-semibold">优先处理</h2>'));
+  for (const status of ["actionable", "error", "warning", "info", "pass", "all"]) {
+    assert(checkPage.includes(`value: "${status}"`));
+  }
+  assert(checkPage.includes("splitActionableSeoChecks"));
+  assert(checkPage.includes("item.fixHref"));
+  assert(checkPage.includes("进入产品管理"));
+  assert(checkPage.includes("进入 Blog 管理"));
+  assert(checkPage.includes("进入媒体 SEO 检查"));
   assert(!checkPage.includes("<table"), "SEO check must use compact entity summaries instead of full tables");
   assert(livePanel.includes("onClick={() =>"), "live checks must remain button-triggered");
+  assert(livePanel.includes("核心可访问性"));
+  assert(livePanel.includes("首页 SEO 输出"));
+  assert(livePanel.includes("搜索引擎"));
+  assert(livePanel.includes("外部与合规"));
+  assert(livePanel.includes("item.fixHref"));
   assert(!overview.includes("runSeoReadinessLiveChecks"));
   assert(overview.includes('href="/admin/seo/settings"'));
   assert(overview.includes("站点 SEO 设置"));
@@ -119,6 +149,26 @@ async function run() {
   assert(searchForm.includes("不会在页面加载时自动提交"));
   assert(searchForm.includes("AdminToast"));
   assert(analyticsPage.includes("此设置与 SEO 健康评分相互独立"));
+
+  assert(!seoChecker.includes('title: "產品"'));
+  assert(!seoChecker.includes('description: "瀏覽產品目錄。"'));
+  assert(!seoChecker.includes('description: "閱讀文章與更新內容。"'));
+  assert(seoChecker.includes('title: "固定页面 Metadata"'));
+  assert(seoChecker.includes("defaults.homeTitle"));
+  assert(seoChecker.includes("defaults.description"));
+  assert(seoChecker.includes("100 - errorCount * 10 - warningCount * 3"), "site score formula must remain unchanged");
+  assert(seoChecker.includes('fixHref: input.fixHref ?? (severity === "pass" ? undefined : defaultFixHref(input.module))'));
+  assert(seoChecker.includes("editHref: `/admin/products/${product.id}/edit`"));
+  assert(seoChecker.includes("editHref: `/admin/blog/posts/${post.id}/edit`"));
+  assert(classification.includes("isCriticalSeoCheck"));
+  assert(classification.includes("站点与索引"));
+  assert(classification.includes("Canonical 与多语言"));
+  assert(liveChecks.includes("checkHomepage(homepageResult)"));
+  assert(liveChecks.includes("skippedHomepageCheck"));
+  assert(liveChecks.includes("isSameOriginUrl(finalUrl, siteUrl)"));
+  assert(liveRules.includes("checkCanonical"));
+  assert(liveRules.includes("checkHreflang"));
+  assert(liveRules.includes("checkRobots"));
 
   for (const obsolete of ["SEO 設置", "SEO 檢查", "Search Engines", "URL Lifecycle / Redirect Manager"]) {
     assert(!overview.includes(obsolete), `overview must not contain obsolete label ${obsolete}`);

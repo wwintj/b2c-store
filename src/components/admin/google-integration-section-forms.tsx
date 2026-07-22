@@ -158,7 +158,7 @@ export function AnalyticsSettingsForm({ settings }: { settings: GoogleIntegratio
       <div>
         <h2 className="text-xl font-semibold">Google Analytics 4</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          GA4 是可选的数据统计集成，未配置不会影响 SEO 健康分数或上线判断。
+          GA4 是可选的数据统计集成，未配置不会影响站点 SEO 分数或上线判断。
         </p>
       </div>
       <div className="grid gap-4 md:grid-cols-2">

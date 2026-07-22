@@ -44,10 +44,7 @@ function ModuleCard({ title, status, description, href }: { title: string; statu
 }
 
 function issueHref(item: SeoCheckItem) {
-  if (/Sitemap|Robots|noindex|基礎|Metadata|Canonical|Open Graph|結構化|多語言/.test(item.module)) {
-    return "/admin/seo/settings";
-  }
-  return "/admin/seo/check";
+  return item.fixHref || "/admin/seo/check";
 }
 
 export default async function AdminSeoOverviewPage() {
@@ -81,11 +78,14 @@ export default async function AdminSeoOverviewPage() {
         <SeoSubnav active="overview" />
 
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <SummaryCard label="SEO 健康分数" value={`${report.score} / 100`} />
+          <SummaryCard label="站点 SEO 分数" value={`${report.score} / 100`} />
           <SummaryCard label="错误" value={report.errorCount} tone="text-red-600" />
           <SummaryCard label="警告" value={report.warningCount} tone="text-amber-600" />
           <SummaryCard label="通过" value={report.passCount} tone="text-emerald-700" />
         </section>
+        <p className="text-sm text-muted-foreground">
+          站点 SEO 分数仅计算站点配置、抓取、Metadata、多语言和结构化数据检查，不包含产品、Blog 和媒体问题。
+        </p>
 
         <section className="rounded-xl border bg-card p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -117,10 +117,10 @@ export default async function AdminSeoOverviewPage() {
         <section>
           <h2 className="text-lg font-semibold">SEO 管理模块</h2>
           <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            <ModuleCard title="基础元数据" status={moduleStatus(matches(/基礎設置|Metadata|Canonical|Open Graph|多語言 SEO/))} description="站点域名、默认标题、描述、Canonical 与多语言。" href="/admin/seo/settings" />
+            <ModuleCard title="基础元数据" status={moduleStatus(matches(/基础设置|Metadata|Canonical|Open Graph|多语言 SEO/))} description="站点域名、默认标题、描述、Canonical 与多语言。" href="/admin/seo/settings" />
             <ModuleCard title="Sitemap" status={moduleStatus(matches(/^Sitemap$/))} description={`${report.stats.sitemapProducts} 个产品、${report.stats.sitemapPosts} 篇文章进入 Sitemap。`} href="/admin/seo/settings" />
-            <ModuleCard title="抓取与索引" status={moduleStatus(matches(/Robots|隱私頁 noindex/))} description="检查 robots.txt、noindex 和公开页面收录开关。" href="/admin/seo/settings" />
-            <ModuleCard title="结构化数据" status={moduleStatus(matches(/結構化數據/))} description="检查 Product、Organization、Website 等 JSON-LD。" href="/admin/seo/settings" />
+            <ModuleCard title="抓取与索引" status={moduleStatus(matches(/Robots|隐私页 noindex/))} description="检查 robots.txt、noindex 和公开页面收录开关。" href="/admin/seo/settings" />
+            <ModuleCard title="结构化数据" status={moduleStatus(matches(/结构化数据/))} description="检查 Product、Organization、Website 等 JSON-LD。" href="/admin/seo/settings" />
             <ModuleCard title="搜索引擎" status={searchConfigured ? "正常" : "需要注意"} description={searchConfigured ? "已配置至少一种验证或 IndexNow。" : "尚未配置搜索引擎验证或 IndexNow。"} href="/admin/seo/search-engines" />
             <ModuleCard title="URL 管理" status="正常" description={`已保存 ${lifecycle.rules.length} 条重定向或 Gone 规则。`} href="/admin/seo/url-lifecycle" />
           </div>
@@ -145,13 +145,13 @@ export default async function AdminSeoOverviewPage() {
           <h2 className="text-lg font-semibold">快速入口</h2>
           <div className="mt-3 flex flex-wrap gap-2">
             <Link href="/admin/seo/settings" className="rounded-md border px-3 py-2 text-sm hover:bg-muted">站点 SEO 设置</Link>
-            <Link href="/admin/seo/check?view=site" className="rounded-md border px-3 py-2 text-sm hover:bg-muted">站内 SEO 检查</Link>
-            <Link href="/admin/seo/check?view=live" className="rounded-md border px-3 py-2 text-sm hover:bg-muted">真实访问验证</Link>
+            <Link href="/admin/seo/check?view=site" className="rounded-md border px-3 py-2 text-sm hover:bg-muted">配置与内容检查</Link>
+            <Link href="/admin/seo/check?view=live" className="rounded-md border px-3 py-2 text-sm hover:bg-muted">线上站点验证</Link>
             <a href={report.stats.sitemapUrl} target="_blank" rel="noopener noreferrer" className="rounded-md border px-3 py-2 text-sm hover:bg-muted">打开 sitemap.xml</a>
             <a href={report.stats.robotsUrl} target="_blank" rel="noopener noreferrer" className="rounded-md border px-3 py-2 text-sm hover:bg-muted">打开 robots.txt</a>
           </div>
           <p className="mt-4 text-xs text-muted-foreground">
-            GA4：{google.analytics.enabled && google.analytics.measurementId ? "已启用" : "未配置（可选，不影响 SEO 健康分数）"}
+            GA4：{google.analytics.enabled && google.analytics.measurementId ? "已启用" : "未配置（可选，不影响站点 SEO 分数）"}
           </p>
         </section>
       </div>

@@ -3,7 +3,7 @@ import { AdminShell } from "@/components/admin-shell";
 import { SeoLiveChecksPanel } from "@/components/admin/seo-live-checks-panel";
 import { SeoSubnav } from "@/components/admin/seo-subnav";
 import { getMediaSeoAuditData } from "@/lib/admin/media-seo-audit";
-import { prioritizeSeoChecks, simplifySeoAdminText } from "@/lib/admin/seo-admin-ui";
+import { groupSeoChecks, splitActionableSeoChecks } from "@/lib/admin/seo-check-classification";
 import { runSeoHealthCheck, type SeoCheckItem, type SeoCheckSeverity } from "@/lib/admin/seo-checker";
 
 type StatusFilter = "actionable" | SeoCheckSeverity | "all";
@@ -43,46 +43,57 @@ function SummaryCard({ label, value, tone = "" }: { label: string; value: React.
 
 function ViewTabs({ view }: { view: "site" | "live" }) {
   return (
-    <div className="inline-flex rounded-lg border bg-card p-1" aria-label="SEO 检查类型">
+    <div className="inline-flex flex-wrap rounded-lg border bg-card p-1" aria-label="SEO 检查类型">
       <Link href="/admin/seo/check?view=site" className={`rounded-md px-4 py-2 text-sm font-medium ${view === "site" ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}>
-        站内 SEO 检查
+        配置与内容检查
       </Link>
       <Link href="/admin/seo/check?view=live" className={`rounded-md px-4 py-2 text-sm font-medium ${view === "live" ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}>
-        真实访问验证
+        线上站点验证
       </Link>
     </div>
   );
 }
 
 function CheckItem({ item }: { item: SeoCheckItem }) {
-  const content = (
-    <>
-      <div className="flex flex-wrap items-center gap-2">
-        <StatusBadge severity={item.severity} />
-        <h3 className="font-medium">{simplifySeoAdminText(item.title)}</h3>
-      </div>
-      <p className="mt-2 text-sm text-muted-foreground">{simplifySeoAdminText(item.message)}</p>
-      {item.suggestion ? <p className="mt-1 text-sm text-amber-700">建议：{simplifySeoAdminText(item.suggestion)}</p> : null}
-    </>
-  );
-
   return (
     <li className="rounded-lg border bg-background p-4">
-      {content}
-      {item.href ? (
-        <a href={item.href} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-sm text-primary hover:underline">
-          打开相关页面
-        </a>
+      <div className="flex flex-wrap items-center gap-2">
+        <StatusBadge severity={item.severity} />
+        <h3 className="font-medium">{item.title}</h3>
+      </div>
+      <p className="mt-2 text-sm text-muted-foreground">{item.message}</p>
+      {item.suggestion ? <p className="mt-1 text-sm text-amber-700">建议：{item.suggestion}</p> : null}
+      {item.fixHref || item.href ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {item.fixHref ? (
+            <Link href={item.fixHref} className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+              {item.fixLabel || "去处理"}
+            </Link>
+          ) : null}
+          {item.href ? (
+            <a href={item.href} target="_blank" rel="noopener noreferrer" className="rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted">
+              打开相关页面
+            </a>
+          ) : null}
+        </div>
       ) : null}
     </li>
   );
 }
 
-function groupedChecks(items: SeoCheckItem[]) {
-  return Object.entries(items.reduce<Record<string, SeoCheckItem[]>>((groups, item) => {
-    (groups[item.module] ??= []).push(item);
-    return groups;
-  }, {}));
+function CheckGroups({ items }: { items: SeoCheckItem[] }) {
+  return (
+    <div className="grid gap-4 xl:grid-cols-2">
+      {groupSeoChecks(items).map((group) => (
+        <section key={group.id} className="rounded-xl border bg-card p-5">
+          <h3 className="font-semibold">{group.label}</h3>
+          <ul className="mt-3 space-y-3">
+            {group.checks.map((item) => <CheckItem key={item.id} item={item} />)}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
 }
 
 function StatusFilters({ active }: { active: StatusFilter }) {
@@ -119,10 +130,13 @@ export default async function AdminSeoCheckPage({
 
   if (view === "live") {
     return (
-      <AdminShell title="SEO 综合检查" description="按需运行公开站点真实访问验证。" callbackUrl="/admin/seo/check?view=live">
+      <AdminShell title="SEO 综合检查" description="验证部署后的公开站点是否真实输出关键 SEO 信号。" callbackUrl="/admin/seo/check?view=live">
         <div className="space-y-6">
           <SeoSubnav active="check" />
           <ViewTabs view="live" />
+          <p className="rounded-xl border bg-muted/30 p-4 text-sm leading-6 text-muted-foreground">
+            访问当前 Site URL，检查部署后的 sitemap、robots、首页 metadata 和搜索引擎验证是否真实输出。
+          </p>
           <SeoLiveChecksPanel />
         </div>
       </AdminShell>
@@ -139,7 +153,7 @@ export default async function AdminSeoCheckPage({
     if (status === "actionable") return item.severity === "error" || item.severity === "warning";
     return item.severity === status;
   });
-  const priorityIssues = prioritizeSeoChecks(report.issues).slice(0, 5);
+  const actionable = splitActionableSeoChecks(filteredChecks);
   const productIssueCount = report.productIssues.filter((item) => item.issueCount > 0).length;
   const blogIssueCount = report.blogIssues.filter((item) => item.issueCount > 0).length;
   const mediaIssueCount = Object.values(media.summary.issueCounts).reduce((total, count) => total + count, 0);
@@ -147,76 +161,84 @@ export default async function AdminSeoCheckPage({
   return (
     <AdminShell
       title="SEO 综合检查"
-      description="检查站内配置、Sitemap、抓取规则、元数据与结构化数据，不会发起外部请求。"
+      description="集中检查后台 SEO 配置和内容质量，不会自动访问线上网站。"
       callbackUrl="/admin/seo/check"
     >
       <div className="space-y-6">
         <SeoSubnav active="check" />
         <ViewTabs view="site" />
 
-        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <SummaryCard label="SEO 健康分数" value={`${report.score} / 100`} />
-          <SummaryCard label="错误" value={report.errorCount} tone="text-red-600" />
-          <SummaryCard label="警告" value={report.warningCount} tone="text-amber-600" />
-          <SummaryCard label="通过" value={report.passCount} tone="text-emerald-700" />
+        <p className="rounded-xl border bg-muted/30 p-4 text-sm leading-6 text-muted-foreground">
+          读取后台配置和数据库内容，不访问线上网站，用于提前发现站点、产品、Blog 和媒体 SEO 问题。
+        </p>
+
+        <section>
+          <h2 className="mb-3 text-lg font-semibold">站点 SEO 状态</h2>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <SummaryCard label="站点 SEO 分数" value={`${report.score} / 100`} />
+            <SummaryCard label="错误" value={report.errorCount} tone="text-red-600" />
+            <SummaryCard label="警告" value={report.warningCount} tone="text-amber-600" />
+            <SummaryCard label="已通过" value={report.passCount} tone="text-emerald-700" />
+          </div>
+          <p className="mt-3 text-sm text-muted-foreground">
+            仅计算站点配置、抓取、Metadata、多语言和结构化数据检查，不包含产品、Blog 和媒体问题。
+          </p>
         </section>
 
-        <section className="rounded-xl border bg-card p-5">
-          <h2 className="text-lg font-semibold">优先处理</h2>
-          {priorityIssues.length ? (
-            <ul className="mt-4 grid gap-3 lg:grid-cols-2">
-              {priorityIssues.map((item, index) => <CheckItem key={`${item.module}-${item.title}-${index}`} item={item} />)}
-            </ul>
-          ) : (
-            <p className="mt-3 text-sm text-muted-foreground">当前没有错误或警告。</p>
-          )}
+        <section>
+          <h2 className="mb-3 text-lg font-semibold">内容 SEO 摘要</h2>
+          <div className="grid gap-3 md:grid-cols-3">
+            <Link href="/admin/products" className="rounded-xl border bg-card p-4 hover:bg-muted/40">
+              <p className="font-semibold">产品 SEO</p>
+              <p className="mt-2 text-sm text-muted-foreground">{report.productIssues.length} 个公开产品，{productIssueCount} 个需要完善。</p>
+              <p className="mt-3 text-sm font-medium text-primary">进入产品管理</p>
+            </Link>
+            <Link href="/admin/blog/posts" className="rounded-xl border bg-card p-4 hover:bg-muted/40">
+              <p className="font-semibold">Blog SEO</p>
+              <p className="mt-2 text-sm text-muted-foreground">{report.blogIssues.length} 篇已发布文章，{blogIssueCount} 篇需要完善。</p>
+              <p className="mt-3 text-sm font-medium text-primary">进入 Blog 管理</p>
+            </Link>
+            <Link href="/admin/media/seo-audit" className="rounded-xl border bg-card p-4 hover:bg-muted/40">
+              <p className="font-semibold">媒体 SEO</p>
+              <p className="mt-2 text-sm text-muted-foreground">{media.summary.totalImages} 张图片，记录到 {mediaIssueCount} 项问题。</p>
+              <p className="mt-3 text-sm font-medium text-primary">进入媒体 SEO 检查</p>
+            </Link>
+          </div>
         </section>
 
         <section className="space-y-4">
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
             <div>
-              <h2 className="text-lg font-semibold">检查结果</h2>
+              <h2 className="text-lg font-semibold">状态筛选</h2>
               <p className="mt-1 text-sm text-muted-foreground">默认只显示需要处理的错误和警告。</p>
             </div>
             <StatusFilters active={status} />
           </div>
-          {filteredChecks.length ? (
-            <div className="grid gap-4 xl:grid-cols-2">
-              {groupedChecks(filteredChecks).map(([module, items]) => {
-                const passed = items.filter((item) => item.severity === "pass");
-                const visible = items.filter((item) => item.severity !== "pass");
-                return (
-                  <section key={module} className="rounded-xl border bg-card p-5">
-                    <h3 className="font-semibold">{simplifySeoAdminText(module)}</h3>
-                    {visible.length ? <ul className="mt-3 space-y-3">{visible.map((item, index) => <CheckItem key={`${item.title}-${index}`} item={item} />)}</ul> : null}
-                    {passed.length ? (
-                      <details className="mt-3 rounded-lg border bg-muted/20">
-                        <summary className="cursor-pointer px-4 py-3 text-sm font-medium">已通过（{passed.length}）</summary>
-                        <ul className="space-y-3 border-t p-3">{passed.map((item, index) => <CheckItem key={`${item.title}-${index}`} item={item} />)}</ul>
-                      </details>
-                    ) : null}
+
+          {status === "actionable" ? (
+            filteredChecks.length ? (
+              <div className="space-y-6">
+                {actionable.critical.length ? (
+                  <section>
+                    <h2 className="mb-3 text-lg font-semibold">立即处理</h2>
+                    <CheckGroups items={actionable.critical} />
                   </section>
-                );
-              })}
-            </div>
+                ) : null}
+                {actionable.other.length ? (
+                  <section>
+                    <h2 className="mb-3 text-lg font-semibold">其他待处理</h2>
+                    <CheckGroups items={actionable.other} />
+                  </section>
+                ) : null}
+              </div>
+            ) : (
+              <p className="rounded-xl border bg-card p-5 text-sm text-muted-foreground">当前没有错误或警告。</p>
+            )
+          ) : filteredChecks.length ? (
+            <CheckGroups items={filteredChecks} />
           ) : (
             <p className="rounded-xl border bg-card p-5 text-sm text-muted-foreground">当前筛选条件下没有检查结果。</p>
           )}
-        </section>
-
-        <section className="grid gap-3 md:grid-cols-3">
-          <Link href="/admin/products" className="rounded-xl border bg-card p-4 hover:bg-muted/40">
-            <p className="font-semibold">产品 SEO 摘要</p>
-            <p className="mt-2 text-sm text-muted-foreground">{report.productIssues.length} 个公开产品，{productIssueCount} 个需要完善。</p>
-          </Link>
-          <Link href="/admin/blog/posts" className="rounded-xl border bg-card p-4 hover:bg-muted/40">
-            <p className="font-semibold">Blog SEO 摘要</p>
-            <p className="mt-2 text-sm text-muted-foreground">{report.blogIssues.length} 篇已发布文章，{blogIssueCount} 篇需要完善。</p>
-          </Link>
-          <Link href="/admin/media/seo-audit" className="rounded-xl border bg-card p-4 hover:bg-muted/40">
-            <p className="font-semibold">媒体 SEO 摘要</p>
-            <p className="mt-2 text-sm text-muted-foreground">{media.summary.totalImages} 张图片，记录到 {mediaIssueCount} 项问题。</p>
-          </Link>
         </section>
 
         <details className="rounded-xl border bg-card">
