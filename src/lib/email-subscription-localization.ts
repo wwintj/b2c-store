@@ -70,12 +70,14 @@ export function getEmailSubscriptionLocaleStatus(
 export function hasFillableEmailSubscriptionFields(
   settings: EmailSubscriptionSettings,
   group: EmailSubscriptionCopyGroup,
+  sourceLocale: Locale,
   targetLocales: Locale[]
 ) {
   const fields = emailSubscriptionFields(group);
+  const sourceValues = readEmailSubscriptionLocaleValues(settings, group, sourceLocale);
   return targetLocales.some((locale) => {
     const values = readEmailSubscriptionLocaleValues(settings, group, locale);
-    return fields.some((field) => !values[field]?.trim());
+    return fields.some((field) => sourceValues[field]?.trim() && !values[field]?.trim());
   });
 }
 
@@ -112,6 +114,7 @@ export function normalizeEmailSubscriptionLocalizationDraft(
   }
 
   const fields = emailSubscriptionFields(input.group);
+  const requiredFields = new Set(requiredEmailSubscriptionFields(input.group));
   const expectedKeys = new Set(["locale", ...fields]);
   const byLocale = new Map<Locale, Record<string, string>>();
 
@@ -137,7 +140,11 @@ export function normalizeEmailSubscriptionLocalizationDraft(
         invalidSchema("AI 返回结果存在缺失或非文字字段。");
       }
       const maximum = input.group === "messages" ? messageLimit : placementLimits[field as SubscriptionPlacementField];
-      values[field] = input.source[field]?.trim() ? limit(record[field] as string, maximum) : "";
+      const normalized = input.source[field]?.trim() ? limit(record[field] as string, maximum) : "";
+      if (requiredFields.has(field) && !normalized) {
+        invalidSchema("AI 返回结果存在空白的必填文案，请重新生成。");
+      }
+      values[field] = normalized;
     }
     byLocale.set(locale, values);
   }

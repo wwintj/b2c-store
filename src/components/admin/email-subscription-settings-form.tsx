@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { AdminToast } from "@/components/admin/admin-toast";
 import { useAdminUnsavedChanges } from "@/components/admin/unsaved-changes-provider";
@@ -119,7 +119,7 @@ function AiToolbar({
   pending: boolean;
   sourceLocale: Locale;
   onSourceLocaleChange: (locale: Locale) => void;
-  onApply: (draft: EmailSubscriptionLocalizationDraft, locales: Locale[], sourceLocale: Locale, mode: EmailSubscriptionApplyMode) => void;
+  onApply: (draft: EmailSubscriptionLocalizationDraft, locales: Locale[], sourceLocale: Locale, mode: EmailSubscriptionApplyMode) => Locale[];
   onToast: (toast: NonNullable<ToastState>) => void;
 }) {
   const [targetLocales, setTargetLocales] = useState<Locale[]>(subscriptionLocales.filter((locale) => locale !== sourceLocale));
@@ -142,25 +142,36 @@ function AiToolbar({
       onToast({ id: Date.now(), type: "error", message: "源语言文案不完整，请先填写必要字段。" });
       return;
     }
-    if (applyMode === "fill-empty" && !hasFillableEmailSubscriptionFields(settings, group, targetLocales)) {
+    if (applyMode === "fill-empty" && !hasFillableEmailSubscriptionFields(settings, group, sourceLocale, targetLocales)) {
       onToast({ id: Date.now(), type: "error", message: "所选目标语言没有可填充的空白字段。" });
       return;
     }
     const data = new FormData();
-    data.set("clientRequestId", crypto.randomUUID());
+    const requestId = crypto.randomUUID();
+    data.set("clientRequestId", requestId);
     data.set("group", group);
     data.set("sourceLocale", sourceLocale);
     data.set("targetLocales", JSON.stringify(targetLocales));
     data.set("source", JSON.stringify(source));
     data.set("applyMode", applyMode);
     startGenerating(async () => {
-      const result = await generateEmailSubscriptionLocalizationDraft(data);
-      if (!result.ok) {
-        onToast({ id: Date.now(), type: "error", message: `${result.error}（请求 ID：${result.requestId}）` });
-        return;
+      try {
+        const result = await generateEmailSubscriptionLocalizationDraft(data);
+        if (!result.ok) {
+          onToast({ id: Date.now(), type: "error", message: `${result.error}（请求 ID：${result.requestId}）` });
+          return;
+        }
+        const appliedLocales = onApply(result.draft, targetLocales, sourceLocale, applyMode);
+        onToast({
+          id: Date.now(),
+          type: "success",
+          message: appliedLocales.length
+            ? "AI 多语言草稿已生成，请检查后保存。"
+            : "AI 草稿已生成，但当前没有可应用的字段。"
+        });
+      } catch {
+        onToast({ id: Date.now(), type: "error", message: `AI 请求未能正常完成，请稍后重试。（请求 ID：${requestId}）` });
       }
-      onApply(result.draft, targetLocales, sourceLocale, applyMode);
-      onToast({ id: Date.now(), type: "success", message: "AI 多语言草稿已生成，请检查后保存。" });
     });
   }
 
@@ -182,6 +193,8 @@ export function EmailSubscriptionSettingsForm({ settings, aiSettings }: { settin
   const [pending, startTransition] = useTransition();
   const [operation, setOperation] = useState<"save" | "reset" | null>(null);
   const [settingsDraft, setSettingsDraft] = useState(settings);
+  const settingsDraftRef = useRef(settingsDraft);
+  settingsDraftRef.current = settingsDraft;
   const [activeTab, setActiveTab] = useState<Tab>("display");
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
@@ -262,13 +275,17 @@ export function EmailSubscriptionSettingsForm({ settings, aiSettings }: { settin
         setSourceLocales((current) => ({ ...current, [activeTab]: locale }));
         setOpenLocales((current) => ({ ...current, [activeTab]: Array.from(new Set([...current[activeTab], locale])) }));
       }} onToast={setToast} onApply={(draft, appliedLocales, sourceLocale, mode) => {
-        setSettingsDraft((current) => applyEmailSubscriptionLocalizationDraft(current, activeTab, sourceLocale, appliedLocales, draft, mode).settings);
+        const applied = applyEmailSubscriptionLocalizationDraft(settingsDraftRef.current, activeTab, sourceLocale, appliedLocales, draft, mode);
+        if (!applied.appliedLocales.length) return [];
+        settingsDraftRef.current = applied.settings;
+        setSettingsDraft(applied.settings);
         setIsDirty(true);
         setSaveStatus("idle");
         setUnsavedChangesSource(unsavedSource, true);
         setSourceLocales((current) => ({ ...current, [activeTab]: sourceLocale }));
-        setAiDraftLocalesByGroup((current) => ({ ...current, [activeTab]: appliedLocales }));
-        setOpenLocales((current) => ({ ...current, [activeTab]: Array.from(new Set(["zh" as Locale, sourceLocale, ...appliedLocales])) }));
+        setAiDraftLocalesByGroup((current) => ({ ...current, [activeTab]: applied.appliedLocales }));
+        setOpenLocales((current) => ({ ...current, [activeTab]: Array.from(new Set(["zh" as Locale, sourceLocale, ...applied.appliedLocales])) }));
+        return applied.appliedLocales;
       }} />
       <LocalizedEditor group={activeTab} settings={settingsDraft} sourceLocale={sourceLocales[activeTab]} aiDraftLocales={aiDraftLocalesByGroup[activeTab]} openLocales={openLocales[activeTab]} onOpenChange={(locale, open) => setOpenLocales((current) => ({ ...current, [activeTab]: open ? Array.from(new Set([...current[activeTab], locale])) : current[activeTab].filter((item) => item !== locale) }))} onChange={(field, locale, value) => markDirty(copyFieldUpdate(settingsDraft, activeTab, field, locale, value))} />
     </div> : null}
