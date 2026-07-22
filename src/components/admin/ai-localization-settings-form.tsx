@@ -24,11 +24,15 @@ export function AiLocalizationSettingsForm({
     formData.set("clearDeepseekApiKey", clearKey ? "true" : "false");
     setFeedback(null);
     startTransition(async () => {
-      const result = await saveAiLocalizationSettings(formData);
-      setFeedback(result.ok
-        ? { type: "success", message: "AI Localization 设置已保存。" }
-        : { type: "error", message: result.error || "保存失败，请稍后再试。" });
-      if (result.ok) setClearKey(false);
+      try {
+        const result = await saveAiLocalizationSettings(formData);
+        setFeedback(result.ok
+          ? { type: "success", message: "AI 内容生成设置已保存。" }
+          : { type: "error", message: result.error || "AI 内容生成设置保存失败，请稍后再试。" });
+        if (result.ok) setClearKey(false);
+      } catch {
+        setFeedback({ type: "error", message: "AI 内容生成设置保存失败，请稍后再试。" });
+      }
     });
   }
 
@@ -62,17 +66,17 @@ export function AiLocalizationSettingsForm({
     <form action={onSubmit} className="space-y-6 rounded-md border bg-card p-6">
       <AdminToast type={feedback?.type} message={feedback?.message} />
       <div>
-        <h2 className="text-lg font-semibold">DeepSeek AI Localization</h2>
+        <h2 className="text-lg font-semibold">DeepSeek AI 内容生成</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          使用 DeepSeek 为 Blog、产品、分类、媒体 SEO 和邮件订阅文案生成多语言草稿。AI 生成结果需要人工确认后再应用，默认不会覆盖已有内容。
+          使用 DeepSeek 为博客、产品、分类、媒体 SEO 和邮件订阅文案生成多语言草稿。AI 生成结果需要人工确认后再应用，默认不会覆盖已有内容。
         </p>
       </div>
 
       <label className="flex items-center gap-3 rounded-md border bg-background p-3 text-sm">
         <input type="checkbox" name="enabled" defaultChecked={settings.deepseek.enabled} />
         <span>
-          <span className="block font-medium">Enable DeepSeek</span>
-          <span className="text-muted-foreground">启用后，Blog、产品、分类、媒体 SEO 与邮件订阅设置可生成多语言草稿。</span>
+          <span className="block font-medium">启用 DeepSeek AI 内容生成</span>
+          <span className="text-muted-foreground">启用后，博客、产品、分类、媒体 SEO 与邮件订阅等模块可以生成多语言和 SEO 草稿。</span>
         </span>
       </label>
 
@@ -93,7 +97,7 @@ export function AiLocalizationSettingsForm({
         </label>
 
         <label className="space-y-2 text-sm">
-          <span className="font-medium">Model</span>
+          <span className="font-medium">模型</span>
           <select name="model" defaultValue={settings.deepseek.model} className="h-10 w-full rounded-md border bg-background px-3">
             <option value="deepseek-v4-flash">deepseek-v4-flash</option>
             <option value="deepseek-v4-pro">deepseek-v4-pro</option>
@@ -107,7 +111,7 @@ export function AiLocalizationSettingsForm({
         </label>
 
         <label className="space-y-2 text-sm md:col-span-2">
-          <span className="font-medium">Glossary / Terms to preserve</span>
+          <span className="font-medium">术语表 / 需保留的术语</span>
           <textarea
             name="glossary"
             defaultValue={settings.deepseek.glossary}
@@ -115,6 +119,9 @@ export function AiLocalizationSettingsForm({
             className="w-full rounded-md border bg-background px-3 py-2"
             placeholder="例如：品牌名、产品型号、行业术语、固定译法。"
           />
+          <span className="block text-xs text-muted-foreground">
+            填写品牌名、产品型号、行业术语和固定译法，每行一项或按现有格式填写。
+          </span>
         </label>
       </div>
 
@@ -127,7 +134,7 @@ export function AiLocalizationSettingsForm({
 
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={pending || testPending}>
-          {pending ? "保存中..." : "保存 AI Localization 设置"}
+          {pending ? "保存中..." : "保存 AI 内容生成设置"}
         </Button>
         <Button type="button" variant="outline" disabled={pending || testPending} onClick={testConnection}>
           {testPending ? "测试中..." : "测试 DeepSeek 连接"}

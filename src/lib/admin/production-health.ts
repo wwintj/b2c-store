@@ -316,8 +316,8 @@ function buildEnvGroup({
         featureEnabled: aiEnabled,
         envNames: ["DEEPSEEK_API_KEY"],
         savedConfigReady: aiSavedConfigReady,
-        savedConfigLabel: "AI 本地化设置",
-        actionHref: "/admin/seo/ai-localization"
+        savedConfigLabel: "AI 内容生成设置",
+        actionHref: "/admin/settings/ai-content"
       }),
       configSourceItem({
         id: "config-telegram",
@@ -498,9 +498,9 @@ export async function getProductionHealthReport(): Promise<ProductionHealthRepor
       items: [
         publicAi.deepseek.enabled
           ? publicAi.deepseek.hasApiKey
-            ? item("deepseek", "DeepSeek AI Localization", "pass", "已启用且 API Key 已配置。", undefined, "/admin/seo/ai-localization")
-            : item("deepseek", "DeepSeek AI Localization", "warning", "已启用但 API Key 未配置。", undefined, "/admin/seo/ai-localization")
-          : item("deepseek", "DeepSeek AI Localization", "info", "未启用；API Key 缺失不会作为故障。", undefined, "/admin/seo/ai-localization"),
+            ? item("deepseek", "DeepSeek AI 内容生成", "pass", "已启用且 API Key 已配置。", undefined, "/admin/settings/ai-content")
+            : item("deepseek", "DeepSeek AI 内容生成", "warning", "已启用但 API Key 未配置。", undefined, "/admin/settings/ai-content")
+          : item("deepseek", "DeepSeek AI 内容生成", "info", "未启用；API Key 缺失不会作为故障。", undefined, "/admin/settings/ai-content"),
         searchSettings.indexNow.enabled
           ? searchSettings.indexNow.key
             ? item("indexnow", "IndexNow", "pass", "已启用且 key 已配置。", undefined, "/admin/seo/search-engines")

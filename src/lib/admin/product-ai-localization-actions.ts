@@ -45,7 +45,7 @@ function settingsFailure(error: AiLocalizationSettingsError) {
     code: "INVALID_SETTINGS",
     message: error.reason === "SETTINGS_READ_FAILED"
       ? "AI 设置读取失败，请检查数据库连接后重试。"
-      : "AI 设置格式无效，请重新保存 AI Localization 设置。",
+      : "AI 设置格式无效，请重新保存 AI 内容生成设置。",
     stage: "settings"
   });
 }

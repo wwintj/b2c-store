@@ -41,7 +41,7 @@ async function withFetch(mock: typeof fetch, run: () => Promise<void>) {
 }
 
 async function run() {
-  const [page, subnav, form, stats, generator, action, provider, settingsActions, aiPage, aiForm, aiSettingsActions] = await Promise.all([
+  const [page, subnav, form, stats, generator, action, provider, settingsActions, aiPage, legacyAiPage, aiForm, aiSettingsActions] = await Promise.all([
     readFile("src/app/admin/marketing/email-subscription/page.tsx", "utf8"),
     readFile("src/components/admin/email-subscription-subnav.tsx", "utf8"),
     readFile("src/components/admin/email-subscription-settings-form.tsx", "utf8"),
@@ -50,6 +50,7 @@ async function run() {
     readFile("src/lib/settings/email-subscription-ai-actions.ts", "utf8"),
     readFile("src/lib/ai/deepseek-product-localization.ts", "utf8"),
     readFile("src/lib/settings/email-subscription-settings-actions.ts", "utf8"),
+    readFile("src/app/admin/settings/ai-content/page.tsx", "utf8"),
     readFile("src/app/admin/seo/ai-localization/page.tsx", "utf8"),
     readFile("src/components/admin/ai-localization-settings-form.tsx", "utf8"),
     readFile("src/lib/settings/ai-localization-settings-actions.ts", "utf8")
@@ -106,7 +107,9 @@ async function run() {
   assert.equal(generator.includes("fetch("), false, "email subscription generator must reuse the shared provider transport");
   assert.ok(generator.includes("requestDeepSeekContent"));
   assert.ok(provider.includes("export async function requestDeepSeekContent"));
-  assert.ok(aiPage.includes("邮件订阅文案"));
+  assert.ok(aiPage.includes("邮件订阅等模块"));
+  assert.ok(legacyAiPage.includes('redirect("/admin/settings/ai-content")'));
+  assert.equal(legacyAiPage.includes("AiLocalizationSettingsForm"), false);
   assert.ok(aiForm.includes("邮件订阅文案"));
   assert.ok(aiSettingsActions.includes('revalidatePath("/admin/marketing/email-subscription")'));
 

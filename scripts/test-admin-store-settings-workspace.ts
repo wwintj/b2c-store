@@ -135,8 +135,8 @@ async function run() {
   assert.ok(navigation.includes('{ href: "/admin/cart-settings", label: "销售设置" }'));
   assert.ok(navigation.includes('{ href: "/admin/payments", label: "支付设置" }'));
   assert.ok(navigation.includes('href: "/admin/checkout-settings"'));
-  assert.equal((settingsOverview.match(/href:/g) ?? []).length, 5, "site settings overview must contain exactly five cards");
-  for (const href of ["/admin/settings/site", "/admin/settings/languages", "/admin/settings/analytics", "/admin/settings/header", "/admin/settings/footer"]) assert.ok(settingsOverview.includes(`href: "${href}"`));
+  assert.equal((settingsOverview.match(/href: "\/admin\/settings/g) ?? []).length, 6, "site settings overview must contain exactly six cards");
+  for (const href of ["/admin/settings/site", "/admin/settings/languages", "/admin/settings/ai-content", "/admin/settings/analytics", "/admin/settings/header", "/admin/settings/footer"]) assert.ok(settingsOverview.includes(`href: "${href}"`));
   for (const removedHref of ["/admin/settings/home", "/admin/cart-settings", "/admin/payments", "/admin/settings/currency", "/admin/notifications", "/admin/seo", "/admin/settings/launch-checklist", "/admin/settings/production-health", "/admin/settings/legal-pages", "/admin/seo/cookie-consent", "/admin/audit-logs"]) assert.equal(settingsOverview.includes(`href: "${removedHref}"`), false, `${removedHref} must not be duplicated on site settings overview`);
   assert.ok(auditLog.includes("redactSensitive"));
 

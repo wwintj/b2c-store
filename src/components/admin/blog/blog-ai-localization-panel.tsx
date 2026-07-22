@@ -308,7 +308,7 @@ export function BlogAiLocalizationPanel({
   return (
     <section className="space-y-4 rounded-md border bg-card p-5">
       <div>
-        <h2 className="text-lg font-semibold">AI Localization</h2>
+        <h2 className="text-lg font-semibold">AI 多语言草稿</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           使用 DeepSeek 生成单个目标语言草稿。生成结果只会预览，Apply 后仍需手动保存文章。
         </p>

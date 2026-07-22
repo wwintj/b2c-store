@@ -67,7 +67,7 @@ function connectionSettingsFailure(error: AiLocalizationSettingsError) {
     code: "INVALID_SETTINGS",
     message: error.reason === "SETTINGS_READ_FAILED"
       ? "AI 设置读取失败，请检查数据库连接后重试。"
-      : "AI 设置格式无效，请重新保存 AI Localization 设置。",
+      : "AI 设置格式无效，请重新保存 AI 内容生成设置。",
     stage: "settings"
   });
 }
@@ -87,7 +87,7 @@ function serializeSettings(settings: AiLocalizationSettings) {
 }
 
 export async function saveAiLocalizationSettings(formData: FormData) {
-  await requireSuperAdmin("/admin/seo/ai-localization");
+  await requireSuperAdmin("/admin/settings/ai-content");
 
   const current = await getAiLocalizationSettings();
   const apiKey = finalSecret(
@@ -131,7 +131,8 @@ export async function saveAiLocalizationSettings(formData: FormData) {
     }
   });
 
-  revalidatePath("/admin/seo/ai-localization");
+  revalidatePath("/admin/settings");
+  revalidatePath("/admin/settings/ai-content");
   revalidatePath("/admin/blog/posts/new");
   revalidatePath("/admin/blog/posts/[id]/edit", "page");
   revalidatePath("/admin/marketing/email-subscription");
@@ -140,7 +141,7 @@ export async function saveAiLocalizationSettings(formData: FormData) {
     action: "update_ai_localization_settings",
     entityType: "settings",
     entityId: "ai_provider_settings",
-    entityLabel: "AI Localization",
+    entityLabel: "AI 内容生成设置",
     after: {
       enabled: settings.deepseek.enabled,
       hasApiKey: Boolean(settings.deepseek.apiKey),

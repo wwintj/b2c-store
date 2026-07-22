@@ -76,7 +76,7 @@ export async function generateBlogLocalizationDraft(formData: FormData) {
       action: "generate_blog_ai_localization",
       entityType: "blog_post",
       entityId: readString(formData.get("postId")) || "draft",
-      entityLabel: input.source.title || "Blog AI Localization",
+      entityLabel: input.source.title || "博客 AI 多语言草稿",
       after: {
         sourceLocale,
         targetLocale,

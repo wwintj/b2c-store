@@ -13,7 +13,8 @@ async function run() {
     checkPage,
     searchPage,
     urlPage,
-    aiPage,
+    legacyAiPage,
+    aiContentPage,
     analyticsPage,
     subnav,
     seoForms,
@@ -36,6 +37,7 @@ async function run() {
     source("src/app/admin/seo/search-engines/page.tsx"),
     source("src/app/admin/seo/url-lifecycle/page.tsx"),
     source("src/app/admin/seo/ai-localization/page.tsx"),
+    source("src/app/admin/settings/ai-content/page.tsx"),
     source("src/app/admin/settings/analytics/page.tsx"),
     source("src/components/admin/seo-subnav.tsx"),
     source("src/components/admin/seo-settings-sections.tsx"),
@@ -64,7 +66,8 @@ async function run() {
   assert.deepEqual(seoItems.map((item) => [item.href, item.label]), expectedNavigation);
   assert.equal(seoItems.length, 5);
   assert.equal(seoItems.some((item) => item.label === "基础 SEO 设置"), false);
-  assert.equal(adminNav.find((section) => section.id === "content")?.items.some((item) => item.href === "/admin/seo/ai-localization"), true);
+  assert.equal(adminNav.find((section) => section.id === "content")?.items.some((item) => item.href === "/admin/seo/ai-localization"), false);
+  assert.equal(adminNav.find((section) => section.id === "site-config")?.items.some((item) => item.href === "/admin/settings/ai-content"), true);
   assert.equal(adminNav.find((section) => section.id === "site-config")?.items.some((item) => item.href === "/admin/settings/analytics"), true);
 
   for (const label of ["SEO 概览", "SEO 综合检查", "站点 SEO 设置", "搜索引擎", "URL 管理"]) {
@@ -186,7 +189,9 @@ async function run() {
 
   assert(urlPage.includes('title="URL 管理"'));
   assert(urlPage.includes("UrlLifecycleManager"), "URL manager behavior must be preserved");
-  assert(aiPage.includes('title="AI 多语言与 SEO 生成"'));
+  assert(legacyAiPage.includes('redirect("/admin/settings/ai-content")'));
+  assert(!legacyAiPage.includes("AiLocalizationSettingsForm"));
+  assert(aiContentPage.includes('title="AI 内容生成设置"'));
   assert(searchForm.includes("手动 URL 提交"));
   assert(searchForm.includes("不会在页面加载时自动提交"));
   assert(searchForm.includes("AdminToast"));

@@ -293,10 +293,10 @@ export async function generateDeepSeekBlogSeoFix(
   input: BlogAiSeoFixInput
 ): Promise<BlogAiSeoFixResult> {
   if (!settings.deepseek.enabled) {
-    throw new Error("DeepSeek 尚未启用。请先到 AI Localization 设置中启用 DeepSeek。");
+    throw new Error("DeepSeek 尚未启用。请先到 AI 内容生成设置中启用 DeepSeek。");
   }
   if (!settings.deepseek.apiKey) {
-    throw new Error("DeepSeek API Key 尚未配置。请先到 AI Localization 设置中填写 API Key。");
+    throw new Error("DeepSeek API Key 尚未配置。请先到 AI 内容生成设置中填写 API Key。");
   }
   if (!input.title.trim() && !input.content.trim()) {
     throw new Error("当前语言标题和正文为空，无法生成 AI SEO 修复建议。");

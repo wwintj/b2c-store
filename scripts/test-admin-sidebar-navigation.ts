@@ -93,10 +93,18 @@ assert.deepEqual(byId.get("seo")?.items.map((item) => [item.href, item.label]), 
 ]);
 assert.equal(byId.get("seo")?.items.length, 5);
 assert.equal(byId.get("seo")?.items.some((item) => item.label === "基础 SEO 设置"), false);
-assert.equal(byId.get("content")?.items.some((item) => item.href === "/admin/seo/ai-localization" && item.label === "AI 多语言与 SEO 生成"), true);
+assert.equal(byId.get("content")?.items.some((item) => item.href === "/admin/seo/ai-localization"), false);
+assert.equal(byId.get("content")?.items.some((item) => item.label === "AI 多语言与 SEO 生成"), false);
 assert.equal(byId.get("seo")?.items.some((item) => item.href === "/admin/seo/ai-localization"), false);
-assert.equal(byId.get("site-config")?.items.some((item) => item.href === "/admin/settings/analytics" && item.label === "数据统计与集成"), true);
-assert.equal(byId.get("site-config")?.items[0]?.label, "站点配置概览");
+assert.deepEqual(byId.get("site-config")?.items.map((item) => [item.href, item.label]), [
+  ["/admin/settings", "站点配置概览"],
+  ["/admin/settings/site", "基础设置"],
+  ["/admin/settings/languages", "语言设置"],
+  ["/admin/settings/ai-content", "AI 内容生成"],
+  ["/admin/settings/analytics", "数据统计与集成"],
+  ["/admin/settings/header", "Header 导航"],
+  ["/admin/settings/footer", "Footer 页脚"]
+]);
 
 const allItems = adminNav.flatMap((section) => section.items.map((item) => ({ ...item, sectionId: section.id })));
 function matchingItems(href: string) {
@@ -143,7 +151,10 @@ assert.equal(findActiveAdminSectionId("/admin/notifications/leads"), "notificati
 assert.equal(findActiveAdminSectionId("/admin/media/seo-audit"), "media");
 assert.equal(findActiveAdminItemHref("/admin/seo/settings"), "/admin/seo/settings");
 assert.equal(findActiveAdminSectionId("/admin/seo/settings"), "seo");
-assert.equal(findActiveAdminSectionId("/admin/seo/ai-localization"), "content");
+assert.equal(findActiveAdminItemHref("/admin/seo/ai-localization"), "/admin/settings/ai-content");
+assert.equal(findActiveAdminSectionId("/admin/seo/ai-localization"), "site-config");
+assert.equal(findActiveAdminItemHref("/admin/settings/ai-content"), "/admin/settings/ai-content");
+assert.equal(findActiveAdminSectionId("/admin/settings/ai-content"), "site-config");
 assert.equal(findActiveAdminSectionId("/admin/settings/analytics"), "site-config");
 for (const path of ["/admin/checkout-settings", "/admin/settings/currency", "/admin/shipping", "/admin/tax"]) {
   assert.equal(findActiveAdminItemHref(path), "/admin/checkout-settings", `${path} must activate the checkout workspace`);

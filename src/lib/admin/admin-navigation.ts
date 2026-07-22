@@ -81,8 +81,7 @@ export const adminNav: AdminNavSection[] = [
       { href: "/admin/faqs", label: "FAQ 管理" },
       { href: "/admin/content/policies", label: "政策页面" },
       { href: "/admin/settings/legal-pages", label: "Legal Pages" },
-      { href: "/admin/seo/cookie-consent", label: "Cookie Consent" },
-      { href: "/admin/seo/ai-localization", label: "AI 多语言与 SEO 生成" }
+      { href: "/admin/seo/cookie-consent", label: "Cookie Consent" }
     ]
   },
   {
@@ -130,6 +129,11 @@ export const adminNav: AdminNavSection[] = [
       { href: "/admin/settings", label: "站点配置概览" },
       { href: "/admin/settings/site", label: "基础设置" },
       { href: "/admin/settings/languages", label: "语言设置" },
+      {
+        href: "/admin/settings/ai-content",
+        label: "AI 内容生成",
+        activePrefixes: ["/admin/seo/ai-localization"]
+      },
       { href: "/admin/settings/analytics", label: "数据统计与集成" },
       { href: "/admin/settings/header", label: "Header 导航" },
       { href: "/admin/settings/footer", label: "Footer 页脚" }
