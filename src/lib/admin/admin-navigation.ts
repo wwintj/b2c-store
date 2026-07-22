@@ -4,6 +4,7 @@ export type AdminNavItem = {
   href: string;
   label: string;
   badge?: keyof AdminMenuCounts;
+  activePrefixes?: string[];
 };
 
 export type AdminNavSection = {
@@ -112,15 +113,13 @@ export const adminNav: AdminNavSection[] = [
     label: "商店设置",
     items: [
       { href: "/admin/store-settings", label: "商店概览" },
-      { href: "/admin/cart-settings", label: "购物车设置" },
-      { href: "/admin/payments", label: "支付概览" },
-      { href: "/admin/payments/stripe", label: "Stripe" },
-      { href: "/admin/payments/paypal", label: "PayPal" },
-      { href: "/admin/payments/alipay", label: "支付宝" },
-      { href: "/admin/payments/wechat-pay", label: "微信支付" },
-      { href: "/admin/settings/currency", label: "货币与汇率" },
-      { href: "/admin/shipping", label: "配送设置" },
-      { href: "/admin/tax", label: "税费设置" },
+      { href: "/admin/cart-settings", label: "销售设置" },
+      { href: "/admin/payments", label: "支付设置" },
+      {
+        href: "/admin/checkout-settings",
+        label: "结账与计费",
+        activePrefixes: ["/admin/settings/currency", "/admin/shipping", "/admin/tax"]
+      },
       { href: "/admin/coupons", label: "优惠码管理" }
     ]
   },
@@ -128,7 +127,7 @@ export const adminNav: AdminNavSection[] = [
     id: "site-config",
     label: "站点配置",
     items: [
-      { href: "/admin/settings", label: "设置总览" },
+      { href: "/admin/settings", label: "站点配置概览" },
       { href: "/admin/settings/site", label: "基础设置" },
       { href: "/admin/settings/languages", label: "语言设置" },
       { href: "/admin/settings/analytics", label: "数据统计与集成" },
@@ -156,18 +155,35 @@ export const adminNav: AdminNavSection[] = [
   }
 ];
 
-export function isActiveAdminPath(pathname: string, href: string) {
-  if (href === "/admin") return pathname === href;
-  return pathname === href || pathname.startsWith(`${href}/`);
+function matchesAdminPath(pathname: string, candidate: string) {
+  if (candidate === "/admin") return pathname === candidate;
+  return pathname === candidate || pathname.startsWith(`${candidate}/`);
+}
+
+function activeMatchLength(pathname: string, item: AdminNavItem) {
+  return [item.href, ...(item.activePrefixes ?? [])].reduce(
+    (longest, candidate) => matchesAdminPath(pathname, candidate)
+      ? Math.max(longest, candidate.length)
+      : longest,
+    -1
+  );
+}
+
+export function isActiveAdminPath(pathname: string, item: AdminNavItem | string) {
+  return activeMatchLength(
+    pathname,
+    typeof item === "string" ? { href: item, label: item } : item
+  ) >= 0;
 }
 
 export function findActiveAdminItemHref(pathname: string, sections: AdminNavSection[] = adminNav) {
   const matchingItems = sections
     .flatMap((section) => section.items)
-    .filter((item) => isActiveAdminPath(pathname, item.href))
-    .sort((a, b) => b.href.length - a.href.length);
+    .map((item) => ({ item, matchLength: activeMatchLength(pathname, item) }))
+    .filter(({ matchLength }) => matchLength >= 0)
+    .sort((a, b) => b.matchLength - a.matchLength || b.item.href.length - a.item.href.length);
 
-  return matchingItems[0]?.href ?? null;
+  return matchingItems[0]?.item.href ?? null;
 }
 
 export function findActiveAdminSectionId(pathname: string, sections: AdminNavSection[] = adminNav) {

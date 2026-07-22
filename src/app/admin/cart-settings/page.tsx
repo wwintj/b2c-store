@@ -7,8 +7,9 @@ export default async function AdminCartSettingsPage() {
 
   return (
     <AdminShell
-      title="购物车设置"
-      description="控制前台销售模式、价格显示、会员入口、购物车和购买按钮。"
+      title="销售设置"
+      description="控制商城销售模式、价格显示、会员入口、购物车和购买按钮。"
+      callbackUrl="/admin/cart-settings"
     >
       <CartSettingsForm enabled={cartSettings.enabled} />
     </AdminShell>

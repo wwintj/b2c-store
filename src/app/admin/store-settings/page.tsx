@@ -10,13 +10,6 @@ import { getShippingSettings } from "@/lib/settings/shipping-settings";
 import { getStoreHealth } from "@/lib/settings/store-health";
 import { getTaxSettings } from "@/lib/settings/tax-settings";
 
-const paymentLinks = {
-  stripe: "/admin/payments/stripe",
-  paypal: "/admin/payments/paypal",
-  alipay: "/admin/payments/alipay",
-  wechatPay: "/admin/payments/wechat-pay"
-} as const;
-
 async function getPromotionSummary() {
   const now = new Date();
   try {
@@ -51,15 +44,16 @@ export default async function AdminStoreSettingsPage() {
     getPromotionSummary()
   ]);
   const health = getStoreHealth({ cart, payments, currencies, shipping, tax });
+  const salesStatus = cart.enabled ? "已启用" : "已关闭";
 
   return (
     <AdminShell title="商店概览" description="查看销售模式、支付方式、货币、配送、税费和促销功能的当前状态。" callbackUrl="/admin/store-settings">
       <div className="space-y-5">
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           <section className="rounded-lg border bg-card p-3"><p className="text-xs text-muted-foreground">销售模式</p><p className="mt-1 text-lg font-semibold">{cart.enabled ? "商城销售已启用" : "展示 / 询盘模式"}</p><p className="mt-1 text-xs text-muted-foreground">统一控制价格、会员、购物车和购买按钮</p></section>
-          <section className="rounded-lg border bg-card p-3"><p className="text-xs text-muted-foreground">可用支付方式</p><p className="mt-1 text-xl font-semibold">可用 {health.availablePaymentCount} / 4</p><p className="mt-1 text-xs text-muted-foreground">已启用不等于可用</p></section>
+          <section className="rounded-lg border bg-card p-3"><p className="text-xs text-muted-foreground">支付状态</p><p className="mt-1 text-xl font-semibold">可用 {health.availablePaymentCount} / 4</p><p className="mt-1 text-xs text-muted-foreground">需要处理 {health.needsAttentionCount} 个</p></section>
           <section className="rounded-lg border bg-card p-3"><p className="text-xs text-muted-foreground">默认显示币种</p><p className="mt-1 text-xl font-semibold">{currencies.defaultCurrency}</p><p className="mt-1 text-xs text-muted-foreground">已启用 {currencies.enabledCurrencies.length} 种币种</p></section>
-          <section className="rounded-lg border bg-card p-3"><p className="text-xs text-muted-foreground">结账配置</p><p className="mt-1 text-sm font-semibold">配送：{shipping.enabled ? "已启用" : "已关闭"} · 税费：{tax.enabled ? "已启用" : "已关闭"}</p><p className="mt-1 text-xs text-muted-foreground">配送规则 {shipping.countryRates.length} 条 · 税率规则 {tax.countryRates.length} 条</p></section>
+          <section className="rounded-lg border bg-card p-3"><p className="text-xs text-muted-foreground">结账状态</p><p className="mt-1 text-sm font-semibold">配送：{shipping.enabled ? "已启用" : "已关闭"} · 税费：{tax.enabled ? "已启用" : "已关闭"}</p><p className="mt-1 text-xs text-muted-foreground">配送规则 {shipping.countryRates.length} 条 · 税率规则 {tax.countryRates.length} 条</p></section>
         </div>
 
         <section className="rounded-lg border bg-card p-5">
@@ -68,23 +62,45 @@ export default async function AdminStoreSettingsPage() {
         </section>
 
         <section className="rounded-lg border bg-card p-5">
-          <h2 className="text-lg font-semibold">销售与结账</h2>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{["购物车状态", "价格显示", "会员入口", "购买按钮"].map((label) => <div key={label} className="rounded-md border bg-muted/20 p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 font-medium">{cart.enabled ? "已启用" : "已关闭"}</p></div>)}</div>
-          <p className="mt-3 text-sm text-muted-foreground">以上功能由“购物车设置”统一控制。关闭不会删除商品价格或订单数据。</p>
-          <div className="mt-4 flex flex-wrap gap-2"><SettingLink href="/admin/cart-settings">进入购物车设置</SettingLink><SettingLink href="/products">打开前台产品列表</SettingLink></div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div><h2 className="text-lg font-semibold">销售设置</h2><p className="mt-1 text-sm text-muted-foreground">这些前台销售功能当前由同一个销售总开关控制。</p></div>
+            <SettingLink href="/admin/cart-settings">进入销售设置</SettingLink>
+          </div>
+          <dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            {[
+              ["销售模式", cart.enabled ? "商城销售" : "展示 / 询盘"],
+              ["价格显示", salesStatus],
+              ["会员入口", salesStatus],
+              ["购物车", salesStatus],
+              ["购买按钮", salesStatus]
+            ].map(([label, value]) => <div key={label} className="rounded-md border bg-muted/20 p-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 font-medium">{value}</dd></div>)}
+          </dl>
+          <p className="mt-3 text-sm text-muted-foreground">关闭销售不会删除商品价格或订单数据，前台仍可用于产品展示和询盘。</p>
         </section>
 
         <section className="rounded-lg border bg-card p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">支付方式</h2><SettingLink href="/admin/payments">支付概览</SettingLink></div>
-          <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            {health.paymentMethods.map((method) => <div key={method.key} className="rounded-md border p-3"><div className="flex items-start justify-between gap-2"><h3 className="font-semibold">{method.label}</h3><span className="text-xs text-muted-foreground">{method.status}</span></div><dl className="mt-3 space-y-1 text-sm"><div className="flex justify-between gap-2"><dt className="text-muted-foreground">配置</dt><dd>{method.configurationLabel}</dd></div><div className="flex justify-between gap-2"><dt className="text-muted-foreground">模式</dt><dd>{method.mode}</dd></div><div className="flex justify-between gap-2"><dt className="text-muted-foreground">币种</dt><dd>{method.currency}</dd></div></dl><Link href={paymentLinks[method.key]} className="mt-3 inline-flex text-sm font-medium text-primary hover:underline">进入设置</Link></div>)}
+          <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold">支付设置</h2><SettingLink href="/admin/payments">进入支付设置</SettingLink></div>
+          <dl className="mt-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
+            {[
+              ["可用支付方式", health.availablePaymentCount],
+              ["已启用支付方式", health.enabledPaymentCount],
+              ["配置完整", health.configuredPaymentCount],
+              ["需要处理", health.needsAttentionCount]
+            ].map(([label, value]) => <div key={label} className="rounded-md border bg-muted/20 p-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 text-xl font-semibold">{value} / 4</dd></div>)}
+          </dl>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {health.paymentMethods.map((method) => <span key={method.key} className="rounded-full border bg-muted/20 px-3 py-1 text-xs"><span className="font-medium">{method.label}</span> · {method.status}</span>)}
           </div>
         </section>
 
         <section className="rounded-lg border bg-card p-5">
-          <h2 className="text-lg font-semibold">订单计算</h2>
-          <dl className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><div><dt className="text-sm text-muted-foreground">基础 / 默认币种</dt><dd className="font-medium">USD / {currencies.defaultCurrency}</dd></div><div><dt className="text-sm text-muted-foreground">配送</dt><dd className="font-medium">{shipping.enabled ? `已启用 · 默认 ${shipping.defaultShippingAmount} ${shipping.currency}` : "已关闭"}</dd></div><div><dt className="text-sm text-muted-foreground">配送国家规则</dt><dd className="font-medium">{shipping.countryRates.length} 条</dd></div><div><dt className="text-sm text-muted-foreground">税费</dt><dd className="font-medium">{tax.enabled ? `已启用 · 默认 ${tax.defaultTaxRate}%` : "已关闭"} · {tax.countryRates.length} 条规则</dd></div></dl>
-          <div className="mt-4 flex flex-wrap gap-2"><SettingLink href="/admin/settings/currency">货币与汇率</SettingLink><SettingLink href="/admin/shipping">配送设置</SettingLink><SettingLink href="/admin/tax">税费设置</SettingLink></div>
+          <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold">结账与计费</h2><SettingLink href="/admin/checkout-settings">进入结账与计费</SettingLink></div>
+          <dl className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div><dt className="text-sm text-muted-foreground">默认显示币种</dt><dd className="font-medium">{currencies.defaultCurrency} · 已启用 {currencies.enabledCurrencies.length} 种</dd></div>
+            <div><dt className="text-sm text-muted-foreground">配送状态</dt><dd className="font-medium">{shipping.enabled ? "已启用" : "已关闭"} · {shipping.countryRates.length} 条规则</dd></div>
+            <div><dt className="text-sm text-muted-foreground">税费状态</dt><dd className="font-medium">{tax.enabled ? "已启用" : "已关闭"} · {tax.countryRates.length} 条规则</dd></div>
+            <div><dt className="text-sm text-muted-foreground">计费顺序</dt><dd className="font-medium">币种 · 配送 · 税费 · 优惠</dd></div>
+          </dl>
         </section>
 
         <section className="rounded-lg border bg-card p-5">

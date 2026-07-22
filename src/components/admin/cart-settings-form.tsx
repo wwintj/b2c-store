@@ -27,14 +27,14 @@ export function CartSettingsForm({ enabled }: { enabled: boolean }) {
 
   return (
     <div className="space-y-5">
-      <AdminToast type={status === "error" ? "error" : "success"} message={status === "saved" ? "购物车设置已保存。" : status === "error" ? "购物车设置保存失败，请稍后重试。" : ""} />
+      <AdminToast type={status === "error" ? "error" : "success"} message={status === "saved" ? "销售设置已保存。" : status === "error" ? "销售设置保存失败，请稍后重试。" : ""} />
       <section className={`rounded-lg border p-4 ${enabled ? "border-emerald-200 bg-emerald-50/60" : "bg-card"}`}>
         <p className="text-sm text-muted-foreground">当前销售模式</p>
         <h2 className="mt-1 text-lg font-semibold">{enabled ? "商城销售已启用" : "展示 / 询盘模式"}</h2>
         <p className="mt-2 text-sm text-muted-foreground">关闭购物车不会删除商品价格和订单数据，只会隐藏前台销售入口。</p>
       </section>
 
-      <UnsavedStatusIndicator isDirty={isDirty} isSaving={pending} saveStatus={status} errorMessage="购物车设置保存失败，修改仍未保存" />
+      <UnsavedStatusIndicator isDirty={isDirty} isSaving={pending} saveStatus={status} errorMessage="销售设置保存失败，修改仍未保存" />
 
       <form
         className="space-y-5"

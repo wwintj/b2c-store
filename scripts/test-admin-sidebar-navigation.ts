@@ -3,7 +3,8 @@ import { readFile } from "node:fs/promises";
 import {
   adminNav,
   findActiveAdminItemHref,
-  findActiveAdminSectionId
+  findActiveAdminSectionId,
+  isActiveAdminPath
 } from "../src/lib/admin/admin-navigation";
 
 async function run() {
@@ -73,17 +74,16 @@ assert.deepEqual(byId.get("notifications")?.items.map((item) => item.label), [
 ]);
 assert.deepEqual(byId.get("store-settings")?.items.map((item) => [item.href, item.label]), [
   ["/admin/store-settings", "商店概览"],
-  ["/admin/cart-settings", "购物车设置"],
-  ["/admin/payments", "支付概览"],
-  ["/admin/payments/stripe", "Stripe"],
-  ["/admin/payments/paypal", "PayPal"],
-  ["/admin/payments/alipay", "支付宝"],
-  ["/admin/payments/wechat-pay", "微信支付"],
-  ["/admin/settings/currency", "货币与汇率"],
-  ["/admin/shipping", "配送设置"],
-  ["/admin/tax", "税费设置"],
+  ["/admin/cart-settings", "销售设置"],
+  ["/admin/payments", "支付设置"],
+  ["/admin/checkout-settings", "结账与计费"],
   ["/admin/coupons", "优惠码管理"]
 ]);
+assert.equal(byId.get("store-settings")?.items.length, 5, "store settings must contain exactly five workspace entries");
+assert.deepEqual(
+  byId.get("store-settings")?.items.find((item) => item.href === "/admin/checkout-settings")?.activePrefixes,
+  ["/admin/settings/currency", "/admin/shipping", "/admin/tax"]
+);
 assert.deepEqual(byId.get("seo")?.items.map((item) => [item.href, item.label]), [
   ["/admin/seo", "SEO 概览"],
   ["/admin/seo/check", "SEO 综合检查"],
@@ -96,10 +96,23 @@ assert.equal(byId.get("seo")?.items.some((item) => item.label === "基础 SEO �
 assert.equal(byId.get("content")?.items.some((item) => item.href === "/admin/seo/ai-localization" && item.label === "AI 多语言与 SEO 生成"), true);
 assert.equal(byId.get("seo")?.items.some((item) => item.href === "/admin/seo/ai-localization"), false);
 assert.equal(byId.get("site-config")?.items.some((item) => item.href === "/admin/settings/analytics" && item.label === "数据统计与集成"), true);
+assert.equal(byId.get("site-config")?.items[0]?.label, "站点配置概览");
 
 const allItems = adminNav.flatMap((section) => section.items.map((item) => ({ ...item, sectionId: section.id })));
 function matchingItems(href: string) {
   return allItems.filter((item) => item.href === href);
+}
+
+for (const removedHref of [
+  "/admin/payments/stripe",
+  "/admin/payments/paypal",
+  "/admin/payments/alipay",
+  "/admin/payments/wechat-pay",
+  "/admin/settings/currency",
+  "/admin/shipping",
+  "/admin/tax"
+]) {
+  assert.equal(matchingItems(removedHref).length, 0, `${removedHref} must not remain a standalone sidebar entry`);
 }
 
 for (const href of ["/admin/seo", "/admin/seo/check", "/admin/seo/settings", "/admin/seo/search-engines", "/admin/seo/url-lifecycle"]) {
@@ -132,6 +145,24 @@ assert.equal(findActiveAdminItemHref("/admin/seo/settings"), "/admin/seo/setting
 assert.equal(findActiveAdminSectionId("/admin/seo/settings"), "seo");
 assert.equal(findActiveAdminSectionId("/admin/seo/ai-localization"), "content");
 assert.equal(findActiveAdminSectionId("/admin/settings/analytics"), "site-config");
+for (const path of ["/admin/checkout-settings", "/admin/settings/currency", "/admin/shipping", "/admin/tax"]) {
+  assert.equal(findActiveAdminItemHref(path), "/admin/checkout-settings", `${path} must activate the checkout workspace`);
+  assert.equal(findActiveAdminSectionId(path), "store-settings", `${path} must activate store settings`);
+}
+for (const path of [
+  "/admin/payments/stripe",
+  "/admin/payments/paypal",
+  "/admin/payments/alipay",
+  "/admin/payments/wechat-pay"
+]) {
+  assert.equal(findActiveAdminItemHref(path), "/admin/payments", `${path} must activate payment settings`);
+  assert.equal(findActiveAdminSectionId(path), "store-settings");
+}
+assert.equal(isActiveAdminPath("/admin/tax", {
+  href: "/admin/checkout-settings",
+  label: "结账与计费",
+  activePrefixes: ["/admin/tax"]
+}), true);
 assert.equal(findActiveAdminItemHref("/admin"), "/admin");
 
 const shellSource = await readFile("src/components/admin-shell.tsx", "utf8");

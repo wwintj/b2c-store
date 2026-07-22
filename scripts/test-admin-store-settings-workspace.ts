@@ -88,19 +88,30 @@ async function run() {
     assert.equal(auditText.includes(`\"${forbidden}\"`), false, `audit summary must omit ${forbidden}`);
   }
 
-  const [overview, paymentsOverview, form, actions, cartForm, navigation, auditLog] = await Promise.all([
+  const [overview, paymentsOverview, form, actions, cartPage, cartForm, navigation, settingsOverview, auditLog] = await Promise.all([
     readFile("src/app/admin/store-settings/page.tsx", "utf8"),
     readFile("src/app/admin/payments/page.tsx", "utf8"),
     readFile("src/components/admin/payment-settings-form.tsx", "utf8"),
     readFile("src/lib/settings/payment-settings-actions.ts", "utf8"),
+    readFile("src/app/admin/cart-settings/page.tsx", "utf8"),
     readFile("src/components/admin/cart-settings-form.tsx", "utf8"),
     readFile("src/lib/admin/admin-navigation.ts", "utf8"),
+    readFile("src/app/admin/settings/page.tsx", "utf8"),
     readFile("src/lib/admin/audit-log.ts", "utf8")
   ]);
 
-  for (const label of ["销售模式", "可用支付方式", "默认显示币种", "结账配置", "配置健康检查", "销售与结账", "支付方式", "订单计算", "促销工具", "优惠码管理"]) assert.ok(overview.includes(label));
+  for (const label of ["销售模式", "支付状态", "默认显示币种", "结账状态", "配置健康检查", "销售设置", "支付设置", "结账与计费", "促销工具", "优惠码管理"]) assert.ok(overview.includes(label));
   for (const removed of ["getEmailSubscriberStats", "getEmailSubscriptionSettings", "confirmedSubscribers", "已确认订阅者", 'href="/admin/marketing/email-subscription"']) assert.equal(overview.includes(removed), false, `store overview must not contain ${removed}`);
+  for (const removed of ["paymentLinks", "method.mode", "method.environment", "method.currency", 'href="/admin/settings/currency"', 'href="/admin/shipping"', 'href="/admin/tax"']) assert.equal(overview.includes(removed), false, `store overview must not duplicate ${removed}`);
+  assert.ok(overview.includes('href="/admin/cart-settings"'));
+  assert.ok(overview.includes('href="/admin/payments"'));
+  assert.ok(overview.includes('href="/admin/checkout-settings"'));
+  assert.equal((overview.match(/进入设置/g) ?? []).length, 0, "payment channel detail links must be removed from store overview");
   for (const forbidden of ["testStripeConnection(", "testPaypalConnection(", "testAlipayConnection(", "testWechatPayConnection("]) assert.equal(overview.includes(forbidden), false);
+  assert.ok(cartPage.includes('title="销售设置"'));
+  assert.ok(cartPage.includes('callbackUrl="/admin/cart-settings"'));
+  assert.ok(cartForm.includes("销售设置已保存"));
+  assert.ok(paymentsOverview.includes('title="支付设置"'));
   assert.ok(paymentsOverview.includes("getPaymentMethodHealth"));
   assert.ok(paymentsOverview.includes("已启用不等于可用"));
   assert.ok(form.includes('{ href: "/admin/payments", label: "支付概览" }'));
@@ -121,6 +132,12 @@ async function run() {
   assert.ok(cartForm.includes("useAdminUnsavedChanges"));
   assert.ok(cartForm.includes("UnsavedStatusIndicator"));
   assert.ok(navigation.includes('{ href: "/admin/store-settings", label: "商店概览" }'));
+  assert.ok(navigation.includes('{ href: "/admin/cart-settings", label: "销售设置" }'));
+  assert.ok(navigation.includes('{ href: "/admin/payments", label: "支付设置" }'));
+  assert.ok(navigation.includes('href: "/admin/checkout-settings"'));
+  assert.equal((settingsOverview.match(/href:/g) ?? []).length, 5, "site settings overview must contain exactly five cards");
+  for (const href of ["/admin/settings/site", "/admin/settings/languages", "/admin/settings/analytics", "/admin/settings/header", "/admin/settings/footer"]) assert.ok(settingsOverview.includes(`href: "${href}"`));
+  for (const removedHref of ["/admin/settings/home", "/admin/cart-settings", "/admin/payments", "/admin/settings/currency", "/admin/notifications", "/admin/seo", "/admin/settings/launch-checklist", "/admin/settings/production-health", "/admin/settings/legal-pages", "/admin/seo/cookie-consent", "/admin/audit-logs"]) assert.equal(settingsOverview.includes(`href: "${removedHref}"`), false, `${removedHref} must not be duplicated on site settings overview`);
   assert.ok(auditLog.includes("redactSensitive"));
 
   console.log("Admin store settings workspace checks passed.");

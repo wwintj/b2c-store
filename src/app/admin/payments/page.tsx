@@ -27,7 +27,7 @@ export default async function AdminPaymentsPage() {
   const issues = methods.flatMap((method) => method.issues.map((issue) => `${method.label}：${issue}`));
 
   return (
-    <AdminShell title="支付概览" description="查看各支付方式的启用状态、配置完整度、运行模式和币种。" callbackUrl="/admin/payments">
+    <AdminShell title="支付设置" description="查看支付方式状态，并分别配置 Stripe、PayPal、支付宝和微信支付。" callbackUrl="/admin/payments">
       <PaymentSubnav />
       <p className="mb-4 rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">已启用不等于可用。只有已启用、配置完整且模式受支持的通道才会计入可用支付方式。</p>
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
