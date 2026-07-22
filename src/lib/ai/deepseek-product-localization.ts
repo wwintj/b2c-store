@@ -390,7 +390,7 @@ export type ProductLocalizationProviderOptions = {
   trace?: ProductLocalizationTrace;
 };
 
-type ProviderMessage = { role: "system" | "user"; content: string };
+export type DeepSeekProviderMessage = { role: "system" | "user"; content: string };
 type ProviderPayload = {
   error?: { message?: string };
   choices?: Array<{ message?: { content?: string } }>;
@@ -433,7 +433,7 @@ function validateProviderSettings(settings: AiLocalizationSettings) {
   }
 }
 
-async function requestDeepSeekContent(
+export async function requestDeepSeekContent(
   settings: AiLocalizationSettings,
   {
     messages,
@@ -442,7 +442,7 @@ async function requestDeepSeekContent(
     timeoutMs = 60_000,
     trace
   }: {
-    messages: ProviderMessage[];
+    messages: DeepSeekProviderMessage[];
     temperature: number;
     maxTokens?: number;
     timeoutMs?: number;

@@ -20,7 +20,7 @@ async function run() {
   assert.equal(overview.includes("搜索邮箱"), false, "customer overview must not copy subscriber search");
   assert.equal(overview.includes("item.email"), false, "customer overview must not expose subscriber email rows");
 
-  for (const required of ["getEmailSubscriberStats", "emailSubscriberWhere", "subscriberStatuses", "导出 CSV", "搜索邮箱", "全部状态", "全部语言", "全部来源", "上一页", "下一页", "EmailSubscriberStatusButton", "EmailSubscriptionSettingsForm"]) {
+  for (const required of ["getEmailSubscriptionWorkspaceStats", "emailSubscriberWhere", "subscriberStatuses", "导出 CSV", "搜索邮箱", "全部状态", "全部语言", "全部来源", "上一页", "下一页", "EmailSubscriberStatusButton", "EmailSubscriptionSettingsForm"]) {
     assert.ok(subscriptionPage.includes(required), `email subscription page must retain ${required}`);
   }
   for (const setting of ["showOnHome", "showOnFooter", "showOnBlogPost", "requireDoubleOptIn"]) {

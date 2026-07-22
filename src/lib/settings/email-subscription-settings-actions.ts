@@ -5,7 +5,7 @@ import type { Prisma } from "@prisma/client";
 import { writeAuditLog } from "@/lib/admin/audit-log";
 import { requireSuperAdmin } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
-import { defaultEmailSubscriptionSettings, getEmailSubscriptionSettings, subscriptionLocales } from "@/lib/settings/email-subscription-settings";
+import { defaultEmailSubscriptionSettings, getEmailSubscriptionSettings, normalizeEmailSubscriptionSettings, subscriptionLocales } from "@/lib/settings/email-subscription-settings";
 
 const placementFields = ["title", "description", "placeholder", "buttonText", "privacyText"] as const;
 const messageFields = ["successMessage", "duplicateMessage", "errorMessage", "invalidEmailMessage"] as const;
@@ -46,7 +46,7 @@ export async function saveEmailSubscriptionSettings(formData: FormData) {
   // The subscription footer is rendered across the storefront, including prebuilt locale routes.
   revalidatePath("/", "layout");
   revalidatePath("/admin/marketing/email-subscription");
-  return { ok: true } as const;
+  return { ok: true, settings: normalizeEmailSubscriptionSettings(value as Prisma.JsonValue) } as const;
 }
 
 export async function resetEmailSubscriptionCopy() {
@@ -74,5 +74,5 @@ export async function resetEmailSubscriptionCopy() {
   });
   revalidatePath("/", "layout");
   revalidatePath("/admin/marketing/email-subscription");
-  return { ok: true } as const;
+  return { ok: true, settings: normalizeEmailSubscriptionSettings(value as Prisma.JsonValue) } as const;
 }

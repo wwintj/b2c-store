@@ -64,7 +64,7 @@ export function AiLocalizationSettingsForm({
       <div>
         <h2 className="text-lg font-semibold">DeepSeek AI Localization</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          使用 DeepSeek 为 Blog、产品和分类生成多语言草稿与 SEO 字段。AI 生成结果需要人工确认后再应用，默认不会覆盖已有内容。
+          使用 DeepSeek 为 Blog、产品、分类、媒体 SEO 和邮件订阅文案生成多语言草稿。AI 生成结果需要人工确认后再应用，默认不会覆盖已有内容。
         </p>
       </div>
 
@@ -72,7 +72,7 @@ export function AiLocalizationSettingsForm({
         <input type="checkbox" name="enabled" defaultChecked={settings.deepseek.enabled} />
         <span>
           <span className="block font-medium">Enable DeepSeek</span>
-          <span className="text-muted-foreground">启用后，Blog 编辑页可以生成单个目标语言草稿。</span>
+          <span className="text-muted-foreground">启用后，Blog、产品、分类、媒体 SEO 与邮件订阅设置可生成多语言草稿。</span>
         </span>
       </label>
 

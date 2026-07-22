@@ -134,6 +134,7 @@ export async function saveAiLocalizationSettings(formData: FormData) {
   revalidatePath("/admin/seo/ai-localization");
   revalidatePath("/admin/blog/posts/new");
   revalidatePath("/admin/blog/posts/[id]/edit", "page");
+  revalidatePath("/admin/marketing/email-subscription");
 
   await writeAuditLog({
     action: "update_ai_localization_settings",
