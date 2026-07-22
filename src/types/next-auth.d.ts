@@ -6,12 +6,14 @@ declare module "next-auth" {
       id: string;
       role?: "customer" | "super_admin";
       status?: "active" | "disabled";
+      authVersion?: number;
     } & DefaultSession["user"];
   }
 
   interface User {
     role?: "customer" | "super_admin";
     status?: "active" | "disabled";
+    authVersion?: number;
   }
 }
 
@@ -19,5 +21,6 @@ declare module "next-auth/jwt" {
   interface JWT {
     role?: "customer" | "super_admin";
     status?: "active" | "disabled";
+    authVersion?: number;
   }
 }

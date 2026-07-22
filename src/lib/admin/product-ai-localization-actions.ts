@@ -99,8 +99,8 @@ export async function generateProductLocalizationDraft(formData: FormData): Prom
     const access = await checkSuperAdminAccess();
     if (!access.ok) {
       throw new ProductLocalizationError({
-        code: access.reason,
-        message: access.reason === "AUTH_REQUIRED"
+        code: access.reason === "FORBIDDEN" ? "FORBIDDEN" : "AUTH_REQUIRED",
+        message: access.reason === "AUTH_REQUIRED" || access.reason === "SESSION_EXPIRED"
           ? "登录状态已失效，请刷新页面并重新登录。"
           : "当前账号没有产品 AI 本地化权限。",
         stage: "auth"

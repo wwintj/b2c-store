@@ -164,6 +164,16 @@ assert.equal(isActiveAdminPath("/admin/tax", {
   activePrefixes: ["/admin/tax"]
 }), true);
 assert.equal(findActiveAdminItemHref("/admin"), "/admin");
+assert.deepEqual(byId.get("system")?.items.map((item) => [item.href, item.label]), [
+  ["/admin/users", "账户与权限"],
+  ["/admin/security", "安全中心"],
+  ["/admin/audit-logs", "操作日志"]
+]);
+assert.equal(matchingItems("/admin/change-password").length, 0);
+for (const path of ["/admin/security/login-attempts", "/admin/security/locks", "/admin/change-password"]) {
+  assert.equal(findActiveAdminItemHref(path), "/admin/security");
+  assert.equal(findActiveAdminSectionId(path), "system");
+}
 
 const shellSource = await readFile("src/components/admin-shell.tsx", "utf8");
 const sidebarSource = await readFile("src/components/admin-sidebar-nav.tsx", "utf8");

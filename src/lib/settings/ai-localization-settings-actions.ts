@@ -163,8 +163,8 @@ export async function testAiLocalizationConnection(formData: FormData): Promise<
     const access = await checkSuperAdminAccess();
     if (!access.ok) {
       throw new ProductLocalizationError({
-        code: access.reason,
-        message: access.reason === "AUTH_REQUIRED"
+        code: access.reason === "FORBIDDEN" ? "FORBIDDEN" : "AUTH_REQUIRED",
+        message: access.reason === "AUTH_REQUIRED" || access.reason === "SESSION_EXPIRED"
           ? "登录状态已失效，请刷新页面并重新登录。"
           : "当前账号没有测试 AI 连接的权限。",
         stage: "auth"

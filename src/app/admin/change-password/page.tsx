@@ -1,13 +1,20 @@
 import { AdminShell } from "@/components/admin-shell";
 import { ChangePasswordForm } from "@/components/admin/change-password-form";
+import { SystemSecuritySubnav } from "@/components/admin/system-security-subnav";
+import { requireSuperAdmin } from "@/lib/auth/guards";
 
-export default function AdminChangePasswordPage() {
+export default async function AdminChangePasswordPage() {
+  await requireSuperAdmin("/admin/change-password");
   return (
     <AdminShell
-      title="修改密碼"
-      description="修改目前管理員帳號密碼。成功後需要重新登入。"
+      title="我的密码"
+      description="修改当前管理员账户密码。成功后当前浏览器退出登录，其他设备旧会话也会失效。"
+      callbackUrl="/admin/change-password"
     >
-      <ChangePasswordForm />
+      <div className="space-y-6">
+        <SystemSecuritySubnav />
+        <ChangePasswordForm />
+      </div>
     </AdminShell>
   );
 }

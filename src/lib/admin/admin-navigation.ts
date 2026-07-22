@@ -147,9 +147,16 @@ export const adminNav: AdminNavSection[] = [
     id: "system",
     label: "系统管理",
     items: [
-      { href: "/admin/users", label: "用户管理" },
-      { href: "/admin/security/login-attempts", label: "登录安全" },
-      { href: "/admin/change-password", label: "修改密码" },
+      { href: "/admin/users", label: "账户与权限" },
+      {
+        href: "/admin/security",
+        label: "安全中心",
+        activePrefixes: [
+          "/admin/security/login-attempts",
+          "/admin/security/locks",
+          "/admin/change-password"
+        ]
+      },
       { href: "/admin/audit-logs", label: "操作日志" }
     ]
   }

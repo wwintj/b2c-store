@@ -5,14 +5,8 @@ import { requireSuperAdmin } from "@/lib/auth/guards";
 import { highRiskAuditActions } from "@/lib/admin/audit-log";
 import { redactSensitive } from "@/lib/security/redact-sensitive";
 import { prisma } from "@/lib/prisma";
-
-function formatDate(date: Date) {
-  return new Intl.DateTimeFormat("zh-TW", {
-    dateStyle: "short",
-    timeStyle: "medium",
-    timeZone: "UTC"
-  }).format(date);
-}
+import { adminTimeZoneDescription, formatAdminDate, getAdminTimeZone } from "@/lib/admin/admin-time";
+import { auditActionLabel, auditEntityHref } from "@/lib/admin/audit-log-labels";
 
 function jsonBlock(value: unknown) {
   const safeValue = redactSensitive(value);
@@ -41,9 +35,7 @@ export default async function AuditLogDetailPage({
   await requireSuperAdmin("/admin/audit-logs");
   const { id } = await params;
 
-  const log = await prisma.auditLog.findUnique({
-    where: { id }
-  });
+  const [log, timeZone] = await Promise.all([prisma.auditLog.findUnique({ where: { id } }), getAdminTimeZone()]);
 
   if (!log) {
     notFound();
@@ -52,7 +44,7 @@ export default async function AuditLogDetailPage({
   return (
     <AdminShell
       title="操作日志详情"
-      description="查看单次后台操作的审计上下文。敏感字段已脱敏。"
+      description={`查看单次后台操作的审计上下文。敏感字段已脱敏。${adminTimeZoneDescription(timeZone)}`}
       callbackUrl={`/admin/audit-logs/${id}`}
     >
       <div className="space-y-6">
@@ -62,7 +54,7 @@ export default async function AuditLogDetailPage({
 
         <section className="rounded-xl border bg-card p-5 shadow-sm">
           <div className="mb-4 flex flex-wrap items-center gap-3">
-            <h2 className="text-xl font-semibold">{log.action}</h2>
+            <h2 className="text-xl font-semibold">{auditActionLabel(log.action)}</h2>
             {highRiskAuditActions.has(log.action) ? (
               <span className="rounded-full bg-red-100 px-2.5 py-1 text-xs font-medium text-red-700">
                 高风险
@@ -70,7 +62,9 @@ export default async function AuditLogDetailPage({
             ) : null}
           </div>
           <div className="grid gap-4 md:grid-cols-3">
-            {detailRow("时间", formatDate(log.createdAt))}
+            {detailRow("管理员本地时间", formatAdminDate(log.createdAt, timeZone, true))}
+            {detailRow("UTC 时间", log.createdAt.toISOString())}
+            {detailRow("内部 Action Code", log.action)}
             {detailRow("操作人", log.actorEmail)}
             {detailRow("角色", log.actorRole)}
             {detailRow("对象类型", log.entityType)}
@@ -79,6 +73,10 @@ export default async function AuditLogDetailPage({
             {detailRow("IP", log.ipAddress)}
             {detailRow("路径", log.path)}
             {detailRow("User Agent", log.userAgent)}
+          </div>
+          <div className="mt-5 flex flex-wrap gap-3">
+            {log.actorUserId ? <Link href={`/admin/users/${encodeURIComponent(log.actorUserId)}`} className="text-sm text-primary hover:underline">查看操作人账户</Link> : null}
+            {auditEntityHref(log.entityType, log.entityId) ? <Link href={auditEntityHref(log.entityType, log.entityId)!} className="text-sm text-primary hover:underline">查看关联对象</Link> : null}
           </div>
         </section>
 

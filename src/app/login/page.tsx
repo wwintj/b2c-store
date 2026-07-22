@@ -20,6 +20,7 @@ export default async function LoginPage({
   const { callbackUrl, message } = await searchParams;
   const t = zhMessages.auth;
   const passwordChanged = message === "password_changed";
+  const sessionExpired = message === "session_expired";
   const isAdminCallback = callbackUrl?.startsWith("/admin") ?? false;
 
   return (
@@ -52,6 +53,11 @@ export default async function LoginPage({
               {passwordChanged ? (
                 <p className="rounded-md border bg-muted p-3 text-sm text-muted-foreground">
                   {t.passwordChanged}
+                </p>
+              ) : null}
+              {sessionExpired ? (
+                <p className="rounded-md border bg-muted p-3 text-sm text-muted-foreground">
+                  当前会话已失效，请重新登录。
                 </p>
               ) : null}
               <LoginForm

@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 
 const minute = 60 * 1000;
 
-const rules = {
+export const loginSecurityRules = {
   ip: {
     windowMs: 15 * minute,
     threshold: 20,
@@ -24,6 +24,8 @@ const rules = {
     lockMs: 30 * minute
   }
 };
+
+const rules = loginSecurityRules;
 
 type FailureReason = "missing_credentials" | "invalid_credentials";
 type BlockedReason = "locked_ip" | "locked_email_ip" | "locked_email";

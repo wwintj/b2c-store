@@ -1,14 +1,18 @@
 import { unstable_noStore as noStore } from "next/cache";
 import { redirect } from "next/navigation";
-import { auth } from "@/auth";
+import { getRawAuthSession } from "@/auth";
 import { prisma } from "@/lib/prisma";
 
 export async function requireSuperAdmin(callbackUrl = "/admin") {
   const result = await checkSuperAdminAccess();
   if (!result.ok) {
-    redirect(result.reason === "AUTH_REQUIRED"
-      ? `/login?callbackUrl=${encodeURIComponent(callbackUrl)}`
-      : "/login?error=forbidden");
+    redirect(
+      result.reason === "AUTH_REQUIRED"
+        ? `/login?callbackUrl=${encodeURIComponent(callbackUrl)}`
+        : result.reason === "SESSION_EXPIRED"
+          ? "/login?message=session_expired"
+          : "/login?error=forbidden"
+    );
   }
   return result.session;
 }
@@ -16,7 +20,7 @@ export async function requireSuperAdmin(callbackUrl = "/admin") {
 export async function checkSuperAdminAccess() {
   noStore();
 
-  const session = await auth();
+  const session = await getRawAuthSession();
 
   if (!session?.user) {
     return { ok: false as const, reason: "AUTH_REQUIRED" as const };
@@ -29,12 +33,23 @@ export async function checkSuperAdminAccess() {
       email: true,
       name: true,
       role: true,
-      status: true
+      status: true,
+      authVersion: true
     }
   });
 
-  if (!currentUser || currentUser.role !== "super_admin" || currentUser.status !== "active") {
-    return { ok: false as const, reason: "FORBIDDEN" as const };
+  if (
+    !currentUser ||
+    currentUser.role !== "super_admin" ||
+    currentUser.status !== "active" ||
+    currentUser.authVersion !== (session.user.authVersion ?? 0)
+  ) {
+    return {
+      ok: false as const,
+      reason: currentUser && currentUser.authVersion !== (session.user.authVersion ?? 0)
+        ? "SESSION_EXPIRED" as const
+        : "FORBIDDEN" as const
+    };
   }
 
   return {
@@ -47,7 +62,8 @@ export async function checkSuperAdminAccess() {
         email: currentUser.email,
         name: currentUser.name,
         role: currentUser.role,
-        status: currentUser.status
+        status: currentUser.status,
+        authVersion: currentUser.authVersion
       }
     }
   };

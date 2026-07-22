@@ -20,7 +20,7 @@ export function UnlockLoginLockButton({ id }: { id: string }) {
         size="sm"
         disabled={isPending}
         onClick={() => {
-          if (!confirm("確定要解除這筆鎖定嗎？")) {
+          if (!confirm("确定要解除这条锁定记录吗？")) {
             return;
           }
 
@@ -33,7 +33,7 @@ export function UnlockLoginLockButton({ id }: { id: string }) {
           });
         }}
       >
-        {isPending ? "解除中..." : "解除鎖定"}
+        {isPending ? "解除中..." : "解除锁定"}
       </Button>
     </>
   );

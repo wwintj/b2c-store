@@ -36,7 +36,15 @@ export const highRiskAuditActions = new Set([
   "update_lead_notification_settings",
   "update_seo_settings",
   "update_user_role",
-  "reset_user_password"
+  "reset_user_password",
+  "disable_user",
+  "enable_user",
+  "permanently_delete_user",
+  "force_sign_out_user",
+  "update_user_email",
+  "change_own_password",
+  "unlock_login_lock",
+  "unlock_user_login_locks"
 ]);
 
 export type AuditRequestContext = {
@@ -45,7 +53,7 @@ export type AuditRequestContext = {
   path: string | null;
 };
 
-type AuditPayload = {
+export type AuditPayload = {
   action: string;
   entityType: string;
   entityId?: string | null;
@@ -61,6 +69,8 @@ type AuditPayload = {
   };
   requestContext?: AuditRequestContext;
 };
+
+export type AuditActor = NonNullable<AuditPayload["actor"]>;
 
 function toJson(value: unknown): Prisma.InputJsonValue | undefined {
   if (value === undefined) {
@@ -110,6 +120,29 @@ export async function writeAuditLog(payload: AuditPayload): Promise<boolean> {
     });
     return false;
   }
+}
+
+export async function writeAuditLogWithClient(
+  client: Prisma.TransactionClient,
+  payload: AuditPayload & { actor: AuditActor; requestContext: AuditRequestContext }
+) {
+  await client.auditLog.create({
+    data: {
+      actorUserId: payload.actor.id ?? null,
+      actorEmail: payload.actor.email ?? null,
+      actorRole: payload.actor.role ?? null,
+      action: payload.action,
+      entityType: payload.entityType,
+      entityId: payload.entityId ?? null,
+      entityLabel: payload.entityLabel ?? null,
+      beforeJson: toJson(payload.before),
+      afterJson: toJson(payload.after),
+      metadata: toJson(payload.metadata),
+      ipAddress: payload.requestContext.ipAddress,
+      userAgent: payload.requestContext.userAgent,
+      path: payload.path ?? payload.requestContext.path
+    }
+  });
 }
 
 export async function captureAuditRequestContext(): Promise<AuditRequestContext> {

@@ -1,22 +1,21 @@
 "use server";
 
-import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
+import { validatePasswordPolicy, type PasswordPolicyError } from "@/lib/auth/password-policy";
+import { requireSuperAdmin } from "@/lib/auth/guards";
+import { captureAuditRequestContext, writeAuditLogWithClient } from "@/lib/admin/audit-log";
 
 export type ChangePasswordResult = {
   ok: boolean;
-  error?: "unauthorized" | "invalid_current_password" | "password_mismatch" | "password_required" | "password_unchanged";
+  error?: "unauthorized" | "invalid_current_password" | "password_mismatch" | "password_required" | "password_unchanged" | PasswordPolicyError;
 };
 
 export async function changeCurrentPassword(formData: FormData): Promise<ChangePasswordResult> {
-  const session = await auth();
-
-  if (
-    !session?.user?.id ||
-    session.user.role !== "super_admin" ||
-    session.user.status !== "active"
-  ) {
+  let session;
+  try {
+    session = await requireSuperAdmin("/admin/change-password");
+  } catch {
     return {
       ok: false,
       error: "unauthorized"
@@ -40,6 +39,9 @@ export async function changeCurrentPassword(formData: FormData): Promise<ChangeP
       error: "password_mismatch"
     };
   }
+
+  const policyError = validatePasswordPolicy(newPassword);
+  if (policyError) return { ok: false, error: policyError };
 
   const user = await prisma.user.findUnique({
     where: {
@@ -70,15 +72,31 @@ export async function changeCurrentPassword(formData: FormData): Promise<ChangeP
     };
   }
 
-  const passwordHash = await hashPassword(newPassword);
+  const [passwordHash, requestContext] = await Promise.all([
+    hashPassword(newPassword),
+    captureAuditRequestContext()
+  ]);
 
-  await prisma.user.update({
-    where: {
-      id: user.id
-    },
-    data: {
-      passwordHash
-    }
+  await prisma.$transaction(async (tx) => {
+    await tx.user.update({
+      where: { id: user.id },
+      data: {
+        passwordHash,
+        passwordChangedAt: new Date(),
+        authVersion: { increment: 1 }
+      }
+    });
+    await writeAuditLogWithClient(tx, {
+      action: "change_own_password",
+      entityType: "user",
+      entityId: user.id,
+      entityLabel: user.email,
+      before: { authVersion: user.authVersion, passwordChangedAt: user.passwordChangedAt },
+      after: { authVersion: user.authVersion + 1, passwordChangedAt: "updated" },
+      metadata: { passwordChanged: true },
+      actor: { id: session.user.id, email: session.user.email, role: session.user.role },
+      requestContext
+    });
   });
 
   return {

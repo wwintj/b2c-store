@@ -14,6 +14,9 @@ import {
 const errorMessageKeys: Record<RegisterCustomerErrorCode, string> = {
   invalid_email: "invalidEmail",
   password_too_short: "passwordTooShort",
+  password_too_long: "passwordTooLong",
+  password_blank: "passwordBlank",
+  password_weak: "passwordWeak",
   password_mismatch: "passwordsDoNotMatch",
   email_exists: "emailAlreadyExists",
   registration_failed: "registrationFailed"
@@ -97,7 +100,8 @@ export function RegisterForm({
           type="password"
           autoComplete="new-password"
           required
-          minLength={8}
+          minLength={12}
+          maxLength={128}
           className="h-10 w-full rounded-md border bg-background px-3"
         />
       </label>
@@ -109,7 +113,8 @@ export function RegisterForm({
           type="password"
           autoComplete="new-password"
           required
-          minLength={8}
+          minLength={12}
+          maxLength={128}
           className="h-10 w-full rounded-md border bg-background px-3"
         />
       </label>

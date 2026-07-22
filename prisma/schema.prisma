@@ -36,6 +36,8 @@ model User {
   name            String?
   image           String?
   passwordHash    String?
+  authVersion     Int           @default(0) @map("auth_version")
+  passwordChangedAt DateTime?   @map("password_changed_at")
   role            UserRole      @default(customer)
   status          UserStatus    @default(active)
   locale          String?
@@ -54,6 +56,7 @@ model User {
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
+  @@index([role, status])
   @@map("users")
 }
 

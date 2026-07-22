@@ -8,6 +8,7 @@ import {
   recordLoginSuccess
 } from "@/lib/auth/login-rate-limit";
 import { getClientIp, getUserAgent } from "@/lib/auth/request-info";
+import { prisma } from "@/lib/prisma";
 
 type AuthRole = "customer" | "super_admin";
 type AuthStatus = "active" | "disabled";
@@ -20,7 +21,7 @@ function isAuthStatus(value: unknown): value is AuthStatus {
   return value === "active" || value === "disabled";
 }
 
-export const { handlers, auth, signIn, signOut } = NextAuth({
+const nextAuth = NextAuth({
   session: {
     strategy: "jwt"
   },
@@ -98,7 +99,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           name: user.name,
           image: user.image,
           role: user.role,
-          status: user.status
+          status: user.status,
+          authVersion: user.authVersion
         };
       }
     })
@@ -111,6 +113,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (user) {
         token.role = user.role;
         token.status = user.status;
+        token.authVersion = user.authVersion;
       }
 
       return token;
@@ -120,11 +123,42 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         session.user.id = token.sub ?? "";
         session.user.role = isAuthRole(token.role) ? token.role : undefined;
         session.user.status = isAuthStatus(token.status) ? token.status : undefined;
+        session.user.authVersion = typeof token.authVersion === "number" ? token.authVersion : 0;
       }
 
       return session;
     }
   }
 });
+
+export const { handlers, signIn, signOut } = nextAuth;
+export const getRawAuthSession = nextAuth.auth;
+
+export async function auth() {
+  const session = await nextAuth.auth();
+  if (!session?.user?.id) return session;
+
+  const currentUser = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { id: true, email: true, name: true, role: true, status: true, authVersion: true }
+  });
+  const tokenAuthVersion = session.user.authVersion ?? 0;
+
+  if (!currentUser || currentUser.status !== "active" || currentUser.authVersion !== tokenAuthVersion) {
+    return null;
+  }
+
+  return {
+    ...session,
+    user: {
+      ...session.user,
+      email: currentUser.email,
+      name: currentUser.name,
+      role: currentUser.role,
+      status: currentUser.status,
+      authVersion: currentUser.authVersion
+    }
+  };
+}
 
 // TODO: Add Google OAuth and production email verification delivery later.
