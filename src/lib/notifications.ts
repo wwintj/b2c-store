@@ -164,7 +164,7 @@ async function sendGmailApiEmail(settings: NotificationSettings, message: MailMe
         "content-type": "application/json"
       },
       body: JSON.stringify({
-        raw: buildRawEmail(message, message.from || formatFromAddress(settings) || settings.gmailSenderEmail)
+        raw: buildRawEmail(message, message.from || settings.gmailSenderEmail)
       })
     });
     const sendPayload = (await sendResponse.json().catch(() => null)) as

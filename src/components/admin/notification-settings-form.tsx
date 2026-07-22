@@ -969,7 +969,7 @@ export function LeadNotificationSettingsForm({
         ) : null}
         {settings.enabled && anyRuleEnabled && contactEventDisabled ? (
           <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-            客户沟通规则已启用，但“新访客留言”在通知事件矩阵中的 Telegram 和邮件通道均已关闭。
+            客户沟通规则已启用，但通知事件设置中的“客户沟通消息”在 Telegram 和邮件通道均已关闭。
           </p>
         ) : null}
 

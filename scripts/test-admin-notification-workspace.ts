@@ -104,14 +104,20 @@ async function run() {
     assert.equal(audit.includes(secret), false, `audit summary must not include ${secret}`);
   }
 
-  const [overview, form, actions, subnav, navigation, leadSettingsSource] = await Promise.all([
+  const [overview, form, actions, subnav, navigation, leadSettingsSource, notificationsSource] = await Promise.all([
     readFile("src/app/admin/notifications/page.tsx", "utf8"),
     readFile("src/components/admin/notification-settings-form.tsx", "utf8"),
     readFile("src/lib/settings/notification-settings-actions.ts", "utf8"),
     readFile("src/components/admin/notification-subnav.tsx", "utf8"),
     readFile("src/lib/admin/admin-navigation.ts", "utf8"),
-    readFile("src/lib/settings/lead-notification-settings.ts", "utf8")
+    readFile("src/lib/settings/lead-notification-settings.ts", "utf8"),
+    readFile("src/lib/notifications.ts", "utf8")
   ]);
+  const gmailSenderStart = notificationsSource.indexOf("async function sendGmailApiEmail");
+  const configuredEmailStart = notificationsSource.indexOf("export async function sendConfiguredEmail");
+  assert.ok(gmailSenderStart >= 0 && configuredEmailStart > gmailSenderStart);
+  const gmailSenderSource = notificationsSource.slice(gmailSenderStart, configuredEmailStart);
+  const smtpSenderSource = notificationsSource.slice(configuredEmailStart);
 
   for (const forbidden of [
     "sendTelegramMessage(",
@@ -134,6 +140,8 @@ async function run() {
   assert.ok(form.includes('name="adminNotificationEmail"'));
   assert.ok(form.includes('telegram: "notifyNewProductReview"'));
   assert.ok(form.includes('email: "emailNotifyNewProductReview"'));
+  assert.ok(form.includes('通知事件设置中的“客户沟通消息”'));
+  assert.equal(form.includes('“新访客留言”在通知事件矩阵中'), false);
   assert.equal((form.match(/label: "(?:新订单|客户沟通消息|新用户注册|新商品评价|订单状态变化|支付状态变化|发货 \/ 履约更新)"/g) ?? []).length, 7);
   assert.ok(form.includes("<details"));
   assert.equal(/<details[^>]+(?:open|defaultOpen)/.test(form), false);
@@ -145,6 +153,13 @@ async function run() {
   assert.ok(actions.includes("notifyNewProductReview: readBoolean"));
   assert.ok(actions.includes("emailNotifyNewProductReview: readBoolean"));
   assert.equal(/writeAuditLog\(\{[\s\S]*?after:\s*settings[\s\S]*?\}\)/.test(actions), false);
+  assert.ok(gmailSenderSource.includes("message.from || settings.gmailSenderEmail"));
+  assert.equal(gmailSenderSource.includes("formatFromAddress(settings)"), false);
+  assert.equal(gmailSenderSource.includes("emailFromAddress"), false);
+  assert.equal(gmailSenderSource.includes("smtpUser"), false);
+  assert.ok(smtpSenderSource.includes("const smtpFrom = formatFromAddress(settings) || undefined"));
+  assert.ok(smtpSenderSource.includes("message.from || smtpFrom || settings.smtpUser || undefined"));
+  assert.equal(smtpSenderSource.includes("message.from || settings.gmailSenderEmail"), false);
 
   console.log("Admin notification workspace checks passed.");
 }
