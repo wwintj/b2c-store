@@ -66,7 +66,7 @@ export async function saveSeoCoreSettings(formData: FormData) {
     action: "update_seo_core_settings",
     entityType: "settings",
     entityId: "seo.settings",
-    entityLabel: "基础 SEO 设置",
+    entityLabel: "站点 SEO 设置",
     after: {
       enabled: settings.enabled,
       indexingEnabled: settings.indexingEnabled,

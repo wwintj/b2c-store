@@ -13,8 +13,8 @@ export default async function AdminSeoSettingsPage() {
 
   return (
     <AdminShell
-      title="基础 SEO 设置"
-      description="分别管理核心元数据、产品结构化数据、Sitemap 和高级抓取规则。"
+      title="站点 SEO 设置"
+      description="管理站点元数据、结构化数据、Sitemap、Robots、Noindex 和高级抓取规则。"
       callbackUrl="/admin/seo/settings"
     >
       <div className="space-y-6">

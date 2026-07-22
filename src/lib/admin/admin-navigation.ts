@@ -89,10 +89,10 @@ export const adminNav: AdminNavSection[] = [
     label: "SEO 管理",
     items: [
       { href: "/admin/seo", label: "SEO 概览" },
-      { href: "/admin/seo/settings", label: "基础 SEO 设置" },
       { href: "/admin/seo/check", label: "SEO 综合检查" },
-      { href: "/admin/seo/url-lifecycle", label: "URL 管理" },
-      { href: "/admin/seo/search-engines", label: "搜索引擎" }
+      { href: "/admin/seo/settings", label: "站点 SEO 设置" },
+      { href: "/admin/seo/search-engines", label: "搜索引擎" },
+      { href: "/admin/seo/url-lifecycle", label: "URL 管理" }
     ]
   },
   {

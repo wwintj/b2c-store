@@ -86,11 +86,13 @@ assert.deepEqual(byId.get("store-settings")?.items.map((item) => [item.href, ite
 ]);
 assert.deepEqual(byId.get("seo")?.items.map((item) => [item.href, item.label]), [
   ["/admin/seo", "SEO 概览"],
-  ["/admin/seo/settings", "基础 SEO 设置"],
   ["/admin/seo/check", "SEO 综合检查"],
-  ["/admin/seo/url-lifecycle", "URL 管理"],
-  ["/admin/seo/search-engines", "搜索引擎"]
+  ["/admin/seo/settings", "站点 SEO 设置"],
+  ["/admin/seo/search-engines", "搜索引擎"],
+  ["/admin/seo/url-lifecycle", "URL 管理"]
 ]);
+assert.equal(byId.get("seo")?.items.length, 5);
+assert.equal(byId.get("seo")?.items.some((item) => item.label === "基础 SEO 设置"), false);
 assert.equal(byId.get("content")?.items.some((item) => item.href === "/admin/seo/ai-localization" && item.label === "AI 多语言与 SEO 生成"), true);
 assert.equal(byId.get("seo")?.items.some((item) => item.href === "/admin/seo/ai-localization"), false);
 assert.equal(byId.get("site-config")?.items.some((item) => item.href === "/admin/settings/analytics" && item.label === "数据统计与集成"), true);
@@ -98,6 +100,10 @@ assert.equal(byId.get("site-config")?.items.some((item) => item.href === "/admin
 const allItems = adminNav.flatMap((section) => section.items.map((item) => ({ ...item, sectionId: section.id })));
 function matchingItems(href: string) {
   return allItems.filter((item) => item.href === href);
+}
+
+for (const href of ["/admin/seo", "/admin/seo/check", "/admin/seo/settings", "/admin/seo/search-engines", "/admin/seo/url-lifecycle"]) {
+  assert.equal(matchingItems(href).length, 1, `${href} must appear exactly once in the admin sidebar`);
 }
 
 assert.equal(matchingItems("/admin/contact/messages").length, 1);

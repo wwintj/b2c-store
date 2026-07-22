@@ -83,7 +83,7 @@ function SaveButton({ pending, children }: { pending: boolean; children: React.R
 }
 
 export function SeoCoreSettingsForm({ settings }: { settings: SeoSettings }) {
-  const save = useSectionSave("基础 SEO 设置已保存。");
+  const save = useSectionSave("站点 SEO 设置已保存。");
 
   return (
     <form

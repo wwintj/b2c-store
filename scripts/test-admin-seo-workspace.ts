@@ -40,13 +40,33 @@ async function run() {
   ]);
 
   const seoItems = adminNav.find((section) => section.id === "seo")?.items ?? [];
-  assert.deepEqual(seoItems.map((item) => item.label), ["SEO 概览", "基础 SEO 设置", "SEO 综合检查", "URL 管理", "搜索引擎"]);
+  const expectedNavigation = [
+    ["/admin/seo", "SEO 概览"],
+    ["/admin/seo/check", "SEO 综合检查"],
+    ["/admin/seo/settings", "站点 SEO 设置"],
+    ["/admin/seo/search-engines", "搜索引擎"],
+    ["/admin/seo/url-lifecycle", "URL 管理"]
+  ];
+  assert.deepEqual(seoItems.map((item) => [item.href, item.label]), expectedNavigation);
+  assert.equal(seoItems.length, 5);
+  assert.equal(seoItems.some((item) => item.label === "基础 SEO 设置"), false);
   assert.equal(adminNav.find((section) => section.id === "content")?.items.some((item) => item.href === "/admin/seo/ai-localization"), true);
   assert.equal(adminNav.find((section) => section.id === "site-config")?.items.some((item) => item.href === "/admin/settings/analytics"), true);
 
-  for (const label of ["SEO 概览", "基础 SEO 设置", "SEO 综合检查", "URL 管理", "搜索引擎"]) {
+  for (const label of ["SEO 概览", "SEO 综合检查", "站点 SEO 设置", "搜索引擎", "URL 管理"]) {
     assert(subnav.includes(label), `SEO subnav must include ${label}`);
   }
+  const subnavPositions = [
+    '{ id: "overview", href: "/admin/seo", label: "SEO 概览" }',
+    '{ id: "check", href: "/admin/seo/check", label: "SEO 综合检查" }',
+    '{ id: "settings", href: "/admin/seo/settings", label: "站点 SEO 设置" }',
+    '{ id: "search", href: "/admin/seo/search-engines", label: "搜索引擎" }',
+    '{ id: "url", href: "/admin/seo/url-lifecycle", label: "URL 管理" }'
+  ].map((item) => subnav.indexOf(item));
+  assert(subnavPositions.every((position) => position >= 0));
+  assert.deepEqual([...subnavPositions].sort((left, right) => left - right), subnavPositions);
+  assert(subnav.includes('aria-current={item.id === active ? "page" : undefined}'));
+  assert(!subnav.includes("基础 SEO 设置"));
 
   assert(overview.includes("runSeoHealthCheck()"), "overview must reuse the existing site health data");
   assert(overview.includes(".slice(0, 5)"), "overview priority list must be limited to five items");
@@ -56,6 +76,8 @@ async function run() {
   assert(overview.includes("未配置（可选，不影响 SEO 健康分数）"), "missing GA4 must be informational only");
 
   assert(settingsPage.includes("SeoCoreSettingsForm"));
+  assert(settingsPage.includes('title="站点 SEO 设置"'));
+  assert(settingsPage.includes("管理站点元数据、结构化数据、Sitemap、Robots、Noindex 和高级抓取规则。"));
   assert(settingsPage.includes("ProductStructuredDataSettingsForm"));
   assert(settingsPage.includes("SeoSitemapSettingsForm"));
   assert(settingsPage.includes("SeoCrawlSettingsForm"));
@@ -86,6 +108,9 @@ async function run() {
   assert(!checkPage.includes("<table"), "SEO check must use compact entity summaries instead of full tables");
   assert(livePanel.includes("onClick={() =>"), "live checks must remain button-triggered");
   assert(!overview.includes("runSeoReadinessLiveChecks"));
+  assert(overview.includes('href="/admin/seo/settings"'));
+  assert(overview.includes("站点 SEO 设置"));
+  assert(!overview.includes("基础 SEO 设置"));
 
   assert(urlPage.includes('title="URL 管理"'));
   assert(urlPage.includes("UrlLifecycleManager"), "URL manager behavior must be preserved");

@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
-export type SeoSubnavItem = "overview" | "settings" | "check" | "url" | "search";
+export type SeoSubnavItem = "overview" | "check" | "settings" | "search" | "url";
 
 const items: Array<{ id: SeoSubnavItem; href: string; label: string }> = [
   { id: "overview", href: "/admin/seo", label: "SEO 概览" },
-  { id: "settings", href: "/admin/seo/settings", label: "基础 SEO 设置" },
   { id: "check", href: "/admin/seo/check", label: "SEO 综合检查" },
-  { id: "url", href: "/admin/seo/url-lifecycle", label: "URL 管理" },
-  { id: "search", href: "/admin/seo/search-engines", label: "搜索引擎" }
+  { id: "settings", href: "/admin/seo/settings", label: "站点 SEO 设置" },
+  { id: "search", href: "/admin/seo/search-engines", label: "搜索引擎" },
+  { id: "url", href: "/admin/seo/url-lifecycle", label: "URL 管理" }
 ];
 
 export function SeoSubnav({ active }: { active: SeoSubnavItem }) {
