@@ -21,7 +21,10 @@ import { getShippingSettings } from "@/lib/settings/shipping-settings";
 import { getTaxSettings } from "@/lib/settings/tax-settings";
 import { calculateShipping } from "@/lib/shipping/calculate-shipping";
 import { calculateTax } from "@/lib/tax/calculate-tax";
-import { saveUploadedFile } from "@/lib/uploads/file-storage";
+import {
+  deletePaymentProofImage,
+  savePaymentProofImage
+} from "@/lib/uploads/payment-proof-storage";
 import {
   normalizeCouponCode
 } from "@/lib/coupons/coupon-service";
@@ -32,6 +35,8 @@ import {
 } from "@/lib/coupons/coupon-lifecycle";
 import { currencyDefinitions, getCurrencyConversionMultiplier, getProductPriceForCurrency, isCurrencyCode, minorToMajor } from "@/lib/currency";
 import { getCurrencySettings, getCurrentCurrency } from "@/lib/settings/currency-settings";
+import { lockOrderForUpdate } from "@/lib/payments/order-payment-transition";
+import { resolvePaymentProofSubmission } from "@/lib/payments/order-state-write-policy";
 
 type ProductTranslation = {
   locale: string;
@@ -105,10 +110,6 @@ function revalidateOrderPaths(locale: Locale, orderId?: string) {
   if (orderId) {
     revalidatePath(localePathFor(`/account/orders/${orderId}`, locale));
   }
-}
-
-async function savePaymentProofImage(file: File) {
-  return saveUploadedFile(file, "paymentProof", "uploads/payment-proofs/images");
 }
 
 export async function createCheckoutOrder(formData: FormData) {
@@ -546,40 +547,78 @@ export async function submitPaymentProof(formData: FormData) {
   }
 
   const proofMetadata = uploadedProof!;
+  const submission = await prisma.$transaction(async (tx) => {
+    const lockedOrder = await lockOrderForUpdate(tx, currentOrder.id);
+    if (!lockedOrder) return { outcome: "order_state_changed" as const, order: null };
 
-  await prisma.order.update({
-    where: { id: currentOrder.id },
-    data: {
-      paymentProofImageUrl: proofMetadata.url,
-      paymentProofOriginalFileName: proofMetadata.originalFileName,
-      paymentProofStoredFileName: proofMetadata.storedFileName,
-      paymentProofMimeType: proofMetadata.mimeType,
-      paymentProofSize: proofMetadata.size,
-      paymentProofNote: note || null,
-      paymentSubmittedAt: new Date(),
-      paymentReviewStatus: "submitted",
-      paymentReviewedAt: null,
-      paymentReviewNote: null
-    }
+    const state = resolvePaymentProofSubmission(lockedOrder);
+    if (!state.allowed) return { outcome: state.error, order: null };
+
+    const reservation = await assertOrderCouponReservationPayable({
+      orderId: lockedOrder.id,
+      client: tx
+    });
+    if (!reservation.ok) return { outcome: reservation.error, order: null };
+
+    await tx.order.update({
+      where: { id: lockedOrder.id },
+      data: {
+        paymentProofImageUrl: proofMetadata.url,
+        paymentProofOriginalFileName: proofMetadata.originalFileName,
+        paymentProofStoredFileName: proofMetadata.storedFileName,
+        paymentProofMimeType: proofMetadata.mimeType,
+        paymentProofSize: proofMetadata.size,
+        paymentProofNote: note || null,
+        paymentSubmittedAt: new Date(),
+        paymentReviewStatus: "submitted",
+        paymentReviewedAt: null,
+        paymentReviewNote: null
+      }
+    });
+    return { outcome: "submitted" as const, order: lockedOrder };
+  }).catch((error) => {
+    console.error("Failed to commit payment proof metadata", {
+      orderId: currentOrder.id,
+      name: error instanceof Error ? error.name : "UnknownError"
+    });
+    return { outcome: "write_failed" as const, order: null };
   });
 
-  const adminOrderUrl = adminUrl(`/admin/orders/${currentOrder.id}`);
+  if (submission.outcome !== "submitted") {
+    await deletePaymentProofImage(proofMetadata.url);
+    const feedbackKey = submission.outcome === "coupon_reservation_expired"
+      ? "couponReservationExpired"
+      : submission.outcome === "invalid_payment_method"
+        ? "proofInvalidPayment"
+        : submission.outcome === "write_failed"
+          ? "proofInvalidFile"
+          : "proofOrderStateChanged";
+    redirectWith(feedbackKey);
+  }
+
+  const committedOrder = submission.order;
+  if (!committedOrder) {
+    redirectWith("proofOrderStateChanged");
+    throw new Error("unreachable_payment_proof_state");
+  }
+
+  const adminOrderUrl = adminUrl(`/admin/orders/${committedOrder.id}`);
   await notifyAdmin("payment_status_changed", {
-    subject: `收到付款憑證：${currentOrder.orderNumber}`,
+    subject: `收到付款憑證：${committedOrder.orderNumber}`,
     text: [
       "💰 收到付款憑證",
       "",
-      `訂單號：${currentOrder.orderNumber}`,
-      `支付方式：${currentOrder.paymentProvider === "alipay" ? "支付寶" : "微信支付"}`,
-      `客戶：${currentOrder.name} <${currentOrder.email}>`,
-      `金額：${formatOrderAmount(currentOrder.totalAmount, currentOrder.currency, "zh")}`,
+      `訂單號：${committedOrder.orderNumber}`,
+      `支付方式：${committedOrder.paymentProvider === "alipay" ? "支付寶" : "微信支付"}`,
+      `客戶：${committedOrder.name} <${committedOrder.email}>`,
+      `金額：${formatOrderAmount(committedOrder.totalAmount, committedOrder.currency, "zh")}`,
       "",
       `後台查看：${adminOrderUrl}`
     ].join("\n")
   });
 
-  revalidateOrderPaths(locale, currentOrder.id);
-  revalidatePath(`/admin/orders/${currentOrder.id}`);
+  revalidateOrderPaths(locale, committedOrder.id);
+  revalidatePath(`/admin/orders/${committedOrder.id}`);
   revalidatePath("/admin/orders");
 
   redirectWith("proofSubmitted");

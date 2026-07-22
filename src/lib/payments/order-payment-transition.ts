@@ -34,6 +34,7 @@ export async function lockOrderForUpdate(client: Prisma.TransactionClient, order
       paymentReviewedAt: true,
       paymentReviewNote: true,
       adminNote: true,
+      inventoryDeductedAt: true,
       deletedAt: true
     }
   });

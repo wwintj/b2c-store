@@ -78,6 +78,7 @@ export default async function AdminOrderDetailPage({
     invalid_fields: "提交的信息不完整，请检查后重试。",
     invalid_fulfillment: "履约信息无效，请检查后重试。",
     deleted_order: "此订单已在回收站，不能再修改状态、备注或物流信息。",
+    paid_status_irreversible: "该订单已经付款，普通状态编辑不能将其改回未付款。退款流程尚未启用，请先人工处理支付渠道退款并保留操作记录。",
     not_found: "订单不存在。",
     invalid_payment_review: "付款凭证审核信息无效。",
     missing_payment_proof: "此订单尚未提交付款凭证。"

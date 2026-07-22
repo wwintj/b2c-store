@@ -121,7 +121,8 @@ export default async function CheckoutPaymentPage({
       first(query.proofSkipped) ? "proofSkipped" :
         first(query.proofNotFound) ? "proofNotFound" :
           first(query.proofUnauthorized) ? "proofUnauthorized" :
-            first(query.proofAlreadyPaid) ? "proofAlreadyPaid" :
+                  first(query.proofAlreadyPaid) ? "proofAlreadyPaid" :
+                    first(query.proofOrderStateChanged) ? "proofOrderStateChanged" :
               first(query.proofInvalidPayment) ? "proofInvalidPayment" :
                 first(query.proofMissingFile) ? "proofMissingFile" :
                   first(query.proofFileTooLarge) ? "proofFileTooLarge" :
@@ -168,6 +169,7 @@ export default async function CheckoutPaymentPage({
           proofNotFound: t("failedToSubmitPaymentProof"),
           proofUnauthorized: t("failedToSubmitPaymentProof"),
           proofAlreadyPaid: t("paymentConfirmed"),
+          proofOrderStateChanged: t("orderStateChanged"),
           proofInvalidPayment: t("failedToSubmitPaymentProof"),
           proofMissingFile: t("pleaseUploadPaymentScreenshot"),
           proofFileTooLarge: t("paymentProofFileTooLarge"),
@@ -188,7 +190,11 @@ export default async function CheckoutPaymentPage({
 
           {paymentError ? (
             <p className="mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-              {paymentError === "coupon_reservation_expired" ? t("couponReservationExpired") : t("paymentStartFailed")}
+              {paymentError === "coupon_reservation_expired"
+                ? t("couponReservationExpired")
+                : paymentError === "order_state_changed"
+                  ? t("orderStateChanged")
+                  : t("paymentStartFailed")}
             </p>
           ) : null}
 

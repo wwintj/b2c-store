@@ -406,6 +406,7 @@
     "returnToPayment": "Вернуться к оплате",
     "createdButUnpaid": "Ваш заказ создан, но пока не оплачен.",
     "paymentStartFailed": "Не удалось начать оплату. Попробуйте еще раз.",
+    "orderStateChanged": "Статус оплаты заказа изменился. Обновите страницу заказа.",
     "paymentConfirmationPending": "Платёж получен, ожидается подтверждение",
     "paymentCapturedSyncPending": "Платёжная система подтвердила оплату, но статус заказа ещё не синхронизирован. Не платите повторно — администратор скоро всё проверит.",
     "couponReservationExpired": "Резерв купона для этого заказа истёк. Создайте новый заказ перед оплатой.",
@@ -533,6 +534,7 @@
     "paymentProofSubmittedSuccessfully": "Подтверждение оплаты отправлено. Ожидайте проверки.",
     "failedToSubmitPaymentProof": "Не удалось отправить подтверждение. Попробуйте ещё раз.",
     "paymentProofInvalidFile": "Загрузите изображение JPG, PNG, WebP или PDF-файл.",
+    "orderStateChanged": "Статус оплаты заказа изменился. Обновите страницу заказа.",
     "paymentProofFileTooLarge": "Скриншот должен быть не больше 5 МБ.",
     "couponReservationExpired": "Резерв купона для этого заказа истёк. Создайте новый заказ перед оплатой.",
     "paymentReviewStatuses": {

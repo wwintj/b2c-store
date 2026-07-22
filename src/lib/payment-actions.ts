@@ -13,6 +13,8 @@ import {
 import { prisma } from "@/lib/prisma";
 import { assertOrderCouponReservationPayable } from "@/lib/coupons/coupon-lifecycle";
 import { decimalAmountToMinor } from "@/lib/payments/payment-amount";
+import { lockOrderForUpdate } from "@/lib/payments/order-payment-transition";
+import { resolveManualQrSelection } from "@/lib/payments/order-state-write-policy";
 
 function text(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -75,43 +77,52 @@ export async function selectManualQrPayment(formData: FormData) {
     redirect(`${localePathFor("/checkout/payment", locale)}?order=${orderId}&error=manual`);
   }
 
-  const reservation = await assertOrderCouponReservationPayable({ orderId });
-  if (!reservation.ok) {
-    redirect(`${localePathFor("/checkout/payment", locale)}?order=${orderId}&error=${reservation.error}`);
-  }
+  const selection = await prisma.$transaction(async (tx) => {
+    const lockedOrder = await lockOrderForUpdate(tx, orderId);
+    if (!lockedOrder) return { outcome: "order_state_changed" as const };
 
-  const paymentOrder = await prisma.order.findUnique({
-    where: { id: orderId },
-    select: { currency: true, totalAmount: true, deletedAt: true, paymentStatus: true }
+    const state = resolveManualQrSelection(lockedOrder);
+    if (!state.allowed) return { outcome: state.error };
+
+    const reservation = await assertOrderCouponReservationPayable({ orderId, client: tx });
+    if (!reservation.ok) return { outcome: reservation.error };
+
+    const totalAmountMinor = decimalAmountToMinor(lockedOrder.totalAmount, lockedOrder.currency);
+    if (totalAmountMinor === null) return { outcome: "invalid_order_amount" as const };
+    if (totalAmountMinor === BigInt(0)) return { outcome: "free_order" as const };
+    if (provider === "wechat_pay" && lockedOrder.currency !== "CNY") {
+      return { outcome: "wechat_cny_only" as const };
+    }
+
+    await tx.order.update({
+      where: { id: orderId },
+      data: {
+        paymentProvider: provider,
+        paymentReference: "manual_qr"
+      }
+    });
+    return { outcome: "selected" as const };
   });
-  if (!paymentOrder || paymentOrder.deletedAt) {
-    redirect(`${localePathFor("/checkout/payment", locale)}?order=${orderId}&error=manual`);
+
+  if (selection.outcome === "order_already_paid") {
+    redirect(`${localePathFor("/checkout/payment", locale)}?order=${orderId}&error=order_state_changed`);
   }
-  if (paymentOrder.paymentStatus === "paid") {
-    redirect(`${localePathFor("/checkout/success", locale)}?order=${orderId}`);
+  if (selection.outcome === "order_state_changed") {
+    redirect(`${localePathFor("/checkout/payment", locale)}?order=${orderId}&error=order_state_changed`);
   }
-  const totalAmountMinor = decimalAmountToMinor(paymentOrder.totalAmount, paymentOrder.currency);
-  if (totalAmountMinor === null) {
-    redirect(`${localePathFor("/checkout/payment", locale)}?order=${orderId}&error=manual`);
+  if (selection.outcome === "coupon_reservation_expired") {
+    redirect(`${localePathFor("/checkout/payment", locale)}?order=${orderId}&error=${selection.outcome}`);
   }
-  if (totalAmountMinor === BigInt(0)) {
+  if (selection.outcome === "free_order") {
     await markOrderPaid({ orderId, provider: "free_order", reference: "coupon_zero_total" });
     redirect(`${localePathFor("/checkout/success", locale)}?order=${orderId}`);
   }
-
-  if (provider === "wechat_pay") {
-    if (paymentOrder.currency !== "CNY") {
-      redirect(`${localePathFor("/checkout/payment", locale)}?order=${orderId}&error=wechat_cny_only`);
-    }
+  if (selection.outcome === "wechat_cny_only") {
+    redirect(`${localePathFor("/checkout/payment", locale)}?order=${orderId}&error=wechat_cny_only`);
   }
-
-  await prisma.order.update({
-    where: { id: orderId },
-    data: {
-      paymentProvider: provider,
-      paymentReference: "manual_qr"
-    }
-  });
+  if (selection.outcome !== "selected") {
+    redirect(`${localePathFor("/checkout/payment", locale)}?order=${orderId}&error=manual`);
+  }
 
   revalidatePath(localePathFor(`/checkout/payment`, locale));
   revalidatePath(`/admin/orders/${orderId}`);

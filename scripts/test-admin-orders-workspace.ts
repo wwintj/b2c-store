@@ -157,12 +157,13 @@ const restoreStart = actionSource.indexOf("export async function restoreAdminOrd
 const fulfillmentStart = actionSource.indexOf("export async function updateAdminOrderItemFulfillment");
 const trashAction = actionSource.slice(deleteStart, restoreStart);
 const restoreAction = actionSource.slice(restoreStart, fulfillmentStart);
-assert.match(trashAction, /canMoveOrderToTrash\(order\)/);
+assert.ok(trashAction.indexOf("lockOrderForUpdate(tx, id)") < trashAction.indexOf("canMoveOrderToTrash(lockedOrder)"));
 assert.match(trashAction, /data: \{ deletedAt \}/);
 assert.match(trashAction, /releaseOrderCouponReservation/);
 assert.match(trashAction, /reason: "deleted"/);
 assert.doesNotMatch(trashAction, /deductInventoryForOrder|restoreInventoryForOrder|notifyCustomer|notifyAdmin/);
 assert.match(trashAction, /action: "move_order_to_trash"/);
+assert.match(trashAction, /payment_completed_during_action/);
 assert.match(trashAction, /returnTo/);
 assert.match(restoreAction, /data: \{ deletedAt: null \}/);
 assert.match(restoreAction, /action: "restore_order"/);

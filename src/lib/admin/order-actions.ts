@@ -16,7 +16,7 @@ import {
   paymentStatusUpdatedEmail,
   shipmentUpdatedEmail
 } from "@/lib/notifications/email-templates";
-import { writeAuditLog } from "@/lib/admin/audit-log";
+import { captureAuditRequestContext, writeAuditLog } from "@/lib/admin/audit-log";
 import { canMoveOrderToTrash } from "@/lib/admin/order-trash-policy";
 import {
   buildAdminOrderDetailHref,
@@ -32,6 +32,7 @@ import {
   lockOrderForUpdate,
   transitionOrderToPaidInTransaction
 } from "@/lib/payments/order-payment-transition";
+import { resolvePaymentStatusWrite } from "@/lib/payments/order-state-write-policy";
 import { notifyRestoredOrderPayment } from "@/lib/payment-service";
 
 function text(value: FormDataEntryValue | null) {
@@ -144,7 +145,8 @@ export async function updateAdminOrderStatus(formData: FormData) {
         now
       });
       previousOrder = paidResult.previousOrder ?? paidResult.order;
-      if (!previousOrder || previousOrder.deletedAt) return null;
+      if (!previousOrder) return { outcome: "not_found" as const };
+      if (previousOrder.deletedAt) return { outcome: "deleted_order" as const };
       paymentChanged = paidResult.changed;
       updatedOrder = paidResult.order;
 
@@ -181,7 +183,15 @@ export async function updateAdminOrderStatus(formData: FormData) {
       }
     } else {
       previousOrder = await lockOrderForUpdate(tx, id);
-      if (!previousOrder || previousOrder.deletedAt) return null;
+      if (!previousOrder) return { outcome: "not_found" as const };
+      if (previousOrder.deletedAt) return { outcome: "deleted_order" as const };
+      const paymentWrite = resolvePaymentStatusWrite({
+        currentPaymentStatus: previousOrder.paymentStatus,
+        requestedPaymentStatus: paymentStatus
+      });
+      if (!paymentWrite.allowed) {
+        return { outcome: paymentWrite.error };
+      }
       paymentChanged = previousOrder.paymentStatus !== paymentStatus;
       updatedOrder = await tx.order.update({
         where: { id },
@@ -207,13 +217,13 @@ export async function updateAdminOrderStatus(formData: FormData) {
       });
     }
 
-    if (!updatedOrder) return null;
+    if (!updatedOrder) return { outcome: "not_found" as const };
 
     const statusChanged = previousOrder.status !== status;
     const paymentReviewChanged = paymentStatus === "paid" && previousOrder.paymentReviewStatus !== "approved";
 
     if (statusChanged && status === "cancelled") {
-      if (paymentStatus !== "paid") {
+      if (updatedOrder.paymentStatus !== "paid") {
         await releaseOrderCouponReservation({
           client: tx,
           orderId: id,
@@ -224,11 +234,24 @@ export async function updateAdminOrderStatus(formData: FormData) {
       await restoreInventoryForOrder(tx, id);
     }
 
-    return { previousOrder, updatedOrder, statusChanged, paymentChanged, paymentReviewChanged };
+    return {
+      outcome: "updated" as const,
+      previousOrder,
+      updatedOrder,
+      statusChanged,
+      paymentChanged,
+      paymentReviewChanged
+    };
   });
 
-  if (!transition) {
+  if (transition.outcome === "not_found") {
+    redirect(ordersErrorPath(returnTo, "not_found"));
+  }
+  if (transition.outcome === "deleted_order") {
     redirect(orderDetailPath(id, returnTo, { error: "deleted_order" }));
+  }
+  if (transition.outcome === "paid_status_irreversible") {
+    redirect(orderDetailPath(id, returnTo, { error: "paid_status_irreversible" }));
   }
 
   const previousOrder = transition.previousOrder;
@@ -451,7 +474,7 @@ export async function updateAdminOrderManagement(formData: FormData) {
 }
 
 export async function deleteAdminOrder(formData: FormData) {
-  await requireSuperAdmin("/admin/orders");
+  const adminSession = await requireSuperAdmin("/admin/orders");
 
   const returnTo = returnToFrom(formData);
   const id = text(formData.get("id"));
@@ -459,35 +482,22 @@ export async function deleteAdminOrder(formData: FormData) {
     redirect(ordersErrorPath(returnTo, "invalid_fields"));
   }
 
-  const order = await prisma.order.findUnique({
-    where: { id },
-    select: {
-      id: true,
-      orderNumber: true,
-      status: true,
-      paymentStatus: true,
-      paymentReviewStatus: true,
-      inventoryDeductedAt: true,
-      deletedAt: true
+  const auditContext = await captureAuditRequestContext();
+  const result = await prisma.$transaction(async (tx) => {
+    const lockedOrder = await lockOrderForUpdate(tx, id);
+    if (!lockedOrder) return { outcome: "not_found" as const };
+    if (lockedOrder.deletedAt) return { outcome: "already_deleted" as const };
+    if (!canMoveOrderToTrash(lockedOrder)) {
+      return {
+        outcome: lockedOrder.paymentStatus === "paid"
+          ? "payment_completed_during_action" as const
+          : "order_not_archivable" as const
+      };
     }
-  });
 
-  if (!order) {
-    redirect(ordersErrorPath(returnTo, "not_found"));
-  }
-
-  if (order.deletedAt) {
-    redirect(ordersErrorPath(returnTo, "already_deleted"));
-  }
-
-  if (!canMoveOrderToTrash(order)) {
-    redirect(ordersErrorPath(returnTo, "order_not_archivable"));
-  }
-
-  const deletedAt = new Date();
-  await prisma.$transaction(async (tx) => {
+    const deletedAt = new Date();
     await tx.order.update({ where: { id }, data: { deletedAt } });
-    if (order.paymentStatus !== "paid") {
+    if (lockedOrder.paymentStatus !== "paid") {
       await releaseOrderCouponReservation({
         client: tx,
         orderId: id,
@@ -495,15 +505,28 @@ export async function deleteAdminOrder(formData: FormData) {
         source: "admin_order_trash"
       });
     }
+    await tx.auditLog.create({
+      data: {
+        actorUserId: adminSession.user.id,
+        actorEmail: adminSession.user.email,
+        actorRole: adminSession.user.role,
+        action: "move_order_to_trash",
+        entityType: "order",
+        entityId: lockedOrder.id,
+        entityLabel: lockedOrder.orderNumber,
+        beforeJson: { deletedAt: null },
+        afterJson: { deletedAt: deletedAt.toISOString() },
+        ipAddress: auditContext.ipAddress,
+        userAgent: auditContext.userAgent,
+        path: auditContext.path
+      }
+    });
+    return { outcome: "deleted" as const };
   });
-  await writeAuditLog({
-    action: "move_order_to_trash",
-    entityType: "order",
-    entityId: order.id,
-    entityLabel: order.orderNumber,
-    before: { deletedAt: order.deletedAt },
-    after: { deletedAt }
-  });
+
+  if (result.outcome !== "deleted") {
+    redirect(ordersErrorPath(returnTo, result.outcome));
+  }
 
   revalidatePath("/admin/orders");
   revalidatePath(`/admin/orders/${id}`);

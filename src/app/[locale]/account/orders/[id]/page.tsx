@@ -104,6 +104,7 @@ export default async function OrderDetailPage({
       firstQuery(query.proofNotFound) ? "proofNotFound" :
         firstQuery(query.proofUnauthorized) ? "proofUnauthorized" :
           firstQuery(query.proofAlreadyPaid) ? "proofAlreadyPaid" :
+            firstQuery(query.proofOrderStateChanged) ? "proofOrderStateChanged" :
             firstQuery(query.proofInvalidPayment) ? "proofInvalidPayment" :
               firstQuery(query.proofMissingFile) ? "proofMissingFile" :
                 firstQuery(query.proofFileTooLarge) ? "proofFileTooLarge" :
@@ -123,6 +124,7 @@ export default async function OrderDetailPage({
           proofNotFound: t("failedToSubmitPaymentProof"),
           proofUnauthorized: t("failedToSubmitPaymentProof"),
           proofAlreadyPaid: t("paymentConfirmed"),
+          proofOrderStateChanged: t("orderStateChanged"),
           proofInvalidPayment: t("failedToSubmitPaymentProof"),
           proofMissingFile: t("pleaseUploadPaymentScreenshot"),
           proofFileTooLarge: t("paymentProofFileTooLarge"),

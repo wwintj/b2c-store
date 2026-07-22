@@ -235,6 +235,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
     already_deleted: "订单已经在回收站中。",
     not_deleted: "订单不在回收站中。",
     order_not_archivable: "此订单仍在付款或履约流程中，不能移入回收站。请先完成或取消订单。",
+    payment_completed_during_action: "订单状态已发生变化，当前订单已经付款，不能移入回收站。请刷新页面后重新操作。",
     operation_failed: "操作失败，请稍后重试。"
   };
   const error = typeof rawParams.error === "string" ? rawParams.error : "";

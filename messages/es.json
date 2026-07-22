@@ -406,6 +406,7 @@
     "returnToPayment": "Volver al pago",
     "createdButUnpaid": "Tu pedido se ha creado, pero aún no está pagado.",
     "paymentStartFailed": "No se pudo iniciar el pago. Inténtalo de nuevo.",
+    "orderStateChanged": "El estado de pago del pedido ha cambiado. Actualiza la página del pedido.",
     "paymentConfirmationPending": "Pago recibido, confirmación pendiente",
     "paymentCapturedSyncPending": "El proveedor confirmó el pago, pero el estado del pedido aún no se ha sincronizado. No vuelvas a pagar; un administrador lo verificará pronto.",
     "couponReservationExpired": "La reserva del cupón de este pedido ha caducado. Crea un pedido nuevo antes de pagar.",
@@ -533,6 +534,7 @@
     "paymentProofSubmittedSuccessfully": "Comprobante enviado correctamente. Espera la confirmación del administrador.",
     "failedToSubmitPaymentProof": "No se pudo enviar el comprobante. Inténtalo de nuevo.",
     "paymentProofInvalidFile": "Sube una imagen JPG, PNG, WebP o un archivo PDF.",
+    "orderStateChanged": "El estado de pago del pedido ha cambiado. Actualiza la página del pedido.",
     "paymentProofFileTooLarge": "La captura no puede superar 5 MB.",
     "couponReservationExpired": "La reserva del cupón de este pedido ha caducado. Crea un pedido nuevo antes de pagar.",
     "paymentReviewStatuses": {

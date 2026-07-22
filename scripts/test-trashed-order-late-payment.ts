@@ -48,6 +48,10 @@ const paymentActions = readFileSync("src/lib/payment-actions.ts", "utf8");
 const adminActions = readFileSync("src/lib/admin/order-actions.ts", "utf8");
 const lifecycle = readFileSync("src/lib/coupons/coupon-lifecycle.ts", "utf8");
 const successPage = readFileSync("src/app/[locale]/checkout/success/page.tsx", "utf8");
+const deleteSource = adminActions.slice(
+  adminActions.indexOf("export async function deleteAdminOrder"),
+  adminActions.indexOf("export async function restoreAdminOrder")
+);
 
 assert.match(transition, /restoreDeletedOrder = false/);
 assert.match(transition, /order\.deletedAt && !restoreDeletedOrder/);
@@ -59,6 +63,8 @@ assert.ok(transition.indexOf("consumeOrderCouponReservation({") < transition.ind
 assert.match(transition, /restore_trashed_order_after_payment/);
 assert.match(transition, /late_payment_received/);
 assert.match(transition, /couponTransition\.latePayment/);
+assert.ok(deleteSource.indexOf("lockOrderForUpdate(tx, id)") < deleteSource.indexOf("canMoveOrderToTrash(lockedOrder)"));
+assert.match(deleteSource, /payment_completed_during_action/);
 
 const markSource = paymentService.slice(
   paymentService.indexOf("export async function markOrderPaid"),

@@ -344,6 +344,7 @@
     "returnToPayment": "Return to payment",
     "createdButUnpaid": "Your order has been created but not paid yet.",
     "paymentStartFailed": "Could not start payment. Please try again.",
+    "orderStateChanged": "The order payment status has changed. Please refresh the order page.",
     "paymentConfirmationPending": "Payment received, confirmation pending",
     "paymentCapturedSyncPending": "The payment provider confirmed your payment, but the order status has not synced yet. Do not pay again; an administrator will verify it shortly.",
     "couponReservationExpired": "The coupon reservation for this order has expired. Please create a new order before paying.",
@@ -471,6 +472,7 @@
     "paymentProofSubmittedSuccessfully": "Payment proof submitted successfully. Please wait for admin confirmation.",
     "failedToSubmitPaymentProof": "Failed to submit payment proof. Please try again.",
     "paymentProofInvalidFile": "Please upload a JPG, PNG, WebP image, or PDF file.",
+    "orderStateChanged": "The order payment status has changed. Please refresh the order page.",
     "paymentProofFileTooLarge": "Payment screenshot must be 5MB or smaller.",
     "couponReservationExpired": "The coupon reservation for this order has expired. Please create a new order before paying.",
     "paymentReviewStatuses": {

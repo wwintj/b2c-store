@@ -5,6 +5,7 @@ const transition = readFileSync("src/lib/payments/order-payment-transition.ts", 
 const paymentService = readFileSync("src/lib/payment-service.ts", "utf8");
 const adminActions = readFileSync("src/lib/admin/order-actions.ts", "utf8");
 const orderActions = readFileSync("src/lib/order-actions.ts", "utf8");
+const stateWritePolicy = readFileSync("src/lib/payments/order-state-write-policy.ts", "utf8");
 
 const transitionBody = transition.slice(transition.indexOf("export async function transitionOrderToPaidInTransaction"));
 const lockIndex = transitionBody.indexOf("lockOrderForUpdate(client, orderId)");
@@ -45,6 +46,8 @@ const createOrderIndex = orderActions.indexOf("tx.order.create({");
 const redemptionIndex = orderActions.indexOf("createReservedCouponRedemption({");
 assert.ok(reserveIndex >= 0 && reserveIndex < createOrderIndex && createOrderIndex < redemptionIndex);
 assert.match(orderActions, /Coupon -> CustomerUsage -> create Order -> Redemption/);
+assert.match(stateWritePolicy, /currentPaymentStatus === "paid" && requestedPaymentStatus !== "paid"/);
+assert.match(adminActions, /updatedOrder\.paymentStatus !== "paid"/);
 
 console.log("Payment transition idempotency and lock-order source contracts passed.");
 console.log("True concurrent callback behavior still requires a MySQL deployment test database.");
