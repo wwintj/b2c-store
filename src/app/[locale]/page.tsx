@@ -15,6 +15,7 @@ import {
   buildOrganizationJsonLd,
   buildWebsiteJsonLd
 } from "@/lib/seo/json-ld";
+import { shouldNoindexSeoPath } from "@/lib/seo/indexing-policy";
 import { buildHomepageMetadata } from "@/lib/seo/homepage-seo";
 import { getSeoSiteDefaults } from "@/lib/seo/metadata";
 import { getContactSettings } from "@/lib/settings/contact-settings";
@@ -89,29 +90,31 @@ export default async function HomePage({
     contactCtaDescription: t("contactDescription"),
     contactCtaButton: t("contactButton")
   });
-  const jsonLd = [
-    buildOrganizationJsonLd({
-      siteName: seoDefaults.siteName,
-      siteUrl: seoDefaults.siteUrl,
-      description: seoDefaults.description,
-      logoUrl: seoDefaults.defaultOgImage,
-      sameAs: getVisibleSocialMediaLinks(siteSettings.footerSettings.socialLinks).map((link) => link.href)
-    }),
+  const jsonLd = shouldNoindexSeoPath(localePathFor("/", locale), seoDefaults) ? [] : [
+    contactSettings.address || siteSettings.footerSettings.address
+      ? buildLocalBusinessJsonLd({
+          siteName: contactSettings.companyName || seoDefaults.siteName,
+          siteUrl: seoDefaults.siteUrl,
+          description: seoDefaults.description,
+          logoUrl: seoDefaults.defaultOgImage,
+          email: contactSettings.contactEmail || siteSettings.footerSettings.contactEmail,
+          phone: contactSettings.phoneNumber
+            ? `${contactSettings.phoneCountryCode} ${contactSettings.phoneNumber}`
+            : contactSettings.phone || siteSettings.footerSettings.phone,
+          address: contactSettings.address || siteSettings.footerSettings.address
+        })
+      : buildOrganizationJsonLd({
+          siteName: seoDefaults.siteName,
+          siteUrl: seoDefaults.siteUrl,
+          description: seoDefaults.description,
+          logoUrl: seoDefaults.defaultOgImage,
+          sameAs: getVisibleSocialMediaLinks(siteSettings.footerSettings.socialLinks).map((link) => link.href)
+        }),
     buildWebsiteJsonLd({
       siteName: seoDefaults.siteName,
       siteUrl: seoDefaults.siteUrl,
-      description: seoDefaults.description
-    }),
-    buildLocalBusinessJsonLd({
-      siteName: contactSettings.companyName || seoDefaults.siteName,
-      siteUrl: seoDefaults.siteUrl,
       description: seoDefaults.description,
-      logoUrl: seoDefaults.defaultOgImage,
-      email: contactSettings.contactEmail || siteSettings.footerSettings.contactEmail,
-      phone: contactSettings.phoneNumber
-        ? `${contactSettings.phoneCountryCode} ${contactSettings.phoneNumber}`
-        : contactSettings.phone || siteSettings.footerSettings.phone,
-      address: contactSettings.address || siteSettings.footerSettings.address
+      searchPath: localePathFor("/search", locale)
     })
   ];
 

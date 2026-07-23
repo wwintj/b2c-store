@@ -88,6 +88,8 @@ function useSectionSave(successMessage: string, onSuccess?: () => void) {
               ? "站点主域名必须是有效的 http:// 或 https:// 地址。"
               : result.error === "invalid_og_image_url"
                 ? "OG 图片必须使用媒体库路径，或有效的 http:// / https:// 地址。"
+                : result.error === "invalid_crawl_path"
+                  ? "抓取与 Noindex 路径必须以 / 开头，且不能包含协议或通配符。"
                 : "保存失败，请稍后重试。"
           });
           return;
@@ -503,7 +505,10 @@ export function SeoSitemapSettingsForm({ settings }: { settings: SeoSettings }) 
         <CheckboxField name="includeContact" title="包含联系我们" defaultChecked={settings.sitemap.includeContact} />
         <CheckboxField name="includeFaq" title="包含 FAQ 页面" defaultChecked={settings.sitemap.includeFaq} />
       </div>
-      <Field label="刷新间隔（秒）" hint="保留用于动态 Sitemap 的缓存策略。">
+      <Field
+        label="刷新间隔（秒）"
+        hint="当前 Sitemap 为动态生成；此值为后续缓存策略保留，不会伪装成已启用的定时刷新。"
+      >
         <input name="revalidateSeconds" type="number" min="60" defaultValue={settings.sitemap.revalidateSeconds} className={inputClass} />
       </Field>
       <SaveButton pending={save.pending}>保存 Sitemap 设置</SaveButton>

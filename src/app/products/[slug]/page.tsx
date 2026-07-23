@@ -23,7 +23,8 @@ export async function generateMetadata({
       locale: "zh",
       path: `/products/${slug}`,
       title: "产品",
-      description: defaults.description
+      description: defaults.description,
+      noIndex: true
     });
   }
   const product = resolution.product;

@@ -10,10 +10,11 @@ import { StorefrontProductCard } from "@/components/storefront/product-card";
 import { Button } from "@/components/ui/button";
 import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
-import { getActiveProductBySlug, getRelatedActiveProducts } from "@/lib/catalog";
+import { getRelatedActiveProducts, resolveActiveProductBySlug } from "@/lib/catalog";
 import { sanitizeHtml } from "@/lib/html-sanitize";
 import { prisma } from "@/lib/prisma";
 import { buildBreadcrumbJsonLd, buildFaqPageJsonLd, buildProductJsonLd } from "@/lib/seo/json-ld";
+import { shouldNoindexSeoPath } from "@/lib/seo/indexing-policy";
 import { handleUrlLifecycleMiss } from "@/lib/seo/url-lifecycle-navigation";
 import { getSeoSiteDefaults } from "@/lib/seo/metadata";
 import { visibleProductDetailSections } from "@/lib/product-detail-sections";
@@ -42,8 +43,8 @@ export async function ProductDetailContent({
   locale?: Locale;
   slug: string;
 }) {
-  const [product, cartSettings, googleSettings, seoDefaults, productsT, detailT, commonT] = await Promise.all([
-    getActiveProductBySlug(slug, locale),
+  const [resolution, cartSettings, googleSettings, seoDefaults, productsT, detailT, commonT] = await Promise.all([
+    resolveActiveProductBySlug(slug, locale),
     getCartSettings(),
     getGoogleIntegrationsSettings(),
     getSeoSiteDefaults(),
@@ -52,10 +53,11 @@ export async function ProductDetailContent({
     getTranslations({ locale, namespace: "common" })
   ]);
 
-  if (!product) {
+  if (!resolution) {
     await handleUrlLifecycleMiss(localePathFor(`/products/${slug}`, locale));
     notFound();
   }
+  const product = resolution.product;
   const [approvedReviews, relatedProducts] = await Promise.all([prisma.productReview.findMany({
     where: {
       productId: product.id,
@@ -90,6 +92,10 @@ export async function ProductDetailContent({
       : googleSettings.productStructuredData.mode;
   const includeProductJsonLd = googleSettings.productStructuredData.enableProductJsonLd;
   const includeOffers = includeProductJsonLd && structuredDataMode === "ecommerce" && cartSettings.enabled && Boolean(product.price && product.currency);
+  const canonicalPath = `/products/${resolution.canonicalSlug}`;
+  const schemaIndexable =
+    resolution.indexable &&
+    !shouldNoindexSeoPath(localePathFor(canonicalPath, locale), seoDefaults);
   const productCardLabels = { price: productsT("price"), addToCart: productsT("addToCart"), addedToCart: productsT("addedToCart"), addToCartFailed: productsT("addToCartFailed"), notEnoughStock: productsT("notEnoughStock"), viewCart: productsT("viewCart"), outOfStock: productsT("outOfStock"), lowStock: productsT("lowStock"), backorderAvailable: productsT("backorderAvailable") };
   const stockLabel =
     product.inventoryStatus === "out_of_stock"
@@ -111,22 +117,23 @@ export async function ProductDetailContent({
     { name: product.title, path: `/products/${product.slug}` }
   ];
   const jsonLd = [
-    includeProductJsonLd
+    includeProductJsonLd && schemaIndexable
       ? buildProductJsonLd({
           product,
           reviews: approvedReviews,
           locale,
           siteName: seoDefaults.siteName,
           siteUrl: seoDefaults.siteUrl,
-          includeOffers
+          includeOffers,
+          canonicalPath
         })
       : undefined,
-    buildBreadcrumbJsonLd({
+    schemaIndexable ? buildBreadcrumbJsonLd({
       locale,
       siteUrl: seoDefaults.siteUrl,
       items: productBreadcrumbItems
-    }),
-    buildFaqPageJsonLd(detailSections.faqs)
+    }) : undefined,
+    schemaIndexable ? buildFaqPageJsonLd(detailSections.faqs) : undefined
   ];
 
   return (

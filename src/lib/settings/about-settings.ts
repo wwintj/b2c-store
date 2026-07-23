@@ -356,7 +356,7 @@ function normalizeAboutPageSettings(value: Prisma.JsonValue | undefined): AboutP
   };
 }
 
-function hasLocaleContent(settings: AboutPageLocaleSettings) {
+export function hasAboutLocaleContent(settings: AboutPageLocaleSettings) {
   return Boolean(
     settings.hero.eyebrow || settings.hero.title || settings.hero.description || settings.hero.imageUrl ||
     settings.intro.title || settings.intro.content || settings.intro.imageUrl ||
@@ -372,9 +372,9 @@ function hasLocaleContent(settings: AboutPageLocaleSettings) {
 export function getLocalizedAboutPageSettings(settings: AboutPageSettings, locale: Locale) {
   const localized = settings.locales[locale];
   const fallback = settings.locales[settings.defaultLocale];
-  const content = hasLocaleContent(localized)
+  const content = hasAboutLocaleContent(localized)
     ? localized
-    : hasLocaleContent(fallback)
+    : hasAboutLocaleContent(fallback)
       ? fallback
       : null;
   if (!content) return null;
@@ -399,6 +399,21 @@ export function getAboutLocalizedPaths(settings: AboutPageSettings | null) {
     locale,
     `/${getAboutSlug(settings, locale)}`
   ])) as Record<Locale, string>;
+}
+
+export function getAboutIndexableLocalizedPaths(settings: AboutPageSettings | null) {
+  if (!settings) {
+    return getAboutLocalizedPaths(settings);
+  }
+
+  return Object.fromEntries(
+    routing.locales.flatMap((locale) => {
+      const localized = settings.locales[locale];
+      return localized && hasAboutLocaleContent(localized)
+        ? [[locale, `/${getAboutSlug(settings, locale)}`]]
+        : [];
+    })
+  ) as Partial<Record<Locale, string>>;
 }
 
 function normalizeProvider(value: unknown): AboutMapProvider {

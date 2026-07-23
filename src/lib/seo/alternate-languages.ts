@@ -1,18 +1,8 @@
 import type { MetadataRoute } from "next";
 import { defaultPathLocale, localePathFor } from "@/i18n/locale-detection";
 import { routing, type Locale } from "@/i18n/routing";
+import { mandatoryPrivatePaths, pathMatchesSeoRule } from "@/lib/seo/indexing-policy";
 import type { SiteLanguageSettings } from "@/lib/settings/site-language-settings";
-
-const privatePathPrefixes = [
-  "/admin",
-  "/account",
-  "/api",
-  "/cart",
-  "/checkout",
-  "/login",
-  "/register",
-  "/order-lookup"
-];
 
 export function getSupportedLocales() {
   return [...routing.locales];
@@ -44,9 +34,7 @@ export function normalizeSeoPath(path: string) {
 
 export function isPublicSeoPath(path: string) {
   const normalizedPath = normalizeSeoPath(path);
-  return !privatePathPrefixes.some((prefix) => (
-    normalizedPath === prefix || normalizedPath.startsWith(`${prefix}/`)
-  ));
+  return !mandatoryPrivatePaths.some((prefix) => pathMatchesSeoRule(normalizedPath, prefix));
 }
 
 export function buildLocalizedPath(path: string, locale: Locale) {
@@ -87,7 +75,7 @@ export function buildAlternateLanguages(
   }
   const languages = Object.fromEntries(
     localePaths.map(({ locale, path }) => [
-      hrefLangByLocale?.[locale] || locale,
+      hrefLangByLocale?.[locale] || seoHrefLangForLocale(locale),
       absoluteSeoUrl(buildLocalizedPath(path, locale), siteUrl)
     ])
   ) as Record<string, string>;

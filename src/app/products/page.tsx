@@ -11,10 +11,11 @@ export const revalidate = 0;
 export async function generateMetadata({
   searchParams
 }: {
-  searchParams: Promise<{ category?: string }>;
+  searchParams: Promise<{ category?: string; page?: string; q?: string }>;
 }) {
   const query = await searchParams;
   const categorySlug = query.category?.trim();
+  const filteredView = Boolean(query.q?.trim() || (Number(query.page) || 1) > 1);
 
   if (categorySlug) {
     const category = await getActiveCategoryBySlug(categorySlug, "zh");
@@ -28,7 +29,8 @@ export async function generateMetadata({
         title: category.seoTitle || category.name,
         description: category.seoDescription || category.description || t("categoryDescriptionFallback"),
         localizedPaths: category.localizedPaths,
-        hrefLangByLocale: { zh: "zh-CN" }
+        hrefLangByLocale: { zh: "zh-CN" },
+        noIndex: filteredView
       });
     }
   }
@@ -37,7 +39,8 @@ export async function generateMetadata({
     locale: "zh",
     path: "/products",
     title: "产品",
-    description: "浏览我们的产品目录。"
+    description: "浏览我们的产品目录。",
+    noIndex: Boolean(categorySlug || filteredView)
   });
 }
 

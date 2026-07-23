@@ -157,8 +157,9 @@ export function buildOrganizationJsonLd({
 export function buildWebsiteJsonLd({
   siteName,
   siteUrl,
-  description
-}: SiteJsonLdOptions) {
+  description,
+  searchPath = "/search"
+}: SiteJsonLdOptions & { searchPath?: string }) {
   return cleanJsonLd({
     "@context": "https://schema.org",
     "@type": "WebSite",
@@ -167,7 +168,7 @@ export function buildWebsiteJsonLd({
     description,
     potentialAction: {
       "@type": "SearchAction",
-      target: `${siteUrl}/search?q={search_term_string}`,
+      target: `${absoluteUrl(searchPath, siteUrl) || siteUrl}?q={search_term_string}`,
       "query-input": "required name=search_term_string"
     }
   });
@@ -182,7 +183,7 @@ export function buildLocalBusinessJsonLd({
   phone,
   address
 }: SiteJsonLdOptions & ContactJsonLdOptions) {
-  if (!email && !phone && !address) {
+  if (!address?.trim()) {
     return undefined;
   }
 
@@ -315,7 +316,8 @@ export function buildProductJsonLd({
   locale = "zh",
   siteName,
   siteUrl,
-  includeOffers = true
+  includeOffers = true,
+  canonicalPath
 }: {
   product: ProductJsonLdInput;
   reviews?: ProductReviewJsonLdInput[];
@@ -323,8 +325,9 @@ export function buildProductJsonLd({
   siteName: string;
   siteUrl: string;
   includeOffers?: boolean;
+  canonicalPath?: string;
 }) {
-  const validReviews = includeOffers ? reviews.filter((review) => review.rating >= 1 && review.rating <= 5) : [];
+  const validReviews = reviews.filter((review) => review.rating >= 1 && review.rating <= 5);
   const averageRating = validReviews.length
     ? validReviews.reduce((sum, review) => sum + review.rating, 0) / validReviews.length
     : null;
@@ -343,7 +346,7 @@ export function buildProductJsonLd({
     sku: product.id || product.slug,
     productID: product.id,
     category: product.categoryName,
-    url: getCanonicalUrl(`/products/${product.slug}`, locale, siteUrl),
+    url: getCanonicalUrl(canonicalPath || `/products/${product.slug}`, locale, siteUrl),
     offers: validOffer
       ? {
       "@type": "Offer",
@@ -351,7 +354,7 @@ export function buildProductJsonLd({
       price: priceFromCents(product.basePriceCents, product.currency),
       availability: schemaAvailability(product.inventoryStatus),
       itemCondition: "https://schema.org/NewCondition",
-      url: getCanonicalUrl(`/products/${product.slug}`, locale, siteUrl),
+      url: getCanonicalUrl(canonicalPath || `/products/${product.slug}`, locale, siteUrl),
       seller: {
         "@type": "Organization",
         name: siteName
@@ -388,7 +391,8 @@ export function buildArticleJsonLd({
   siteUrl,
   logoUrl,
   authorName,
-  defaultImageUrl
+  defaultImageUrl,
+  canonicalPath
 }: {
   post: BlogPostJsonLdInput;
   locale?: Locale;
@@ -397,6 +401,7 @@ export function buildArticleJsonLd({
   logoUrl?: string | null;
   authorName?: string | null;
   defaultImageUrl?: string | null;
+  canonicalPath?: string;
 }) {
   const headline = (post.seoTitle || post.title || "").trim();
   if (!headline) {
@@ -416,7 +421,12 @@ export function buildArticleJsonLd({
       .filter(Boolean)
   ));
   const datePublished = post.publishedAt || post.createdAt;
+  const dateModified =
+    post.updatedAt && datePublished && post.updatedAt < datePublished
+      ? datePublished
+      : post.updatedAt || datePublished;
   const publisherLogo = absoluteUrl(logoUrl, siteUrl);
+  const canonicalUrl = getCanonicalUrl(canonicalPath || `/blog/${post.slug}`, locale, siteUrl);
 
   return cleanJsonLd({
     "@context": "https://schema.org",
@@ -425,13 +435,12 @@ export function buildArticleJsonLd({
     description,
     image: imageUrls.length ? imageUrls : undefined,
     keywords,
-    url: getCanonicalUrl(`/blog/${post.slug}`, locale, siteUrl),
+    url: canonicalUrl,
     datePublished,
-    dateModified: post.updatedAt || datePublished,
-    author: {
-      "@type": "Person",
-      name: authorName || siteName
-    },
+    dateModified,
+    author: authorName?.trim()
+      ? { "@type": "Person", name: authorName.trim() }
+      : { "@type": "Organization", name: siteName },
     publisher: {
       "@type": "Organization",
       name: siteName,
@@ -444,7 +453,7 @@ export function buildArticleJsonLd({
     },
     mainEntityOfPage: {
       "@type": "WebPage",
-      "@id": getCanonicalUrl(`/blog/${post.slug}`, locale, siteUrl)
+      "@id": canonicalUrl
     }
   });
 }

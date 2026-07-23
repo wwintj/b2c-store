@@ -1,25 +1,12 @@
 import type { MetadataRoute } from "next";
+import { buildRobotsFile } from "@/lib/seo/robots-policy";
 import { getSeoSettings } from "@/lib/seo/seo-settings";
+import { getSiteLanguageSettings } from "@/lib/settings/site-language-settings";
 
 export default async function robots(): Promise<MetadataRoute.Robots> {
-  const settings = await getSeoSettings();
-
-  if (!settings.indexingEnabled) {
-    return {
-      rules: {
-        userAgent: "*",
-        disallow: "/"
-      },
-      sitemap: settings.robots.includeSitemap ? `${settings.siteUrl}/sitemap.xml` : undefined
-    };
-  }
-
-  return {
-    rules: {
-      userAgent: "*",
-      allow: settings.robots.enabled ? settings.robots.allowPaths : ["/"],
-      disallow: settings.robots.enabled ? settings.robots.disallowPaths : ["/admin/", "/account/", "/cart", "/checkout/", "/api/", "/login", "/register"]
-    },
-    sitemap: settings.robots.includeSitemap ? `${settings.siteUrl}/sitemap.xml` : undefined
-  };
+  const [settings, languageSettings] = await Promise.all([
+    getSeoSettings(),
+    getSiteLanguageSettings()
+  ]);
+  return buildRobotsFile(settings, languageSettings.enabledLocales);
 }

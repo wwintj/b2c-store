@@ -20,6 +20,7 @@ export async function buildPolicyPageMetadata(key: PolicyPageKey, locale: Locale
     title: page.translation.seoTitle || page.translation.title,
     description: page.translation.metaDescription || descriptionFor(page.translation.content),
     image: page.translation.ogImageUrl,
-    type: "article"
+    type: "article",
+    noIndex: !page.hasExactLocaleTranslation
   });
 }

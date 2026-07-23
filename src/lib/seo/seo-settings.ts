@@ -2,6 +2,7 @@ import { unstable_noStore as noStore } from "next/cache";
 import type { Prisma } from "@prisma/client";
 import { routing, type Locale } from "@/i18n/routing";
 import { prisma } from "@/lib/prisma";
+import { normalizeSeoRuleList, shouldNoindexSeoPath } from "@/lib/seo/indexing-policy";
 import {
   getPublicSiteName,
   getPublicSiteUrl,
@@ -60,9 +61,20 @@ export type SeoSettings = {
   };
 };
 
-const defaultDisallowPaths = ["/admin/", "/account/", "/cart", "/checkout/", "/api/", "/login", "/register"];
+const defaultDisallowPaths = [
+  "/admin",
+  "/account",
+  "/cart",
+  "/checkout",
+  "/api",
+  "/login",
+  "/register",
+  "/order-lookup",
+  "/search",
+  "/unsubscribe"
+];
 const defaultAllowPaths = ["/", "/products", "/blog", "/about-us", "/contact-us", "/faq"];
-const defaultNoindexPaths = ["/admin", "/account", "/cart", "/checkout", "/login", "/register", "/api"];
+const defaultNoindexPaths = [...defaultDisallowPaths];
 
 function createEmptyHomepageSeoLocaleSettings(): HomepageSeoLocaleSettings {
   return {
@@ -140,9 +152,9 @@ function readPositiveInteger(value: unknown, fallback: number) {
 function readStringList(value: unknown, fallback: string[]) {
   if (!Array.isArray(value)) return fallback;
 
-  const items = value
+  const items = normalizeSeoRuleList(value
     .map((item) => readString(item))
-    .filter(Boolean);
+    .filter(Boolean));
 
   return items.length ? items : fallback;
 }
@@ -396,10 +408,10 @@ export async function getSeoSettings() {
 }
 
 export function splitPathList(value: string) {
-  return value
+  return normalizeSeoRuleList(value
     .split(/\r?\n/)
     .map((item) => item.trim())
-    .filter(Boolean);
+    .filter(Boolean));
 }
 
 export function joinPathList(value: string[]) {
@@ -407,11 +419,5 @@ export function joinPathList(value: string[]) {
 }
 
 export function shouldNoindexPath(pathname: string, settings: SeoSettings) {
-  const normalized = pathname.startsWith("/") ? pathname : `/${pathname}`;
-  const paths = [...settings.noindex.paths, ...settings.noindex.extraPaths];
-
-  return paths.some((path) => {
-    const value = path.endsWith("/") ? path.slice(0, -1) : path;
-    return normalized === value || normalized.startsWith(`${value}/`);
-  });
+  return shouldNoindexSeoPath(pathname, settings);
 }

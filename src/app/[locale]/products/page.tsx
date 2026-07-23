@@ -23,12 +23,13 @@ export async function generateMetadata({
   searchParams
 }: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ category?: string }>;
+  searchParams: Promise<{ category?: string; page?: string; q?: string }>;
 }) {
   const [{ locale }, query] = await Promise.all([params, searchParams]);
   const currentLocale = locale as Locale;
   const text = copy[currentLocale] ?? copy.en;
   const categorySlug = query.category?.trim();
+  const filteredView = Boolean(query.q?.trim() || (Number(query.page) || 1) > 1);
 
   if (categorySlug) {
     const category = await getActiveCategoryBySlug(categorySlug, currentLocale);
@@ -42,7 +43,8 @@ export async function generateMetadata({
         title: category.seoTitle || category.name,
         description: category.seoDescription || category.description || t("categoryDescriptionFallback"),
         localizedPaths: category.localizedPaths,
-        hrefLangByLocale: { zh: "zh-CN" }
+        hrefLangByLocale: { zh: "zh-CN" },
+        noIndex: filteredView
       });
     }
   }
@@ -51,7 +53,8 @@ export async function generateMetadata({
     locale: currentLocale,
     path: "/products",
     title: text.title,
-    description: text.description
+    description: text.description,
+    noIndex: Boolean(categorySlug || filteredView)
   });
 }
 

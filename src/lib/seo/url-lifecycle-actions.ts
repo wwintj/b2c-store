@@ -9,6 +9,7 @@ import {
   urlLifecycleSettingKey
 } from "@/lib/seo/url-lifecycle-settings";
 import {
+  createsRedirectCycle,
   isBlockedLifecyclePath,
   isBlockedLifecycleTargetPath,
   normalizeLifecyclePath,
@@ -41,7 +42,8 @@ function validateRuleInput({
   action,
   targetRaw,
   targetPath,
-  rules
+  rules,
+  enabled
 }: {
   id?: string;
   sourcePath: string;
@@ -49,6 +51,7 @@ function validateRuleInput({
   targetRaw: string;
   targetPath: string;
   rules: UrlLifecycleRule[];
+  enabled: boolean;
 }) {
   if (!sourcePath || isBlockedLifecyclePath(sourcePath)) {
     return "source_path_invalid";
@@ -67,7 +70,7 @@ function validateRuleInput({
       return "source_target_same";
     }
 
-    if (rules.some((rule) => rule.id !== id && rule.sourcePath === targetPath && rule.targetPath === sourcePath)) {
+    if (createsRedirectCycle({ rules, id, sourcePath, targetPath, enabled })) {
       return "redirect_loop";
     }
   }
@@ -103,7 +106,8 @@ export async function saveUrlLifecycleRule(formData: FormData): Promise<ActionRe
     action: actionInput,
     targetRaw,
     targetPath,
-    rules: settings.rules
+    rules: settings.rules,
+    enabled
   });
 
   if (validationError) {
@@ -148,6 +152,19 @@ export async function toggleUrlLifecycleRule(id: string): Promise<ActionResult> 
   }
 
   const updatedRule = { ...rule, enabled: !rule.enabled, updatedAt: new Date().toISOString() };
+  if (
+    updatedRule.enabled &&
+    (updatedRule.action === "permanent_redirect" || updatedRule.action === "temporary_redirect") &&
+    createsRedirectCycle({
+      rules: settings.rules,
+      id: updatedRule.id,
+      sourcePath: updatedRule.sourcePath,
+      targetPath: updatedRule.targetPath,
+      enabled: true
+    })
+  ) {
+    return { ok: false, error: "redirect_loop" };
+  }
   await saveUrlLifecycleSettings({
     rules: settings.rules.map((item) => (item.id === id ? updatedRule : item))
   });

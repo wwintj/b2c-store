@@ -3,9 +3,11 @@ import { auth } from "@/auth";
 import { OrderLookupForm } from "@/components/order-lookup-form";
 import { StorefrontShell } from "@/components/storefront-shell";
 import type { Locale } from "@/i18n/routing";
+import { buildNoIndexMetadata } from "@/lib/seo/metadata";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
+export const metadata = buildNoIndexMetadata("Order lookup");
 
 export default async function OrderLookupPage({
   params

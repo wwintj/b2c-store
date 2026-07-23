@@ -12,11 +12,13 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export async function generateMetadata({
-  params
+  params,
+  searchParams
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ page?: string; q?: string }>;
 }) {
-  const { slug } = await params;
+  const [{ slug }, query] = await Promise.all([params, searchParams]);
   const resolution = await resolveActiveCategoryBySlug(slug, "zh");
 
   if (!resolution) {
@@ -24,7 +26,8 @@ export async function generateMetadata({
       locale: "zh",
       path: "/products",
       title: "产品",
-      description: "浏览我们的产品目录。"
+      description: "浏览我们的产品目录。",
+      noIndex: true
     });
   }
   const category = resolution.category;
@@ -37,7 +40,8 @@ export async function generateMetadata({
     title: category.seoTitle || category.name,
     description: category.seoDescription || category.description || t("categoryDescriptionFallback"),
     localizedPaths: resolution.localizedPaths,
-    hrefLangByLocale: { zh: "zh-CN" }
+    hrefLangByLocale: { zh: "zh-CN" },
+    noIndex: Boolean(query.q?.trim() || (Number(query.page) || 1) > 1)
   });
 }
 

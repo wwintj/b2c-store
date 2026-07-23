@@ -3,6 +3,7 @@ import type { Locale } from "@/i18n/routing";
 import { localePathFor } from "@/i18n/locale-detection";
 import { stripHtml } from "@/lib/html-sanitize";
 import { buildMetadataAlternates } from "@/lib/seo/alternate-languages";
+import { shouldNoindexSeoPath } from "@/lib/seo/indexing-policy";
 import { getSeoSettings, type SeoSettings } from "@/lib/seo/seo-settings";
 import {
   getLocalizedPublicSiteDescription,
@@ -65,6 +66,7 @@ export type SeoSiteDefaults = {
   defaultOgImage: string;
   siteUrl: string;
   indexingEnabled: boolean;
+  noindex: SeoSettings["noindex"];
 };
 
 export function resolveSeoSiteDefaults(
@@ -85,7 +87,8 @@ export function resolveSeoSiteDefaults(
     homeTitle: settings.homeSeoSettings.title || seoSettings.defaultTitle || siteName,
     defaultOgImage: seoSettings.defaultOgImage,
     siteUrl: seoSettings.siteUrl || getSiteUrl(),
-    indexingEnabled: seoSettings.indexingEnabled
+    indexingEnabled: seoSettings.indexingEnabled,
+    noindex: seoSettings.noindex
   };
 }
 
@@ -146,13 +149,16 @@ export async function buildPageMetadata({
   );
   const imageUrl = absoluteUrl(image || defaults.defaultOgImage, defaults.siteUrl);
   const twitterImageUrl = absoluteUrl(twitterImage || image || defaults.defaultOgImage, defaults.siteUrl);
-  const shouldNoIndex = noIndex || !defaults.indexingEnabled;
+  const shouldNoIndex = noIndex || shouldNoindexSeoPath(path, defaults);
+  const metadataAlternates = shouldNoIndex
+    ? { canonical }
+    : alternates;
 
   return {
     title: pageTitle,
     description: pageDescription,
     keywords,
-    alternates,
+    alternates: metadataAlternates,
     robots: shouldNoIndex ? { index: false, follow: false } : { index: true, follow: true },
     openGraph: {
       type,

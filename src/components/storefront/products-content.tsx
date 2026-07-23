@@ -7,6 +7,7 @@ import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
 import { getActiveCategories, getProductList } from "@/lib/catalog";
 import { buildBreadcrumbJsonLd, buildCollectionPageJsonLd } from "@/lib/seo/json-ld";
+import { shouldNoindexSeoPath } from "@/lib/seo/indexing-policy";
 import { getSeoSiteDefaults } from "@/lib/seo/metadata";
 import { getCartSettings } from "@/lib/settings/cart-settings";
 import { getSiteSettings } from "@/lib/settings/site-settings";
@@ -78,13 +79,18 @@ export async function ProductsContent({
     ? buildProductsHref({ locale, category: canonicalSelectedCategory, mode: "dedicated" })
     : productsPath;
   const categoryDescription = category ? category.description || t("categoryDescriptionFallback") : "";
+  const schemaIndexable =
+    !query &&
+    page === 1 &&
+    categoryFound !== false &&
+    !shouldNoindexSeoPath(categoryJsonLdPath, seoDefaults);
   const productCardLabels = { price: t("price"), addToCart: t("addToCart"), addedToCart: t("addedToCart"), addToCartFailed: t("addToCartFailed"), notEnoughStock: t("notEnoughStock"), viewCart: t("viewCart"), outOfStock: t("outOfStock"), lowStock: t("lowStock"), backorderAvailable: t("backorderAvailable") };
   const breadcrumbItems = [
     { name: commonT("home"), path: "/" },
     { name: t("title"), path: "/products" },
     ...(category ? [{ name: category.name, path: categoryJsonLdPath }] : [])
   ];
-  const jsonLd = [
+  const jsonLd = schemaIndexable ? [
     buildBreadcrumbJsonLd({
       locale,
       siteUrl: seoDefaults.siteUrl,
@@ -97,7 +103,7 @@ export async function ProductsContent({
       name: category?.name ?? t("title"),
       description: categoryDescription || t("description")
     })
-  ];
+  ] : [];
 
   return (
     <section className="space-y-6 py-12">

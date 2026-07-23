@@ -26,7 +26,8 @@ export async function generateMetadata({
       locale: currentLocale,
       path: `/products/${slug}`,
       title: "Product",
-      description: defaults.description
+      description: defaults.description,
+      noIndex: true
     });
   }
   const product = resolution.product;

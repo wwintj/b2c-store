@@ -38,7 +38,15 @@ import {
 import { handleUrlLifecycleMiss } from "@/lib/seo/url-lifecycle-navigation";
 import { buildLocalizedBlogLifecyclePath } from "@/lib/seo/blog-url-lifecycle";
 import { getSeoSiteDefaults } from "@/lib/seo/metadata";
-import { buildMapUrls, getAboutMapSettings, getAboutPageSettings, getAboutSlug, getLocalizedAboutPageSettings } from "@/lib/settings/about-settings";
+import { shouldNoindexSeoPath } from "@/lib/seo/indexing-policy";
+import {
+  buildMapUrls,
+  getAboutMapSettings,
+  getAboutPageSettings,
+  getAboutSlug,
+  getLocalizedAboutPageSettings,
+  hasAboutLocaleContent
+} from "@/lib/settings/about-settings";
 import { getContactSettings, getLocalizedContactPageSettings } from "@/lib/settings/contact-settings";
 import { getEmailSubscriptionSettings, getLocalizedSubscriptionCopy } from "@/lib/settings/email-subscription-settings";
 
@@ -65,7 +73,28 @@ export async function AboutUsContent({ locale = "zh" }: { locale?: Locale }) {
       mapUrls.embedUrl ||
       mapUrls.navigationUrl
     );
-  const jsonLd = [
+  const organizationJsonLd = aboutMapAddress
+    ? buildLocalBusinessJsonLd({
+        siteName: seoDefaults.siteName,
+        siteUrl: seoDefaults.siteUrl,
+        description: seoDefaults.description,
+        logoUrl: seoDefaults.defaultOgImage,
+        email: contactSettings.contactEmail,
+        phone: contactSettings.phoneNumber
+          ? `${contactSettings.phoneCountryCode} ${contactSettings.phoneNumber}`
+          : contactSettings.phone,
+        address: aboutMapAddress
+      })
+    : buildOrganizationJsonLd({
+        siteName: seoDefaults.siteName,
+        siteUrl: seoDefaults.siteUrl,
+        description: seoDefaults.description,
+        logoUrl: seoDefaults.defaultOgImage
+      });
+  const aboutIndexable =
+    (!aboutPageSettings || hasAboutLocaleContent(aboutPageSettings.locales[locale])) &&
+    !shouldNoindexSeoPath(aboutPath, seoDefaults);
+  const jsonLd = aboutIndexable ? [
     buildBreadcrumbJsonLd({
       locale,
       siteUrl: seoDefaults.siteUrl,
@@ -74,24 +103,8 @@ export async function AboutUsContent({ locale = "zh" }: { locale?: Locale }) {
         { name: navT("about"), path: aboutPath }
       ]
     }),
-    buildOrganizationJsonLd({
-      siteName: seoDefaults.siteName,
-      siteUrl: seoDefaults.siteUrl,
-      description: seoDefaults.description,
-      logoUrl: seoDefaults.defaultOgImage
-    }),
-    buildLocalBusinessJsonLd({
-      siteName: seoDefaults.siteName,
-      siteUrl: seoDefaults.siteUrl,
-      description: seoDefaults.description,
-      logoUrl: seoDefaults.defaultOgImage,
-      email: contactSettings.contactEmail,
-      phone: contactSettings.phoneNumber
-        ? `${contactSettings.phoneCountryCode} ${contactSettings.phoneNumber}`
-        : contactSettings.phone,
-      address: aboutMapAddress
-    })
-  ];
+    organizationJsonLd
+  ] : [];
 
   return (
     <StorefrontShell locale={locale}>
@@ -221,7 +234,24 @@ export async function ContactUsContent({
   const sourcePath = productContext?.productSlug
     ? localePathFor(`/products/${productContext.productSlug}`, locale)
     : localePathFor("/contact-us", locale);
-  const jsonLd = [
+  const organizationJsonLd = settings.address
+    ? buildLocalBusinessJsonLd({
+        siteName: settings.companyName || seoDefaults.siteName,
+        siteUrl: seoDefaults.siteUrl,
+        description: seoDefaults.description,
+        logoUrl: seoDefaults.defaultOgImage,
+        email: settings.contactEmail,
+        phone: contactPhone,
+        address: settings.address
+      })
+    : buildOrganizationJsonLd({
+        siteName: seoDefaults.siteName,
+        siteUrl: seoDefaults.siteUrl,
+        description: seoDefaults.description,
+        logoUrl: seoDefaults.defaultOgImage
+      });
+  const contactIndexable = !shouldNoindexSeoPath("/contact-us", seoDefaults);
+  const jsonLd = contactIndexable ? [
     buildBreadcrumbJsonLd({
       locale,
       siteUrl: seoDefaults.siteUrl,
@@ -230,22 +260,8 @@ export async function ContactUsContent({
         { name: navT("contact"), path: "/contact-us" }
       ]
     }),
-    buildOrganizationJsonLd({
-      siteName: seoDefaults.siteName,
-      siteUrl: seoDefaults.siteUrl,
-      description: seoDefaults.description,
-      logoUrl: seoDefaults.defaultOgImage
-    }),
-    buildLocalBusinessJsonLd({
-      siteName: settings.companyName || seoDefaults.siteName,
-      siteUrl: seoDefaults.siteUrl,
-      description: seoDefaults.description,
-      logoUrl: seoDefaults.defaultOgImage,
-      email: settings.contactEmail,
-      phone: contactPhone,
-      address: settings.address
-    })
-  ];
+    organizationJsonLd
+  ] : [];
 
   return (
     <StorefrontShell locale={locale}>
@@ -368,7 +384,8 @@ export async function BlogContent({ locale = "zh" }: { locale?: Locale }) {
     getTranslations({ locale, namespace: "blog" }),
     getTranslations({ locale, namespace: "common" })
   ]);
-  const jsonLd = [
+  const blogIndexable = !shouldNoindexSeoPath(buildBlogPublicPath(locale), seoDefaults);
+  const jsonLd = blogIndexable ? [
     buildBreadcrumbJsonLd({
       locale,
       siteUrl: seoDefaults.siteUrl,
@@ -384,7 +401,7 @@ export async function BlogContent({ locale = "zh" }: { locale?: Locale }) {
       name: t("title"),
       description: t("description")
     })
-  ];
+  ] : [];
   const featuredPosts = blogSettings.featuredPosts.enabled
     ? blogSettings.featuredPosts.postIds.map((id) => posts.find((post) => post.id === id)).filter((post): post is StorefrontBlogPost => Boolean(post)).slice(0, blogSettings.featuredPosts.maxItems)
     : [];
@@ -426,10 +443,13 @@ async function BlogArchiveContent({ slug, locale, kind }: { slug: string; locale
     ? [...archive.posts].sort((left, right) => (featuredOrder.get(left.id) ?? Number.MAX_SAFE_INTEGER) - (featuredOrder.get(right.id) ?? Number.MAX_SAFE_INTEGER))
     : archive.posts;
   const path = `/blog/${kind}/${archive.slug}`;
-  const jsonLd = [
+  const archiveIndexable =
+    archivePosts.length > 0 &&
+    !shouldNoindexSeoPath(buildBlogPublicPath(locale, `${kind}/${archive.slug}`), seoDefaults);
+  const jsonLd = archiveIndexable ? [
     buildBreadcrumbJsonLd({ locale, siteUrl: seoDefaults.siteUrl, items: [{ name: commonT("home"), path: "/" }, { name: t("title"), path: "/blog" }, { name: archive.name, path }] }),
     buildCollectionPageJsonLd({ locale, siteUrl: seoDefaults.siteUrl, path, name: `${label}: ${archive.name}`, description: archive.description || archive.metaDescription || "" })
-  ];
+  ] : [];
 
   return <StorefrontShell locale={locale}><JsonLd data={jsonLd} /><section className="min-h-[calc(100vh-13rem)] space-y-8 py-12"><header className="max-w-3xl space-y-3"><p className="break-words text-sm uppercase tracking-wide text-muted-foreground">{label}</p><h1 className="break-words text-3xl font-semibold sm:text-4xl">{archive.name}</h1>{archive.description ? <p className="break-words leading-7 text-muted-foreground">{archive.description}</p> : null}</header><BlogPostGrid posts={archivePosts} locale={locale} settings={blogSettings} emptyLabel={t("archiveEmpty")} readMoreLabel={t("readMore")} readingTimeLabel={(minutes) => t("readingTime", { minutes })} /></section></StorefrontShell>;
 }
@@ -495,15 +515,19 @@ export async function BlogPostContent({
         showBySameCategory: blogSettings.relatedPosts.showBySameCategory
       })
     : [];
-  const jsonLd = [
+  const postIndexable =
+    Boolean(publishedPost) &&
+    !shouldNoindexSeoPath(postPath, seoDefaults);
+  const jsonLd = postIndexable ? [
     buildArticleJsonLd({
       post,
       locale,
       siteName: seoDefaults.siteName,
       siteUrl: seoDefaults.siteUrl,
       logoUrl: seoDefaults.defaultOgImage,
-      authorName: blogSettings.defaults.defaultAuthorName || seoDefaults.siteName,
-      defaultImageUrl: seoDefaults.defaultOgImage
+      authorName: blogSettings.defaults.defaultAuthorName,
+      defaultImageUrl: seoDefaults.defaultOgImage,
+      canonicalPath: postPath
     }),
     buildBreadcrumbJsonLd({
       locale,
@@ -511,10 +535,10 @@ export async function BlogPostContent({
       items: [
         { name: commonT("home"), path: "/" },
         { name: t("title"), path: "/blog" },
-        { name: post.title, path: `/blog/${post.slug}` }
+        { name: post.title, path: postPath }
       ]
     })
-  ];
+  ] : [];
 
   return (
     <StorefrontShell locale={locale} alternateLocalePaths={alternateLocalePaths}>

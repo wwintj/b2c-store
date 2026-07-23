@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import "./globals.css";
 import { GoogleAnalytics } from "@/components/google-analytics";
 import { CookieConsentProvider } from "@/components/storefront/cookie-consent-provider";
@@ -7,7 +8,8 @@ import { getSearchEngineSubmissionSettings } from "@/lib/seo/search-engine-submi
 import { getCookieConsentSettings } from "@/lib/settings/cookie-consent-settings";
 import { getGoogleIntegrationsSettings } from "@/lib/settings/google-integrations-settings";
 import { localePathFor } from "@/i18n/locale-detection";
-import { routing } from "@/i18n/routing";
+import { isLocale, routing } from "@/i18n/routing";
+import { seoHrefLangForLocale } from "@/lib/seo/alternate-languages";
 import { getPublishedPolicySitemapPages } from "@/lib/content/policies";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 
@@ -60,11 +62,15 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [googleSettings, cookieConsentSettings, publishedPolicies] = await Promise.all([
+  const [requestHeaders, googleSettings, cookieConsentSettings, publishedPolicies] = await Promise.all([
+    headers(),
     getGoogleIntegrationsSettings(),
     getCookieConsentSettings(),
     getPublishedPolicySitemapPages()
   ]);
+  const localeHeader = requestHeaders.get("x-next-intl-locale");
+  const localeCandidate = localeHeader ?? undefined;
+  const documentLocale = isLocale(localeCandidate) ? localeCandidate : "zh";
   const publishedPolicyKeys = new Set(publishedPolicies.map((page) => page.key));
   const legalPolicyUrls = {
     privacyPolicy: publishedPolicyKeys.has("privacy-policy")
@@ -76,7 +82,10 @@ export default async function RootLayout({
   };
 
   return (
-    <html lang="en">
+    <html
+      lang={seoHrefLangForLocale(documentLocale)}
+      dir={documentLocale === "ar" ? "rtl" : "ltr"}
+    >
       <body>
         {children}
         <CookieConsentProvider settings={cookieConsentSettings} legalPolicyUrls={legalPolicyUrls} />

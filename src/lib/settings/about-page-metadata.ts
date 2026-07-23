@@ -1,9 +1,10 @@
 import type { Locale } from "@/i18n/routing";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import {
-  getAboutLocalizedPaths,
+  getAboutIndexableLocalizedPaths,
   getAboutPageSettings,
-  getLocalizedAboutPageSettings
+  getLocalizedAboutPageSettings,
+  hasAboutLocaleContent
 } from "@/lib/settings/about-settings";
 
 const fallbackCopy: Record<Locale, { title: string; description: string }> = {
@@ -19,12 +20,13 @@ export async function buildAboutPageMetadata(locale: Locale) {
   const settings = await getAboutPageSettings();
   const localized = settings ? getLocalizedAboutPageSettings(settings, locale) : null;
   const fallback = fallbackCopy[locale] || fallbackCopy.en;
-  const localizedPaths = getAboutLocalizedPaths(settings);
+  const localizedPaths = getAboutIndexableLocalizedPaths(settings);
+  const hasExactLocaleContent = !settings || hasAboutLocaleContent(settings.locales[locale]);
   const seo = localized?.seo;
 
   return buildPageMetadata({
     locale,
-    path: localizedPaths[locale],
+    path: localizedPaths[locale] || "/about-us",
     localizedPaths,
     title: seo?.title || fallback.title,
     description: seo?.description || fallback.description,
@@ -35,6 +37,7 @@ export async function buildAboutPageMetadata(locale: Locale) {
     openGraphImageAlt: seo?.ogImageAlt || undefined,
     twitterTitle: seo?.twitterTitle || seo?.ogTitle || seo?.title || undefined,
     twitterDescription: seo?.twitterDescription || seo?.ogDescription || seo?.description || undefined,
-    twitterImage: seo?.twitterImageUrl || seo?.ogImageUrl || null
+    twitterImage: seo?.twitterImageUrl || seo?.ogImageUrl || null,
+    noIndex: !hasExactLocaleContent
   });
 }

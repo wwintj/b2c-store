@@ -21,11 +21,13 @@ const copy: Record<Locale, { title: string; description: string }> = {
 };
 
 export async function generateMetadata({
-  params
+  params,
+  searchParams
 }: {
   params: Promise<{ locale: string; slug: string }>;
+  searchParams: Promise<{ page?: string; q?: string }>;
 }) {
-  const { locale, slug } = await params;
+  const [{ locale, slug }, query] = await Promise.all([params, searchParams]);
   const currentLocale = isLocale(locale) ? locale : "zh";
   const resolution = await resolveActiveCategoryBySlug(slug, currentLocale);
 
@@ -36,7 +38,8 @@ export async function generateMetadata({
       locale: currentLocale,
       path: "/products",
       title: text.title,
-      description: text.description
+      description: text.description,
+      noIndex: true
     });
   }
   const category = resolution.category;
@@ -49,7 +52,8 @@ export async function generateMetadata({
     title: category.seoTitle || category.name,
     description: category.seoDescription || category.description || t("categoryDescriptionFallback"),
     localizedPaths: resolution.localizedPaths,
-    hrefLangByLocale: { zh: "zh-CN" }
+    hrefLangByLocale: { zh: "zh-CN" },
+    noIndex: Boolean(query.q?.trim() || (Number(query.page) || 1) > 1)
   });
 }
 

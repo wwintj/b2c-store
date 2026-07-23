@@ -97,7 +97,8 @@ export async function buildBlogPostMetadata({
       locale,
       path: `/blog/${slug}`,
       title: fallbackTitle,
-      description: defaults.description
+      description: defaults.description,
+      noIndex: true
     });
   }
 

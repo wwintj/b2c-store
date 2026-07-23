@@ -102,3 +102,41 @@ export function localizedLifecyclePath(path: string, locale: Locale) {
   }
   return normalizeLifecyclePath(`/${locale}${normalized}`);
 }
+
+export function createsRedirectCycle({
+  rules,
+  id,
+  sourcePath,
+  targetPath,
+  enabled = true
+}: {
+  rules: UrlLifecycleRule[];
+  id?: string;
+  sourcePath: string;
+  targetPath: string;
+  enabled?: boolean;
+}) {
+  if (!enabled) return false;
+
+  const redirects = new Map<string, string>();
+  for (const rule of rules) {
+    if (
+      rule.id === id ||
+      !rule.enabled ||
+      (rule.action !== "permanent_redirect" && rule.action !== "temporary_redirect")
+    ) {
+      continue;
+    }
+    redirects.set(rule.sourcePath, rule.targetPath);
+  }
+  redirects.set(sourcePath, targetPath);
+
+  const visited = new Set<string>();
+  let current: string | undefined = sourcePath;
+  while (current) {
+    if (visited.has(current)) return true;
+    visited.add(current);
+    current = redirects.get(current);
+  }
+  return false;
+}

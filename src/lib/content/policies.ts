@@ -36,6 +36,7 @@ export type ResolvedPolicyPage = {
   sortOrder: number;
   updatedAt: Date;
   translation: PolicyTranslationInput;
+  hasExactLocaleTranslation: boolean;
 };
 
 type StaticPolicy = {
@@ -312,7 +313,8 @@ export function fallbackPolicyPage(key: PolicyPageKey, locale: Locale): Resolved
     status: "published",
     sortOrder: policy.sortOrder,
     updatedAt: new Date("2026-06-18T00:00:00.000Z"),
-    translation: defaultTranslationFor(key, locale)
+    translation: defaultTranslationFor(key, locale),
+    hasExactLocaleTranslation: true
   };
 }
 
@@ -473,7 +475,13 @@ export async function getPolicyPageForLocale(key: PolicyPageKey, locale: Locale)
     status: page.status,
     sortOrder: page.sortOrder,
     updatedAt: page.updatedAt,
-    translation: resolveTranslation(translations, locale, fallbackPolicyPage(key, locale).translation)
+    translation: resolveTranslation(translations, locale, fallbackPolicyPage(key, locale).translation),
+    hasExactLocaleTranslation: translations.some((translation) =>
+      translation.locale === locale &&
+      translation.title.trim() &&
+      translation.slug.trim() &&
+      translation.content.trim()
+    )
   };
 }
 
@@ -542,6 +550,10 @@ export async function getPublishedPolicySitemapPages() {
       updatedAt: true,
       translations: {
         select: {
+          locale: true,
+          title: true,
+          slug: true,
+          content: true,
           updatedAt: true
         }
       }
@@ -552,7 +564,8 @@ export async function getPublishedPolicySitemapPages() {
   if (!pages.length) {
     return policyPageKeys.map((key) => ({
       key,
-      updatedAt: fallbackPolicyPage(key, "en").updatedAt
+      updatedAt: fallbackPolicyPage(key, "en").updatedAt,
+      locales: [...routing.locales]
     }));
   }
 
@@ -563,6 +576,14 @@ export async function getPublishedPolicySitemapPages() {
       updatedAt: page.translations.reduce(
         (latest, translation) => (translation.updatedAt > latest ? translation.updatedAt : latest),
         page.updatedAt
-      )
+      ),
+      locales: page.translations
+        .filter((translation) =>
+          translation.title.trim() &&
+          translation.slug.trim() &&
+          translation.content.trim()
+        )
+        .map((translation) => translation.locale)
+        .filter((locale): locale is Locale => routing.locales.includes(locale as Locale))
     }));
 }

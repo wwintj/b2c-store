@@ -6,13 +6,13 @@ import { writeAuditLog } from "@/lib/admin/audit-log";
 import { localePathFor } from "@/i18n/locale-detection";
 import { routing, type Locale } from "@/i18n/routing";
 import { prisma } from "@/lib/prisma";
+import { parseSeoRuleListInput } from "@/lib/seo/indexing-policy";
 import {
   defaultSeoSettings,
   getSeoSettings,
   mergeFaqSeoSettings,
   mergeHomepageSeoSettings,
   normalizeSiteUrl,
-  splitPathList,
   type FaqSeoLocaleSettings,
   type HomepageSeoLocaleSettings,
   type SeoSettings
@@ -113,6 +113,10 @@ export async function saveSeoCoreSettings(formData: FormData) {
   const current = await getSeoSettings();
   const siteUrl = normalizeSiteUrl(text(formData.get("siteUrl")));
   if (!siteUrl) return { ok: false, error: "invalid_site_url" as const };
+  const defaultOgImage = text(formData.get("defaultOgImage"));
+  if (!isSafeImageUrl(defaultOgImage)) {
+    return { ok: false, error: "invalid_og_image_url" as const };
+  }
 
   const settings: SeoSettings = {
     ...current,
@@ -121,7 +125,7 @@ export async function saveSeoCoreSettings(formData: FormData) {
     siteUrl,
     defaultTitle: text(formData.get("defaultTitle")) || defaultSeoSettings.defaultTitle,
     defaultDescription: text(formData.get("defaultDescription")) || defaultSeoSettings.defaultDescription,
-    defaultOgImage: text(formData.get("defaultOgImage"))
+    defaultOgImage
   };
   await persistSeoSettings(settings);
   revalidateSeoSettings();
@@ -241,17 +245,24 @@ export async function saveSeoSitemapSettings(formData: FormData) {
 export async function saveSeoCrawlSettings(formData: FormData) {
   await requireSuperAdmin("/admin/seo/settings");
   const current = await getSeoSettings();
+  const disallowPaths = parseSeoRuleListInput(text(formData.get("disallowPaths")));
+  const allowPaths = parseSeoRuleListInput(text(formData.get("allowPaths")));
+  const noindexPaths = parseSeoRuleListInput(text(formData.get("noindexPaths")));
+  const extraNoindexPaths = parseSeoRuleListInput(text(formData.get("extraNoindexPaths")));
+  if ([disallowPaths, allowPaths, noindexPaths, extraNoindexPaths].some((result) => result.invalidPaths.length)) {
+    return { ok: false, error: "invalid_crawl_path" as const };
+  }
   const settings: SeoSettings = {
     ...current,
     robots: {
       enabled: checkbox(formData, "robotsEnabled"),
       includeSitemap: checkbox(formData, "includeSitemap"),
-      disallowPaths: splitPathList(text(formData.get("disallowPaths"))),
-      allowPaths: splitPathList(text(formData.get("allowPaths")))
+      disallowPaths: disallowPaths.paths,
+      allowPaths: allowPaths.paths
     },
     noindex: {
-      paths: splitPathList(text(formData.get("noindexPaths"))),
-      extraPaths: splitPathList(text(formData.get("extraNoindexPaths")))
+      paths: noindexPaths.paths,
+      extraPaths: extraNoindexPaths.paths
     }
   };
   await persistSeoSettings(settings);
@@ -274,13 +285,24 @@ export async function saveSeoSettings(formData: FormData) {
   if (!siteUrl) {
     return { ok: false, error: "invalid_site_url" as const };
   }
+  const defaultOgImage = text(formData.get("defaultOgImage"));
+  if (!isSafeImageUrl(defaultOgImage)) {
+    return { ok: false, error: "invalid_og_image_url" as const };
+  }
+  const disallowPaths = parseSeoRuleListInput(text(formData.get("disallowPaths")));
+  const allowPaths = parseSeoRuleListInput(text(formData.get("allowPaths")));
+  const noindexPaths = parseSeoRuleListInput(text(formData.get("noindexPaths")));
+  const extraNoindexPaths = parseSeoRuleListInput(text(formData.get("extraNoindexPaths")));
+  if ([disallowPaths, allowPaths, noindexPaths, extraNoindexPaths].some((result) => result.invalidPaths.length)) {
+    return { ok: false, error: "invalid_crawl_path" as const };
+  }
 
   const settings: SeoSettings = {
     enabled: checkbox(formData, "enabled"),
     siteUrl,
     defaultTitle: text(formData.get("defaultTitle")) || defaultSeoSettings.defaultTitle,
     defaultDescription: text(formData.get("defaultDescription")) || defaultSeoSettings.defaultDescription,
-    defaultOgImage: text(formData.get("defaultOgImage")),
+    defaultOgImage,
     indexingEnabled: checkbox(formData, "indexingEnabled"),
     home: current.home,
     faq: current.faq,
@@ -301,12 +323,12 @@ export async function saveSeoSettings(formData: FormData) {
     robots: {
       enabled: checkbox(formData, "robotsEnabled"),
       includeSitemap: checkbox(formData, "includeSitemap"),
-      disallowPaths: splitPathList(text(formData.get("disallowPaths"))),
-      allowPaths: splitPathList(text(formData.get("allowPaths")))
+      disallowPaths: disallowPaths.paths,
+      allowPaths: allowPaths.paths
     },
     noindex: {
-      paths: splitPathList(text(formData.get("noindexPaths"))),
-      extraPaths: splitPathList(text(formData.get("extraNoindexPaths")))
+      paths: noindexPaths.paths,
+      extraPaths: extraNoindexPaths.paths
     }
   };
 

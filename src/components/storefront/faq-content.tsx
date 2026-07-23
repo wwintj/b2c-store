@@ -3,6 +3,8 @@ import { JsonLd } from "@/components/seo/json-ld";
 import type { Locale } from "@/i18n/routing";
 import { getLocalizedPublishedFaqs } from "@/lib/faq";
 import { buildFaqPageJsonLd } from "@/lib/seo/json-ld";
+import { shouldNoindexSeoPath } from "@/lib/seo/indexing-policy";
+import { getSeoSiteDefaults } from "@/lib/seo/metadata";
 
 export const faqPageCopy: Record<Locale, FaqPageText> = {
   zh: {
@@ -99,8 +101,13 @@ export const faqPageCopy: Record<Locale, FaqPageText> = {
 
 export async function FaqContent({ locale }: { locale: Locale }) {
   const text = faqPageCopy[locale] ?? faqPageCopy.en;
-  const groups = await getLocalizedPublishedFaqs(locale, text.uncategorized);
-  const jsonLd = buildFaqPageJsonLd(groups.flatMap((group) => group.items));
+  const [groups, seoDefaults] = await Promise.all([
+    getLocalizedPublishedFaqs(locale, text.uncategorized),
+    getSeoSiteDefaults()
+  ]);
+  const jsonLd = shouldNoindexSeoPath("/faq", seoDefaults)
+    ? undefined
+    : buildFaqPageJsonLd(groups.flatMap((group) => group.items));
 
   return (
     <div className="space-y-10 py-10">
