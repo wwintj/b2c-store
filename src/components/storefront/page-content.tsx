@@ -324,7 +324,8 @@ export function BlogPostGrid({
   settings,
   emptyLabel,
   readMoreLabel,
-  readingTimeLabel
+  readingTimeLabel,
+  variant = "default"
 }: {
   posts: StorefrontBlogPost[];
   locale: Locale;
@@ -332,6 +333,7 @@ export function BlogPostGrid({
   emptyLabel: string;
   readMoreLabel: string;
   readingTimeLabel: (minutes: number) => string;
+  variant?: "default" | "homepage";
 }) {
   if (!posts.length) return <p className="rounded-md border bg-muted/30 p-5 text-sm text-muted-foreground">{emptyLabel}</p>;
 
@@ -339,15 +341,16 @@ export function BlogPostGrid({
     {posts.map((post) => {
       const postHref = buildBlogPublicPath(locale, post.slug);
       const coverImage = post.coverImageCardUrl || post.coverImageUrl || settings.defaults.defaultCoverImage;
-      return <article key={post.id} className="flex h-full flex-col overflow-hidden rounded-lg border bg-card transition-colors hover:border-primary/30 hover:shadow-sm">
-        {settings.listing.showCoverImage && coverImage ? <Link href={postHref} className="block overflow-hidden bg-muted"><img src={coverImage} srcSet={post.coverImageSrcSet} sizes="(min-width: 1280px) 33vw, (min-width: 768px) 50vw, 100vw" loading="lazy" decoding="async" alt={post.title} className="aspect-video w-full object-cover transition-transform duration-300 hover:scale-[1.02]" /></Link> : null}
+      const Title = variant === "homepage" ? "h3" : "h2";
+      return <article key={post.id} className={variant === "homepage" ? "group flex h-full flex-col overflow-hidden rounded-xl border border-border/70 bg-card transition duration-200 focus-within:border-primary/25 focus-within:ring-2 focus-within:ring-ring/40 motion-safe:hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-md" : "flex h-full flex-col overflow-hidden rounded-lg border bg-card transition-colors hover:border-primary/30 hover:shadow-sm"}>
+        {settings.listing.showCoverImage && coverImage ? <Link href={postHref} className="block overflow-hidden bg-muted"><img src={coverImage} srcSet={post.coverImageSrcSet} sizes="(min-width: 1280px) 33vw, (min-width: 768px) 50vw, 100vw" loading="lazy" decoding="async" alt={post.title} className={variant === "homepage" ? "aspect-video w-full object-cover transition-transform duration-300 motion-safe:group-hover:scale-[1.02]" : "aspect-video w-full object-cover transition-transform duration-300 hover:scale-[1.02]"} /></Link> : null}
         <div className="flex flex-1 flex-col p-5">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             {post.categoryName && post.categorySlug ? <Link href={buildBlogPublicPath(locale, `category/${post.categorySlug}`)} className="font-medium uppercase tracking-wide text-primary hover:underline">{post.categoryName}</Link> : null}
             {settings.listing.showPublishedAt ? <span>{formatBlogDate(post.publishedAt, locale)}</span> : null}
             {settings.listing.showReadingTime ? <span>{readingTimeLabel(getContentStats(post.content, locale).minutes)}</span> : null}
           </div>
-          <h2 className="mt-3 break-words text-xl font-semibold leading-snug"><Link href={postHref} className="transition-colors hover:text-primary">{post.title}</Link></h2>
+          <Title className="mt-3 break-words text-xl font-semibold leading-snug"><Link href={postHref} className="transition-colors hover:text-primary">{post.title}</Link></Title>
           {settings.listing.showExcerpt && post.excerpt ? <p className="mt-3 line-clamp-2 text-sm leading-6 text-muted-foreground">{post.excerpt}</p> : null}
           <div className="mt-auto pt-5"><Link href={postHref} className="inline-flex text-sm font-medium text-primary hover:underline">{readMoreLabel} <span aria-hidden="true" className="ms-1">→</span></Link></div>
         </div>
