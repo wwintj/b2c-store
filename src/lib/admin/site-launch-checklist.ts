@@ -4,7 +4,7 @@ import { routing, type Locale } from "@/i18n/routing";
 import { defaultPathLocale } from "@/i18n/locale-detection";
 import { getMediaSeoAuditData } from "@/lib/admin/media-seo-audit";
 import { prisma } from "@/lib/prisma";
-import { getPublishedPolicySitemapPages } from "@/lib/content/policies";
+import { getAdminPolicyPages, getPublishedPolicySitemapPages } from "@/lib/content/policies";
 import { getSearchEngineSubmissionSettings } from "@/lib/seo/search-engine-submission-settings";
 import { getSeoSettings } from "@/lib/seo/seo-settings";
 import { getUrlLifecycleSettings } from "@/lib/seo/url-lifecycle-settings";
@@ -14,7 +14,6 @@ import { getContactSettings } from "@/lib/settings/contact-settings";
 import { getCookieConsentSettings } from "@/lib/settings/cookie-consent-settings";
 import { getCurrencySettings } from "@/lib/settings/currency-settings";
 import { getGoogleIntegrationsSettings } from "@/lib/settings/google-integrations-settings";
-import { getLegalPagesSettings } from "@/lib/settings/legal-pages-settings";
 import { getNotificationSettings, toPublicNotificationSettings } from "@/lib/settings/notification-settings";
 import { getPaymentSettings, toPublicPaymentSettings } from "@/lib/settings/payment-settings";
 import { getSiteLanguageSettings } from "@/lib/settings/site-language-settings";
@@ -249,18 +248,18 @@ const actionableDefaults: Record<
     actionLabel: "去通知设置"
   },
   privacy: {
-    sourceLabel: "站点配置 / Legal Pages",
+    sourceLabel: "页面管理 / 法律与合规",
     details: "Privacy Policy 未启用、未填写或内容过短。",
     impact: "隐私政策是站点上线的基础信任页面，也会影响广告投放和部分市场合规。",
     suggestion: "补齐隐私政策内容，并确认前台 Privacy Policy 页面可以访问。",
-    actionLabel: "去 Legal Pages"
+    actionLabel: "去法律与合规"
   },
   "cookie-policy": {
-    sourceLabel: "站点配置 / Legal Pages",
+    sourceLabel: "页面管理 / 法律与合规",
     details: "Cookie Policy 未启用、未填写或内容过短。",
     impact: "如果站点使用统计、营销或偏好 Cookie，缺少说明会影响合规和用户信任。",
     suggestion: "补齐 Cookie Policy，并和 Cookie Consent 设置保持一致。",
-    actionLabel: "去 Legal Pages"
+    actionLabel: "去法律与合规"
   },
   terms: {
     sourceLabel: "内容管理 / 政策页面",
@@ -456,8 +455,13 @@ function makeActionableGroups(groups: LaunchChecklistGroup[]) {
   }));
 }
 
-function hasConfiguredLegalContent(content: Record<Locale, string>, enabledLocales: Locale[]) {
-  return enabledLocales.some((locale) => (content[locale] || content.en || "").trim().length >= 120);
+function hasConfiguredPolicyContent(
+  page: Awaited<ReturnType<typeof getAdminPolicyPages>>[number] | undefined,
+  enabledLocales: Locale[]
+) {
+  return page?.status === "published" && enabledLocales.some((locale) =>
+    (page.translations.find((translation) => translation.locale === locale)?.content ?? "").trim().length >= 120
+  );
 }
 
 async function getProductCounts() {
@@ -588,7 +592,7 @@ export async function getSiteLaunchChecklist({
     searchSettings,
     googleSettings,
     contactSettings,
-    legalSettings,
+    policyRecords,
     policyPages,
     aboutSettings,
     cookieSettings,
@@ -611,7 +615,7 @@ export async function getSiteLaunchChecklist({
     getSearchEngineSubmissionSettings(),
     getGoogleIntegrationsSettings(),
     getContactSettings(),
-    getLegalPagesSettings(),
+    getAdminPolicyPages(),
     getPublishedPolicySitemapPages(),
     getAboutPageSettings(),
     getCookieConsentSettings(),
@@ -633,6 +637,7 @@ export async function getSiteLaunchChecklist({
   const publicNotifications = toPublicNotificationSettings(notificationSettings);
   const enabledLocales = languageSettings.enabledLocales;
   const legalPolicyKeys = new Set(policyPages.map((page) => page.key));
+  const policyRecordsByKey = new Map(policyRecords.map((page) => [page.key, page]));
   const hasStripe = publicPayment.stripe.enabled && publicPayment.stripe.publishableKey && publicPayment.stripe.hasSecretKey;
   const hasPaypal = publicPayment.paypal.enabled && publicPayment.paypal.clientId && publicPayment.paypal.hasClientSecret;
   const hasManualPayment =
@@ -938,21 +943,21 @@ export async function getSiteLaunchChecklist({
       label: "法务与信任",
       description: "隐私、Cookie、条款、About 和 Contact 页面可信度。",
       items: [
-        legalSettings.enabled && legalSettings.privacyPolicy.enabled && hasConfiguredLegalContent(legalSettings.privacyPolicy.content, enabledLocales)
-          ? item("privacy", "Privacy Policy 已配置", "passed", "info", undefined, undefined, "/admin/settings/legal-pages")
-          : item("privacy", "Privacy Policy 缺失或内容过短", "failed", "blocker", undefined, "请补齐隐私政策内容。", "/admin/settings/legal-pages"),
-        legalSettings.enabled && legalSettings.cookiePolicy.enabled && hasConfiguredLegalContent(legalSettings.cookiePolicy.content, enabledLocales)
-          ? item("cookie-policy", "Cookie Policy 已配置", "passed", "info", undefined, undefined, "/admin/settings/legal-pages")
-          : item("cookie-policy", "Cookie Policy 缺失或内容过短", "warning", "warning", undefined, "建议补齐 Cookie Policy。", "/admin/settings/legal-pages"),
+        hasConfiguredPolicyContent(policyRecordsByKey.get("privacy-policy"), enabledLocales)
+          ? item("privacy", "Privacy Policy 已配置", "passed", "info", undefined, undefined, "/admin/content/legal")
+          : item("privacy", "Privacy Policy 缺失或内容过短", "failed", "blocker", undefined, "请补齐隐私政策内容。", "/admin/content/legal"),
+        hasConfiguredPolicyContent(policyRecordsByKey.get("cookie-policy"), enabledLocales)
+          ? item("cookie-policy", "Cookie Policy 已配置", "passed", "info", undefined, undefined, "/admin/content/legal")
+          : item("cookie-policy", "Cookie Policy 缺失或内容过短", "warning", "warning", undefined, "建议补齐 Cookie Policy。", "/admin/content/legal"),
         legalPolicyKeys.has("terms-of-service")
-          ? item("terms", "Terms of Service 页面可用", "passed", "info", undefined, undefined, "/admin/content/policies")
-          : item("terms", "Terms of Service 页面缺失", "warning", "warning", undefined, "请检查政策页面管理。", "/admin/content/policies"),
+          ? item("terms", "Terms of Service 页面可用", "passed", "info", undefined, undefined, "/admin/content/legal")
+          : item("terms", "Terms of Service 页面缺失", "warning", "warning", undefined, "请检查政策页面管理。", "/admin/content/legal"),
         contactSettings.formEnabled || hasText(contactSettings.contactEmail)
           ? item("contact-page", "Contact Us 页面具备基础联系能力", "passed", "info", undefined, undefined, "/admin/content/contact-us")
           : item("contact-page", "Contact Us 页面联系能力不足", "warning", "warning", undefined, "请补充联系方式或启用表单。", "/admin/content/contact-us"),
         cookieSettings.enabled
-          ? item("cookie-consent", "Cookie Consent 已启用", "passed", "info", undefined, undefined, "/admin/seo/cookie-consent")
-          : item("cookie-consent", "Cookie Consent 未启用", "warning", "warning", undefined, "如果使用 Analytics/Marketing Cookie，建议启用 Cookie Consent。", "/admin/seo/cookie-consent"),
+          ? item("cookie-consent", "Cookie Consent 已启用", "passed", "info", undefined, undefined, "/admin/content/legal/cookie-consent")
+          : item("cookie-consent", "Cookie Consent 未启用", "warning", "warning", undefined, "如果使用 Analytics/Marketing Cookie，建议启用 Cookie Consent。", "/admin/content/legal/cookie-consent"),
         siteSettings.footerSettings.footerConfig.columns.some((column) => column.enabled && column.type === "legalPages")
           ? item("footer-legal", "Footer legal links 区块已启用", "passed", "info", undefined, undefined, "/admin/settings/footer")
           : item("footer-legal", "Footer legal links 区块未启用", "warning", "warning", undefined, "建议在页脚展示法律政策链接。", "/admin/settings/footer")

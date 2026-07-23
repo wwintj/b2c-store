@@ -16,7 +16,7 @@ import { getSeoSettings, normalizeSiteUrl } from "@/lib/seo/seo-settings";
 import { getSearchEngineSubmissionSettings } from "@/lib/seo/search-engine-submission-settings";
 import { getCookieConsentSettings } from "@/lib/settings/cookie-consent-settings";
 import { getGoogleIntegrationsSettings } from "@/lib/settings/google-integrations-settings";
-import { getLegalPagesSettings } from "@/lib/settings/legal-pages-settings";
+import { getPublishedPolicySitemapPages } from "@/lib/content/policies";
 
 export type { SeoLiveCheckGroup, SeoLiveCheckItem, SeoLiveCheckStatus } from "@/lib/admin/seo-live-check-rules";
 
@@ -184,12 +184,12 @@ function checkVerification(result: FetchTextResult, id: string, label: string, m
 export async function buildSeoLiveChecks(): Promise<SeoLiveChecksResult> {
   await requireSuperAdmin("/admin/seo");
 
-  const [seoSettings, searchSettings, googleSettings, cookieSettings, legalSettings] = await Promise.all([
+  const [seoSettings, searchSettings, googleSettings, cookieSettings, policyPages] = await Promise.all([
     getSeoSettings(),
     getSearchEngineSubmissionSettings(),
     getGoogleIntegrationsSettings(),
     getCookieConsentSettings(),
-    getLegalPagesSettings()
+    getPublishedPolicySitemapPages()
   ]);
   const siteUrl = normalizeSiteUrl(seoSettings.siteUrl);
 
@@ -207,10 +207,11 @@ export async function buildSeoLiveChecks(): Promise<SeoLiveChecksResult> {
   const robotsUrl = `${siteUrl}/robots.txt`;
   const homepageUrl = `${siteUrl}/`;
   const indexNowUrl = searchSettings.indexNow.enabled && searchSettings.indexNow.key ? `${siteUrl}/${searchSettings.indexNow.key}.txt` : "";
-  const privacyUrl = legalSettings.enabled && legalSettings.privacyPolicy.enabled
+  const publishedPolicyKeys = new Set(policyPages.map((page) => page.key));
+  const privacyUrl = publishedPolicyKeys.has("privacy-policy")
     ? policyUrl(cookieSettings.privacyPolicyUrl, "/privacy-policy", siteUrl)
     : policyUrl(cookieSettings.privacyPolicyUrl, "", siteUrl);
-  const cookieUrl = legalSettings.enabled && legalSettings.cookiePolicy.enabled
+  const cookieUrl = publishedPolicyKeys.has("cookie-policy")
     ? policyUrl(cookieSettings.cookiePolicyUrl, "/cookie-policy", siteUrl)
     : policyUrl(cookieSettings.cookiePolicyUrl, "", siteUrl);
 
@@ -235,8 +236,8 @@ export async function buildSeoLiveChecks(): Promise<SeoLiveChecksResult> {
     homepageAvailable ? checkVerification(homepageResult, "yandex-verification", "Yandex 验证 Meta", "yandex-verification", searchSettings.verification.yandex) : skippedHomepageCheck("yandex-verification", "Yandex 验证 Meta", "search", "/admin/seo/search-engines"),
     homepageAvailable ? checkVerification(homepageResult, "baidu-verification", "百度验证 Meta", "baidu-site-verification", searchSettings.verification.baidu) : skippedHomepageCheck("baidu-verification", "百度验证 Meta", "search", "/admin/seo/search-engines"),
     checkIndexNow(indexNowResult, siteUrl, searchSettings.indexNow.enabled, searchSettings.indexNow.key),
-    checkPolicyPage("Privacy Policy", "privacy-policy", privacyResult, Boolean(privacyUrl), "/admin/settings/legal-pages"),
-    checkPolicyPage("Cookie Policy", "cookie-policy", cookieResult, Boolean(cookieUrl), "/admin/settings/legal-pages")
+    checkPolicyPage("Privacy Policy", "privacy-policy", privacyResult, Boolean(privacyUrl), "/admin/content/legal"),
+    checkPolicyPage("Cookie Policy", "cookie-policy", cookieResult, Boolean(cookieUrl), "/admin/content/legal")
   ];
 
   return summarize(items, siteUrl);

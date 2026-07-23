@@ -3,7 +3,7 @@ import type { SeoSettings } from "@/lib/seo/seo-settings";
 import type { SearchEngineSubmissionSettings } from "@/lib/seo/search-engine-submission-settings";
 import type { CookieConsentSettings } from "@/lib/settings/cookie-consent-settings";
 import type { GoogleIntegrationsSettings } from "@/lib/settings/google-integrations-settings";
-import type { LegalPageKey, LegalPagesSettings } from "@/lib/settings/legal-pages-settings";
+import type { PolicyPageKey } from "@/lib/content/policies";
 
 export type ReadinessStatus = "passed" | "warning" | "missing";
 export type ReadinessGroup = "tracking" | "privacy" | "legal" | "search" | "technical";
@@ -42,14 +42,19 @@ function hasText(value: string | undefined | null) {
   return Boolean(value?.trim());
 }
 
-function legalPageAvailable(settings: LegalPagesSettings, pageKey: LegalPageKey) {
-  return settings.enabled && settings[pageKey].enabled;
+type LegalPolicyReadiness = Partial<Record<PolicyPageKey, {
+  status: string;
+  translations: Partial<Record<Locale, { title: string; content: string }>>;
+}>>;
+
+function legalPageAvailable(settings: LegalPolicyReadiness, pageKey: PolicyPageKey) {
+  return settings[pageKey]?.status === "published";
 }
 
-function missingLegalLocales(settings: LegalPagesSettings, pageKey: LegalPageKey) {
+function missingLegalLocales(settings: LegalPolicyReadiness, pageKey: PolicyPageKey) {
   const page = settings[pageKey];
-  if (!settings.enabled || !page.enabled) return [];
-  return routing.locales.filter((locale) => !hasText(page.titles[locale]) || !hasText(page.content[locale]));
+  if (!page || page.status !== "published") return [];
+  return routing.locales.filter((locale) => !hasText(page.translations[locale]?.title) || !hasText(page.translations[locale]?.content));
 }
 
 function formatLocales(locales: Locale[]) {
@@ -66,11 +71,11 @@ export function buildSeoReadinessDashboard({
   seo: SeoSettings;
   google: GoogleIntegrationsSettings;
   cookie: CookieConsentSettings;
-  legal: LegalPagesSettings;
+  legal: LegalPolicyReadiness;
   search: SearchEngineSubmissionSettings;
 }): SeoReadinessDashboard {
-  const privacyMissing = missingLegalLocales(legal, "privacyPolicy");
-  const cookieMissing = missingLegalLocales(legal, "cookiePolicy");
+  const privacyMissing = missingLegalLocales(legal, "privacy-policy");
+  const cookieMissing = missingLegalLocales(legal, "cookie-policy");
   const anySearchVerification = Boolean(
     google.searchConsole.verificationCode ||
     search.verification.bing ||
@@ -121,7 +126,7 @@ export function buildSeoReadinessDashboard({
       description: cookie.enabled ? "前台 Cookie Consent 已启用。" : "Cookie Consent 当前关闭。",
       status: cookie.enabled ? "passed" : "warning",
       actionLabel: "Open Cookie Consent",
-      actionHref: "/admin/seo/cookie-consent"
+      actionHref: "/admin/content/legal/cookie-consent"
     },
     {
       id: "analytics-consent-controls-ga4",
@@ -134,7 +139,7 @@ export function buildSeoReadinessDashboard({
           : "GA4 已启用，但 Cookie Consent 或 Analytics 分类未启用。",
       status: !google.analytics.enabled || (cookie.enabled && cookie.categories.analytics.enabled) ? "passed" : "warning",
       actionLabel: "Open Cookie Consent",
-      actionHref: "/admin/seo/cookie-consent"
+      actionHref: "/admin/content/legal/cookie-consent"
     },
     {
       id: "privacy-policy-link",
@@ -142,14 +147,14 @@ export function buildSeoReadinessDashboard({
       title: "Privacy Policy link available",
       description: cookie.privacyPolicyUrl
         ? "Cookie Banner 已配置自定义 Privacy Policy URL。"
-        : legalPageAvailable(legal, "privacyPolicy")
+        : legalPageAvailable(legal, "privacy-policy")
           ? "可使用站内 Privacy Policy 页面作为隐私链接。"
           : "缺少 Privacy Policy URL，且站内 Privacy Policy 未启用。",
-      status: cookie.privacyPolicyUrl || legalPageAvailable(legal, "privacyPolicy") ? "passed" : "missing",
+      status: cookie.privacyPolicyUrl || legalPageAvailable(legal, "privacy-policy") ? "passed" : "missing",
       actionLabel: "Open Cookie Consent",
-      actionHref: "/admin/seo/cookie-consent",
+      actionHref: "/admin/content/legal/cookie-consent",
       secondaryActionLabel: "Open Legal Pages",
-      secondaryActionHref: "/admin/settings/legal-pages"
+      secondaryActionHref: "/admin/content/legal"
     },
     {
       id: "cookie-policy-link",
@@ -157,32 +162,32 @@ export function buildSeoReadinessDashboard({
       title: "Cookie Policy link available",
       description: cookie.cookiePolicyUrl
         ? "Cookie Banner 已配置自定义 Cookie Policy URL。"
-        : legalPageAvailable(legal, "cookiePolicy")
+        : legalPageAvailable(legal, "cookie-policy")
           ? "可使用站内 Cookie Policy 页面作为 Cookie 链接。"
           : "缺少 Cookie Policy URL，且站内 Cookie Policy 未启用。",
-      status: cookie.cookiePolicyUrl || legalPageAvailable(legal, "cookiePolicy") ? "passed" : "missing",
+      status: cookie.cookiePolicyUrl || legalPageAvailable(legal, "cookie-policy") ? "passed" : "missing",
       actionLabel: "Open Cookie Consent",
-      actionHref: "/admin/seo/cookie-consent",
+      actionHref: "/admin/content/legal/cookie-consent",
       secondaryActionLabel: "Open Legal Pages",
-      secondaryActionHref: "/admin/settings/legal-pages"
+      secondaryActionHref: "/admin/content/legal"
     },
     {
       id: "legal-pages-enabled",
       group: "legal",
       title: "Legal Pages enabled",
-      description: legal.enabled ? "Legal Pages 已启用。" : "Legal Pages 当前关闭。",
-      status: legal.enabled ? "passed" : "warning",
+      description: legalPageAvailable(legal, "privacy-policy") && legalPageAvailable(legal, "cookie-policy") ? "核心法律页面已发布。" : "核心法律页面尚未全部发布。",
+      status: legalPageAvailable(legal, "privacy-policy") && legalPageAvailable(legal, "cookie-policy") ? "passed" : "warning",
       actionLabel: "Open Legal Pages",
-      actionHref: "/admin/settings/legal-pages"
+      actionHref: "/admin/content/legal"
     },
     {
       id: "privacy-policy-enabled",
       group: "legal",
       title: "Privacy Policy enabled",
-      description: legalPageAvailable(legal, "privacyPolicy") ? "Privacy Policy 页面已启用。" : "Privacy Policy 页面未启用。",
-      status: legalPageAvailable(legal, "privacyPolicy") ? "passed" : "warning",
+      description: legalPageAvailable(legal, "privacy-policy") ? "Privacy Policy 页面已发布。" : "Privacy Policy 页面未发布。",
+      status: legalPageAvailable(legal, "privacy-policy") ? "passed" : "warning",
       actionLabel: "Open Legal Pages",
-      actionHref: "/admin/settings/legal-pages",
+      actionHref: "/admin/content/legal",
       secondaryActionLabel: "View Privacy Policy",
       secondaryActionHref: "/privacy-policy"
     },
@@ -190,10 +195,10 @@ export function buildSeoReadinessDashboard({
       id: "cookie-policy-enabled",
       group: "legal",
       title: "Cookie Policy enabled",
-      description: legalPageAvailable(legal, "cookiePolicy") ? "Cookie Policy 页面已启用。" : "Cookie Policy 页面未启用。",
-      status: legalPageAvailable(legal, "cookiePolicy") ? "passed" : "warning",
+      description: legalPageAvailable(legal, "cookie-policy") ? "Cookie Policy 页面已发布。" : "Cookie Policy 页面未发布。",
+      status: legalPageAvailable(legal, "cookie-policy") ? "passed" : "warning",
       actionLabel: "Open Legal Pages",
-      actionHref: "/admin/settings/legal-pages",
+      actionHref: "/admin/content/legal",
       secondaryActionLabel: "View Cookie Policy",
       secondaryActionHref: "/cookie-policy"
     },
@@ -209,7 +214,7 @@ export function buildSeoReadinessDashboard({
         : "已启用法律页面的 6 种语言 title/content 均有内容。",
       status: privacyMissing.length || cookieMissing.length ? "warning" : "passed",
       actionLabel: "Open Legal Pages",
-      actionHref: "/admin/settings/legal-pages"
+      actionHref: "/admin/content/legal"
     },
     {
       id: "indexnow-enabled",

@@ -8,7 +8,7 @@ import { getCookieConsentSettings } from "@/lib/settings/cookie-consent-settings
 import { getGoogleIntegrationsSettings } from "@/lib/settings/google-integrations-settings";
 import { localePathFor } from "@/i18n/locale-detection";
 import { routing } from "@/i18n/routing";
-import { getLegalPagesSettings } from "@/lib/settings/legal-pages-settings";
+import { getPublishedPolicySitemapPages } from "@/lib/content/policies";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -60,16 +60,17 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [googleSettings, cookieConsentSettings, legalPagesSettings] = await Promise.all([
+  const [googleSettings, cookieConsentSettings, publishedPolicies] = await Promise.all([
     getGoogleIntegrationsSettings(),
     getCookieConsentSettings(),
-    getLegalPagesSettings()
+    getPublishedPolicySitemapPages()
   ]);
+  const publishedPolicyKeys = new Set(publishedPolicies.map((page) => page.key));
   const legalPolicyUrls = {
-    privacyPolicy: legalPagesSettings.enabled && legalPagesSettings.privacyPolicy.enabled
+    privacyPolicy: publishedPolicyKeys.has("privacy-policy")
       ? Object.fromEntries(routing.locales.map((locale) => [locale, localePathFor("/privacy-policy", locale)]))
       : {},
-    cookiePolicy: legalPagesSettings.enabled && legalPagesSettings.cookiePolicy.enabled
+    cookiePolicy: publishedPolicyKeys.has("cookie-policy")
       ? Object.fromEntries(routing.locales.map((locale) => [locale, localePathFor("/cookie-policy", locale)]))
       : {}
   };

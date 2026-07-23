@@ -4,6 +4,7 @@ import Link from "next/link";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import type { CookieConsentSettings } from "@/lib/settings/cookie-consent-settings";
+import { localePathFor } from "@/i18n/locale-detection";
 import { routing, type Locale } from "@/i18n/routing";
 
 export const cookieConsentStorageKey = "b2c_cookie_consent";
@@ -213,8 +214,8 @@ export function CookieConsentProvider({
   const t = copy[locale];
   const policySettings = {
     ...settings,
-    privacyPolicyUrl: settings.privacyPolicyUrl || legalPolicyUrls?.privacyPolicy?.[locale] || "",
-    cookiePolicyUrl: settings.cookiePolicyUrl || legalPolicyUrls?.cookiePolicy?.[locale] || ""
+    privacyPolicyUrl: settings.privacyPolicyUrl || legalPolicyUrls?.privacyPolicy?.[locale] || localePathFor("/privacy-policy", locale),
+    cookiePolicyUrl: settings.cookiePolicyUrl || legalPolicyUrls?.cookiePolicy?.[locale] || localePathFor("/cookie-policy", locale)
   };
   const isAdminPath = pathname === "/admin" || Boolean(pathname?.startsWith("/admin/"));
   const [mounted, setMounted] = useState(false);

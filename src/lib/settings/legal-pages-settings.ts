@@ -6,6 +6,10 @@ import { localePathFor } from "@/i18n/locale-detection";
 import { routing, type Locale } from "@/i18n/routing";
 import { prisma } from "@/lib/prisma";
 
+/**
+ * @deprecated Historical `legal_pages_settings` reader retained only for data
+ * recovery compatibility. Public and admin policy pages use ContentPage.
+ */
 export const legalPagesSettingKey = "legal_pages_settings";
 
 export type LegalPageKey = "privacyPolicy" | "cookiePolicy";

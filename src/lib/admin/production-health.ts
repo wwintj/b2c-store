@@ -11,7 +11,7 @@ import { getAiLocalizationSettings, toPublicAiLocalizationSettings } from "@/lib
 import { getCartSettings } from "@/lib/settings/cart-settings";
 import { getContactSettings } from "@/lib/settings/contact-settings";
 import { getCookieConsentSettings } from "@/lib/settings/cookie-consent-settings";
-import { getLegalPagesSettings } from "@/lib/settings/legal-pages-settings";
+import { getPublishedPolicySitemapPages } from "@/lib/content/policies";
 import { getNotificationSettings, toPublicNotificationSettings } from "@/lib/settings/notification-settings";
 import { getPaymentSettings, toPublicPaymentSettings } from "@/lib/settings/payment-settings";
 import { getSiteSettings } from "@/lib/settings/site-settings";
@@ -394,7 +394,7 @@ export async function getProductionHealthReport(): Promise<ProductionHealthRepor
     seoSettings,
     searchSettings,
     cookieSettings,
-    legalSettings
+    policyPages
   ] = await Promise.all([
     buildVersionGroup(),
     buildDatabaseGroup(),
@@ -408,8 +408,9 @@ export async function getProductionHealthReport(): Promise<ProductionHealthRepor
     getSeoSettings(),
     getSearchEngineSubmissionSettings(),
     getCookieConsentSettings(),
-    getLegalPagesSettings()
+    getPublishedPolicySitemapPages()
   ]);
+  const publishedPolicyKeys = new Set(policyPages.map((page) => page.key));
 
   const publicPayment = toPublicPaymentSettings(paymentSettings);
   const publicNotifications = toPublicNotificationSettings(notificationSettings);
@@ -544,8 +545,8 @@ export async function getProductionHealthReport(): Promise<ProductionHealthRepor
         adminCount > 0 ? item("super-admin", "active super_admin", "pass", `${adminCount} 个 active super_admin。`, undefined, "/admin/users") : item("super-admin", "active super_admin", "fail", "没有检测到 active super_admin。", undefined, "/admin/users"),
         hasEnv("AUTH_SECRET") || hasEnv("NEXTAUTH_SECRET") ? item("auth-secret", "Auth secret", "pass", "已配置。", "只检查是否存在，不显示真实值。") : item("auth-secret", "Auth secret", "fail", "未配置。", "只检查是否存在，不显示真实值。"),
         item("audit-log", "Audit Log", auditLogCount > 0 ? "pass" : "info", auditLogCount > 0 ? `${auditLogCount} 条记录可读取。` : "功能可用，但当前没有记录或数据库不可读。", undefined, "/admin/audit-logs"),
-        cookieSettings.enabled ? item("cookie-consent", "Cookie Consent", "pass", "已启用。", undefined, "/admin/seo/cookie-consent") : item("cookie-consent", "Cookie Consent", "warning", "未启用；如使用非必要 Cookie，建议启用。", undefined, "/admin/seo/cookie-consent"),
-        legalSettings.enabled && legalSettings.privacyPolicy.enabled ? item("legal-pages", "Legal Pages", "pass", "Legal Pages 已启用。", undefined, "/admin/settings/legal-pages") : item("legal-pages", "Legal Pages", "warning", "Legal Pages 未完整启用。", undefined, "/admin/settings/legal-pages"),
+        cookieSettings.enabled ? item("cookie-consent", "Cookie Consent", "pass", "已启用。", undefined, "/admin/content/legal/cookie-consent") : item("cookie-consent", "Cookie Consent", "warning", "未启用；如使用非必要 Cookie，建议启用。", undefined, "/admin/content/legal/cookie-consent"),
+        publishedPolicyKeys.has("privacy-policy") && publishedPolicyKeys.has("cookie-policy") ? item("legal-pages", "法律政策页面", "pass", "隐私政策和 Cookie 政策已发布。", undefined, "/admin/content/legal") : item("legal-pages", "法律政策页面", "warning", "隐私政策或 Cookie 政策尚未发布。", undefined, "/admin/content/legal"),
         contactUsable ? item("basic-contact", "基础联系方式", "pass", "至少一种联系方式可用。", undefined, "/admin/content/contact-us") : item("basic-contact", "基础联系方式", "warning", "联系方式不足。", undefined, "/admin/content/contact-us")
       ]
     },

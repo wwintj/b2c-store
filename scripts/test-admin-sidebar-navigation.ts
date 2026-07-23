@@ -30,7 +30,7 @@ const expectedLabels = [
   "产品管理",
   "订单管理",
   "客户管理",
-  "页面内容",
+  "页面管理",
   "SEO 管理",
   "通知管理",
   "商店设置",
@@ -95,6 +95,18 @@ assert.equal(byId.get("seo")?.items.length, 5);
 assert.equal(byId.get("seo")?.items.some((item) => item.label === "基础 SEO 设置"), false);
 assert.equal(byId.get("content")?.items.some((item) => item.href === "/admin/seo/ai-localization"), false);
 assert.equal(byId.get("content")?.items.some((item) => item.label === "AI 多语言与 SEO 生成"), false);
+assert.deepEqual(byId.get("content")?.items.map((item) => [item.href, item.label]), [
+  ["/admin/settings/home", "首页内容"],
+  ["/admin/about", "关于我们"],
+  ["/admin/content/contact-us", "Contact Us 页面"],
+  ["/admin/faqs", "FAQ 管理"],
+  ["/admin/content/legal", "法律与合规"]
+]);
+assert.deepEqual(byId.get("content")?.items.at(-1)?.activePrefixes, [
+  "/admin/content/policies",
+  "/admin/settings/legal-pages",
+  "/admin/seo/cookie-consent"
+]);
 assert.equal(byId.get("seo")?.items.some((item) => item.href === "/admin/seo/ai-localization"), false);
 assert.deepEqual(byId.get("site-config")?.items.map((item) => [item.href, item.label]), [
   ["/admin/settings", "站点配置概览"],

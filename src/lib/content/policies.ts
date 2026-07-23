@@ -4,9 +4,14 @@ import { unstable_noStore as noStore } from "next/cache";
 import type { Locale } from "@/i18n/routing";
 import { routing } from "@/i18n/routing";
 import { prisma } from "@/lib/prisma";
+import {
+  cookiePolicyDefaultContent,
+  cookiePolicyDefaultTitles
+} from "@/lib/content/cookie-policy-defaults";
 
 export type PolicyPageKey =
   | "privacy-policy"
+  | "cookie-policy"
   | "terms-of-service"
   | "shipping-policy"
   | "refund-policy"
@@ -43,13 +48,14 @@ type StaticPolicy = {
 
 export const policyPageKeys: PolicyPageKey[] = [
   "privacy-policy",
+  "cookie-policy",
   "terms-of-service",
   "shipping-policy",
   "refund-policy",
   "payment-policy"
 ];
 
-const policyTitleTranslations: Record<PolicyPageKey, Record<Locale, string>> = {
+export const policyTitleTranslations: Record<PolicyPageKey, Record<Locale, string>> = {
   "privacy-policy": {
     zh: "隐私政策",
     en: "Privacy Policy",
@@ -57,6 +63,9 @@ const policyTitleTranslations: Record<PolicyPageKey, Record<Locale, string>> = {
     fr: "Politique de confidentialité",
     ru: "Политика конфиденциальности",
     ar: "سياسة الخصوصية"
+  },
+  "cookie-policy": {
+    ...cookiePolicyDefaultTitles
   },
   "terms-of-service": {
     zh: "服务条款",
@@ -125,9 +134,16 @@ export const staticPolicyPages: Record<PolicyPageKey, StaticPolicy> = {
       }
     ]
   },
+  "cookie-policy": {
+    key: "cookie-policy",
+    sortOrder: 20,
+    titles: policyTitleTranslations["cookie-policy"],
+    description: "How this website uses necessary, analytics, and marketing cookies and how visitors manage consent.",
+    sections: []
+  },
   "terms-of-service": {
     key: "terms-of-service",
-    sortOrder: 20,
+    sortOrder: 30,
     titles: policyTitleTranslations["terms-of-service"],
     description: "General terms for using this website, browsing products, creating accounts, and placing orders.",
     sections: [
@@ -163,7 +179,7 @@ export const staticPolicyPages: Record<PolicyPageKey, StaticPolicy> = {
   },
   "shipping-policy": {
     key: "shipping-policy",
-    sortOrder: 30,
+    sortOrder: 40,
     titles: policyTitleTranslations["shipping-policy"],
     description: "General information about order processing, shipping options, tracking, and delivery issues.",
     sections: [
@@ -195,7 +211,7 @@ export const staticPolicyPages: Record<PolicyPageKey, StaticPolicy> = {
   },
   "refund-policy": {
     key: "refund-policy",
-    sortOrder: 40,
+    sortOrder: 50,
     titles: policyTitleTranslations["refund-policy"],
     description: "General guidance about return and refund requests, eligibility, review, and timing.",
     sections: [
@@ -227,7 +243,7 @@ export const staticPolicyPages: Record<PolicyPageKey, StaticPolicy> = {
   },
   "payment-policy": {
     key: "payment-policy",
-    sortOrder: 50,
+    sortOrder: 60,
     titles: policyTitleTranslations["payment-policy"],
     description: "General payment terms, payment confirmation, manual payment handling, currency, and security notes.",
     sections: [
@@ -271,27 +287,17 @@ export function isPolicyPageKey(value: string): value is PolicyPageKey {
   return policyPageKeys.includes(value as PolicyPageKey);
 }
 
-export function sanitizePolicySlug(value: string, fallback: string) {
-  const slug = value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "");
-
-  return slug || fallback;
-}
-
 function defaultTranslationFor(key: PolicyPageKey, locale: Locale): PolicyTranslationInput {
   const policy = staticPolicyPages[key];
-  const content = locale === "zh" ? staticContentFor(policy) : staticContentFor(policy);
+  const title = policy.titles[locale] || policy.titles.en;
+  const content = key === "cookie-policy" ? cookiePolicyDefaultContent[locale] : staticContentFor(policy);
   return {
     locale,
-    title: policy.titles[locale] || policy.titles.en,
+    title,
     slug: key,
     content,
-    seoTitle: policy.titles[locale] || policy.titles.en,
-    focusKeyword: policy.titles[locale] || policy.titles.en,
+    seoTitle: title,
+    focusKeyword: title,
     metaDescription: policy.description,
     ogTitle: policy.titles[locale] || policy.titles.en,
     ogDescription: policy.description,
@@ -322,35 +328,46 @@ export async function ensureDefaultPolicyPages() {
     },
     select: {
       id: true,
-      key: true
+      key: true,
+      translations: {
+        select: { locale: true }
+      }
     }
   });
-  const pagesByKey = new Map(existingPages.map((page) => [page.key, page]));
+  const pagesByKey = new Map(existingPages.map((page) => [page.key, page] as const));
+  let createdPages = 0;
+  let createdTranslations = 0;
 
   for (const key of policyPageKeys) {
     const policy = staticPolicyPages[key];
     const existingPage = pagesByKey.get(key);
-    const page = existingPage ?? await prisma.contentPage.create({
-      data: {
-        type: "policy",
-        key,
-        status: "published",
-        sortOrder: policy.sortOrder
-      }
-    });
+    const existingLocales = new Set(existingPage?.translations.map((translation) => translation.locale) ?? []);
+    let pageId = existingPage?.id;
+    if (!pageId) {
+      const createdPage = await prisma.contentPage.create({
+        data: {
+          type: "policy",
+          key,
+          status: "published",
+          sortOrder: policy.sortOrder
+        }
+      });
+      pageId = createdPage.id;
+      createdPages += 1;
+    }
 
     for (const locale of routing.locales) {
       const defaults = defaultTranslationFor(key, locale);
       await prisma.contentPageTranslation.upsert({
         where: {
           pageId_locale: {
-            pageId: page.id,
+            pageId,
             locale
           }
         },
         update: {},
         create: {
-          pageId: page.id,
+          pageId,
           locale,
           title: defaults.title,
           slug: defaults.slug,
@@ -362,14 +379,20 @@ export async function ensureDefaultPolicyPages() {
           ogDescription: defaults.ogDescription,
           ogImageUrl: defaults.ogImageUrl
         }
+      }).then((translation) => {
+        if (!existingLocales.has(locale)) {
+          createdTranslations += 1;
+        }
+        return translation;
       });
     }
   }
+
+  return { createdPages, createdTranslations };
 }
 
 export async function getAdminPolicyPages() {
   noStore();
-  await ensureDefaultPolicyPages();
 
   return prisma.contentPage.findMany({
     where: {
@@ -387,7 +410,6 @@ export async function getAdminPolicyPages() {
 
 export async function getAdminPolicyPage(key: PolicyPageKey) {
   noStore();
-  await ensureDefaultPolicyPages();
 
   return prisma.contentPage.findUnique({
     where: { key },

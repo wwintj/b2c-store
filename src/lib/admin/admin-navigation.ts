@@ -71,15 +71,21 @@ export const adminNav: AdminNavSection[] = [
   },
   {
     id: "content",
-    label: "页面内容",
+    label: "页面管理",
     items: [
       { href: "/admin/settings/home", label: "首页内容" },
       { href: "/admin/about", label: "关于我们" },
       { href: "/admin/content/contact-us", label: "Contact Us 页面" },
       { href: "/admin/faqs", label: "FAQ 管理" },
-      { href: "/admin/content/policies", label: "政策页面" },
-      { href: "/admin/settings/legal-pages", label: "Legal Pages" },
-      { href: "/admin/seo/cookie-consent", label: "Cookie Consent" }
+      {
+        href: "/admin/content/legal",
+        label: "法律与合规",
+        activePrefixes: [
+          "/admin/content/policies",
+          "/admin/settings/legal-pages",
+          "/admin/seo/cookie-consent"
+        ]
+      }
     ]
   },
   {

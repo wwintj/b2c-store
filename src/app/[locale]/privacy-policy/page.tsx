@@ -1,6 +1,6 @@
-import { LegalPageContent } from "@/components/storefront/legal-page-content";
+import { PolicyPageContent } from "@/components/storefront/policy-page-content";
 import type { Locale } from "@/i18n/routing";
-import { buildLegalPageMetadata } from "@/lib/settings/legal-pages-metadata";
+import { buildPolicyPageMetadata } from "@/lib/content/policy-metadata";
 
 export async function generateMetadata({
   params
@@ -9,7 +9,7 @@ export async function generateMetadata({
 }) {
   const { locale } = await params;
   const currentLocale = locale as Locale;
-  return buildLegalPageMetadata("privacyPolicy", currentLocale);
+  return buildPolicyPageMetadata("privacy-policy", currentLocale);
 }
 
 export default async function LocalizedPrivacyPolicyPage({
@@ -18,5 +18,5 @@ export default async function LocalizedPrivacyPolicyPage({
   params: Promise<{ locale: string }>;
 }) {
   const { locale } = await params;
-  return <LegalPageContent pageKey="privacyPolicy" locale={locale as Locale} />;
+  return <PolicyPageContent pageKey="privacy-policy" locale={locale as Locale} />;
 }

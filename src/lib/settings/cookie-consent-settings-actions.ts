@@ -34,7 +34,7 @@ function validOptionalUrl(value: string) {
 }
 
 export async function saveCookieConsentSettings(formData: FormData) {
-  await requireSuperAdmin("/admin/seo/cookie-consent");
+  await requireSuperAdmin("/admin/content/legal/cookie-consent");
 
   const version = positiveInteger(text(formData.get("version")));
   const privacyPolicyUrl = text(formData.get("privacyPolicyUrl"));
@@ -88,7 +88,7 @@ export async function saveCookieConsentSettings(formData: FormData) {
     }
   });
 
-  revalidatePath("/admin/seo/cookie-consent");
+  revalidatePath("/admin/content/legal/cookie-consent");
   revalidatePath("/");
   revalidatePath("/blog");
   revalidatePath("/products");
