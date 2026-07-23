@@ -68,7 +68,10 @@ LIMIT 1;
 DROP TEMPORARY TABLE `_legal_unification_duplicate_translation_guard`;
 
 CREATE TEMPORARY TABLE `_legal_policy_registry` (
-  `policy_key` VARCHAR(191) NOT NULL,
+  `policy_key` VARCHAR(191)
+    CHARACTER SET utf8mb4
+    COLLATE utf8mb4_unicode_ci
+    NOT NULL,
   `sort_order` INTEGER NOT NULL,
   `titles` JSON NOT NULL,
   `default_content` LONGTEXT NOT NULL,
@@ -170,7 +173,10 @@ Please use the Contact Us page for payment questions.',
 'General payment terms, payment confirmation, manual payment handling, currency, and security notes.');
 
 CREATE TEMPORARY TABLE `_legal_locale_defaults` (
-  `locale` VARCHAR(191) NOT NULL,
+  `locale` VARCHAR(191)
+    CHARACTER SET utf8mb4
+    COLLATE utf8mb4_unicode_ci
+    NOT NULL,
   `cookie_content` LONGTEXT NOT NULL,
   PRIMARY KEY (`locale`)
 );
@@ -452,11 +458,16 @@ SELECT
 FROM `_legal_policy_registry` AS `registry`
 LEFT JOIN `system_settings` AS `legacy` ON `legacy`.`key` = 'legal_pages_settings'
 WHERE NOT EXISTS (
-  SELECT 1 FROM `content_pages` AS `existing` WHERE `existing`.`key` = `registry`.`policy_key`
+  SELECT 1
+  FROM `content_pages` AS `existing`
+  WHERE `existing`.`key` COLLATE utf8mb4_unicode_ci =
+    `registry`.`policy_key` COLLATE utf8mb4_unicode_ci
 );
 
 UPDATE `content_pages` AS `page`
-INNER JOIN `_legal_policy_registry` AS `registry` ON `registry`.`policy_key` = `page`.`key`
+INNER JOIN `_legal_policy_registry` AS `registry` ON
+  `registry`.`policy_key` COLLATE utf8mb4_unicode_ci =
+  `page`.`key` COLLATE utf8mb4_unicode_ci
 SET `page`.`sortOrder` = `registry`.`sort_order`;
 
 UPDATE `content_pages` AS `page`
@@ -492,17 +503,24 @@ SELECT
   CURRENT_TIMESTAMP(3),
   CURRENT_TIMESTAMP(3)
 FROM `_legal_policy_registry` AS `registry`
-INNER JOIN `content_pages` AS `page` ON `page`.`key` = `registry`.`policy_key` AND `page`.`type` = 'policy'
+INNER JOIN `content_pages` AS `page` ON
+  `page`.`key` COLLATE utf8mb4_unicode_ci =
+  `registry`.`policy_key` COLLATE utf8mb4_unicode_ci
+  AND `page`.`type` = 'policy'
 CROSS JOIN `_legal_locale_defaults` AS `locale_default`
 WHERE NOT EXISTS (
   SELECT 1
   FROM `content_page_translations` AS `existing`
-  WHERE `existing`.`page_id` = `page`.`id` AND `existing`.`locale` = `locale_default`.`locale`
+  WHERE `existing`.`page_id` = `page`.`id`
+    AND `existing`.`locale` COLLATE utf8mb4_unicode_ci =
+      `locale_default`.`locale` COLLATE utf8mb4_unicode_ci
 );
 
 UPDATE `content_page_translations` AS `translation`
 INNER JOIN `content_pages` AS `page` ON `page`.`id` = `translation`.`page_id`
-INNER JOIN `_legal_policy_registry` AS `registry` ON `registry`.`policy_key` = `page`.`key`
+INNER JOIN `_legal_policy_registry` AS `registry` ON
+  `registry`.`policy_key` COLLATE utf8mb4_unicode_ci =
+  `page`.`key` COLLATE utf8mb4_unicode_ci
 SET
   `translation`.`slug` = `registry`.`policy_key`,
   `translation`.`updated_at` = CURRENT_TIMESTAMP(3);
@@ -524,7 +542,9 @@ WHERE `page`.`key` IN ('privacy-policy', 'cookie-policy');
 
 UPDATE `content_page_translations` AS `translation`
 INNER JOIN `content_pages` AS `page` ON `page`.`id` = `translation`.`page_id`
-INNER JOIN `_legal_policy_registry` AS `registry` ON `registry`.`policy_key` = `page`.`key`
+INNER JOIN `_legal_policy_registry` AS `registry` ON
+  `registry`.`policy_key` COLLATE utf8mb4_unicode_ci =
+  `page`.`key` COLLATE utf8mb4_unicode_ci
 SET
   `translation`.`seo_title` = COALESCE(NULLIF(TRIM(`translation`.`seo_title`), ''), `translation`.`title`),
   `translation`.`focus_keyword` = COALESCE(NULLIF(TRIM(`translation`.`focus_keyword`), ''), `translation`.`title`),
