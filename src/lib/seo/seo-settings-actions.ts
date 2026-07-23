@@ -9,9 +9,11 @@ import { prisma } from "@/lib/prisma";
 import {
   defaultSeoSettings,
   getSeoSettings,
+  mergeFaqSeoSettings,
   mergeHomepageSeoSettings,
   normalizeSiteUrl,
   splitPathList,
+  type FaqSeoLocaleSettings,
   type HomepageSeoLocaleSettings,
   type SeoSettings
 } from "@/lib/seo/seo-settings";
@@ -38,6 +40,8 @@ const homepageSeoFields = [
   "ogImageUrl"
 ] as const satisfies ReadonlyArray<keyof HomepageSeoLocaleSettings>;
 
+const faqSeoFields = homepageSeoFields satisfies ReadonlyArray<keyof FaqSeoLocaleSettings>;
+
 function isSafeImageUrl(value: string) {
   if (!value) return true;
   if (value.startsWith("/") && !value.startsWith("//")) return true;
@@ -58,6 +62,17 @@ function readHomepageSeoLocales(formData: FormData) {
       ) as unknown as HomepageSeoLocaleSettings
     ])
   ) as Record<Locale, HomepageSeoLocaleSettings>;
+}
+
+function readFaqSeoLocales(formData: FormData) {
+  return Object.fromEntries(
+    routing.locales.map((locale) => [
+      locale,
+      Object.fromEntries(
+        faqSeoFields.map((field) => [field, text(formData.get(`${locale}_${field}`))])
+      ) as unknown as FaqSeoLocaleSettings
+    ])
+  ) as Record<Locale, FaqSeoLocaleSettings>;
 }
 
 function configuredHomepageSeoLocales(locales: Record<Locale, HomepageSeoLocaleSettings>) {
@@ -168,6 +183,31 @@ export async function saveHomepageSeoSettings(formData: FormData) {
   return { ok: true as const };
 }
 
+export async function saveFaqSeoSettings(formData: FormData) {
+  await requireSuperAdmin("/admin/seo/settings#faq-seo");
+  const current = await getSeoSettings();
+  const locales = readFaqSeoLocales(formData);
+  const invalidOgLocale = routing.locales.find((locale) => !isSafeImageUrl(locales[locale].ogImageUrl));
+  if (invalidOgLocale) {
+    return { ok: false, error: "invalid_og_image_url" as const, locale: invalidOgLocale };
+  }
+  const changedLocales = routing.locales.filter((locale) => (
+    faqSeoFields.some((field) => current.faq.locales[locale][field] !== locales[locale][field])
+  ));
+  const settings = mergeFaqSeoSettings(current, locales);
+  await persistSeoSettings(settings);
+  revalidateSeoSettings();
+  await writeAuditLog({
+    action: "update_faq_seo_settings",
+    entityType: "seo_settings",
+    entityId: "seo.settings",
+    entityLabel: "FAQ 页面 SEO",
+    before: { configuredLocales: routing.locales.filter((locale) => faqSeoFields.some((field) => current.faq.locales[locale][field])) },
+    after: { configuredLocales: routing.locales.filter((locale) => faqSeoFields.some((field) => locales[locale][field])), changedLocales }
+  });
+  return { ok: true as const };
+}
+
 export async function saveSeoSitemapSettings(formData: FormData) {
   await requireSuperAdmin("/admin/seo/settings");
   const current = await getSeoSettings();
@@ -182,6 +222,7 @@ export async function saveSeoSitemapSettings(formData: FormData) {
       includeBlogPosts: checkbox(formData, "includeBlogPosts"),
       includeAbout: checkbox(formData, "includeAbout"),
       includeContact: checkbox(formData, "includeContact"),
+      includeFaq: checkbox(formData, "includeFaq"),
       revalidateSeconds: positiveInteger(text(formData.get("revalidateSeconds")), current.sitemap.revalidateSeconds)
     }
   };
@@ -242,6 +283,7 @@ export async function saveSeoSettings(formData: FormData) {
     defaultOgImage: text(formData.get("defaultOgImage")),
     indexingEnabled: checkbox(formData, "indexingEnabled"),
     home: current.home,
+    faq: current.faq,
     sitemap: {
       enabled: checkbox(formData, "sitemapEnabled"),
       includeHome: checkbox(formData, "includeHome"),
@@ -251,6 +293,9 @@ export async function saveSeoSettings(formData: FormData) {
       includeBlogPosts: checkbox(formData, "includeBlogPosts"),
       includeAbout: checkbox(formData, "includeAbout"),
       includeContact: checkbox(formData, "includeContact"),
+      includeFaq: formData.has("includeFaq")
+        ? checkbox(formData, "includeFaq")
+        : current.sitemap.includeFaq,
       revalidateSeconds: positiveInteger(text(formData.get("revalidateSeconds")), defaultSeoSettings.sitemap.revalidateSeconds)
     },
     robots: {

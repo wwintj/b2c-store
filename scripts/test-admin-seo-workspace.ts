@@ -96,6 +96,7 @@ async function run() {
 
   assert(settingsPage.includes("SeoCoreSettingsForm"));
   assert(settingsPage.includes("HomepageSeoSettingsForm"));
+  assert(settingsPage.includes("FaqSeoSettingsForm"));
   assert(settingsPage.includes('title="站点 SEO 设置"'));
   assert(settingsPage.includes("管理站点元数据、结构化数据、Sitemap、Robots、Noindex 和高级抓取规则。"));
   assert(settingsPage.includes("ProductStructuredDataSettingsForm"));
@@ -105,14 +106,16 @@ async function run() {
   assert(!settingsPage.includes("<details open"), "advanced crawl settings must not be open by default");
   assert(seoForms.includes("saveSeoCoreSettings"));
   assert(seoForms.includes("saveHomepageSeoSettings"));
+  assert(seoForms.includes("saveFaqSeoSettings"));
   assert(seoForms.includes("saveSeoSitemapSettings"));
   assert(seoForms.includes("saveSeoCrawlSettings"));
   assert(googleForms.includes("saveProductStructuredDataSettings"));
 
-  for (const action of ["saveSeoCoreSettings", "saveHomepageSeoSettings", "saveSeoSitemapSettings", "saveSeoCrawlSettings"]) {
+  for (const action of ["saveSeoCoreSettings", "saveHomepageSeoSettings", "saveFaqSeoSettings", "saveSeoSitemapSettings", "saveSeoCrawlSettings"]) {
     assert(seoActions.includes(`export async function ${action}`), `${action} must exist`);
   }
-  assert(seoActions.match(/const current = await getSeoSettings\(\)/g)?.length === 5, "split SEO actions and legacy compatibility action must merge current settings");
+  assert(seoActions.match(/const current = await getSeoSettings\(\)/g)?.length === 6, "split SEO actions and legacy compatibility action must merge current settings");
+  assert(seoActions.includes("mergeFaqSeoSettings(current, locales)"), "FAQ SEO save must merge only the FAQ section");
   for (const action of ["saveSearchConsoleSettings", "saveAnalyticsSettings", "saveProductStructuredDataSettings"]) {
     assert(googleActions.includes(`export async function ${action}`), `${action} must exist`);
   }

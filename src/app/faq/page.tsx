@@ -1,18 +1,12 @@
 import { StorefrontShell } from "@/components/storefront-shell";
-import { FaqContent, faqPageCopy } from "@/components/storefront/faq-content";
-import { buildPageMetadata } from "@/lib/seo/metadata";
+import { FaqContent } from "@/components/storefront/faq-content";
+import { buildFaqPageMetadata } from "@/lib/seo/faq-metadata";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export function generateMetadata() {
-  const text = faqPageCopy.zh;
-  return buildPageMetadata({
-    locale: "zh",
-    path: "/faq",
-    title: text.title,
-    description: text.description
-  });
+  return buildFaqPageMetadata("zh");
 }
 
 export default function FaqPage() {

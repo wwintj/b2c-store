@@ -296,8 +296,7 @@ export function buildFaqPageJsonLd(faqs: FaqJsonLdInput[] | null | undefined) {
         }
       };
     })
-    .filter((faq): faq is NonNullable<typeof faq> => Boolean(faq))
-    .slice(0, 10);
+    .filter((faq): faq is NonNullable<typeof faq> => Boolean(faq));
 
   if (!mainEntity.length) {
     return undefined;

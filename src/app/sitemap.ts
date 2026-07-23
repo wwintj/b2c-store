@@ -271,7 +271,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       alternates: languages ? { languages } : undefined
     })));
   }
-  baseEntries.push(...localizedEntries("/faq", siteUrl, languageSettings, { changeFrequency: "weekly", priority: 0.7 }));
+  if (settings.sitemap.includeFaq) {
+    baseEntries.push(...localizedEntries("/faq", siteUrl, languageSettings, { changeFrequency: "weekly", priority: 0.7 }));
+  }
   const policyPages = await getPublishedPolicySitemapPages();
   baseEntries.push(
     ...policyPages.flatMap((page) =>

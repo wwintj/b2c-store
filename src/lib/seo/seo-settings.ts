@@ -17,6 +17,12 @@ export type HomepageSeoSettings = {
   locales: Record<Locale, HomepageSeoLocaleSettings>;
 };
 
+export type FaqSeoLocaleSettings = HomepageSeoLocaleSettings;
+
+export type FaqSeoSettings = {
+  locales: Record<Locale, FaqSeoLocaleSettings>;
+};
+
 export type SeoSettings = {
   enabled: boolean;
   siteUrl: string;
@@ -25,6 +31,7 @@ export type SeoSettings = {
   defaultOgImage: string;
   indexingEnabled: boolean;
   home: HomepageSeoSettings;
+  faq: FaqSeoSettings;
   sitemap: {
     enabled: boolean;
     includeHome: boolean;
@@ -34,6 +41,7 @@ export type SeoSettings = {
     includeBlogPosts: boolean;
     includeAbout: boolean;
     includeContact: boolean;
+    includeFaq: boolean;
     revalidateSeconds: number;
   };
   robots: {
@@ -49,7 +57,7 @@ export type SeoSettings = {
 };
 
 const defaultDisallowPaths = ["/admin/", "/account/", "/cart", "/checkout/", "/api/", "/login", "/register"];
-const defaultAllowPaths = ["/", "/products", "/blog", "/about-us", "/contact-us"];
+const defaultAllowPaths = ["/", "/products", "/blog", "/about-us", "/contact-us", "/faq"];
 const defaultNoindexPaths = ["/admin", "/account", "/cart", "/checkout", "/login", "/register", "/api"];
 
 function createEmptyHomepageSeoLocaleSettings(): HomepageSeoLocaleSettings {
@@ -71,6 +79,14 @@ function createDefaultHomepageSeoSettings(): HomepageSeoSettings {
   };
 }
 
+function createDefaultFaqSeoSettings(): FaqSeoSettings {
+  return {
+    locales: Object.fromEntries(
+      routing.locales.map((locale) => [locale, createEmptyHomepageSeoLocaleSettings()])
+    ) as Record<Locale, FaqSeoLocaleSettings>
+  };
+}
+
 export const defaultSeoSettings: SeoSettings = {
   enabled: true,
   siteUrl: getPublicSiteUrl(),
@@ -79,6 +95,7 @@ export const defaultSeoSettings: SeoSettings = {
   defaultOgImage: "",
   indexingEnabled: true,
   home: createDefaultHomepageSeoSettings(),
+  faq: createDefaultFaqSeoSettings(),
   sitemap: {
     enabled: true,
     includeHome: true,
@@ -88,6 +105,7 @@ export const defaultSeoSettings: SeoSettings = {
     includeBlogPosts: true,
     includeAbout: true,
     includeContact: true,
+    includeFaq: true,
     revalidateSeconds: 3600
   },
   robots: {
@@ -174,6 +192,12 @@ export function normalizeSeoSettings(value: Prisma.JsonValue | undefined): SeoSe
   const homeLocales = home.locales && typeof home.locales === "object" && !Array.isArray(home.locales)
     ? (home.locales as Record<string, unknown>)
     : {};
+  const faq = record.faq && typeof record.faq === "object" && !Array.isArray(record.faq)
+    ? (record.faq as Record<string, unknown>)
+    : {};
+  const faqLocales = faq.locales && typeof faq.locales === "object" && !Array.isArray(faq.locales)
+    ? (faq.locales as Record<string, unknown>)
+    : {};
 
   return {
     enabled: readBoolean(record, "enabled", defaultSeoSettings.enabled),
@@ -187,6 +211,11 @@ export function normalizeSeoSettings(value: Prisma.JsonValue | undefined): SeoSe
         routing.locales.map((locale) => [locale, normalizeHomepageSeoLocale(homeLocales[locale])])
       ) as Record<Locale, HomepageSeoLocaleSettings>
     },
+    faq: {
+      locales: Object.fromEntries(
+        routing.locales.map((locale) => [locale, normalizeHomepageSeoLocale(faqLocales[locale])])
+      ) as Record<Locale, FaqSeoLocaleSettings>
+    },
     sitemap: {
       enabled: readBoolean(sitemap, "enabled", defaultSeoSettings.sitemap.enabled),
       includeHome: readBoolean(sitemap, "includeHome", defaultSeoSettings.sitemap.includeHome),
@@ -196,6 +225,7 @@ export function normalizeSeoSettings(value: Prisma.JsonValue | undefined): SeoSe
       includeBlogPosts: readBoolean(sitemap, "includeBlogPosts", defaultSeoSettings.sitemap.includeBlogPosts),
       includeAbout: readBoolean(sitemap, "includeAbout", defaultSeoSettings.sitemap.includeAbout),
       includeContact: readBoolean(sitemap, "includeContact", defaultSeoSettings.sitemap.includeContact),
+      includeFaq: readBoolean(sitemap, "includeFaq", defaultSeoSettings.sitemap.includeFaq),
       revalidateSeconds: readPositiveInteger(sitemap.revalidateSeconds, defaultSeoSettings.sitemap.revalidateSeconds)
     },
     robots: {
@@ -225,6 +255,8 @@ export type ResolvedHomepageSeo = {
   ogDescription: string;
   ogImageUrl: string;
 };
+
+export type ResolvedFaqSeo = ResolvedHomepageSeo;
 
 function firstText(...values: Array<string | null | undefined>) {
   return values.map((value) => readString(value)).find(Boolean) || "";
@@ -276,6 +308,54 @@ export function mergeHomepageSeoSettings(
   return {
     ...current,
     home: { locales }
+  };
+}
+
+export function mergeFaqSeoSettings(
+  current: SeoSettings,
+  locales: Record<Locale, FaqSeoLocaleSettings>
+): SeoSettings {
+  return {
+    ...current,
+    faq: { locales }
+  };
+}
+
+export function resolveFaqSeo(
+  settings: SeoSettings,
+  locale: Locale,
+  fallback: { title: string; description: string }
+): ResolvedFaqSeo {
+  const current = settings.faq.locales[locale];
+  const english = settings.faq.locales.en;
+  const title = firstText(current.title, english.title, fallback.title, settings.defaultTitle);
+  const metaDescription = firstText(
+    current.metaDescription,
+    english.metaDescription,
+    fallback.description,
+    settings.defaultDescription
+  );
+  return {
+    title,
+    focusKeyword: firstText(current.focusKeyword, english.focusKeyword),
+    metaDescription,
+    ogTitle: firstText(
+      current.ogTitle,
+      current.title,
+      english.ogTitle,
+      english.title,
+      fallback.title,
+      settings.defaultTitle
+    ),
+    ogDescription: firstText(
+      current.ogDescription,
+      current.metaDescription,
+      english.ogDescription,
+      english.metaDescription,
+      fallback.description,
+      settings.defaultDescription
+    ),
+    ogImageUrl: firstText(current.ogImageUrl, english.ogImageUrl, settings.defaultOgImage)
   };
 }
 

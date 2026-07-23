@@ -1,6 +1,7 @@
 import { AdminShell } from "@/components/admin-shell";
 import { ProductStructuredDataSettingsForm } from "@/components/admin/google-integration-section-forms";
 import {
+  FaqSeoSettingsForm,
   HomepageSeoSettingsForm,
   SeoCrawlSettingsForm,
   SeoCoreSettingsForm,
@@ -37,6 +38,7 @@ export default async function AdminSeoSettingsPage() {
             model: aiSettings.deepseek.model
           }}
         />
+        <FaqSeoSettingsForm settings={settings} />
         <ProductStructuredDataSettingsForm settings={googleSettings} />
         <SeoSitemapSettingsForm settings={settings} />
         <details className="rounded-xl border bg-card">

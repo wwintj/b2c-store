@@ -1,117 +1,111 @@
+import { FaqBrowser, type FaqPageText } from "@/components/storefront/faq-browser";
+import { JsonLd } from "@/components/seo/json-ld";
 import type { Locale } from "@/i18n/routing";
-import { getPublishedFaqs } from "@/lib/faq";
+import { getLocalizedPublishedFaqs } from "@/lib/faq";
+import { buildFaqPageJsonLd } from "@/lib/seo/json-ld";
 
-const copy: Record<Locale, {
-  eyebrow: string;
-  title: string;
-  description: string;
-  empty: string;
-}> = {
+export const faqPageCopy: Record<Locale, FaqPageText> = {
   zh: {
     eyebrow: "FAQ",
-    title: "常見問題",
-    description: "查找關於產品、訂單、付款、配送和售後支援的常見問題解答。",
-    empty: "暫無 FAQ。"
+    title: "常见问题",
+    description: "查找关于产品、订单、付款、配送和售后支持的常见问题解答。",
+    searchLabel: "搜索常见问题",
+    searchPlaceholder: "输入关键词搜索问题或答案",
+    allCategories: "全部",
+    clearSearch: "清除搜索",
+    resultCount: "共 {count} 条结果",
+    noResults: "没有找到匹配的常见问题。",
+    empty: "暂无常见问题。",
+    uncategorized: "其他问题",
+    expand: "展开答案",
+    collapse: "收起答案"
   },
   en: {
     eyebrow: "FAQ",
     title: "Frequently Asked Questions",
     description: "Find answers to common questions about products, orders, payments, shipping, and support.",
-    empty: "No FAQs found."
+    searchLabel: "Search FAQs",
+    searchPlaceholder: "Search questions or answers",
+    allCategories: "All",
+    clearSearch: "Clear search",
+    resultCount: "{count} results",
+    noResults: "No matching questions found.",
+    empty: "No FAQs are available yet.",
+    uncategorized: "Other questions",
+    expand: "Expand answer",
+    collapse: "Collapse answer"
   },
   es: {
     eyebrow: "FAQ",
     title: "Preguntas frecuentes",
     description: "Encuentra respuestas sobre productos, pedidos, pagos, envíos y soporte.",
-    empty: "No se encontraron preguntas frecuentes."
+    searchLabel: "Buscar preguntas",
+    searchPlaceholder: "Busca en preguntas y respuestas",
+    allCategories: "Todas",
+    clearSearch: "Borrar búsqueda",
+    resultCount: "{count} resultados",
+    noResults: "No se encontraron preguntas coincidentes.",
+    empty: "Todavía no hay preguntas frecuentes.",
+    uncategorized: "Otras preguntas",
+    expand: "Mostrar respuesta",
+    collapse: "Ocultar respuesta"
   },
   fr: {
     eyebrow: "FAQ",
     title: "Questions fréquentes",
     description: "Trouvez des réponses sur les produits, commandes, paiements, livraisons et l’assistance.",
-    empty: "Aucune FAQ trouvée."
+    searchLabel: "Rechercher dans la FAQ",
+    searchPlaceholder: "Rechercher une question ou une réponse",
+    allCategories: "Toutes",
+    clearSearch: "Effacer la recherche",
+    resultCount: "{count} résultats",
+    noResults: "Aucune question correspondante.",
+    empty: "Aucune question fréquente pour le moment.",
+    uncategorized: "Autres questions",
+    expand: "Afficher la réponse",
+    collapse: "Masquer la réponse"
   },
   ru: {
     eyebrow: "FAQ",
     title: "Часто задаваемые вопросы",
     description: "Ответы на вопросы о товарах, заказах, оплате, доставке и поддержке.",
-    empty: "FAQ пока нет."
+    searchLabel: "Поиск по вопросам",
+    searchPlaceholder: "Поиск в вопросах и ответах",
+    allCategories: "Все",
+    clearSearch: "Очистить поиск",
+    resultCount: "Результатов: {count}",
+    noResults: "Подходящих вопросов не найдено.",
+    empty: "Часто задаваемых вопросов пока нет.",
+    uncategorized: "Другие вопросы",
+    expand: "Показать ответ",
+    collapse: "Скрыть ответ"
   },
   ar: {
     eyebrow: "FAQ",
     title: "الأسئلة الشائعة",
     description: "اعثر على إجابات حول المنتجات والطلبات والدفع والشحن والدعم.",
-    empty: "لا توجد أسئلة شائعة حالياً."
+    searchLabel: "البحث في الأسئلة الشائعة",
+    searchPlaceholder: "ابحث في الأسئلة أو الإجابات",
+    allCategories: "الكل",
+    clearSearch: "مسح البحث",
+    resultCount: "{count} نتيجة",
+    noResults: "لم يتم العثور على أسئلة مطابقة.",
+    empty: "لا توجد أسئلة شائعة حالياً.",
+    uncategorized: "أسئلة أخرى",
+    expand: "عرض الإجابة",
+    collapse: "إخفاء الإجابة"
   }
 };
 
 export async function FaqContent({ locale }: { locale: Locale }) {
-  const text = copy[locale] ?? copy.en;
-  const categories = await getPublishedFaqs();
-  const faqItems = categories.flatMap((category) => category.items);
-
-  const jsonLd = faqItems.length
-    ? {
-        "@context": "https://schema.org",
-        "@type": "FAQPage",
-        mainEntity: faqItems
-          .filter((item) => item.question && item.answer)
-          .map((item) => ({
-            "@type": "Question",
-            name: item.question,
-            acceptedAnswer: {
-              "@type": "Answer",
-              text: item.answer
-            }
-          }))
-      }
-    : null;
+  const text = faqPageCopy[locale] ?? faqPageCopy.en;
+  const groups = await getLocalizedPublishedFaqs(locale, text.uncategorized);
+  const jsonLd = buildFaqPageJsonLd(groups.flatMap((group) => group.items));
 
   return (
     <div className="space-y-10 py-10">
-      {jsonLd ? (
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-        />
-      ) : null}
-      <section className="max-w-3xl space-y-3">
-        <p className="text-sm font-semibold uppercase tracking-[0.2em] text-primary">{text.eyebrow}</p>
-        <h1 className="text-4xl font-semibold tracking-tight">{text.title}</h1>
-        <p className="text-muted-foreground">{text.description}</p>
-      </section>
-
-      {categories.length ? (
-        <div className="grid gap-6">
-          {categories.map((category) => (
-            <section key={category.id} className="rounded-2xl border bg-card p-5 shadow-sm">
-              <div className="mb-4">
-                <h2 className="text-xl font-semibold">{category.name}</h2>
-                {category.description ? (
-                  <p className="mt-1 text-sm text-muted-foreground">{category.description}</p>
-                ) : null}
-              </div>
-              <div className="divide-y">
-                {category.items.map((item) => (
-                  <details key={item.id} className="group py-4">
-                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium">
-                      <span>{item.question}</span>
-                      <span className="text-xl text-muted-foreground transition group-open:rotate-45">+</span>
-                    </summary>
-                    <div className="mt-3 space-y-3 whitespace-pre-wrap text-sm leading-7 text-muted-foreground">
-                      {item.answer}
-                    </div>
-                  </details>
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
-      ) : (
-        <p className="rounded-md border p-5 text-sm text-muted-foreground">{text.empty}</p>
-      )}
+      {jsonLd ? <JsonLd data={jsonLd} /> : null}
+      <FaqBrowser groups={groups} text={text} rtl={locale === "ar"} />
     </div>
   );
 }
-
-export const faqPageCopy = copy;

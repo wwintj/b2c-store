@@ -12,6 +12,7 @@ import { useAdminUnsavedChanges } from "@/components/admin/unsaved-changes-provi
 import { Button } from "@/components/ui/button";
 import { routing, type Locale } from "@/i18n/routing";
 import {
+  saveFaqSeoSettings,
   saveHomepageSeoSettings,
   saveSeoCoreSettings,
   saveSeoCrawlSettings,
@@ -23,6 +24,7 @@ import {
 } from "@/lib/seo/homepage-seo-ai";
 import {
   joinPathList,
+  type FaqSeoLocaleSettings,
   type HomepageSeoLocaleSettings,
   type SeoSettings
 } from "@/lib/seo/seo-settings";
@@ -105,6 +107,12 @@ function cloneHomepageSeoLocales(settings: SeoSettings) {
   return Object.fromEntries(
     routing.locales.map((locale) => [locale, { ...settings.home.locales[locale] }])
   ) as Record<Locale, HomepageSeoLocaleSettings>;
+}
+
+function cloneFaqSeoLocales(settings: SeoSettings) {
+  return Object.fromEntries(
+    routing.locales.map((locale) => [locale, { ...settings.faq.locales[locale] }])
+  ) as Record<Locale, FaqSeoLocaleSettings>;
 }
 
 function SaveButton({ pending, children }: { pending: boolean; children: React.ReactNode }) {
@@ -354,6 +362,119 @@ export function HomepageSeoSettingsForm({
   );
 }
 
+export function FaqSeoSettingsForm({ settings }: { settings: SeoSettings }) {
+  const dirtySource = "faq-seo-settings";
+  const { setUnsavedChangesSource } = useAdminUnsavedChanges();
+  const [activeLocale, setActiveLocale] = useState<Locale>("zh");
+  const [values, setValues] = useState(() => cloneFaqSeoLocales(settings));
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const save = useSectionSave("FAQ 页面 SEO 已保存。", () => {
+    setUnsavedChangesSource(dirtySource, false);
+  });
+  useEffect(() => () => setUnsavedChangesSource(dirtySource, false), [setUnsavedChangesSource]);
+
+  function updateValue(locale: Locale, field: keyof FaqSeoLocaleSettings, value: string) {
+    setValues((current) => ({
+      ...current,
+      [locale]: { ...current[locale], [field]: value }
+    }));
+    setUnsavedChangesSource(dirtySource, true);
+  }
+
+  const current = values[activeLocale];
+
+  return (
+    <>
+      <form
+        id="faq-seo"
+        className="scroll-mt-24 space-y-5 rounded-xl border bg-card p-5"
+        onChange={() => setUnsavedChangesSource(dirtySource, true)}
+        onSubmit={(event) => {
+          event.preventDefault();
+          save.submit(saveFaqSeoSettings, new FormData(event.currentTarget));
+        }}
+      >
+        <AdminToast type={save.feedback?.type} message={save.feedback?.message} />
+        <div>
+          <h2 className="text-xl font-semibold">FAQ 页面 SEO</h2>
+          <p className="mt-1 text-sm leading-6 text-muted-foreground">
+            六种语言分别管理 `/faq` 的搜索摘要和分享预览。Canonical 与 hreflang 由系统自动生成，不提供 Permalink 修改。
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2 border-b pb-4" role="tablist" aria-label="FAQ 页面 SEO 语言">
+          {homepageSeoLocales.map(([locale, label]) => (
+            <button
+              key={locale}
+              type="button"
+              role="tab"
+              aria-selected={activeLocale === locale}
+              onClick={() => setActiveLocale(locale)}
+              className={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+                activeLocale === locale
+                  ? "bg-primary text-primary-foreground"
+                  : "border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {routing.locales.flatMap((locale) => (
+          (Object.keys(values[locale]) as Array<keyof FaqSeoLocaleSettings>).map((field) => (
+            locale === activeLocale ? null : (
+              <input key={`${locale}-${field}`} type="hidden" name={`${locale}_${field}`} value={values[locale][field]} />
+            )
+          ))
+        ))}
+        <div role="tabpanel" className="grid gap-4 md:grid-cols-2" dir={activeLocale === "ar" ? "rtl" : "ltr"}>
+          <Field label="SEO 标题" hint={`建议 10–70 个字符；当前 ${current.title.length} 个字符。`}>
+            <input name={`${activeLocale}_title`} value={current.title} onChange={(event) => updateValue(activeLocale, "title", event.target.value)} className={inputClass} />
+          </Field>
+          <Field label="Focus Keyword" hint="仅用于后台检查，不输出非标准 meta 标签。">
+            <input name={`${activeLocale}_focusKeyword`} value={current.focusKeyword} onChange={(event) => updateValue(activeLocale, "focusKeyword", event.target.value)} className={inputClass} />
+          </Field>
+          <div className="md:col-span-2">
+            <Field label="Meta Description" hint={`建议 50–170 个字符；当前 ${current.metaDescription.length} 个字符。`}>
+              <textarea name={`${activeLocale}_metaDescription`} value={current.metaDescription} onChange={(event) => updateValue(activeLocale, "metaDescription", event.target.value)} className={textareaClass} />
+            </Field>
+          </div>
+          <Field label="OG 标题" hint="留空时回退到本语言 SEO 标题、English 和静态 FAQ 标题。">
+            <input name={`${activeLocale}_ogTitle`} value={current.ogTitle} onChange={(event) => updateValue(activeLocale, "ogTitle", event.target.value)} className={inputClass} />
+          </Field>
+          <Field label="OG 描述" hint="留空时回退到本语言 Meta Description、English 和静态 FAQ 描述。">
+            <textarea name={`${activeLocale}_ogDescription`} value={current.ogDescription} onChange={(event) => updateValue(activeLocale, "ogDescription", event.target.value)} className="min-h-24 w-full rounded-md border bg-background px-3 py-2 text-sm" />
+          </Field>
+          <div className="space-y-3 md:col-span-2">
+            <Field label="OG 图片 URL" hint="支持媒体库公开路径，或 http://、https:// 图片地址。">
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input name={`${activeLocale}_ogImageUrl`} value={current.ogImageUrl} onChange={(event) => updateValue(activeLocale, "ogImageUrl", event.target.value)} className={inputClass} placeholder="/uploads/... 或 https://..." dir="ltr" />
+                <Button type="button" variant="outline" onClick={() => setPickerOpen(true)}>从媒体库选择</Button>
+                {current.ogImageUrl ? <Button type="button" variant="outline" onClick={() => updateValue(activeLocale, "ogImageUrl", "")}>清除</Button> : null}
+              </div>
+            </Field>
+            {current.ogImageUrl ? (
+              <div className="overflow-hidden rounded-lg border bg-muted/30 p-3">
+                <img src={current.ogImageUrl} alt={`${activeLocale} FAQ OG 预览`} className="aspect-[1.91/1] w-full max-w-xl rounded-md border bg-background object-contain" />
+              </div>
+            ) : null}
+          </div>
+        </div>
+        <SaveButton pending={save.pending}>保存 FAQ 页面 SEO</SaveButton>
+      </form>
+      <HeaderBrandingMediaPicker
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        onSelect={(image) => {
+          updateValue(activeLocale, "ogImageUrl", image.url);
+          setPickerOpen(false);
+        }}
+        title="从媒体库选择 FAQ OG 图片"
+        description="选择现有公开图片作为当前语言 FAQ 页面的分享预览图。"
+      />
+    </>
+  );
+}
+
 export function SeoSitemapSettingsForm({ settings }: { settings: SeoSettings }) {
   const save = useSectionSave("Sitemap 设置已保存。");
   const sitemapUrl = `${settings.siteUrl.replace(/\/+$/, "")}/sitemap.xml`;
@@ -380,6 +501,7 @@ export function SeoSitemapSettingsForm({ settings }: { settings: SeoSettings }) 
         <CheckboxField name="includeBlogPosts" title="包含 Blog 文章页" defaultChecked={settings.sitemap.includeBlogPosts} />
         <CheckboxField name="includeAbout" title="包含关于我们" defaultChecked={settings.sitemap.includeAbout} />
         <CheckboxField name="includeContact" title="包含联系我们" defaultChecked={settings.sitemap.includeContact} />
+        <CheckboxField name="includeFaq" title="包含 FAQ 页面" defaultChecked={settings.sitemap.includeFaq} />
       </div>
       <Field label="刷新间隔（秒）" hint="保留用于动态 Sitemap 的缓存策略。">
         <input name="revalidateSeconds" type="number" min="60" defaultValue={settings.sitemap.revalidateSeconds} className={inputClass} />

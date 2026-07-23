@@ -1,51 +1,82 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
-import { ConfirmSubmitButton } from "@/components/admin/confirm-submit-button";
-import { FaqItemForm } from "@/components/admin/faq-item-form";
-import { Button } from "@/components/ui/button";
-import { deleteFaqItem } from "@/lib/admin/faq-actions";
+import {
+  FaqItemForm,
+  type FaqItemFormData
+} from "@/components/admin/faq-item-form";
+import { FaqSubnav } from "@/components/admin/faq-subnav";
+import { requireSuperAdmin } from "@/lib/auth/guards";
+import {
+  faqItemLocalesFromTranslations,
+  faqCategoryLocalesFromTranslations,
+  faqLocales,
+  resolveFaqCategoryLocale,
+  resolveFaqItemLocale
+} from "@/lib/faq-localization";
 import { getFaqItemForEdit } from "@/lib/faq";
+import { getAiLocalizationSettings } from "@/lib/settings/ai-localization-settings";
 
 export default async function EditFaqPage({
-  params,
-  searchParams
+  params
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ saved?: string; error?: string }>;
 }) {
-  const [{ id }, { saved, error }] = await Promise.all([params, searchParams]);
-  const { item, categories } = await getFaqItemForEdit(id);
+  const { id } = await params;
+  await requireSuperAdmin(`/admin/faqs/${id}`);
+  const [{ item, categories }, aiSettings] = await Promise.all([
+    getFaqItemForEdit(id),
+    getAiLocalizationSettings()
+  ]);
   if (!item) notFound();
 
+  const formData: FaqItemFormData = {
+    id: item.id,
+    categoryId: item.categoryId || "",
+    sortOrder: item.sortOrder,
+    isPublished: item.isPublished,
+    legacyQuestion: item.question,
+    legacyAnswer: item.answer,
+    translations: faqItemLocalesFromTranslations(item.translations),
+    fallbackValues: Object.fromEntries(
+      faqLocales.map((locale) => {
+        const resolved = resolveFaqItemLocale(item, locale);
+        return [locale, {
+          question: resolved.question,
+          answer: resolved.answer,
+          source: resolved.resolvedLocale === locale
+            ? "当前语言"
+            : resolved.resolvedLocale === "en"
+              ? "English 回退"
+              : resolved.resolvedLocale === "legacy"
+                ? "Legacy 旧内容"
+                : "无"
+        }];
+      })
+    ) as FaqItemFormData["fallbackValues"]
+  };
+
   return (
-    <AdminShell title="編輯 FAQ" description="更新 FAQ 內容、分類、排序、發布狀態與 SEO 設定。">
-      <div className="mb-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div className="space-y-2">
-          {saved ? (
-            <div className="rounded-md border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-              FAQ 已保存。
-            </div>
-          ) : null}
-          {error ? (
-            <div className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-              保存失敗，請檢查必填欄位。
-            </div>
-          ) : null}
-        </div>
-        <div className="flex gap-2">
-          <Button asChild variant="outline">
-            <Link href="/admin/faqs">返回列表</Link>
-          </Button>
-          <form action={deleteFaqItem}>
-            <input type="hidden" name="id" value={item.id} />
-            <ConfirmSubmitButton message="確定刪除此 FAQ 嗎？" variant="destructive" size="default">
-              刪除 FAQ
-            </ConfirmSubmitButton>
-          </form>
-        </div>
+    <AdminShell title="编辑 FAQ" description="管理六语言问答、分类、排序和发布状态。" callbackUrl={`/admin/faqs/${id}`}>
+      <div className="space-y-6">
+        <FaqSubnav active="editor" />
+        <FaqItemForm
+          item={formData}
+          categories={categories.map((category) => ({
+            id: category.id,
+            name: resolveFaqCategoryLocale(category, "zh").name || category.name,
+            isActive: category.isActive,
+            localizedNames: Object.fromEntries(
+              Object.entries(faqCategoryLocalesFromTranslations(category.translations))
+                .map(([locale, value]) => [locale, value.name])
+            )
+          }))}
+          aiStatus={{
+            enabled: aiSettings.deepseek.enabled,
+            hasApiKey: Boolean(aiSettings.deepseek.apiKey),
+            model: aiSettings.deepseek.model
+          }}
+        />
       </div>
-      <FaqItemForm item={item} categories={categories} />
     </AdminShell>
   );
 }

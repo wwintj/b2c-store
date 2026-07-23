@@ -30,36 +30,35 @@ enum ProductStatus {
 }
 
 model User {
-  id              String        @id @default(cuid())
-  email           String        @unique
-  emailVerifiedAt DateTime?
-  name            String?
-  image           String?
-  passwordHash    String?
-  authVersion     Int           @default(0) @map("auth_version")
-  passwordChangedAt DateTime?   @map("password_changed_at")
-  role            UserRole      @default(customer)
-  status          UserStatus    @default(active)
-  locale          String?
-  accounts        AuthAccount[]
-  cart            Cart?
-  orders          Order[]
-  addresses       UserAddress[]
-  couponRedemptions CouponRedemption[]
-  productReviews  ProductReview[]
+  id                        String                     @id @default(cuid())
+  email                     String                     @unique
+  emailVerifiedAt           DateTime?
+  name                      String?
+  image                     String?
+  passwordHash              String?
+  authVersion               Int                        @default(0) @map("auth_version")
+  passwordChangedAt         DateTime?                  @map("password_changed_at")
+  role                      UserRole                   @default(customer)
+  status                    UserStatus                 @default(active)
+  locale                    String?
+  accounts                  AuthAccount[]
+  cart                      Cart?
+  orders                    Order[]
+  addresses                 UserAddress[]
+  couponRedemptions         CouponRedemption[]
+  productReviews            ProductReview[]
   productReviewEditRequests ProductReviewEditRequest[]
-  contactMessageReplies ContactMessageReply[]
-  contactMessages ContactMessage[]
-  contactReplyMessages ContactMessageReply[] @relation("ContactReplyRecipient")
-  customerContactReplies ContactMessageReply[] @relation("ContactReplyCustomer")
-  emailSubscriptions EmailSubscriber[]
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  contactMessageReplies     ContactMessageReply[]
+  contactMessages           ContactMessage[]
+  contactReplyMessages      ContactMessageReply[]      @relation("ContactReplyRecipient")
+  customerContactReplies    ContactMessageReply[]      @relation("ContactReplyCustomer")
+  emailSubscriptions        EmailSubscriber[]
+  createdAt                 DateTime                   @default(now())
+  updatedAt                 DateTime                   @updatedAt
 
   @@index([role, status])
   @@map("users")
 }
-
 
 model EmailSubscriber {
   id               String    @id @default(cuid())
@@ -77,11 +76,11 @@ model EmailSubscriber {
   unsubscribedAt   DateTime? @map("unsubscribed_at")
   lastSentAt       DateTime? @map("last_sent_at")
   ipAddress        String?   @map("ip_address")
-  userAgent        String?   @db.VarChar(500) @map("user_agent")
+  userAgent        String?   @map("user_agent") @db.VarChar(500)
   createdAt        DateTime  @default(now()) @map("created_at")
   updatedAt        DateTime  @updatedAt @map("updated_at")
 
-  user             User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([status])
   @@index([locale])
@@ -127,7 +126,7 @@ model LoginAttempt {
   id        String   @id @default(cuid())
   email     String?
   ipAddress String   @map("ip_address")
-  userAgent String?  @db.VarChar(500) @map("user_agent")
+  userAgent String?  @map("user_agent") @db.VarChar(500)
   success   Boolean
   reason    String?
   userId    String?  @map("user_id")
@@ -170,7 +169,7 @@ model AuditLog {
   afterJson   Json?    @map("after_json")
   metadata    Json?
   ipAddress   String?  @map("ip_address")
-  userAgent   String?  @db.Text @map("user_agent")
+  userAgent   String?  @map("user_agent") @db.Text
   path        String?
   createdAt   DateTime @default(now()) @map("created_at")
 
@@ -217,32 +216,32 @@ model UserAddress {
 }
 
 model ContactMessage {
-  id               String   @id @default(cuid())
-  userId           String?  @map("user_id")
+  id               String    @id @default(cuid())
+  userId           String?   @map("user_id")
   name             String
-  companyName      String?  @map("company_name")
+  companyName      String?   @map("company_name")
   email            String
   phone            String?
-  phoneCountryCode String?  @map("phone_country_code")
-  phoneCountryName String?  @map("phone_country_name")
-  phoneNumber      String?  @map("phone_number")
+  phoneCountryCode String?   @map("phone_country_code")
+  phoneCountryName String?   @map("phone_country_name")
+  phoneNumber      String?   @map("phone_number")
   subject          String?
-  message          String   @db.Text
-  status           String   @default("new")
+  message          String    @db.Text
+  status           String    @default("new")
   category         String?
-  priority         String   @default("normal")
-  ipAddress        String?  @map("ip_address")
-  userAgent        String?  @db.VarChar(500) @map("user_agent")
-  adminNote        String?  @db.Text @map("admin_note")
+  priority         String    @default("normal")
+  ipAddress        String?   @map("ip_address")
+  userAgent        String?   @map("user_agent") @db.VarChar(500)
+  adminNote        String?   @map("admin_note") @db.Text
   handledAt        DateTime? @map("handled_at")
-  handledById      String?  @map("handled_by_id")
-  createdAt        DateTime @default(now()) @map("created_at")
-  updatedAt        DateTime @updatedAt @map("updated_at")
+  handledById      String?   @map("handled_by_id")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
 
-  replies          ContactMessageReply[]
-  followUpNotes    ContactMessageFollowUpNote[]
-  activities       ContactMessageActivity[]
-  user             User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  replies       ContactMessageReply[]
+  followUpNotes ContactMessageFollowUpNote[]
+  activities    ContactMessageActivity[]
+  user          User?                        @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@index([status])
@@ -253,29 +252,29 @@ model ContactMessage {
 }
 
 model ContactMessageReply {
-  id               String         @id @default(cuid())
-  contactMessageId String         @map("contact_message_id")
-  adminUserId      String?        @map("admin_user_id")
-  customerUserId   String?        @map("customer_user_id")
-  toUserId         String?        @map("to_user_id")
-  senderType       String         @default("admin") @map("sender_type")
-  toEmail          String         @map("to_email")
+  id               String    @id @default(cuid())
+  contactMessageId String    @map("contact_message_id")
+  adminUserId      String?   @map("admin_user_id")
+  customerUserId   String?   @map("customer_user_id")
+  toUserId         String?   @map("to_user_id")
+  senderType       String    @default("admin") @map("sender_type")
+  toEmail          String    @map("to_email")
   subject          String
-  body             String         @db.Text
-  isInternal       Boolean        @default(false) @map("is_internal")
-  sentByEmail      Boolean        @default(false) @map("sent_by_email")
-  emailSentAt      DateTime?      @map("email_sent_at")
-  readAt           DateTime?      @map("read_at")
-  readByCustomerAt DateTime?      @map("read_by_customer_at")
-  readByAdminAt    DateTime?      @map("read_by_admin_at")
-  sentAt           DateTime       @map("sent_at")
-  createdAt        DateTime       @default(now()) @map("created_at")
-  updatedAt        DateTime       @updatedAt @map("updated_at")
+  body             String    @db.Text
+  isInternal       Boolean   @default(false) @map("is_internal")
+  sentByEmail      Boolean   @default(false) @map("sent_by_email")
+  emailSentAt      DateTime? @map("email_sent_at")
+  readAt           DateTime? @map("read_at")
+  readByCustomerAt DateTime? @map("read_by_customer_at")
+  readByAdminAt    DateTime? @map("read_by_admin_at")
+  sentAt           DateTime  @map("sent_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
 
-  contactMessage   ContactMessage @relation(fields: [contactMessageId], references: [id], onDelete: Cascade)
-  adminUser        User?          @relation(fields: [adminUserId], references: [id], onDelete: SetNull)
-  customerUser     User?          @relation("ContactReplyCustomer", fields: [customerUserId], references: [id], onDelete: SetNull)
-  toUser           User?          @relation("ContactReplyRecipient", fields: [toUserId], references: [id], onDelete: SetNull)
+  contactMessage ContactMessage @relation(fields: [contactMessageId], references: [id], onDelete: Cascade)
+  adminUser      User?          @relation(fields: [adminUserId], references: [id], onDelete: SetNull)
+  customerUser   User?          @relation("ContactReplyCustomer", fields: [customerUserId], references: [id], onDelete: SetNull)
+  toUser         User?          @relation("ContactReplyRecipient", fields: [toUserId], references: [id], onDelete: SetNull)
 
   @@index([contactMessageId])
   @@index([adminUserId])
@@ -290,14 +289,14 @@ model ContactMessageReply {
 }
 
 model ContactMessageFollowUpNote {
-  id               String         @id @default(cuid())
-  contactMessageId String         @map("contact_message_id")
-  content          String         @db.Text
-  deletedAt        DateTime?      @map("deleted_at")
-  createdAt        DateTime       @default(now()) @map("created_at")
-  updatedAt        DateTime       @updatedAt @map("updated_at")
+  id               String    @id @default(cuid())
+  contactMessageId String    @map("contact_message_id")
+  content          String    @db.Text
+  deletedAt        DateTime? @map("deleted_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
 
-  contactMessage   ContactMessage @relation(fields: [contactMessageId], references: [id], onDelete: Cascade)
+  contactMessage ContactMessage @relation(fields: [contactMessageId], references: [id], onDelete: Cascade)
 
   @@index([contactMessageId])
   @@index([deletedAt])
@@ -305,20 +304,20 @@ model ContactMessageFollowUpNote {
 }
 
 model ContactMessageActivity {
-  id               String         @id @default(cuid())
-  contactMessageId String         @map("contact_message_id")
+  id               String   @id @default(cuid())
+  contactMessageId String   @map("contact_message_id")
   type             String
   title            String
-  description      String?        @db.Text
-  fromValue        String?        @map("from_value")
-  toValue          String?        @map("to_value")
+  description      String?  @db.Text
+  fromValue        String?  @map("from_value")
+  toValue          String?  @map("to_value")
   metadata         Json?
-  actorUserId      String?        @map("actor_user_id")
-  actorName        String?        @map("actor_name")
-  actorEmail       String?        @map("actor_email")
-  createdAt        DateTime       @default(now()) @map("created_at")
+  actorUserId      String?  @map("actor_user_id")
+  actorName        String?  @map("actor_name")
+  actorEmail       String?  @map("actor_email")
+  createdAt        DateTime @default(now()) @map("created_at")
 
-  contactMessage   ContactMessage @relation(fields: [contactMessageId], references: [id], onDelete: Cascade)
+  contactMessage ContactMessage @relation(fields: [contactMessageId], references: [id], onDelete: Cascade)
 
   @@index([contactMessageId])
   @@index([type])
@@ -345,40 +344,74 @@ model CustomerAdminNote {
 }
 
 model FaqCategory {
-  id          String    @id @default(cuid())
+  id          String   @id @default(cuid())
   name        String
-  slug        String    @unique
-  description String?   @db.Text
-  sortOrder   Int       @default(0) @map("sort_order")
-  isActive    Boolean   @default(true) @map("is_active")
-  createdAt   DateTime  @default(now()) @map("created_at")
-  updatedAt   DateTime  @updatedAt @map("updated_at")
+  slug        String   @unique
+  description String?  @db.Text
+  sortOrder   Int      @default(0) @map("sort_order")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
 
-  items       FaqItem[]
+  items        FaqItem[]
+  translations FaqCategoryTranslation[]
 
   @@index([isActive])
   @@index([sortOrder])
   @@map("faq_categories")
 }
 
-model FaqItem {
-  id             String       @id @default(cuid())
-  categoryId     String?      @map("category_id")
-  question       String
-  answer         String       @db.Text
-  sortOrder      Int          @default(0) @map("sort_order")
-  isPublished    Boolean      @default(false) @map("is_published")
-  seoTitle       String?      @map("seo_title")
-  seoDescription String?      @db.Text @map("seo_description")
-  createdAt      DateTime     @default(now()) @map("created_at")
-  updatedAt      DateTime     @updatedAt @map("updated_at")
+model FaqCategoryTranslation {
+  id          String      @id @default(cuid())
+  categoryId  String      @map("category_id")
+  locale      String
+  name        String
+  description String?     @db.Text
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+  category    FaqCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
 
-  category       FaqCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  @@unique([categoryId, locale])
+  @@index([locale])
+  @@index([categoryId])
+  @@map("faq_category_translations")
+}
+
+model FaqItem {
+  id             String   @id @default(cuid())
+  categoryId     String?  @map("category_id")
+  question       String
+  answer         String   @db.Text
+  sortOrder      Int      @default(0) @map("sort_order")
+  isPublished    Boolean  @default(false) @map("is_published")
+  seoTitle       String?  @map("seo_title")
+  seoDescription String?  @map("seo_description") @db.Text
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  category     FaqCategory?         @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  translations FaqItemTranslation[]
 
   @@index([categoryId])
   @@index([isPublished])
   @@index([sortOrder])
   @@map("faq_items")
+}
+
+model FaqItemTranslation {
+  id        String   @id @default(cuid())
+  faqItemId String   @map("faq_item_id")
+  locale    String
+  question  String   @db.VarChar(300)
+  answer    String   @db.LongText
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  faqItem   FaqItem  @relation(fields: [faqItemId], references: [id], onDelete: Cascade)
+
+  @@unique([faqItemId, locale])
+  @@index([locale])
+  @@index([faqItemId])
+  @@map("faq_item_translations")
 }
 
 model BlogPost {
@@ -390,16 +423,16 @@ model BlogPost {
   coverImageUrl  String?   @map("cover_image_url")
   status         String    @default("draft")
   seoTitle       String?   @map("seo_title")
-  seoDescription String?   @db.Text @map("seo_description")
+  seoDescription String?   @map("seo_description") @db.Text
   categoryId     String?   @map("category_id")
   sortOrder      Int       @default(0) @map("sort_order")
   publishedAt    DateTime? @map("published_at")
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
 
-  category       BlogCategory?          @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  translations   BlogPostTranslation[]
-  tags           BlogPostTag[]
+  category     BlogCategory?         @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  translations BlogPostTranslation[]
+  tags         BlogPostTag[]
 
   @@index([status])
   @@index([categoryId])
@@ -419,14 +452,14 @@ model BlogPostTranslation {
   content         String   @db.LongText
   seoTitle        String?  @map("seo_title")
   focusKeyword    String?  @map("focus_keyword")
-  metaDescription String?  @db.Text @map("meta_description")
+  metaDescription String?  @map("meta_description") @db.Text
   ogTitle         String?  @map("og_title")
-  ogDescription   String?  @db.Text @map("og_description")
+  ogDescription   String?  @map("og_description") @db.Text
   ogImageUrl      String?  @map("og_image_url")
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
 
-  post            BlogPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  post BlogPost @relation(fields: [postId], references: [id], onDelete: Cascade)
 
   @@unique([postId, locale])
   @@unique([locale, slug])
@@ -458,7 +491,7 @@ model BlogCategoryTranslation {
   description     String?      @db.Text
   seoTitle        String?      @map("seo_title")
   focusKeyword    String?      @map("focus_keyword")
-  metaDescription String?      @db.Text @map("meta_description")
+  metaDescription String?      @map("meta_description") @db.Text
   createdAt       DateTime     @default(now()) @map("created_at")
   updatedAt       DateTime     @updatedAt @map("updated_at")
   category        BlogCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
@@ -493,7 +526,7 @@ model BlogTagTranslation {
   description     String?  @db.Text
   seoTitle        String?  @map("seo_title")
   focusKeyword    String?  @map("focus_keyword")
-  metaDescription String?  @db.Text @map("meta_description")
+  metaDescription String?  @map("meta_description") @db.Text
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
   tag             BlogTag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
@@ -533,22 +566,22 @@ model ContentPage {
 }
 
 model ContentPageTranslation {
-  id              String      @id @default(cuid())
-  pageId          String      @map("page_id")
+  id              String   @id @default(cuid())
+  pageId          String   @map("page_id")
   locale          String
   title           String
   slug            String
-  content         String      @db.LongText
-  seoTitle        String?     @map("seo_title")
-  focusKeyword    String?     @map("focus_keyword")
-  metaDescription String?     @db.Text @map("meta_description")
-  ogTitle         String?     @map("og_title")
-  ogDescription   String?     @db.Text @map("og_description")
-  ogImageUrl      String?     @map("og_image_url")
-  createdAt       DateTime    @default(now()) @map("created_at")
-  updatedAt       DateTime    @updatedAt @map("updated_at")
+  content         String   @db.LongText
+  seoTitle        String?  @map("seo_title")
+  focusKeyword    String?  @map("focus_keyword")
+  metaDescription String?  @map("meta_description") @db.Text
+  ogTitle         String?  @map("og_title")
+  ogDescription   String?  @map("og_description") @db.Text
+  ogImageUrl      String?  @map("og_image_url")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
 
-  page            ContentPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  page ContentPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
 
   @@unique([pageId, locale])
   @@index([locale])
@@ -608,34 +641,34 @@ model CategorySlugRedirect {
 }
 
 model Product {
-  id             String               @id @default(cuid())
-  categoryId     String?
-  slug           String               @unique
-  type           ProductType
-  status         ProductStatus        @default(DRAFT)
-  basePriceCents BigInt
-  currency       String               @default("USD")
-  stockQuantity  Int                  @default(0)
-  trackInventory Boolean              @default(true)
-  allowBackorder Boolean              @default(false)
-  lowStockThreshold Int               @default(5)
-  isPinned      Boolean              @default(false)
-  pinnedAt      DateTime?
-  pinnedSort    Int?
-  deletedAt     DateTime?
-  deletedById   String?
-  metadata       Json?
-  category       Category?            @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  translations   ProductTranslation[]
-  slugRedirects  ProductSlugRedirect[]
-  variants       ProductVariant[]
-  images         ProductImage[]
-  cartItems      CartItem[]
-  orderItems     OrderItem[]
-  reviews        ProductReview[]
+  id                 String                     @id @default(cuid())
+  categoryId         String?
+  slug               String                     @unique
+  type               ProductType
+  status             ProductStatus              @default(DRAFT)
+  basePriceCents     BigInt
+  currency           String                     @default("USD")
+  stockQuantity      Int                        @default(0)
+  trackInventory     Boolean                    @default(true)
+  allowBackorder     Boolean                    @default(false)
+  lowStockThreshold  Int                        @default(5)
+  isPinned           Boolean                    @default(false)
+  pinnedAt           DateTime?
+  pinnedSort         Int?
+  deletedAt          DateTime?
+  deletedById        String?
+  metadata           Json?
+  category           Category?                  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  translations       ProductTranslation[]
+  slugRedirects      ProductSlugRedirect[]
+  variants           ProductVariant[]
+  images             ProductImage[]
+  cartItems          CartItem[]
+  orderItems         OrderItem[]
+  reviews            ProductReview[]
   reviewEditRequests ProductReviewEditRequest[]
-  createdAt      DateTime             @default(now())
-  updatedAt      DateTime             @updatedAt
+  createdAt          DateTime                   @default(now())
+  updatedAt          DateTime                   @updatedAt
 
   @@index([categoryId])
   @@index([type, status])
@@ -653,7 +686,7 @@ model ProductTranslation {
   shortDescription String?  @db.Text
   description      String?  @db.LongText
   seoTitle         String?  @map("seo_title")
-  metaDescription  String?  @db.Text @map("meta_description")
+  metaDescription  String?  @map("meta_description") @db.Text
   focusKeyword     String?  @map("focus_keyword")
   seoTags          Json?    @map("seo_tags")
   product          Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
@@ -682,20 +715,20 @@ model ProductSlugRedirect {
 }
 
 model ProductVariant {
-  id             String   @id @default(cuid())
-  productId      String
-  sku            String   @unique
-  priceCents     BigInt?
-  stockQuantity  Int      @default(0)
-  trackInventory Boolean  @default(true)
-  allowBackorder Boolean  @default(false)
-  lowStockThreshold Int   @default(5)
-  attributes     Json?
-  isActive       Boolean  @default(true)
-  product        Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  cartItems      CartItem[]
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id                String     @id @default(cuid())
+  productId         String
+  sku               String     @unique
+  priceCents        BigInt?
+  stockQuantity     Int        @default(0)
+  trackInventory    Boolean    @default(true)
+  allowBackorder    Boolean    @default(false)
+  lowStockThreshold Int        @default(5)
+  attributes        Json?
+  isActive          Boolean    @default(true)
+  product           Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  cartItems         CartItem[]
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
 
   @@index([productId])
   @@map("product_variants")
@@ -749,57 +782,57 @@ model ProductImage {
 }
 
 model Order {
-  id              String      @id @default(cuid())
-  orderNumber     String      @unique
-  userId          String?
-  email           String
-  name            String
-  phone           String?
-  status          String      @default("pending")
-  paymentStatus   String      @default("unpaid")
-  paymentProvider String?
-  paymentReference String?
-  paidAt          DateTime?
-  paymentProofImageUrl String?
+  id                           String             @id @default(cuid())
+  orderNumber                  String             @unique
+  userId                       String?
+  email                        String
+  name                         String
+  phone                        String?
+  status                       String             @default("pending")
+  paymentStatus                String             @default("unpaid")
+  paymentProvider              String?
+  paymentReference             String?
+  paidAt                       DateTime?
+  paymentProofImageUrl         String?
   paymentProofOriginalFileName String?
   paymentProofStoredFileName   String?
   paymentProofMimeType         String?
   paymentProofSize             Int?
-  paymentProofNote     String?   @db.Text
-  paymentSubmittedAt   DateTime?
-  paymentReviewStatus  String?   @default("none")
-  paymentReviewedAt    DateTime?
-  paymentReviewNote    String?   @db.Text
-  inventoryDeductedAt DateTime?
-  currency        String      @default("USD")
-  baseCurrency    String      @default("USD")
-  exchangeRate    Decimal?    @db.Decimal(18, 8)
-  subtotalAmount  Decimal     @db.Decimal(10, 2)
-  shippingAmount  Decimal     @default(0) @db.Decimal(10, 2)
-  taxAmount       Decimal     @default(0) @db.Decimal(10, 2)
-  discountAmount  Decimal     @default(0) @db.Decimal(10, 2)
-  couponCode      String?
-  totalAmount     Decimal     @db.Decimal(10, 2)
-  shippingName    String?
-  shippingPhone   String?
-  shippingCountry String?
-  shippingState   String?
-  shippingCity    String?
-  shippingAddress String?
-  shippingZip     String?
-  customerNote    String?     @db.Text
-  adminNote       String?     @db.Text
-  trackingCarrier String?
-  trackingNumber  String?
-  trackingUrl     String?
-  shippedAt       DateTime?
-  deletedAt       DateTime?
-  user            User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
-  items           OrderItem[]
-  couponRedemptions CouponRedemption[]
-  productReviews  ProductReview[]
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
+  paymentProofNote             String?            @db.Text
+  paymentSubmittedAt           DateTime?
+  paymentReviewStatus          String?            @default("none")
+  paymentReviewedAt            DateTime?
+  paymentReviewNote            String?            @db.Text
+  inventoryDeductedAt          DateTime?
+  currency                     String             @default("USD")
+  baseCurrency                 String             @default("USD")
+  exchangeRate                 Decimal?           @db.Decimal(18, 8)
+  subtotalAmount               Decimal            @db.Decimal(10, 2)
+  shippingAmount               Decimal            @default(0) @db.Decimal(10, 2)
+  taxAmount                    Decimal            @default(0) @db.Decimal(10, 2)
+  discountAmount               Decimal            @default(0) @db.Decimal(10, 2)
+  couponCode                   String?
+  totalAmount                  Decimal            @db.Decimal(10, 2)
+  shippingName                 String?
+  shippingPhone                String?
+  shippingCountry              String?
+  shippingState                String?
+  shippingCity                 String?
+  shippingAddress              String?
+  shippingZip                  String?
+  customerNote                 String?            @db.Text
+  adminNote                    String?            @db.Text
+  trackingCarrier              String?
+  trackingNumber               String?
+  trackingUrl                  String?
+  shippedAt                    DateTime?
+  deletedAt                    DateTime?
+  user                         User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  items                        OrderItem[]
+  couponRedemptions            CouponRedemption[]
+  productReviews               ProductReview[]
+  createdAt                    DateTime           @default(now())
+  updatedAt                    DateTime           @updatedAt
 
   @@index([userId])
   @@index([status])
@@ -810,25 +843,25 @@ model Order {
 }
 
 model Coupon {
-  id                String             @id @default(cuid())
-  code              String             @unique
+  id                String                @id @default(cuid())
+  code              String                @unique
   type              String
-  value             Decimal            @db.Decimal(10, 2)
-  currency          String             @default("USD")
-  minOrderAmount    Decimal?           @db.Decimal(10, 2)
-  maxDiscountAmount Decimal?           @db.Decimal(10, 2)
+  value             Decimal               @db.Decimal(10, 2)
+  currency          String                @default("USD")
+  minOrderAmount    Decimal?              @db.Decimal(10, 2)
+  maxDiscountAmount Decimal?              @db.Decimal(10, 2)
   usageLimit        Int?
-  usageCount        Int                @default(0)
-  reservedCount     Int                @default(0) @map("reserved_count")
+  usageCount        Int                   @default(0)
+  reservedCount     Int                   @default(0) @map("reserved_count")
   perUserLimit      Int?
   startsAt          DateTime?
   endsAt            DateTime?
-  isActive          Boolean            @default(true)
-  adminNote         String?            @db.Text
+  isActive          Boolean               @default(true)
+  adminNote         String?               @db.Text
   redemptions       CouponRedemption[]
   customerUsages    CouponCustomerUsage[]
-  createdAt         DateTime           @default(now())
-  updatedAt         DateTime           @updatedAt
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
 
   @@index([code])
   @@index([isActive])
@@ -855,9 +888,9 @@ model CouponRedemption {
   identityHash         String?   @map("identity_hash")
   createdAt            DateTime  @default(now())
 
-  coupon    Coupon   @relation(fields: [couponId], references: [id], onDelete: Cascade)
-  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  coupon Coupon @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  order  Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user   User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@unique([orderId])
   @@index([couponId])
@@ -888,35 +921,35 @@ model CouponCustomerUsage {
 }
 
 model OrderItem {
-  id          String   @id @default(cuid())
-  orderId     String
-  productId   String?
-  productName String
-  productSlug String?
-  productType String   @default("physical")
-  imageUrl    String?
-  quantity    Int
-  unitPrice   Decimal  @db.Decimal(10, 2)
-  totalPrice  Decimal  @db.Decimal(10, 2)
-  currency       String   @default("USD")
-  baseCurrency   String   @default("USD")
-  baseUnitPrice  Decimal? @db.Decimal(10, 2)
-  baseTotalPrice Decimal? @db.Decimal(10, 2)
-  exchangeRate   Decimal? @db.Decimal(18, 8)
-  priceSource    String?  @default("base")
-  digitalDeliveryStatus String? @default("pending")
+  id                    String    @id @default(cuid())
+  orderId               String
+  productId             String?
+  productName           String
+  productSlug           String?
+  productType           String    @default("physical")
+  imageUrl              String?
+  quantity              Int
+  unitPrice             Decimal   @db.Decimal(10, 2)
+  totalPrice            Decimal   @db.Decimal(10, 2)
+  currency              String    @default("USD")
+  baseCurrency          String    @default("USD")
+  baseUnitPrice         Decimal?  @db.Decimal(10, 2)
+  baseTotalPrice        Decimal?  @db.Decimal(10, 2)
+  exchangeRate          Decimal?  @db.Decimal(18, 8)
+  priceSource           String?   @default("base")
+  digitalDeliveryStatus String?   @default("pending")
   digitalDownloadUrl    String?
-  digitalLicenseKey     String? @db.Text
+  digitalLicenseKey     String?   @db.Text
   digitalExpiresAt      DateTime?
   digitalDeliveredAt    DateTime?
-  digitalDeliveryNote   String? @db.Text
-  serviceStatus      String? @default("pending")
-  serviceScheduledAt DateTime?
-  serviceCompletedAt DateTime?
-  serviceNote        String? @db.Text
-  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product     Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
-  createdAt   DateTime @default(now())
+  digitalDeliveryNote   String?   @db.Text
+  serviceStatus         String?   @default("pending")
+  serviceScheduledAt    DateTime?
+  serviceCompletedAt    DateTime?
+  serviceNote           String?   @db.Text
+  order                 Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product               Product?  @relation(fields: [productId], references: [id], onDelete: SetNull)
+  createdAt             DateTime  @default(now())
 
   @@index([orderId])
   @@index([productId])
@@ -925,7 +958,7 @@ model OrderItem {
 }
 
 model ProductReview {
-  id                 String   @id @default(cuid())
+  id                 String                     @id @default(cuid())
   productId          String
   orderId            String?
   orderItemId        String?
@@ -934,16 +967,16 @@ model ProductReview {
   name               String?
   rating             Int
   title              String?
-  content            String   @db.Text
-  status             String   @default("pending")
-  isVerifiedPurchase Boolean  @default(false)
-  adminNote          String?  @db.Text
-  product            Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  order              Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
-  user               User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  content            String                     @db.Text
+  status             String                     @default("pending")
+  isVerifiedPurchase Boolean                    @default(false)
+  adminNote          String?                    @db.Text
+  product            Product                    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  order              Order?                     @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  user               User?                      @relation(fields: [userId], references: [id], onDelete: SetNull)
   editRequests       ProductReviewEditRequest[]
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  createdAt          DateTime                   @default(now())
+  updatedAt          DateTime                   @updatedAt
 
   @@unique([productId, orderItemId, userId])
   @@index([productId])
