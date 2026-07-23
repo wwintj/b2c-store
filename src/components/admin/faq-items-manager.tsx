@@ -27,7 +27,7 @@ type DialogState =
   | null;
 
 const completenessLabels = {
-  complete: "六语言完整",
+  complete: "多语言完整",
   partial: "部分语言",
   legacy: "仅 legacy",
   empty: "无可用内容"
@@ -205,7 +205,7 @@ export function FaqItemsManager({ rows }: { rows: FaqRow[] }) {
           >
             <h2 id="faq-delete-title" className="text-lg font-semibold">确认删除{dialog.label}？</h2>
             <p id="faq-delete-description" className="mt-3 text-sm leading-6 text-muted-foreground">
-              删除后无法恢复，对应的六语言翻译也会一并删除。
+              删除后无法恢复，对应的多语言翻译也会一并删除。
             </p>
             <div className="mt-5 flex justify-end gap-3">
               <Button type="button" variant="outline" disabled={pending} onClick={() => setDialog(null)}>取消</Button>

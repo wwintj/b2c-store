@@ -185,6 +185,7 @@ export async function StorefrontShell({
       home: commonT("home"),
       products: navT("products"),
       blog: navT("blog"),
+      faq: navT("faq"),
       about: navT("about"),
       contact: navT("contact")
     }

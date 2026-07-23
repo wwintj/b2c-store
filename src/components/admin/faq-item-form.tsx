@@ -8,6 +8,7 @@ import {
   FaqItemAiAssistant,
   type FaqAiStatus
 } from "@/components/admin/faq-ai-assistants";
+import { FaqLocaleStatusIcon } from "@/components/admin/faq-locale-status-icon";
 import { UnsavedStatusIndicator } from "@/components/admin/unsaved-status-indicator";
 import { useAdminUnsavedChanges } from "@/components/admin/unsaved-changes-provider";
 import { Button } from "@/components/ui/button";
@@ -146,7 +147,7 @@ export function FaqItemForm({
         <div className="space-y-6">
           <section className="space-y-5 rounded-xl border bg-card p-5">
             <div>
-              <h2 className="text-xl font-semibold">六语言 FAQ 内容</h2>
+              <h2 className="text-xl font-semibold">多语言 FAQ 内容</h2>
               <p className="mt-1 text-sm leading-6 text-muted-foreground">
                 问题和答案必须成对填写。缺失语言会在前台按 English、legacy 旧内容的顺序回退。
               </p>
@@ -156,6 +157,7 @@ export function FaqItemForm({
               {faqLocales.map((locale) => {
                 const complete = Boolean(values[locale].question.trim() && values[locale].answer.trim());
                 const partial = Boolean(values[locale].question.trim()) !== Boolean(values[locale].answer.trim());
+                const status = complete ? "complete" : partial ? "partial" : "empty";
                 return (
                   <button
                     key={locale}
@@ -163,7 +165,7 @@ export function FaqItemForm({
                     role="tab"
                     aria-selected={activeLocale === locale}
                     onClick={() => setActiveLocale(locale)}
-                    className={`rounded-md px-3 py-2 text-sm font-medium ${
+                    className={`inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium ${
                       activeLocale === locale
                         ? "bg-primary text-primary-foreground"
                         : partial
@@ -171,7 +173,8 @@ export function FaqItemForm({
                           : "border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
                     }`}
                   >
-                    {faqLocaleLabels[locale]} <span aria-label={complete ? "已完整" : partial ? "未完整" : "未填写"}>{complete ? "●" : partial ? "!" : "○"}</span>
+                    <span>{faqLocaleLabels[locale]}</span>
+                    <FaqLocaleStatusIcon status={status} active={activeLocale === locale} />
                   </button>
                 );
               })}

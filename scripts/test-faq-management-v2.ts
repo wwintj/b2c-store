@@ -110,13 +110,20 @@ async function run() {
   assert.throws(() => normalizeFaqAiDraft({
     locale: "zh",
     question: "<strong>问题</strong>",
-    answer: "答案"
-  }, "single_locale", "zh"), /HTML/);
+    answer: "答案",
+    changed: true,
+    changeSummary: ["优化表达"]
+  }, "optimize_current", "zh", { question: "问题", answer: "答案" }), /HTML/);
   assert.equal(normalizeFaqCategoryAiDraft({
     locale: "fr",
     name: "Livraison",
-    description: "Questions de livraison"
-  }, "single_locale", "fr").locales.fr?.name, "Livraison");
+    description: "Questions de livraison",
+    changed: true,
+    changeSummary: ["Expression plus naturelle"]
+  }, "optimize_current", "fr", {
+    name: "Livraison FAQ",
+    description: "Questions livraison"
+  }).locales.fr?.name, "Livraison");
 
   const [
     schema,

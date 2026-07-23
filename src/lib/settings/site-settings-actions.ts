@@ -9,6 +9,8 @@ import {
   defaultHeaderNavigationItems,
   defaultSiteSettings,
   defaultFooterSettings,
+  ensureFaqFooterLink,
+  ensureFaqHeaderNavigationItem,
   getSiteSettings,
   type FooterColumn,
   type FooterColumnType,
@@ -65,7 +67,7 @@ function normalizeNavigationItems(raw: string | null) {
       .filter((item): item is HeaderNavigationItem => Boolean(item))
       .sort((left, right) => left.sortOrder - right.sortOrder);
 
-    return items.length > 0 ? items : defaultHeaderNavigationItems;
+    return ensureFaqHeaderNavigationItem(items.length > 0 ? items : defaultHeaderNavigationItems);
   } catch {
     return defaultHeaderNavigationItems;
   }
@@ -248,9 +250,9 @@ function normalizeFooterConfig(raw: string | null) {
       .filter((item): item is FooterColumn => Boolean(item))
       .sort((left, right) => left.sortOrder - right.sortOrder);
 
-    return {
+    return ensureFaqFooterLink({
       columns: columns.length ? columns : defaultFooterSettings.footerConfig.columns
-    };
+    });
   } catch {
     return defaultFooterSettings.footerConfig;
   }

@@ -70,7 +70,7 @@ export default async function AdminFaqsPage({
   return (
     <AdminShell
       title="FAQ 条目"
-      description="集中管理六语言问题与答案、发布状态、翻译完整度和排序。"
+      description="集中管理多语言问题与答案、发布状态、翻译完整度和排序。"
       callbackUrl="/admin/faqs"
       actions={<Button asChild><Link href="/admin/faqs/new">新增 FAQ</Link></Button>}
     >
@@ -102,7 +102,7 @@ export default async function AdminFaqsPage({
             <span className="font-medium">翻译完整度</span>
             <select name="completeness" defaultValue={data.selectedCompleteness} className="h-10 w-full rounded-md border bg-background px-3">
               <option value="all">全部</option>
-              <option value="complete">六语言完整</option>
+              <option value="complete">多语言完整</option>
               <option value="partial">部分语言</option>
               <option value="legacy">仅 legacy</option>
               <option value="empty">无可用内容</option>
@@ -110,7 +110,7 @@ export default async function AdminFaqsPage({
           </label>
           <label className="space-y-2 text-sm lg:col-span-2">
             <span className="font-medium">搜索</span>
-            <input name="q" defaultValue={data.query} placeholder="搜索六语言问题、答案或旧内容" className="h-10 w-full rounded-md border bg-background px-3" />
+            <input name="q" defaultValue={data.query} placeholder="搜索多语言问题、答案或旧内容" className="h-10 w-full rounded-md border bg-background px-3" />
           </label>
           <label className="space-y-2 text-sm">
             <span className="font-medium">每页</span>

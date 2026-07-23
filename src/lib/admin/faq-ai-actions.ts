@@ -147,11 +147,14 @@ export async function generateFaqLocalizationDraft(formData: FormData): Promise<
   const trace = createProductLocalizationTrace(requestId);
   let summary: Record<string, unknown> = {};
   try {
-    const mode = formData.get("mode") === "single_locale" ? "single_locale" : "all_locales";
-    const sourceLocale = locale(formData.get("sourceLocale"));
-    const targetLocale = mode === "single_locale" ? locale(formData.get("targetLocale")) : undefined;
-    if (!sourceLocale) inputError("请选择有效的源语言。");
-    if (mode === "single_locale" && !targetLocale) inputError("请选择需要优化的语言。");
+    const requestedMode = String(formData.get("mode") ?? "");
+    const mode = requestedMode === "optimize_current" || requestedMode === "single_locale"
+      ? "optimize_current"
+      : "all_locales";
+    const targetLocale = mode === "optimize_current" ? locale(formData.get("targetLocale")) : undefined;
+    const selectedSourceLocale = locale(formData.get("sourceLocale"));
+    const sourceLocale = mode === "optimize_current" ? targetLocale : selectedSourceLocale;
+    if (!sourceLocale) inputError(mode === "optimize_current" ? "请选择当前编辑语言。" : "请选择有效的源语言。");
     const additionalInstructions = String(formData.get("additionalInstructions") ?? "").trim();
     if (Array.from(additionalInstructions).length > faqFieldLimits.aiInstructions) inputError("补充要求最多 2000 个字符。");
     const currentLocales = parseLocales<FaqItemLocaleValue>(formData.get("currentLocales"), ["question", "answer"]);
@@ -161,6 +164,11 @@ export async function generateFaqLocalizationDraft(formData: FormData): Promise<
       }
       if (Array.from(currentLocales[localeCode].answer).length > faqFieldLimits.answer) {
         inputError(`${localeCode} 答案超过 ${faqFieldLimits.answer} 个字符。`);
+      }
+    }
+    if (mode === "optimize_current") {
+      if (!currentLocales[sourceLocale].question.trim() || !currentLocales[sourceLocale].answer.trim()) {
+        inputError("请先填写当前语言的问题和答案，再执行优化。");
       }
     }
     const legacy = parseLegacy<FaqItemLocaleValue>(
@@ -181,7 +189,7 @@ export async function generateFaqLocalizationDraft(formData: FormData): Promise<
     }
     const [site, languages] = await Promise.all([getSiteSettings(), getSiteLanguageSettings()]);
     const targetLocales = mode === "all_locales" ? [...routing.locales] : [targetLocale!];
-    summary = { mode, sourceLocale, targetLocales, model: settings.deepseek.model };
+    summary = { mode, sourceLocale, targetLocale: targetLocale ?? null, targetLocales, model: settings.deepseek.model };
     trace.stage("start", { operation: "faq_localization", mode, sourceLocale });
     const draft = await generateDeepSeekFaqDraft({
       settings,
@@ -197,6 +205,12 @@ export async function generateFaqLocalizationDraft(formData: FormData): Promise<
       enabledLocales: languages.enabledLocales,
       options: { trace }
     });
+    summary = {
+      ...summary,
+      changed: draft.changed ?? null,
+      changedFields: draft.changedFields ?? [],
+      changeSummaryCount: draft.changeSummary?.length ?? 0
+    };
     await writeAuditLog({
       action: "generate_faq_localization_draft",
       entityType: "faq_item",
@@ -226,11 +240,14 @@ export async function generateFaqCategoryLocalizationDraft(
   const trace = createProductLocalizationTrace(requestId);
   let summary: Record<string, unknown> = {};
   try {
-    const mode = formData.get("mode") === "single_locale" ? "single_locale" : "all_locales";
-    const sourceLocale = locale(formData.get("sourceLocale"));
-    const targetLocale = mode === "single_locale" ? locale(formData.get("targetLocale")) : undefined;
-    if (!sourceLocale) inputError("请选择有效的源语言。");
-    if (mode === "single_locale" && !targetLocale) inputError("请选择需要优化的语言。");
+    const requestedMode = String(formData.get("mode") ?? "");
+    const mode = requestedMode === "optimize_current" || requestedMode === "single_locale"
+      ? "optimize_current"
+      : "all_locales";
+    const targetLocale = mode === "optimize_current" ? locale(formData.get("targetLocale")) : undefined;
+    const selectedSourceLocale = locale(formData.get("sourceLocale"));
+    const sourceLocale = mode === "optimize_current" ? targetLocale : selectedSourceLocale;
+    if (!sourceLocale) inputError(mode === "optimize_current" ? "请选择当前编辑语言。" : "请选择有效的源语言。");
     const additionalInstructions = String(formData.get("additionalInstructions") ?? "").trim();
     if (Array.from(additionalInstructions).length > faqFieldLimits.aiInstructions) inputError("补充要求最多 2000 个字符。");
     const currentLocales = parseLocales<FaqCategoryLocaleValue>(formData.get("currentLocales"), ["name", "description"]);
@@ -241,6 +258,9 @@ export async function generateFaqCategoryLocalizationDraft(
       if (Array.from(currentLocales[localeCode].description).length > faqFieldLimits.categoryDescription) {
         inputError(`${localeCode} 分类描述超过 ${faqFieldLimits.categoryDescription} 个字符。`);
       }
+    }
+    if (mode === "optimize_current" && !currentLocales[sourceLocale].name.trim()) {
+      inputError("请先填写当前语言的分类名称，再执行优化。");
     }
     const legacy = parseLegacy<FaqCategoryLocaleValue>(
       formData.get("legacy"),
@@ -259,7 +279,7 @@ export async function generateFaqCategoryLocalizationDraft(
     }
     const site = await getSiteSettings();
     const targetLocales = mode === "all_locales" ? [...routing.locales] : [targetLocale!];
-    summary = { mode, sourceLocale, targetLocales, model: settings.deepseek.model };
+    summary = { mode, sourceLocale, targetLocale: targetLocale ?? null, targetLocales, model: settings.deepseek.model };
     trace.stage("start", { operation: "faq_category_localization", mode, sourceLocale });
     const draft = await generateDeepSeekFaqCategoryDraft({
       settings,
@@ -272,6 +292,12 @@ export async function generateFaqCategoryLocalizationDraft(
       siteName: site.frontendSiteName,
       options: { trace }
     });
+    summary = {
+      ...summary,
+      changed: draft.changed ?? null,
+      changedFields: draft.changedFields ?? [],
+      changeSummaryCount: draft.changeSummary?.length ?? 0
+    };
     await writeAuditLog({
       action: "generate_faq_category_localization_draft",
       entityType: "faq_category",

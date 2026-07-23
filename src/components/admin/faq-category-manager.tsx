@@ -7,6 +7,7 @@ import {
   FaqCategoryAiAssistant,
   type FaqAiStatus
 } from "@/components/admin/faq-ai-assistants";
+import { FaqLocaleStatusIcon } from "@/components/admin/faq-locale-status-icon";
 import { UnsavedStatusIndicator } from "@/components/admin/unsaved-status-indicator";
 import { useAdminUnsavedChanges } from "@/components/admin/unsaved-changes-provider";
 import { Button } from "@/components/ui/button";
@@ -128,7 +129,9 @@ function CategoryEditor({
 
       <div className="flex flex-wrap gap-2 border-b pb-4" role="tablist" aria-label="FAQ 分类语言">
         {faqLocales.map((locale) => {
-          const complete = Boolean(values[locale].name.trim());
+          const hasName = Boolean(values[locale].name.trim());
+          const hasDescription = Boolean(values[locale].description.trim());
+          const status = hasName ? "complete" : hasDescription ? "partial" : "empty";
           return (
             <button
               key={locale}
@@ -136,13 +139,14 @@ function CategoryEditor({
               role="tab"
               aria-selected={activeLocale === locale}
               onClick={() => setActiveLocale(locale)}
-              className={`rounded-md px-3 py-2 text-sm font-medium ${
+              className={`inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium ${
                 activeLocale === locale
                   ? "bg-primary text-primary-foreground"
                   : "border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
               }`}
             >
-              {faqLocaleLabels[locale]} <span aria-label={complete ? "已填写" : "未填写"}>{complete ? "●" : "○"}</span>
+              <span>{faqLocaleLabels[locale]}</span>
+              <FaqLocaleStatusIcon status={status} active={activeLocale === locale} />
             </button>
           );
         })}

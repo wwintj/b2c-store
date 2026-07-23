@@ -15,6 +15,7 @@ type NavigationLabels = {
   home: string;
   products: string;
   blog: string;
+  faq: string;
   about: string;
   contact: string;
 };
@@ -22,6 +23,7 @@ type NavigationLabels = {
 const navigationLabelKeys: Record<string, keyof Omit<NavigationLabels, "home">> = {
   "/products": "products",
   "/blog": "blog",
+  "/faq": "faq",
   "/about-us": "about",
   "/contact-us": "contact"
 };
@@ -40,7 +42,7 @@ export function buildStorefrontNavigation({
   const enabledItems = configuredItems
     .filter((item) => item.enabled && item.href !== "/")
     .sort((left, right) => left.sortOrder - right.sortOrder);
-  const sourceItems = enabledItems.length ? enabledItems : defaultHeaderNavigationItems;
+  const sourceItems = configuredItems.length ? enabledItems : defaultHeaderNavigationItems;
 
   return [
     {

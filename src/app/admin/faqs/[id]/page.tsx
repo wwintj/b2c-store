@@ -56,7 +56,7 @@ export default async function EditFaqPage({
   };
 
   return (
-    <AdminShell title="编辑 FAQ" description="管理六语言问答、分类、排序和发布状态。" callbackUrl={`/admin/faqs/${id}`}>
+    <AdminShell title="编辑 FAQ" description="管理多语言 FAQ 内容、分类、排序和发布状态。" callbackUrl={`/admin/faqs/${id}`}>
       <div className="space-y-6">
         <FaqSubnav active="editor" />
         <FaqItemForm

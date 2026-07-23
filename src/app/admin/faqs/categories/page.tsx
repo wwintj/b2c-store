@@ -36,7 +36,7 @@ export default async function AdminFaqCategoriesPage({
   return (
     <AdminShell
       title="FAQ 分类"
-      description="管理六语言分类名称与描述、内部 Slug、状态和排序。"
+      description="管理多语言分类内容、内部 Slug、状态和排序。"
       callbackUrl="/admin/faqs/categories"
     >
       <div className="space-y-6">

@@ -126,6 +126,13 @@ export const defaultHeaderNavigationItems: HeaderNavigationItem[] = [
     sortOrder: 40
   },
   {
+    labelZh: "常见问题",
+    labelEn: "FAQ",
+    href: "/faq",
+    enabled: true,
+    sortOrder: 45
+  },
+  {
     labelZh: "聯絡我們",
     labelEn: "聯絡我們",
     href: "/contact-us",
@@ -232,6 +239,21 @@ export const defaultFooterSettings: FooterSettings = {
               ar: "اتصل بنا"
             },
             href: "/contact-us",
+            openInNewTab: false
+          },
+          {
+            id: "faq",
+            enabled: true,
+            sortOrder: 15,
+            label: {
+              zh: "常见问题",
+              en: "FAQ",
+              es: "Preguntas frecuentes",
+              fr: "FAQ",
+              ru: "Частые вопросы",
+              ar: "الأسئلة الشائعة"
+            },
+            href: "/faq",
             openInNewTab: false
           },
           {
@@ -376,7 +398,18 @@ function normalizeNavigationItems(value: Prisma.JsonValue | undefined) {
     .filter((item): item is HeaderNavigationItem => Boolean(item))
     .sort((left, right) => left.sortOrder - right.sortOrder);
 
-  return items.length > 0 ? items : defaultHeaderNavigationItems;
+  return ensureFaqHeaderNavigationItem(items.length > 0 ? items : defaultHeaderNavigationItems);
+}
+
+export function ensureFaqHeaderNavigationItem(items: HeaderNavigationItem[]) {
+  if (items.some((item) => item.href === "/faq")) {
+    return items;
+  }
+
+  const faqItem = defaultHeaderNavigationItems.find((item) => item.href === "/faq");
+  return faqItem
+    ? [...items, { ...faqItem }].sort((left, right) => left.sortOrder - right.sortOrder)
+    : items;
 }
 
 function normalizeHeaderImageUrl(value: unknown) {
@@ -564,9 +597,34 @@ function normalizeFooterConfig(value: unknown): FooterConfig {
   }
 
   const record = value as Record<string, unknown>;
-  return {
+  return ensureFaqFooterLink({
     columns: normalizeFooterColumns(record.columns, fallback)
-  };
+  });
+}
+
+export function ensureFaqFooterLink(config: FooterConfig): FooterConfig {
+  const faqLink = defaultFooterSettings.footerConfig.columns
+    .find((column) => column.id === "customer-service")
+    ?.links.find((link) => link.href === "/faq");
+  if (!faqLink) return config;
+
+  let changed = false;
+  const columns = config.columns.map((column) => {
+    if (column.id !== "customer-service" || column.type !== "customLinks") {
+      return column;
+    }
+    if (column.links.some((link) => link.href === "/faq")) {
+      return column;
+    }
+    changed = true;
+    return {
+      ...column,
+      links: [...column.links, { ...faqLink, label: { ...faqLink.label } }]
+        .sort((left, right) => left.sortOrder - right.sortOrder)
+    };
+  });
+
+  return changed ? { columns } : config;
 }
 
 function normalizeFooterSettings(value: Prisma.JsonValue | undefined): FooterSettings {
