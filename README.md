@@ -47,7 +47,7 @@ B2C Store 是一个面向单个商户的独立商城系统。每个站点使用�
 | Node.js | Node.js 22 LTS |
 | pnpm | 必须匹配 `package.json`，当前为 `11.5.2` |
 | 数据库 | MySQL 8 |
-| 运行与代理 | PM2 + Nginx |
+| 运行与代理 | PM2 + aaPanel Nginx 或 Ubuntu 原生 Nginx |
 
 内存较小时应配置 Swap。Next.js 只监听 `127.0.0.1`，不要向公网开放 3000、3001 等应用端口。
 

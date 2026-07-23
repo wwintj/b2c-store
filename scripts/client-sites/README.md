@@ -156,6 +156,32 @@ node_modules/next/dist/bin/next start -H 127.0.0.1 -p <port>
 
 客户站不能依赖仓库默认 `pnpm start`，因为该命令固定使用 3000。
 
+### PM2 systemd 开机自启
+
+安装脚本会执行 `pm2 start` 和 `pm2 save`，但不会自动创建 systemd 开机自启服务。
+
+安装站点并确认实际 PM2 运行用户后，在该用户会话中执行：
+
+```bash
+pm2 startup
+```
+
+PM2 会输出一条包含当前用户、Node 路径与 HOME 的命令。阅读并执行 PM2 自己生成的命令，不要写死用户名、HOME 或 `pm2-*.service` 名称。完成后再次执行：
+
+```bash
+pm2 save
+```
+
+检查：
+
+```bash
+systemctl list-unit-files | grep -E '^pm2-'
+systemctl list-units --type=service | grep pm2
+pm2 status
+```
+
+首次正式上线前应在计划维护窗口执行重启恢复测试，确认 PM2、Nginx、本机 MySQL（如有）、本机端口和 HTTPS 自动恢复。完整步骤见[全新 VPS 安装](../../docs/zh/install-new-vps.md)和[上线检查](../../docs/zh/launch-checklist.md)。
+
 ## `sitectl.sh`：统一生命周期入口
 
 ```bash

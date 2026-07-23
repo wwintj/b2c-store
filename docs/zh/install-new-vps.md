@@ -44,9 +44,10 @@ ssh root@<server-ip>
 apt update
 apt upgrade -y
 apt install -y \
-  git curl ca-certificates gnupg openssl \
-  iproute2 nginx mysql-client
+  git curl ca-certificates gnupg openssl iproute2
 ```
+
+这一步只安装两条路线都需要的通用工具，**不要在此处提前安装 Nginx Server 或 MySQL Server**。
 
 设置服务器时区。项目时间戳按 UTC 处理，推荐服务器也使用 UTC：
 
@@ -55,7 +56,60 @@ timedatectl set-timezone UTC
 timedatectl
 ```
 
-## 3. 配置 Swap
+## 3. 先选择服务器管理路线
+
+在继续安装 Web Server 前只选择一条路线。aaPanel 与 Ubuntu 原生 Nginx 都会占用 80/443，同一台服务器不要同时运行两套 Nginx。
+
+Web Server 路线与数据库模式是两个独立选择：
+
+- 使用 aaPanel Nginx 不强制使用 aaPanel MySQL，可以连接远程 MySQL；
+- 使用原生 Nginx 也可以使用本机 MySQL 或远程 MySQL；
+- 后续“手动数据库、自动创建、完整 DATABASE_URL”三种向导模式保持不变。
+
+### A. aaPanel 路线
+
+选择 aaPanel 时：
+
+1. 不提前安装 Ubuntu `nginx`；
+2. 不提前安装 Ubuntu `mysql-server`；
+3. 通过你信任的 aaPanel 官方渠道安装面板；
+4. 使用 aaPanel 管理网站、反向代理、SSL 和可选的本机 MySQL；
+5. 如果面板环境没有向安装向导提供 `mysql` 命令，再安装与服务器数据库兼容的 MySQL Client，或按面板官方方式配置其客户端到 PATH；
+6. 不再使用 Certbot 管理同一个站点证书。
+
+本仓库不写死 aaPanel 的一键安装地址。aaPanel 安装完成后确认：
+
+```bash
+mysql --version
+openssl version
+ss --version
+```
+
+同时在 aaPanel 中确认 Nginx 已正常运行；如果其 Nginx binary 在 PATH 中，也可以执行：
+
+```bash
+nginx -v
+```
+
+若 `mysql` 客户端缺失，可在确认不会引入第二套 MySQL Server 后安装客户端：
+
+```bash
+apt install -y mysql-client
+```
+
+### B. Ubuntu 原生 Nginx 路线
+
+不使用 aaPanel 时安装 Ubuntu Nginx 和 MySQL Client：
+
+```bash
+apt install -y nginx mysql-client
+systemctl enable --now nginx
+systemctl status nginx --no-pager
+```
+
+后续使用原生 Nginx server block，并可使用 Certbot。是否安装本机 MySQL Server 在数据库模式步骤决定。
+
+## 4. 配置 Swap
 
 2C4G 也建议准备 4GB Swap，减少构建被 OOM Kill 的概率：
 
@@ -94,7 +148,7 @@ nano /etc/fstab
 
 不要反复追加相同记录。
 
-## 4. 安装 Node.js 22 LTS
+## 5. 安装 Node.js 22 LTS
 
 下面使用 NodeSource 的签名 APT 仓库，并显式保存 GPG key，不执行来源不明的一键脚本：
 
@@ -118,7 +172,7 @@ node --version
 npm --version
 ```
 
-## 5. 启用 Corepack 和固定 pnpm
+## 6. 启用 Corepack 和固定 pnpm
 
 仓库 `package.json` 当前固定：
 
@@ -142,32 +196,34 @@ corepack enable
 corepack prepare pnpm@11.5.2 --activate
 ```
 
-## 6. 安装 PM2
+## 7. 安装 PM2
 
 ```bash
 npm install -g pm2
 pm2 --version
 ```
 
-安装站点后再根据实际运行用户配置 `pm2 startup`。不要在尚未确认 PM2 用户时直接复制它输出的 sudo 命令。
+此时只安装 PM2。systemd 开机自启必须等站点安装完成并确认实际 PM2 运行用户后配置，详见本文“PM2 开机自启与重启恢复”。
 
-## 7. 选择一种 MySQL 方案
+## 8. 选择一种数据库部署方案
 
-三种方案互斥，不要混合执行。
+数据库部署选择独立于 aaPanel/原生 Nginx 路线。只选择一种数据库方案，不要同时安装或运行两套本机 MySQL Server。
 
-### A. aaPanel MySQL
+### A. 手动创建数据库
 
-如果 VPS 已通过 aaPanel 安装 MySQL，不要再用 APT 安装第二套 MySQL Server。确认 `mysql` 客户端可用即可：
+适合 aaPanel MySQL 或其它已经由管理员创建数据库的环境。使用 aaPanel 时，通过面板安装和管理 MySQL，不要再用 APT 安装第二套 MySQL Server。
+
+确认安装向导能够调用 MySQL Client：
 
 ```bash
 mysql --version
 ```
 
-稍后在 aaPanel 中为新站创建独立数据库和用户。
+稍后创建独立数据库和用户，并在向导中选择“aaPanel / 手动数据库”。
 
-### B. Ubuntu MySQL 8
+### B. 本机自动创建数据库
 
-没有 aaPanel 且准备在本机运行 MySQL 时：
+原生路线需要在本机运行 MySQL 时：
 
 ```bash
 apt install -y mysql-server
@@ -183,16 +239,18 @@ mysql_secure_installation
 
 不要把 MySQL root 密码写入文档或命令行。
 
-### C. 远程 MySQL
+aaPanel 路线如需本机自动创建数据库，应先通过 aaPanel 官方方式安装 MySQL，并确认管理员账号和 `mysql` 客户端可用，不要再执行上述 APT MySQL Server 命令。
 
-只安装 `mysql-client`。提前确认远程 MySQL：
+### C. 远程数据库
+
+只需要兼容的 `mysql-client`。原生路线已安装；aaPanel 路线如缺失可单独安装客户端。提前确认远程 MySQL：
 
 - 允许当前 VPS 访问；
 - 使用 MySQL 8；
 - 提供独立数据库和独立用户；
 - 网络和 TLS 策略符合你的安全要求。
 
-## 8. 验证基础环境
+## 9. 验证基础环境
 
 ```bash
 git --version
@@ -202,12 +260,21 @@ pm2 --version
 mysql --version
 openssl version
 ss --version
-nginx -v
 ```
+
+原生路线还应执行：
+
+```bash
+nginx -v
+systemctl is-enabled nginx
+systemctl is-active nginx
+```
+
+aaPanel 路线应通过面板和实际 binary 路径确认 Nginx 正常，不要求额外安装 Ubuntu Nginx。
 
 公网安全组和防火墙只开放必要 SSH 端口以及 80/443。不要开放 3000、3001、3306 或 PM2 端口。详细安全建议见[服务器安全加固](../server-security-hardening.md)。
 
-## 9. 配置 GitHub 私有仓库 Deploy Key
+## 10. 配置 GitHub 私有仓库 Deploy Key
 
 每台 VPS 使用独立的只读 Deploy Key。不要复制 Mac 私钥，也不要把私钥提交到仓库或粘贴到聊天。
 
@@ -270,7 +337,7 @@ git log -3 --oneline
 
 安装向导默认仓库就是 `github-b2c-store:wwintj/b2c-store`。如果改用其它 alias 或 URL，必须在安装时显式提供 `--repo`。
 
-## 10. 安装前检查
+## 11. 安装前检查
 
 ```bash
 cd /opt/b2c-store
@@ -308,7 +375,7 @@ ss -lntp
 
 向导默认从 3001 开始选择第一个空闲端口。即使全新服务器没有 3000 主测试站，也建议保留默认选择逻辑，不要主动把客户站改到 3000。
 
-## 11. 准备数据库
+## 12. 准备数据库
 
 ### aaPanel 手动数据库
 
@@ -343,7 +410,7 @@ ss -lntp
 
 因为真实 URL 可能进入 shell history 和进程信息。
 
-## 12. 必须先执行 Dry Run
+## 13. 必须先执行 Dry Run
 
 下面示例使用手动数据库模式：
 
@@ -374,7 +441,7 @@ Dry-run 不会连接或创建数据库，也不会创建目录、写 env、Clone
 - database、Git ref 和 repo；
 - 品牌、购物车与价格设置。
 
-## 13. 正式安装
+## 14. 正式安装
 
 推荐使用交互入口：
 
@@ -414,7 +481,7 @@ scripts/client-sites/install.sh
 - Registry 和凭据文件路径；
 - 更新、审计和日志命令。
 
-## 14. 目录与站点隔离
+## 15. 目录与站点隔离
 
 默认结构：
 
@@ -439,7 +506,7 @@ $HOME/b2c-client-envs/sites/<site>.site.env
 
 每个站点必须独立使用数据库、`.env`、Secret、端口、PM2 和数据目录。不得共享 uploads 或 private files。
 
-## 15. aaPanel、DNS 和 SSL
+## 16. aaPanel、DNS 和 SSL
 
 安装脚本不会管理 aaPanel、Nginx、DNS、Cloudflare 或 SSL。
 
@@ -456,7 +523,7 @@ $HOME/b2c-client-envs/sites/<site>.site.env
 
 不要写死 3001，必须使用安装报告中的端口。DNS 尚未生效时，SSL 失败不等于应用安装失败。
 
-## 16. 原生 Nginx
+## 17. 原生 Nginx
 
 不使用 aaPanel 时，为每个客户创建独立 server block。先配置 HTTP：
 
@@ -499,7 +566,71 @@ certbot --nginx -d <domain> -d www.<domain>
 
 如果没有启用 www，不要传第二个 `-d`。aaPanel 和 Certbot 是两种证书管理方式，不要同时管理同一个 server block。
 
-## 17. 安装后首次验证
+## 18. PM2 开机自启与重启恢复
+
+安装脚本会执行 `pm2 start` 和 `pm2 save`，但**不会替操作者创建 systemd 开机自启服务**。
+
+站点安装成功并确认 PM2 是由预期 Linux 用户运行后，在该用户会话中执行：
+
+```bash
+pm2 status
+pm2 startup
+```
+
+`pm2 startup` 会输出一条适用于当前 Linux 用户、Node 路径和 HOME 的命令。阅读并执行 PM2 自己生成的完整命令：
+
+- 不要从其它服务器复制；
+- 不要在通用文档中写死 `root`、`ubuntu` 或其它用户名；
+- 不要写死任何具体的 `pm2-<user>.service`；
+- 不要自行改写 PM2 输出中的用户、PATH 或 HOME。
+
+执行 PM2 生成的命令后，再保存当前进程列表：
+
+```bash
+pm2 save
+```
+
+检查 systemd 与 PM2：
+
+```bash
+systemctl list-unit-files | grep -E '^pm2-'
+systemctl list-units --type=service | grep pm2
+pm2 status
+```
+
+首次正式上线前安排维护窗口做一次重启恢复测试。重启前记录：
+
+```bash
+pm2 status
+scripts/client-sites/sitectl.sh status
+```
+
+由操作者确认窗口后执行：
+
+```bash
+reboot
+```
+
+重新 SSH 登录后检查：
+
+```bash
+pm2 status
+scripts/client-sites/sitectl.sh status
+curl -I http://127.0.0.1:<port>
+curl -I https://<domain>
+scripts/client-sites/sitectl.sh audit <site>
+```
+
+必须满足：
+
+- PM2 进程自动恢复，不需要手工再次 `pm2 start`；
+- 本机端口正常；
+- HTTPS 正常；
+- Nginx 自动启动；
+- 本机部署 MySQL 时 MySQL 自动启动；
+- Audit 无 `FAIL`。
+
+## 19. 安装后首次验证
 
 在 `/opt/b2c-store` 执行：
 
@@ -518,7 +649,7 @@ curl -I https://<domain>
 
 然后按照[新站上线检查](launch-checklist.md)完成后台登录、语言、Sitemap、Robots、上传、Contact、产品、Blog、FAQ 和法律页面验证。
 
-## 18. 下一步
+## 20. 下一步
 
 - 日常更新：[站点更新](update-site.md)
 - 安全卸载：[卸载站点](uninstall-site.md)

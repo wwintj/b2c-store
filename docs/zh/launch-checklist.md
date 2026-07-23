@@ -22,6 +22,14 @@ PM2：b2c-<site>
 - [ ] `curl -I https://<domain>` 成功；
 - [ ] 应用端口只监听 `127.0.0.1`，未向公网开放；
 - [ ] Nginx 配置通过 `nginx -t`；
+- [ ] PM2 systemd startup 已按实际运行用户配置；
+- [ ] 已在 startup 配置后再次执行 `pm2 save`；
+- [ ] `systemctl list-unit-files | grep -E '^pm2-'` 能看到 PM2 生成的服务；
+- [ ] 计划内重启后 PM2 进程自动恢复，无需手工 `pm2 start`；
+- [ ] 重启后本机端口和 HTTPS 正常；
+- [ ] Nginx 在重启后自动启动；
+- [ ] 如果 MySQL 部署在本机，MySQL 在重启后自动启动；
+- [ ] 重启后的 `scripts/client-sites/sitectl.sh audit <site>` 无 `FAIL`；
 - [ ] HTTPS 证书域名与有效期正确。
 
 ### 2. 数据库与文件
@@ -85,6 +93,14 @@ PM2：b2c-<site>
 scripts/client-sites/sitectl.sh status
 scripts/client-sites/sitectl.sh audit <site>
 scripts/client-sites/sitectl.sh logs <site>
+```
+
+检查 PM2 systemd 与已保存进程：
+
+```bash
+systemctl list-unit-files | grep -E '^pm2-'
+systemctl list-units --type=service | grep pm2
+pm2 status
 ```
 
 ```bash

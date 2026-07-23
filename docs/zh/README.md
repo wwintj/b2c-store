@@ -8,6 +8,8 @@
 2. [新站上线检查](launch-checklist.md)
 3. [服务器安全加固](../server-security-hardening.md)
 
+安装文档会先让你在 aaPanel 与 Ubuntu 原生 Nginx 之间选择一条路线，再继续数据库和站点安装；不要在同一台服务器运行两套争抢 80/443 的 Nginx。
+
 空白安装会创建全新的站点，不复制任何旧站数据库、管理员、Secret 或文件。已有网站迁移不能使用空白流程替代，迁移边界请看[高级独立部署说明](../independent-client-deployment.md)。
 
 ## 日常维护
