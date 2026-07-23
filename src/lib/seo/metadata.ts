@@ -3,7 +3,7 @@ import type { Locale } from "@/i18n/routing";
 import { localePathFor } from "@/i18n/locale-detection";
 import { stripHtml } from "@/lib/html-sanitize";
 import { buildMetadataAlternates } from "@/lib/seo/alternate-languages";
-import { getSeoSettings } from "@/lib/seo/seo-settings";
+import { getSeoSettings, type SeoSettings } from "@/lib/seo/seo-settings";
 import { getPublicSiteDescription, getPublicSiteName, getPublicSiteUrl } from "@/lib/site-url";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 import { getSiteLanguageSettings } from "@/lib/settings/site-language-settings";
@@ -50,8 +50,21 @@ function titleWithSite(title: string, siteName: string) {
   return cleanTitle.includes(siteName) ? cleanTitle : `${cleanTitle} | ${siteName}`;
 }
 
-export async function getSeoSiteDefaults() {
-  const [settings, seoSettings] = await Promise.all([getSiteSettings(), getSeoSettings()]);
+type SiteSettingsSnapshot = Awaited<ReturnType<typeof getSiteSettings>>;
+
+export type SeoSiteDefaults = {
+  siteName: string;
+  description: string;
+  homeTitle: string;
+  defaultOgImage: string;
+  siteUrl: string;
+  indexingEnabled: boolean;
+};
+
+export function resolveSeoSiteDefaults(
+  settings: SiteSettingsSnapshot,
+  seoSettings: SeoSettings
+): SeoSiteDefaults {
   const siteName = settings.frontendSiteName || seoSettings.defaultTitle || getPublicSiteName();
   const description =
     seoSettings.defaultDescription ||
@@ -67,6 +80,11 @@ export async function getSeoSiteDefaults() {
     siteUrl: seoSettings.siteUrl || getSiteUrl(),
     indexingEnabled: seoSettings.indexingEnabled
   };
+}
+
+export async function getSeoSiteDefaults() {
+  const [settings, seoSettings] = await Promise.all([getSiteSettings(), getSeoSettings()]);
+  return resolveSeoSiteDefaults(settings, seoSettings);
 }
 
 export async function buildPageMetadata({
@@ -85,7 +103,8 @@ export async function buildPageMetadata({
   localizedPaths,
   hrefLangByLocale,
   type = "website",
-  noIndex = false
+  noIndex = false,
+  siteDefaults
 }: {
   locale?: Locale;
   path: string;
@@ -103,8 +122,12 @@ export async function buildPageMetadata({
   hrefLangByLocale?: Partial<Record<Locale, string>>;
   type?: "website" | "article";
   noIndex?: boolean;
+  siteDefaults?: SeoSiteDefaults;
 }): Promise<Metadata> {
-  const [defaults, languageSettings] = await Promise.all([getSeoSiteDefaults(), getSiteLanguageSettings()]);
+  const [defaults, languageSettings] = await Promise.all([
+    siteDefaults ? Promise.resolve(siteDefaults) : getSeoSiteDefaults(),
+    getSiteLanguageSettings()
+  ]);
   const alternates = buildMetadataAlternates(path, locale, defaults.siteUrl, localizedPaths, languageSettings, hrefLangByLocale);
   const canonical = alternates.canonical;
   const pageTitle = titleWithSite(title || defaults.siteName, defaults.siteName);

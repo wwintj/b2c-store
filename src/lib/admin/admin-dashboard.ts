@@ -24,7 +24,7 @@ import { type Locale } from "@/i18n/routing";
 import { formatOrderAmount } from "@/lib/order-format";
 import { prisma } from "@/lib/prisma";
 import { getSearchEngineSubmissionSettings } from "@/lib/seo/search-engine-submission-settings";
-import { getSeoSettings } from "@/lib/seo/seo-settings";
+import { getSeoSettings, resolveHomepageSeo } from "@/lib/seo/seo-settings";
 import { getLocaleConfig } from "@/lib/site-languages";
 import { defaultCartSettings, getCartSettings } from "@/lib/settings/cart-settings";
 import { defaultCurrencySettings, getCurrencySettings } from "@/lib/settings/currency-settings";
@@ -477,8 +477,11 @@ async function loadSeoSummary(
     getSearchEngineSubmissionSettings(),
     getGoogleIntegrationsSettings()
   ]);
-  const hasTitle = hasText(seo.defaultTitle) || hasText(site.homeSeoSettings.title);
-  const hasDescription = hasText(seo.defaultDescription) || hasText(site.homeSeoSettings.description);
+  const resolvedHomeLocales = languages.enabledLocales.map((locale) => (
+    resolveHomepageSeo(seo, site.homeSeoSettings, locale)
+  ));
+  const hasTitle = resolvedHomeLocales.every((homepage) => hasText(homepage.title));
+  const hasDescription = resolvedHomeLocales.every((homepage) => hasText(homepage.metaDescription));
   const verificationLabels = [
     google.searchConsole.verificationCode ? "Google" : null,
     search.verification.bing ? "Bing" : null,

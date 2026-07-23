@@ -1,7 +1,21 @@
 import { unstable_noStore as noStore } from "next/cache";
 import type { Prisma } from "@prisma/client";
+import { routing, type Locale } from "@/i18n/routing";
 import { prisma } from "@/lib/prisma";
 import { getPublicSiteDescription, getPublicSiteName, getPublicSiteUrl } from "@/lib/site-url";
+
+export type HomepageSeoLocaleSettings = {
+  title: string;
+  focusKeyword: string;
+  metaDescription: string;
+  ogTitle: string;
+  ogDescription: string;
+  ogImageUrl: string;
+};
+
+export type HomepageSeoSettings = {
+  locales: Record<Locale, HomepageSeoLocaleSettings>;
+};
 
 export type SeoSettings = {
   enabled: boolean;
@@ -10,6 +24,7 @@ export type SeoSettings = {
   defaultDescription: string;
   defaultOgImage: string;
   indexingEnabled: boolean;
+  home: HomepageSeoSettings;
   sitemap: {
     enabled: boolean;
     includeHome: boolean;
@@ -37,6 +52,25 @@ const defaultDisallowPaths = ["/admin/", "/account/", "/cart", "/checkout/", "/a
 const defaultAllowPaths = ["/", "/products", "/blog", "/about-us", "/contact-us"];
 const defaultNoindexPaths = ["/admin", "/account", "/cart", "/checkout", "/login", "/register", "/api"];
 
+function createEmptyHomepageSeoLocaleSettings(): HomepageSeoLocaleSettings {
+  return {
+    title: "",
+    focusKeyword: "",
+    metaDescription: "",
+    ogTitle: "",
+    ogDescription: "",
+    ogImageUrl: ""
+  };
+}
+
+function createDefaultHomepageSeoSettings(): HomepageSeoSettings {
+  return {
+    locales: Object.fromEntries(
+      routing.locales.map((locale) => [locale, createEmptyHomepageSeoLocaleSettings()])
+    ) as Record<Locale, HomepageSeoLocaleSettings>
+  };
+}
+
 export const defaultSeoSettings: SeoSettings = {
   enabled: true,
   siteUrl: getPublicSiteUrl(),
@@ -44,6 +78,7 @@ export const defaultSeoSettings: SeoSettings = {
   defaultDescription: getPublicSiteDescription(),
   defaultOgImage: "",
   indexingEnabled: true,
+  home: createDefaultHomepageSeoSettings(),
   sitemap: {
     enabled: true,
     includeHome: true,
@@ -103,7 +138,22 @@ export function normalizeSiteUrl(value?: string | null) {
   }
 }
 
-function normalizeSeoSettings(value: Prisma.JsonValue | undefined): SeoSettings {
+function normalizeHomepageSeoLocale(value: unknown): HomepageSeoLocaleSettings {
+  const record = value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+
+  return {
+    title: readString(record.title),
+    focusKeyword: readString(record.focusKeyword),
+    metaDescription: readString(record.metaDescription),
+    ogTitle: readString(record.ogTitle),
+    ogDescription: readString(record.ogDescription),
+    ogImageUrl: readString(record.ogImageUrl)
+  };
+}
+
+export function normalizeSeoSettings(value: Prisma.JsonValue | undefined): SeoSettings {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return defaultSeoSettings;
   }
@@ -118,6 +168,12 @@ function normalizeSeoSettings(value: Prisma.JsonValue | undefined): SeoSettings 
   const noindex = record.noindex && typeof record.noindex === "object" && !Array.isArray(record.noindex)
     ? (record.noindex as Record<string, unknown>)
     : {};
+  const home = record.home && typeof record.home === "object" && !Array.isArray(record.home)
+    ? (record.home as Record<string, unknown>)
+    : {};
+  const homeLocales = home.locales && typeof home.locales === "object" && !Array.isArray(home.locales)
+    ? (home.locales as Record<string, unknown>)
+    : {};
 
   return {
     enabled: readBoolean(record, "enabled", defaultSeoSettings.enabled),
@@ -126,6 +182,11 @@ function normalizeSeoSettings(value: Prisma.JsonValue | undefined): SeoSettings 
     defaultDescription: readString(record.defaultDescription) || defaultSeoSettings.defaultDescription,
     defaultOgImage: readString(record.defaultOgImage),
     indexingEnabled: readBoolean(record, "indexingEnabled", defaultSeoSettings.indexingEnabled),
+    home: {
+      locales: Object.fromEntries(
+        routing.locales.map((locale) => [locale, normalizeHomepageSeoLocale(homeLocales[locale])])
+      ) as Record<Locale, HomepageSeoLocaleSettings>
+    },
     sitemap: {
       enabled: readBoolean(sitemap, "enabled", defaultSeoSettings.sitemap.enabled),
       includeHome: readBoolean(sitemap, "includeHome", defaultSeoSettings.sitemap.includeHome),
@@ -147,6 +208,74 @@ function normalizeSeoSettings(value: Prisma.JsonValue | undefined): SeoSettings 
       paths: readStringList(noindex.paths, defaultSeoSettings.noindex.paths),
       extraPaths: readStringList(noindex.extraPaths, defaultSeoSettings.noindex.extraPaths)
     }
+  };
+}
+
+export type LegacyHomepageSeoSettings = {
+  title?: string | null;
+  description?: string | null;
+  focusKeyword?: string | null;
+};
+
+export type ResolvedHomepageSeo = {
+  title: string;
+  focusKeyword: string;
+  metaDescription: string;
+  ogTitle: string;
+  ogDescription: string;
+  ogImageUrl: string;
+};
+
+function firstText(...values: Array<string | null | undefined>) {
+  return values.map((value) => readString(value)).find(Boolean) || "";
+}
+
+export function resolveHomepageSeo(
+  settings: SeoSettings,
+  legacy: LegacyHomepageSeoSettings | undefined,
+  locale: Locale
+): ResolvedHomepageSeo {
+  const current = settings.home.locales[locale];
+  const english = settings.home.locales.en;
+  const title = firstText(current.title, english.title, legacy?.title, settings.defaultTitle);
+  const metaDescription = firstText(
+    current.metaDescription,
+    english.metaDescription,
+    legacy?.description,
+    settings.defaultDescription
+  );
+
+  return {
+    title,
+    focusKeyword: firstText(current.focusKeyword, english.focusKeyword, legacy?.focusKeyword),
+    metaDescription,
+    ogTitle: firstText(
+      current.ogTitle,
+      current.title,
+      english.ogTitle,
+      english.title,
+      legacy?.title,
+      settings.defaultTitle
+    ),
+    ogDescription: firstText(
+      current.ogDescription,
+      current.metaDescription,
+      english.ogDescription,
+      english.metaDescription,
+      legacy?.description,
+      settings.defaultDescription
+    ),
+    ogImageUrl: firstText(current.ogImageUrl, english.ogImageUrl, settings.defaultOgImage)
+  };
+}
+
+export function mergeHomepageSeoSettings(
+  current: SeoSettings,
+  locales: Record<Locale, HomepageSeoLocaleSettings>
+): SeoSettings {
+  return {
+    ...current,
+    home: { locales }
   };
 }
 

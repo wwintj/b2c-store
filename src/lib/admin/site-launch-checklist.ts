@@ -6,7 +6,7 @@ import { getMediaSeoAuditData } from "@/lib/admin/media-seo-audit";
 import { prisma } from "@/lib/prisma";
 import { getAdminPolicyPages, getPublishedPolicySitemapPages } from "@/lib/content/policies";
 import { getSearchEngineSubmissionSettings } from "@/lib/seo/search-engine-submission-settings";
-import { getSeoSettings } from "@/lib/seo/seo-settings";
+import { getSeoSettings, resolveHomepageSeo } from "@/lib/seo/seo-settings";
 import { getUrlLifecycleSettings } from "@/lib/seo/url-lifecycle-settings";
 import { getAboutPageSettings } from "@/lib/settings/about-settings";
 import { getCartSettings } from "@/lib/settings/cart-settings";
@@ -636,6 +636,11 @@ export async function getSiteLaunchChecklist({
   const publicPayment = toPublicPaymentSettings(paymentSettings);
   const publicNotifications = toPublicNotificationSettings(notificationSettings);
   const enabledLocales = languageSettings.enabledLocales;
+  const resolvedHomepageSeo = resolveHomepageSeo(
+    seoSettings,
+    siteSettings.homeSeoSettings,
+    languageSettings.defaultLocale
+  );
   const legalPolicyKeys = new Set(policyPages.map((page) => page.key));
   const policyRecordsByKey = new Map(policyRecords.map((page) => [page.key, page]));
   const hasStripe = publicPayment.stripe.enabled && publicPayment.stripe.publishableKey && publicPayment.stripe.hasSecretKey;
@@ -689,9 +694,9 @@ export async function getSiteLaunchChecklist({
         siteSettings.headerBranding.faviconUrl
           ? item("favicon", "Favicon 已设置", "passed", "info", undefined, undefined, "/admin/settings/header")
           : item("favicon", "Favicon 未设置", "warning", "warning", undefined, "建议设置 favicon，提升浏览器标签识别度。", "/admin/settings/header"),
-        hasText(siteSettings.homeSeoSettings.title)
-          ? item("home-title", "首页标题已设置", "passed", "info", siteSettings.homeSeoSettings.title, undefined, "/admin/settings/home")
-          : item("home-title", "首页标题缺失", "warning", "warning", undefined, "建议填写首页标题或 Hero 标题。", "/admin/settings/home"),
+        hasText(resolvedHomepageSeo.title)
+          ? item("home-title", "首页 SEO 标题已设置", "passed", "info", resolvedHomepageSeo.title, undefined, "/admin/seo/settings#homepage-seo")
+          : item("home-title", "首页 SEO 标题缺失", "warning", "warning", undefined, "建议填写首页 SEO 标题。", "/admin/seo/settings#homepage-seo"),
         currencySettings.defaultCurrency
           ? item("currency", "默认货币已设置", "passed", "info", currencySettings.defaultCurrency, undefined, "/admin/settings/currency")
           : item("currency", "默认货币缺失", "warning", "warning", undefined, "请检查货币与汇率设置。", "/admin/settings/currency")
@@ -736,15 +741,15 @@ export async function getSiteLaunchChecklist({
       label: "SEO 基础",
       description: "首页 SEO、sitemap、robots、IndexNow、搜索引擎验证与 URL Lifecycle。",
       items: [
-        hasText(seoSettings.defaultTitle) || hasText(siteSettings.homeSeoSettings.title)
-          ? item("seo-title", "首页 SEO title 已设置", "passed", "info", seoSettings.defaultTitle || siteSettings.homeSeoSettings.title, undefined, "/admin/seo")
-          : item("seo-title", "首页 SEO title 缺失", "warning", "warning", undefined, "建议填写默认 SEO title。", "/admin/seo"),
-        hasText(seoSettings.defaultDescription) || hasText(siteSettings.homeSeoSettings.description)
-          ? item("seo-description", "首页 meta description 已设置", "passed", "info", undefined, undefined, "/admin/seo")
-          : item("seo-description", "首页 meta description 缺失", "warning", "warning", undefined, "建议填写默认 SEO description。", "/admin/seo"),
-        seoSettings.defaultOgImage
-          ? item("og-image", "默认 OG image 已设置", "passed", "info", undefined, undefined, "/admin/seo")
-          : item("og-image", "默认 OG image 缺失", "warning", "warning", undefined, "建议设置社交分享默认图。", "/admin/seo"),
+        hasText(resolvedHomepageSeo.title)
+          ? item("seo-title", "首页 SEO title 已设置", "passed", "info", resolvedHomepageSeo.title, undefined, "/admin/seo/settings#homepage-seo")
+          : item("seo-title", "首页 SEO title 缺失", "warning", "warning", undefined, "建议填写首页 SEO title。", "/admin/seo/settings#homepage-seo"),
+        hasText(resolvedHomepageSeo.metaDescription)
+          ? item("seo-description", "首页 meta description 已设置", "passed", "info", undefined, undefined, "/admin/seo/settings#homepage-seo")
+          : item("seo-description", "首页 meta description 缺失", "warning", "warning", undefined, "建议填写首页 meta description。", "/admin/seo/settings#homepage-seo"),
+        resolvedHomepageSeo.ogImageUrl
+          ? item("og-image", "首页 OG image 已设置", "passed", "info", undefined, undefined, "/admin/seo/settings#homepage-seo")
+          : item("og-image", "首页 OG image 缺失", "warning", "warning", undefined, "建议设置首页或全站默认社交分享图。", "/admin/seo/settings#homepage-seo"),
         seoSettings.sitemap.enabled
           ? item("sitemap", "sitemap.xml 已启用", "passed", "info", "/sitemap.xml", undefined, "/admin/seo")
           : item("sitemap", "sitemap.xml 当前关闭", "warning", "warning", undefined, "建议启用 sitemap。", "/admin/seo"),
@@ -814,9 +819,9 @@ export async function getSiteLaunchChecklist({
             ? item("faq-published", "已有已发布 FAQ", "passed", "info", `${faqCounts.published} published`, undefined, "/admin/faqs")
             : item("faq-published", "没有已发布 FAQ", "warning", "warning", undefined, "建议发布客户常见问题，降低询盘前疑虑。", "/admin/faqs")
           : item("faq-published", "FAQ 内容检查不可用", "skipped", "info", "本地数据库不可用时会跳过。", undefined, "/admin/faqs"),
-        hasText(siteSettings.homeSeoSettings.title)
-          ? item("home-content", "首页核心文案已配置", "passed", "info", siteSettings.homeSeoSettings.title, undefined, "/admin/settings/home")
-          : item("home-content", "首页核心文案缺失", "warning", "warning", undefined, "建议补齐首页 Hero 标题和描述。", "/admin/settings/home")
+        hasText(siteSettings.homeContentSettings.title) && hasText(siteSettings.homeContentSettings.description)
+          ? item("home-content", "首页核心文案已配置", "passed", "info", siteSettings.homeContentSettings.title)
+          : item("home-content", "首页核心文案使用内置内容", "skipped", "info", undefined, "当前没有首页内容编辑入口，前台继续使用内置多语言文案。")
       ]
     },
     {

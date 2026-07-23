@@ -1,11 +1,18 @@
 import { AdminShell } from "@/components/admin-shell";
 import { ProductStructuredDataSettingsForm } from "@/components/admin/google-integration-section-forms";
-import { SeoCrawlSettingsForm, SeoCoreSettingsForm, SeoSitemapSettingsForm } from "@/components/admin/seo-settings-sections";
+import {
+  HomepageSeoSettingsForm,
+  SeoCrawlSettingsForm,
+  SeoCoreSettingsForm,
+  SeoSitemapSettingsForm
+} from "@/components/admin/seo-settings-sections";
 import { SeoSubnav } from "@/components/admin/seo-subnav";
+import { requireSuperAdmin } from "@/lib/auth/guards";
 import { getSeoSettings } from "@/lib/seo/seo-settings";
 import { getGoogleIntegrationsSettings } from "@/lib/settings/google-integrations-settings";
 
 export default async function AdminSeoSettingsPage() {
+  await requireSuperAdmin("/admin/seo/settings");
   const [settings, googleSettings] = await Promise.all([
     getSeoSettings(),
     getGoogleIntegrationsSettings()
@@ -20,6 +27,7 @@ export default async function AdminSeoSettingsPage() {
       <div className="space-y-6">
         <SeoSubnav active="settings" />
         <SeoCoreSettingsForm settings={settings} />
+        <HomepageSeoSettingsForm settings={settings} />
         <ProductStructuredDataSettingsForm settings={googleSettings} />
         <SeoSitemapSettingsForm settings={settings} />
         <details className="rounded-xl border bg-card">

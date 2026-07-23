@@ -3,9 +3,7 @@ import {
   buildAlternateLanguages,
   buildLocalizedPath,
   buildMetadataAlternates,
-  buildSitemapAlternates,
-  getDefaultLocale,
-  getSupportedLocales
+  buildSitemapAlternates
 } from "@/lib/seo/alternate-languages";
 import {
   buildArticleJsonLd,
@@ -16,7 +14,14 @@ import {
   cleanJsonLd
 } from "@/lib/seo/json-ld";
 import { absoluteUrl, getSeoSiteDefaults } from "@/lib/seo/metadata";
-import { getSeoSettings, normalizeSiteUrl, shouldNoindexPath } from "@/lib/seo/seo-settings";
+import {
+  getSeoSettings,
+  normalizeSiteUrl,
+  resolveHomepageSeo,
+  shouldNoindexPath
+} from "@/lib/seo/seo-settings";
+import { getSiteLanguageSettings } from "@/lib/settings/site-language-settings";
+import { getSiteSettings } from "@/lib/settings/site-settings";
 
 export type SeoCheckSeverity = "pass" | "warning" | "error" | "info";
 
@@ -113,9 +118,11 @@ function sitemapPublicPathCount(basePathCount: number, dynamicCount: number, loc
 }
 
 export async function runSeoHealthCheck() {
-  const [settings, defaults, products, posts] = await Promise.all([
+  const [settings, defaults, siteSettings, languageSettings, products, posts] = await Promise.all([
     getSeoSettings(),
     getSeoSiteDefaults(),
+    getSiteSettings(),
+    getSiteLanguageSettings(),
     prisma.product.findMany({
       where: { status: "ACTIVE", deletedAt: null },
       include: {
@@ -141,8 +148,8 @@ export async function runSeoHealthCheck() {
     })
   ]);
   const siteUrl = settings.siteUrl;
-  const locales = getSupportedLocales();
-  const defaultLocale = getDefaultLocale();
+  const locales = languageSettings.enabledLocales;
+  const defaultLocale = languageSettings.defaultLocale;
   const checks: SeoCheckItem[] = [];
   const canonicalPages = [
     { path: "/", label: "首页" },
@@ -286,22 +293,64 @@ export async function runSeoHealthCheck() {
     });
   });
 
-  const homeTitleStatus = titleLengthStatus(defaults.homeTitle);
-  const homeDescriptionStatus = descriptionLengthStatus(defaults.description);
-  addCheck(checks, {
-    module: "Metadata",
-    title: "首页 Title",
-    ok: homeTitleStatus === "ok",
-    severity: homeTitleStatus === "missing" ? "error" : homeTitleStatus === "warning" ? "warning" : "pass",
-    message: homeTitleStatus === "ok" ? "首页 Title 长度合理。" : "首页 Title 缺失或长度不理想。"
-  });
-  addCheck(checks, {
-    module: "Metadata",
-    title: "首页 Description",
-    ok: homeDescriptionStatus === "ok",
-    severity: homeDescriptionStatus === "missing" ? "error" : homeDescriptionStatus === "warning" ? "warning" : "pass",
-    message: homeDescriptionStatus === "ok" ? "首页 Description 长度合理。" : "首页 Description 缺失或长度不理想。"
-  });
+  for (const locale of locales) {
+    const homepage = resolveHomepageSeo(settings, siteSettings.homeSeoSettings, locale);
+    const configuredHomepage = settings.home.locales[locale];
+    const homeTitleStatus = titleLengthStatus(configuredHomepage.title);
+    const homeDescriptionStatus = descriptionLengthStatus(configuredHomepage.metaDescription);
+    addCheck(checks, {
+      id: `homepage-title:${locale}`,
+      module: "Metadata",
+      title: `首页 Title（${locale}）`,
+      ok: homeTitleStatus === "ok",
+      severity: homeTitleStatus === "missing"
+        ? (homepage.title ? "warning" : "error")
+        : homeTitleStatus === "warning" ? "warning" : "pass",
+      message: homeTitleStatus === "ok"
+        ? `${locale} 首页 Title 长度合理（${configuredHomepage.title.length} 个字符）。`
+        : homeTitleStatus === "missing" && homepage.title
+          ? `${locale} 首页 Title 未单独配置，当前使用回退值。`
+          : `${locale} 首页 Title ${homeTitleStatus === "missing" ? "缺失" : `长度不理想（${configuredHomepage.title.length} 个字符）`}。`,
+      suggestion: "请在站点 SEO 设置的首页 SEO 区域补充当前语言标题。",
+      fixHref: "/admin/seo/settings#homepage-seo"
+    });
+    addCheck(checks, {
+      id: `homepage-description:${locale}`,
+      module: "Metadata",
+      title: `首页 Description（${locale}）`,
+      ok: homeDescriptionStatus === "ok",
+      severity: homeDescriptionStatus === "missing"
+        ? (homepage.metaDescription ? "warning" : "error")
+        : homeDescriptionStatus === "warning" ? "warning" : "pass",
+      message: homeDescriptionStatus === "ok"
+        ? `${locale} 首页 Description 长度合理（${configuredHomepage.metaDescription.length} 个字符）。`
+        : homeDescriptionStatus === "missing" && homepage.metaDescription
+          ? `${locale} 首页 Description 未单独配置，当前使用回退值。`
+          : `${locale} 首页 Description ${homeDescriptionStatus === "missing" ? "缺失" : `长度不理想（${configuredHomepage.metaDescription.length} 个字符）`}。`,
+      suggestion: "请在站点 SEO 设置的首页 SEO 区域补充当前语言描述。",
+      fixHref: "/admin/seo/settings#homepage-seo"
+    });
+    addCheck(checks, {
+      id: `homepage-og-image:${locale}`,
+      module: "Open Graph",
+      title: `首页 OG 图片（${locale}）`,
+      ok: Boolean(homepage.ogImageUrl),
+      severity: homepage.ogImageUrl ? "pass" : "warning",
+      message: homepage.ogImageUrl ? `${locale} 首页可解析到 OG 图片。` : `${locale} 首页没有可用的 OG 图片。`,
+      suggestion: "请设置当前语言、English 或全站默认 OG 图片。",
+      fixHref: "/admin/seo/settings#homepage-seo"
+    });
+    const homeAlternates = buildMetadataAlternates("/", locale, siteUrl, undefined, languageSettings);
+    const expectedCanonical = absoluteUrl(buildLocalizedPath("/", locale), siteUrl);
+    addCheck(checks, {
+      id: `canonical-home:${locale}`,
+      module: "Canonical",
+      title: `首页 Canonical（${locale}）`,
+      ok: homeAlternates.canonical === expectedCanonical,
+      message: `${locale} 首页 Canonical 生成地址：${homeAlternates.canonical}`,
+      fixHref: "/admin/seo/settings#homepage-seo"
+    });
+  }
   addCheck(checks, {
     module: "Metadata",
     title: "固定页面 Metadata",
@@ -310,9 +359,9 @@ export async function runSeoHealthCheck() {
   });
 
   canonicalPages.forEach((page) => {
-    const alternates = buildMetadataAlternates(page.path, defaultLocale, siteUrl);
+    if (page.path === "/") return;
+    const alternates = buildMetadataAlternates(page.path, defaultLocale, siteUrl, undefined, languageSettings);
     addCheck(checks, {
-      id: page.path === "/" ? "canonical-home" : undefined,
       module: "Canonical",
       title: `${page.label} Canonical`,
       ok: Boolean(alternates.canonical?.startsWith(siteUrl)) && !alternates.canonical.includes("?"),
@@ -320,9 +369,9 @@ export async function runSeoHealthCheck() {
     });
   });
 
-  const homeLanguages = buildAlternateLanguages("/", siteUrl);
-  const productLanguages = buildAlternateLanguages("/products/example", siteUrl);
-  const blogLanguages = buildAlternateLanguages("/blog/example", siteUrl);
+  const homeLanguages = buildAlternateLanguages("/", siteUrl, undefined, languageSettings);
+  const productLanguages = buildAlternateLanguages("/products/example", siteUrl, undefined, languageSettings);
+  const blogLanguages = buildAlternateLanguages("/blog/example", siteUrl, undefined, languageSettings);
   addCheck(checks, {
     module: "多语言 SEO",
     title: "语言列表",

@@ -96,7 +96,6 @@ assert.equal(byId.get("seo")?.items.some((item) => item.label === "基础 SEO �
 assert.equal(byId.get("content")?.items.some((item) => item.href === "/admin/seo/ai-localization"), false);
 assert.equal(byId.get("content")?.items.some((item) => item.label === "AI 多语言与 SEO 生成"), false);
 assert.deepEqual(byId.get("content")?.items.map((item) => [item.href, item.label]), [
-  ["/admin/settings/home", "首页内容"],
   ["/admin/about", "关于我们"],
   ["/admin/content/contact-us", "联系我们"],
   ["/admin/faqs", "FAQ 管理"],

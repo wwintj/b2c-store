@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import {
   updateFooterSettings,
   updateHeaderNavigationSettings,
-  updateHomeSettings,
   updateSiteBasicsSettings
 } from "@/lib/settings/site-settings-actions";
 import type {
@@ -19,8 +18,7 @@ import type {
   FooterLocalizedText,
   FooterSettings,
   HeaderBrandingSettings,
-  HeaderNavigationItem,
-  HomeSeoSettings
+  HeaderNavigationItem
 } from "@/lib/settings/site-settings";
 import { siteTimeZoneOptions } from "@/lib/site-time-zone";
 
@@ -256,62 +254,6 @@ export function SiteBasicsSettingsForm({
       {toast ? <AdminToast key={toast.id} type={toast.type} message={toast.message} /> : null}
       <Button type="submit" disabled={pending}>
         {pending ? "保存中..." : "保存基础设置"}
-      </Button>
-    </form>
-  );
-}
-
-export function HomeSettingsForm({ homeSeoSettings }: { homeSeoSettings: HomeSeoSettings }) {
-  const [status, setStatus] = useState<"idle" | "saved" | "error">("idle");
-  const [pending, startTransition] = useTransition();
-
-  return (
-    <form
-      className="space-y-5"
-      onSubmit={(event) => {
-        event.preventDefault();
-        setStatus("idle");
-        const formData = new FormData(event.currentTarget);
-        startTransition(async () => {
-          try {
-            const result = await updateHomeSettings(formData);
-            setStatus(result.ok ? "saved" : "error");
-          } catch {
-            setStatus("error");
-          }
-        });
-      }}
-    >
-      <section className="space-y-4 rounded-md border bg-card p-4">
-        <div>
-          <h2 className="text-lg font-semibold">首页 SEO 设置</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            这些字段用于首页 metadata；Permalink 目前只保存展示，不改变首页路由。
-          </p>
-        </div>
-        <div className="grid gap-4 md:grid-cols-2">
-          <label className="block space-y-2 text-sm">
-            <span className="font-medium">首页 Focus Keyword</span>
-            <input name="homeSeoFocusKeyword" defaultValue={homeSeoSettings.focusKeyword} className="h-10 w-full rounded-md border bg-background px-3" />
-          </label>
-          <label className="block space-y-2 text-sm">
-            <span className="font-medium">首页 SEO 标题</span>
-            <input name="homeSeoTitle" defaultValue={homeSeoSettings.title} className="h-10 w-full rounded-md border bg-background px-3" />
-          </label>
-          <label className="block space-y-2 text-sm">
-            <span className="font-medium">首页 Permalink</span>
-            <input name="homeSeoPermalink" defaultValue={homeSeoSettings.permalink} className="h-10 w-full rounded-md border bg-background px-3" />
-          </label>
-          <label className="block space-y-2 text-sm md:col-span-2">
-            <span className="font-medium">首页 Meta Description</span>
-            <textarea name="homeSeoDescription" defaultValue={homeSeoSettings.description} className="min-h-20 w-full rounded-md border bg-background px-3 py-2" />
-          </label>
-        </div>
-      </section>
-
-      <SettingsStatusToast status={status} />
-      <Button type="submit" disabled={pending}>
-        保存首页设置
       </Button>
     </form>
   );

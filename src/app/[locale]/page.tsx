@@ -13,7 +13,8 @@ import {
   buildOrganizationJsonLd,
   buildWebsiteJsonLd
 } from "@/lib/seo/json-ld";
-import { buildPageMetadata, getSeoSiteDefaults } from "@/lib/seo/metadata";
+import { buildHomepageMetadata } from "@/lib/seo/homepage-seo";
+import { getSeoSiteDefaults } from "@/lib/seo/metadata";
 import { getContactSettings } from "@/lib/settings/contact-settings";
 import { getActiveProducts } from "@/lib/catalog";
 import { getPublishedBlogPosts } from "@/lib/blog";
@@ -30,16 +31,7 @@ export async function generateMetadata({
   params: Promise<{ locale: string }>;
 }) {
   const { locale } = await params;
-  const currentLocale = locale as Locale;
-  const [settings, defaults] = await Promise.all([getSiteSettings(), getSeoSiteDefaults()]);
-  const seo = settings.homeSeoSettings;
-
-  return buildPageMetadata({
-    locale: currentLocale,
-    path: "/",
-    title: seo.title || defaults.homeTitle,
-    description: seo.description || defaults.description
-  });
+  return buildHomepageMetadata(locale as Locale);
 }
 
 export default async function HomePage({

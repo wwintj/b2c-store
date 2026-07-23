@@ -3,8 +3,18 @@
 import { revalidatePath } from "next/cache";
 import { requireSuperAdmin } from "@/lib/auth/guards";
 import { writeAuditLog } from "@/lib/admin/audit-log";
+import { localePathFor } from "@/i18n/locale-detection";
+import { routing, type Locale } from "@/i18n/routing";
 import { prisma } from "@/lib/prisma";
-import { defaultSeoSettings, getSeoSettings, normalizeSiteUrl, splitPathList, type SeoSettings } from "@/lib/seo/seo-settings";
+import {
+  defaultSeoSettings,
+  getSeoSettings,
+  mergeHomepageSeoSettings,
+  normalizeSiteUrl,
+  splitPathList,
+  type HomepageSeoLocaleSettings,
+  type SeoSettings
+} from "@/lib/seo/seo-settings";
 
 function text(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -17,6 +27,41 @@ function checkbox(formData: FormData, key: string) {
 function positiveInteger(value: string, fallback: number) {
   const parsed = Number(value);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+const homepageSeoFields = [
+  "title",
+  "focusKeyword",
+  "metaDescription",
+  "ogTitle",
+  "ogDescription",
+  "ogImageUrl"
+] as const satisfies ReadonlyArray<keyof HomepageSeoLocaleSettings>;
+
+function isSafeImageUrl(value: string) {
+  if (!value) return true;
+  if (value.startsWith("/") && !value.startsWith("//")) return true;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function readHomepageSeoLocales(formData: FormData) {
+  return Object.fromEntries(
+    routing.locales.map((locale) => [
+      locale,
+      Object.fromEntries(
+        homepageSeoFields.map((field) => [field, text(formData.get(`${locale}_${field}`))])
+      ) as unknown as HomepageSeoLocaleSettings
+    ])
+  ) as Record<Locale, HomepageSeoLocaleSettings>;
+}
+
+function configuredHomepageSeoLocales(locales: Record<Locale, HomepageSeoLocaleSettings>) {
+  return routing.locales.filter((locale) => homepageSeoFields.some((field) => Boolean(locales[locale][field])));
 }
 
 async function persistSeoSettings(settings: SeoSettings) {
@@ -43,6 +88,9 @@ function revalidateSeoSettings() {
   revalidatePath("/");
   revalidatePath("/products");
   revalidatePath("/blog");
+  for (const locale of routing.locales) {
+    revalidatePath(localePathFor("/", locale));
+  }
 }
 
 export async function saveSeoCoreSettings(formData: FormData) {
@@ -76,6 +124,47 @@ export async function saveSeoCoreSettings(formData: FormData) {
       defaultOgImageConfigured: Boolean(settings.defaultOgImage)
     }
   });
+  return { ok: true as const };
+}
+
+export async function saveHomepageSeoSettings(formData: FormData) {
+  await requireSuperAdmin("/admin/seo/settings#homepage-seo");
+  const current = await getSeoSettings();
+  const locales = readHomepageSeoLocales(formData);
+  const invalidOgLocale = routing.locales.find((locale) => !isSafeImageUrl(locales[locale].ogImageUrl));
+  if (invalidOgLocale) {
+    return { ok: false, error: "invalid_og_image_url" as const, locale: invalidOgLocale };
+  }
+
+  const changedLocales = routing.locales.filter((locale) => (
+    homepageSeoFields.some((field) => current.home.locales[locale][field] !== locales[locale][field])
+  ));
+  const changedFields = Object.fromEntries(
+    changedLocales.map((locale) => [
+      locale,
+      homepageSeoFields.filter((field) => current.home.locales[locale][field] !== locales[locale][field])
+    ])
+  );
+  const settings = mergeHomepageSeoSettings(current, locales);
+
+  await persistSeoSettings(settings);
+  revalidateSeoSettings();
+  await writeAuditLog({
+    action: "update_homepage_seo_settings",
+    entityType: "seo_settings",
+    entityId: "seo.settings",
+    entityLabel: "首页 SEO",
+    before: {
+      configuredLocales: configuredHomepageSeoLocales(current.home.locales),
+      changedLocales
+    },
+    after: {
+      configuredLocales: configuredHomepageSeoLocales(locales),
+      changedLocales,
+      changedFields
+    }
+  });
+
   return { ok: true as const };
 }
 
@@ -138,6 +227,7 @@ export async function saveSeoCrawlSettings(formData: FormData) {
 
 export async function saveSeoSettings(formData: FormData) {
   await requireSuperAdmin("/admin/seo");
+  const current = await getSeoSettings();
 
   const siteUrl = normalizeSiteUrl(text(formData.get("siteUrl")));
   if (!siteUrl) {
@@ -151,6 +241,7 @@ export async function saveSeoSettings(formData: FormData) {
     defaultDescription: text(formData.get("defaultDescription")) || defaultSeoSettings.defaultDescription,
     defaultOgImage: text(formData.get("defaultOgImage")),
     indexingEnabled: checkbox(formData, "indexingEnabled"),
+    home: current.home,
     sitemap: {
       enabled: checkbox(formData, "sitemapEnabled"),
       includeHome: checkbox(formData, "includeHome"),

@@ -20,7 +20,6 @@ import {
 import { writeAuditLog } from "@/lib/admin/audit-log";
 import {
   createDefaultSocialMediaLinks,
-  normalizeSocialMediaLinks,
   socialMediaPlatforms,
   type SocialMediaLinksSettings
 } from "@/lib/settings/social-media-settings";
@@ -108,17 +107,6 @@ function normalizeProductsPerPage(value: FormDataEntryValue | null) {
   return Math.min(60, Math.max(3, parsed));
 }
 
-function normalizeHomeSeoSettings(formData: FormData) {
-  const permalink = String(formData.get("homeSeoPermalink") ?? "").trim();
-
-  return {
-    focusKeyword: String(formData.get("homeSeoFocusKeyword") ?? "").trim(),
-    title: String(formData.get("homeSeoTitle") ?? "").trim(),
-    permalink: permalink.startsWith("/") ? permalink : "/",
-    description: String(formData.get("homeSeoDescription") ?? "").trim()
-  };
-}
-
 function isSafePublicHref(value: string) {
   return (
     value.startsWith("/") ||
@@ -127,23 +115,6 @@ function isSafePublicHref(value: string) {
     value.startsWith("mailto:") ||
     value.startsWith("tel:")
   );
-}
-
-function parseFooterLinks(value: FormDataEntryValue | null) {
-  return String(value ?? "")
-    .split(/\r?\n/)
-    .map((line) => {
-      const [rawLabel, ...hrefParts] = line.split("|");
-      const label = String(rawLabel ?? "").trim();
-      const href = hrefParts.join("|").trim();
-
-      if (!label || !href || !isSafePublicHref(href)) {
-        return null;
-      }
-
-      return { label, href };
-    })
-    .filter((item): item is { label: string; href: string } => Boolean(item));
 }
 
 function parseSocialMediaLinks(formData: FormData) {
@@ -285,40 +256,6 @@ function normalizeFooterConfig(raw: string | null) {
   }
 }
 
-function normalizeFooterSettings(formData: FormData) {
-  const column1Links = parseFooterLinks(formData.get("footerColumn1Links"));
-  const column2Links = parseFooterLinks(formData.get("footerColumn2Links"));
-  const socialLinks = parseFooterLinks(formData.get("footerSocialLinks"));
-  const footerConfig = normalizeFooterConfig(
-    typeof formData.get("footerConfig") === "string"
-      ? String(formData.get("footerConfig"))
-      : null
-  );
-
-  return {
-    companyName:
-      String(formData.get("footerCompanyName") ?? "").trim() ||
-      defaultFooterSettings.companyName,
-    description: String(formData.get("footerDescription") ?? "").trim(),
-    contactEmail: String(formData.get("footerContactEmail") ?? "").trim(),
-    phone: String(formData.get("footerPhone") ?? "").trim(),
-    address: String(formData.get("footerAddress") ?? "").trim(),
-    copyright:
-      String(formData.get("footerCopyright") ?? "").trim() ||
-      defaultFooterSettings.copyright,
-    column1Title:
-      String(formData.get("footerColumn1Title") ?? "").trim() ||
-      defaultFooterSettings.column1Title,
-    column1Links: column1Links.length ? column1Links : defaultFooterSettings.column1Links,
-    column2Title:
-      String(formData.get("footerColumn2Title") ?? "").trim() ||
-      defaultFooterSettings.column2Title,
-    column2Links: column2Links.length ? column2Links : defaultFooterSettings.column2Links,
-    socialLinks: normalizeSocialMediaLinks(socialLinks),
-    footerConfig
-  };
-}
-
 function mergeFooterBasics(
   formData: FormData,
   current: Awaited<ReturnType<typeof getSiteSettings>>["footerSettings"],
@@ -406,28 +343,6 @@ export async function updateSiteBasicsSettings(formData: FormData) {
   };
 }
 
-export async function updateHomeSettings(formData: FormData) {
-  await requireSuperAdmin("/admin/settings/home");
-
-  const homeSeoSettings = normalizeHomeSeoSettings(formData);
-
-  await upsertSystemSetting("home_seo_settings", homeSeoSettings, "Homepage SEO settings.");
-
-  await writeAuditLog({
-    action: "update_home_settings",
-    entityType: "settings",
-    entityId: "home_settings",
-    entityLabel: "首页设置",
-    after: {
-      homeSeoSettings
-    }
-  });
-
-  return {
-    ok: true
-  };
-}
-
 export async function updateHeaderNavigationSettings(formData: FormData) {
   await requireSuperAdmin("/admin/settings/header");
 
@@ -508,140 +423,6 @@ export async function updateFooterSettings(formData: FormData) {
         (total, column) => total + column.links.length,
         0
       )
-    }
-  });
-
-  return {
-    ok: true
-  };
-}
-
-export async function updateSiteSettings(formData: FormData) {
-  await requireSuperAdmin("/admin/settings");
-
-  const frontendSiteName =
-    String(formData.get("frontendSiteName") ?? "").trim() ||
-    defaultSiteSettings.frontendSiteName;
-  const adminSiteName =
-    String(formData.get("adminSiteName") ?? "").trim() ||
-    defaultSiteSettings.adminSiteName;
-  const headerNavigationItems = normalizeNavigationItems(
-    typeof formData.get("headerNavigationItems") === "string"
-      ? String(formData.get("headerNavigationItems"))
-      : null
-  );
-  const productsPerPage = normalizeProductsPerPage(formData.get("productsPerPage"));
-  const homeSeoSettings = normalizeHomeSeoSettings(formData);
-  const footerSettings = normalizeFooterSettings(formData);
-
-  await prisma.$transaction([
-    prisma.systemSetting.upsert({
-      where: {
-        key: "frontend_site_name"
-      },
-      update: {
-        value: frontendSiteName,
-        description: "Frontend website title."
-      },
-      create: {
-        key: "frontend_site_name",
-        value: frontendSiteName,
-        description: "Frontend website title."
-      }
-    }),
-    prisma.systemSetting.upsert({
-      where: {
-        key: "admin_site_name"
-      },
-      update: {
-        value: adminSiteName,
-        description: "Admin system title."
-      },
-      create: {
-        key: "admin_site_name",
-        value: adminSiteName,
-        description: "Admin system title."
-      }
-    }),
-    prisma.systemSetting.upsert({
-      where: {
-        key: "header_navigation_items"
-      },
-      update: {
-        value: headerNavigationItems,
-        description: "Frontend header navigation items."
-      },
-      create: {
-        key: "header_navigation_items",
-        value: headerNavigationItems,
-        description: "Frontend header navigation items."
-      }
-    }),
-    prisma.systemSetting.upsert({
-      where: {
-        key: "products_per_page"
-      },
-      update: {
-        value: productsPerPage,
-        description: "Number of products shown per page on the storefront product list."
-      },
-      create: {
-        key: "products_per_page",
-        value: productsPerPage,
-        description: "Number of products shown per page on the storefront product list."
-      }
-    }),
-    prisma.systemSetting.upsert({
-      where: {
-        key: "home_seo_settings"
-      },
-      update: {
-        value: homeSeoSettings,
-        description: "Homepage SEO settings."
-      },
-      create: {
-        key: "home_seo_settings",
-        value: homeSeoSettings,
-        description: "Homepage SEO settings."
-      }
-    }),
-    prisma.systemSetting.upsert({
-      where: {
-        key: "footer_settings"
-      },
-      update: {
-        value: footerSettings,
-        description: "Storefront footer settings."
-      },
-      create: {
-        key: "footer_settings",
-        value: footerSettings,
-        description: "Storefront footer settings."
-      }
-    })
-  ]);
-
-  await writeAuditLog({
-    action: "update_site_settings",
-    entityType: "settings",
-    entityId: "site_settings",
-    entityLabel: "站點設定",
-    after: {
-      frontendSiteName,
-      adminSiteName,
-      navigationItemCount: headerNavigationItems.length,
-      productsPerPage,
-      homeSeoSettings,
-      footerCompanyName: footerSettings.companyName,
-      footerColumnCount: footerSettings.footerConfig.columns.length,
-      footerLinkCount:
-        footerSettings.column1Links.length +
-        footerSettings.column2Links.length +
-        Object.values(footerSettings.socialLinks).filter((link) => link.url).length +
-        footerSettings.footerConfig.columns.reduce(
-          (total, column) => total + column.links.length,
-          0
-        )
     }
   });
 

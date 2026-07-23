@@ -95,6 +95,7 @@ async function run() {
   assert(overview.includes("未配置（可选，不影响站点 SEO 分数）"), "missing GA4 must be informational only");
 
   assert(settingsPage.includes("SeoCoreSettingsForm"));
+  assert(settingsPage.includes("HomepageSeoSettingsForm"));
   assert(settingsPage.includes('title="站点 SEO 设置"'));
   assert(settingsPage.includes("管理站点元数据、结构化数据、Sitemap、Robots、Noindex 和高级抓取规则。"));
   assert(settingsPage.includes("ProductStructuredDataSettingsForm"));
@@ -103,14 +104,15 @@ async function run() {
   assert(settingsPage.includes("<details className="), "advanced crawl settings must be collapsed by default");
   assert(!settingsPage.includes("<details open"), "advanced crawl settings must not be open by default");
   assert(seoForms.includes("saveSeoCoreSettings"));
+  assert(seoForms.includes("saveHomepageSeoSettings"));
   assert(seoForms.includes("saveSeoSitemapSettings"));
   assert(seoForms.includes("saveSeoCrawlSettings"));
   assert(googleForms.includes("saveProductStructuredDataSettings"));
 
-  for (const action of ["saveSeoCoreSettings", "saveSeoSitemapSettings", "saveSeoCrawlSettings"]) {
+  for (const action of ["saveSeoCoreSettings", "saveHomepageSeoSettings", "saveSeoSitemapSettings", "saveSeoCrawlSettings"]) {
     assert(seoActions.includes(`export async function ${action}`), `${action} must exist`);
   }
-  assert(seoActions.match(/const current = await getSeoSettings\(\)/g)?.length === 3, "each split SEO action must merge current settings");
+  assert(seoActions.match(/const current = await getSeoSettings\(\)/g)?.length === 5, "split SEO actions and legacy compatibility action must merge current settings");
   for (const action of ["saveSearchConsoleSettings", "saveAnalyticsSettings", "saveProductStructuredDataSettings"]) {
     assert(googleActions.includes(`export async function ${action}`), `${action} must exist`);
   }
@@ -201,8 +203,10 @@ async function run() {
   assert(!seoChecker.includes('description: "瀏覽產品目錄。"'));
   assert(!seoChecker.includes('description: "閱讀文章與更新內容。"'));
   assert(seoChecker.includes('title: "固定页面 Metadata"'));
-  assert(seoChecker.includes("defaults.homeTitle"));
-  assert(seoChecker.includes("defaults.description"));
+  assert(seoChecker.includes("resolveHomepageSeo"));
+  assert(seoChecker.includes("homepage-title:${locale}"));
+  assert(seoChecker.includes("homepage-description:${locale}"));
+  assert(seoChecker.includes("homepage-og-image:${locale}"));
   assert(seoChecker.includes("100 - errorCount * 10 - warningCount * 3"), "site score formula must remain unchanged");
   assert(seoChecker.includes('fixHref: input.fixHref ?? (severity === "pass" ? undefined : defaultFixHref(input.module))'));
   assert(seoChecker.includes("editHref: `/admin/products/${product.id}/edit`"));
