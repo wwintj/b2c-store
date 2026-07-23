@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 const copy: Record<Locale, { title: string; description: string }> = {
-  zh: { title: "產品", description: "瀏覽我們的產品目錄。" },
+  zh: { title: "产品", description: "浏览我们的产品目录。" },
   en: { title: "Products", description: "Browse our product catalog." },
   es: { title: "Productos", description: "Explora nuestro catálogo de productos." },
   fr: { title: "Produits", description: "Parcourez notre catalogue de produits." },

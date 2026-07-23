@@ -2,6 +2,7 @@ import { unstable_noStore as noStore } from "next/cache";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { decryptSecret } from "@/lib/security/secret-crypto";
+import { getPublicSiteName, resolvePublicSiteName } from "@/lib/site-url";
 
 export type EmailProvider = "disabled" | "smtp" | "gmail_api";
 
@@ -44,7 +45,7 @@ export const defaultNotificationSettings: NotificationSettings = {
   emailEnabled: false,
   emailProvider: "disabled",
   adminNotificationEmail: "",
-  emailFromName: "B2C Store",
+  emailFromName: "",
   emailFromAddress: "",
   smtpHost: "",
   smtpPort: "465",
@@ -188,12 +189,30 @@ export async function getNotificationSettings() {
   noStore();
 
   try {
-    const setting = await prisma.systemSetting.findUnique({
-      where: { key: "notification_settings" }
-    });
+    const [setting, frontendSiteNameSetting] = await Promise.all([
+      prisma.systemSetting.findUnique({
+        where: { key: "notification_settings" }
+      }),
+      prisma.systemSetting.findUnique({
+        where: { key: "frontend_site_name" },
+        select: { value: true }
+      })
+    ]);
+    const settings = normalizeNotificationSettings(setting?.value);
+    const configuredSiteName =
+      typeof frontendSiteNameSetting?.value === "string"
+        ? frontendSiteNameSetting.value
+        : "";
 
-    return normalizeNotificationSettings(setting?.value);
+    return {
+      ...settings,
+      emailFromName:
+        settings.emailFromName || resolvePublicSiteName(configuredSiteName)
+    };
   } catch {
-    return defaultNotificationSettings;
+    return {
+      ...defaultNotificationSettings,
+      emailFromName: getPublicSiteName()
+    };
   }
 }

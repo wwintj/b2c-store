@@ -37,10 +37,10 @@ function messageForError(error?: string) {
   }
 
   if (error === "missing_ga4_measurement_id") {
-    return "啟用 GA4 Tracking 時，請填寫 GA4 Measurement ID。";
+    return "启用 GA4 Tracking 时，请填写 GA4 Measurement ID。";
   }
 
-  return "Google 工具設置保存失敗，請稍後再試。";
+  return "Google 工具设置保存失败，请稍后再试。";
 }
 
 export function GoogleIntegrationsSettingsForm({ settings }: { settings: GoogleIntegrationsSettings }) {
@@ -54,9 +54,9 @@ export function GoogleIntegrationsSettingsForm({ settings }: { settings: GoogleI
         type={status === "error" ? "error" : "success"}
         message={
           status === "success"
-            ? "Google 工具設置已保存。"
+            ? "Google 工具设置已保存。"
             : status === "error"
-              ? message || "Google 工具設置保存失敗，請稍後再試。"
+              ? message || "Google 工具设置保存失败，请稍后再试。"
               : ""
         }
       />
@@ -81,7 +81,7 @@ export function GoogleIntegrationsSettingsForm({ settings }: { settings: GoogleI
           <div>
             <h2 className="text-xl font-semibold">Google 工具</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              配置 Google Search Console 驗證與 GA4 基礎頁面訪問統計。这里只保存 verification content 和 Measurement ID，不支持自定義 script。
+              配置 Google Search Console 验证与 GA4 基础页面访问统计。这里只保存 verification content 和 Measurement ID，不支持自定义 script。
             </p>
           </div>
 
@@ -103,7 +103,7 @@ export function GoogleIntegrationsSettingsForm({ settings }: { settings: GoogleI
               name="ga4Enabled"
               title="Enable GA4 Tracking"
               defaultChecked={settings.analytics.enabled}
-              description="啟用後，生產環境前台會加載 Google tag。"
+              description="启用后，生产环境前台会加载 Google tag。"
             />
             <CheckboxField
               name="ga4TrackAdminVisits"
@@ -156,7 +156,7 @@ export function GoogleIntegrationsSettingsForm({ settings }: { settings: GoogleI
           disabled={pending}
           className="inline-flex h-10 items-center rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {pending ? "保存中..." : "保存 Google 工具設置"}
+          {pending ? "保存中..." : "保存 Google 工具设置"}
         </button>
       </form>
     </div>

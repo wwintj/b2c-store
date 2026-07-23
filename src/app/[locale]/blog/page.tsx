@@ -4,7 +4,7 @@ import { getBlogSeoForLocale, getBlogSettings } from "@/lib/blog-settings";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 
 const copy: Record<Locale, { title: string; description: string }> = {
-  zh: { title: "部落格", description: "閱讀我們最新的文章、產品筆記與更新內容。" },
+  zh: { title: "博客", description: "阅读我们的最新文章、产品笔记与更新内容。" },
   en: { title: "Blog", description: "Read our latest articles, product notes, and updates." },
   es: { title: "Blog", description: "Lee nuestros últimos artículos, notas de producto y novedades." },
   fr: { title: "Blog", description: "Lisez nos derniers articles, notes produits et actualités." },

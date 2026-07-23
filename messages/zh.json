@@ -1,25 +1,25 @@
 {
   "nav": {
-    "products": "產品",
-    "checkout": "結帳",
-    "orders": "訂單",
-    "cart": "購物車",
-    "login": "登入",
-    "language": "語言",
+    "products": "产品",
+    "checkout": "结账",
+    "orders": "订单",
+    "cart": "购物车",
+    "login": "登录",
+    "language": "语言",
     "about": "关于我们",
-    "blog": "部落格",
+    "blog": "博客",
     "faq": "常见问题",
     "contact": "联系我们"
   },
   "home": {
-    "eyebrow": "單商戶 B2C 商城",
-    "title": "B2C Store",
-    "description": "用於銷售實體產品、數位商品與服務型產品的獨立商城基礎。",
-    "browseProducts": "瀏覽產品",
-    "launchStatus": "目前階段",
-    "statusCatalog": "產品、分類與媒體管理基礎已建立。",
-    "statusPayments": "支付、訂單與真實購物車尚未實現。",
-    "statusAdmin": "後台提供產品、分類、媒體、SEO 與頁腳設定。",
+    "eyebrow": "单商户 B2C 商城",
+    "title": "在线商店",
+    "description": "用于销售实体产品、数字商品与服务型产品的独立商城基础。",
+    "browseProducts": "浏览产品",
+    "launchStatus": "当前阶段",
+    "statusCatalog": "产品、分类与媒体管理基础已建立。",
+    "statusPayments": "支付、订单与真实购物车尚未实现。",
+    "statusAdmin": "后台提供产品、分类、媒体、SEO 与页脚设置。",
     "contactButton": "联系我们",
     "featuredProductsEyebrow": "精选商品",
     "featuredProducts": "值得关注的产品",
@@ -187,8 +187,8 @@
   },
   "auth": {
     "loginTitle": "登入您的帳戶",
-    "loginDescription": "使用電子郵件和密碼登入，查看訂單、購物車和帳戶資訊。",
-    "emailLabel": "電子郵件",
+    "loginDescription": "使用电子邮件和密码登录，查看订单、购物车和账户信息。",
+    "emailLabel": "电子邮件",
     "passwordLabel": "密碼",
     "loginSubmit": "登入",
     "invalidCredentials": "帳號或密碼錯誤，請稍後再試。",
@@ -220,7 +220,7 @@
     "pleaseSignIn": "请先登录"
   },
   "cart": {
-    "title": "購物車",
+    "title": "购物车",
     "description": "查看和管理你的购物车商品。",
     "disabledTitle": "购物车与会员功能暂未开启",
     "disabledDescription": "目前站点仅展示商品与内容，购物车页面暂未开放。",
@@ -566,7 +566,7 @@
     }
   },
   "cartFeatureDisabled": {
-    "title": "購物車與會員功能暫未開啟",
+    "title": "购物车与会员功能暂未开启",
     "description": "目前站點僅展示商品與內容，價格與購買相關功能已暫時隱藏。"
   },
   "common": {
@@ -703,7 +703,7 @@
     "company": "公司"
   },
   "blog": {
-    "title": "部落格",
+    "title": "博客",
     "heading": "文章与更新内容",
     "description": "查看产品指南、品牌更新与使用说明。",
     "empty": "目前暂无已发布文章，请稍后再回来看看。",
@@ -718,14 +718,14 @@
     "categoryLabel": "分类",
     "tagLabel": "标签",
     "archiveEmpty": "此归档暂无已发布文章。",
-    "back": "返回部落格",
+    "back": "返回博客",
     "notFound": "文章未找到",
     "imageAlt": "文章图片"
   },
   "about": {
     "eyebrow": "关于我们",
     "title": "专注于清楚、实用且可信赖的 B2C 产品体验。",
-    "description": "B2C Store 是单商户独立商城，用于展示实体产品、数字商品与服务型产品。我们目前正在逐步完善产品内容、媒体管理与后台运营工具。",
+    "description": "探索我们的产品、服务与企业信息。",
     "missionTitle": "我们的使命",
     "missionDescription": "以稳定的网站体验呈现产品信息，让客户能清楚了解产品与服务内容。",
     "customersTitle": "我们服务的客户",

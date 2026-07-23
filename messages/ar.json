@@ -13,7 +13,7 @@
   },
   "home": {
     "eyebrow": "متجر B2C لعلامة واحدة",
-    "title": "B2C Store",
+    "title": "متجر إلكتروني",
     "description": "أساس متجر مستقل للمنتجات المادية والرقمية والخدمات.",
     "browseProducts": "تصفح المنتجات",
     "launchStatus": "المرحلة الحالية",
@@ -725,7 +725,7 @@
   "about": {
     "eyebrow": "About Us",
     "title": "Focused on clear, practical, and trustworthy B2C product experiences.",
-    "description": "B2C Store is a single-merchant storefront for physical products, digital goods, and services. We are gradually improving product content, media management, and admin operations.",
+    "description": "استكشف منتجاتنا وخدماتنا ومعلومات الشركة.",
     "missionTitle": "Our mission",
     "missionDescription": "Present product information through a stable website experience so customers can clearly understand products and services.",
     "customersTitle": "Who we serve",

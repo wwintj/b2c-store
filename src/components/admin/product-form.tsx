@@ -697,9 +697,9 @@ export function ProductForm({
             <label className="space-y-2 text-sm">
               <span className="font-medium">产品类型 *</span>
               <select name="productType" defaultValue={product?.productType ?? "PHYSICAL"} aria-invalid={Boolean(fieldErrors.productType)} aria-describedby={fieldErrors.productType ? "product-type-error" : undefined} className={`h-10 w-full rounded-md border bg-background px-3 ${fieldErrors.productType ? "border-destructive ring-1 ring-destructive" : ""}`}>
-                <option value="PHYSICAL">實體產品</option>
-                <option value="DIGITAL">數位產品</option>
-                <option value="SERVICE">服務產品</option>
+                <option value="PHYSICAL">实体产品</option>
+                <option value="DIGITAL">数字产品</option>
+                <option value="SERVICE">服务产品</option>
               </select>
               {fieldErrors.productType ? <span id="product-type-error" className="block text-xs text-destructive">{fieldErrors.productType}</span> : null}
               <span className="block text-xs text-muted-foreground">
@@ -783,8 +783,8 @@ export function ProductForm({
                 className="h-4 w-4"
               />
               <span>
-                <span className="block font-medium">置頂產品</span>
-                <span className="text-xs text-muted-foreground">置頂產品會在前台產品列表和分類列表中優先顯示。</span>
+                <span className="block font-medium">置顶产品</span>
+                <span className="text-xs text-muted-foreground">置顶产品会在前台产品列表和分类列表中优先显示。</span>
               </span>
             </label>
             <label className="flex items-center gap-3 rounded-md border bg-background p-3 text-sm">
@@ -1331,7 +1331,7 @@ function MediaDeleteRow({
           pendingLabel="清除中..."
           variant="outline"
         >
-          {source === "mediaLibrary" ? "清除引用" : "刪除"}
+          {source === "mediaLibrary" ? "清除引用" : "删除"}
         </InlineProductMediaActionForm>
       </div>
     </div>

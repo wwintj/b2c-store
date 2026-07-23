@@ -22,7 +22,7 @@ export async function generateMetadata({
     return buildPageMetadata({
       locale: "zh",
       path: `/products/${slug}`,
-      title: "產品",
+      title: "产品",
       description: defaults.description
     });
   }
@@ -31,7 +31,7 @@ export async function generateMetadata({
   return buildPageMetadata({
     locale: "zh",
     path: `/products/${product.slug}`,
-    title: product.seoTitle || product.title || "產品",
+    title: product.seoTitle || product.title || "产品",
     description: truncateSeoDescription(product.seoDescription || product.shortDescription || product.description || defaults.description),
     image: product.seoOgImage || product.imageUrl,
     openGraphImageAlt: product.images[0]?.alt || product.title,

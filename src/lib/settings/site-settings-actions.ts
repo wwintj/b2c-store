@@ -266,9 +266,7 @@ function mergeFooterBasics(
   return {
     ...current,
     description: String(formData.get("footerDescription") ?? "").trim(),
-    copyright:
-      String(formData.get("footerCopyright") ?? "").trim() ||
-      defaultFooterSettings.copyright,
+    copyright: String(formData.get("footerCopyright") ?? "").trim(),
     socialLinks
   };
 }
@@ -302,7 +300,7 @@ export async function updateSiteBasicsSettings(formData: FormData) {
     defaultSiteSettings.frontendSiteName;
   const adminSiteName =
     String(formData.get("adminSiteName") ?? "").trim() ||
-    defaultSiteSettings.adminSiteName;
+    `${frontendSiteName} Admin`;
   const siteTimeZone = normalizeSiteTimeZone(formData.get("siteTimeZone"));
   const productsPerPage = normalizeProductsPerPage(formData.get("productsPerPage"));
   const footerSettings = mergeFooterBasics(formData, current.footerSettings, socialMediaResult.links);

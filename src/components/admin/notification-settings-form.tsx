@@ -441,7 +441,7 @@ export function TelegramNotificationForm({
         <Field label="测试消息内容">
           <textarea
             name="testMessage"
-            defaultValue={`B2C Store 测试通知\n\n这是一条来自网站通知设置的 Telegram 测试消息。`}
+            defaultValue={`${settings.emailFromName} 测试通知\n\n这是一条来自网站通知设置的 Telegram 测试消息。`}
             className={textareaClass()}
           />
         </Field>
@@ -539,7 +539,7 @@ export function SmtpNotificationForm({ settings }: { settings: PublicNotificatio
         </div>
         <div className="grid gap-4 md:grid-cols-2">
           <Field label="发件人名称">
-            <input name="emailFromName" defaultValue={settings.emailFromName} placeholder="B2C Store" className={inputClass()} />
+            <input name="emailFromName" defaultValue={settings.emailFromName} placeholder="站点名称" className={inputClass()} />
           </Field>
           <Field label="发件人邮箱">
             <input
@@ -615,7 +615,7 @@ export function SmtpNotificationForm({ settings }: { settings: PublicNotificatio
         <Field label="测试邮件内容">
           <textarea
             name="testMessage"
-            defaultValue={`B2C Store 测试通知\n\n这是一条来自网站通知设置的 SMTP 测试邮件。\n如果你收到这封邮件，说明该通知渠道工作正常。`}
+            defaultValue={`${settings.emailFromName} 测试通知\n\n这是一条来自网站通知设置的 SMTP 测试邮件。\n如果你收到这封邮件，说明该通知渠道工作正常。`}
             className={textareaClass()}
           />
         </Field>
@@ -788,7 +788,7 @@ export function GmailNotificationForm({ settings }: { settings: PublicNotificati
         <Field label="测试邮件内容">
           <textarea
             name="testMessage"
-            defaultValue={`B2C Store 测试通知\n\n这是一条来自网站通知设置的 Gmail API 测试邮件。\n如果你收到这封邮件，说明该通知渠道工作正常。`}
+            defaultValue={`${settings.emailFromName} 测试通知\n\n这是一条来自网站通知设置的 Gmail API 测试邮件。\n如果你收到这封邮件，说明该通知渠道工作正常。`}
             className={textareaClass()}
           />
         </Field>

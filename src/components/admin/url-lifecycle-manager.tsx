@@ -24,11 +24,11 @@ const textareaClass = "min-h-20 w-full rounded-md border bg-background px-3 py-2
 const errorMessages: Record<string, string> = {
   action_invalid: "請選擇有效的 URL 處理方式。",
   source_path_invalid: "Source Path 無效，不能使用 /admin、/api、/_next、/uploads、sitemap、robots 等系統路徑。",
-  source_path_duplicate: "Source Path 已存在規則，請編輯原規則或更換路徑。",
+  source_path_duplicate: "Source Path 已存在规则，请编辑原规则或更换路径。",
   target_path_invalid: "Target Path 無效，重定向目標必須是站內相對路徑，且不能是系統路徑。",
   source_target_same: "Source Path 不能和 Target Path 相同。",
   redirect_loop: "檢測到簡單循環重定向，請調整目標路徑。",
-  not_found: "規則不存在或已被刪除。"
+  not_found: "规则不存在或已被删除。"
 };
 
 function actionDescription(action: UrlLifecycleAction) {
@@ -71,10 +71,10 @@ export function UrlLifecycleManager({ rules }: { rules: UrlLifecycleRule[] }) {
       <section className="rounded-xl border bg-card p-5">
         <div className="mb-5 space-y-2">
           <h2 className="text-xl font-semibold">
-            {editingRule ? "編輯 URL Lifecycle 規則" : "新增 URL Lifecycle 規則"}
+            {editingRule ? "编辑 URL Lifecycle 规则" : "新增 URL Lifecycle 规则"}
           </h2>
           <p className="text-sm leading-6 text-muted-foreground">
-            用於處理舊 URL、刪除頁面和 slug 變更。多語言頁面請為每個語言路徑分別新增規則，例如 /blog/old 與 /en/blog/old。
+            用于处理旧 URL、删除页面和 slug 变更。多语言页面请为每个语言路径分别新增规则，例如 /blog/old 与 /en/blog/old。
           </p>
         </div>
         <form
@@ -105,7 +105,7 @@ export function UrlLifecycleManager({ rules }: { rules: UrlLifecycleRule[] }) {
               className="mt-1 h-4 w-4"
             />
             <span>
-              <span className="block font-medium">啟用規則</span>
+              <span className="block font-medium">启用规则</span>
               <span className="mt-1 block text-muted-foreground">禁用後前台不再匹配此 URL 規則。</span>
             </span>
           </label>
@@ -162,7 +162,7 @@ export function UrlLifecycleManager({ rules }: { rules: UrlLifecycleRule[] }) {
                 onClick={() => setEditingRule(null)}
                 className="inline-flex h-10 items-center rounded-md border px-5 text-sm hover:bg-muted"
               >
-                取消編輯
+                取消编辑
               </button>
             ) : null}
           </div>
@@ -173,7 +173,7 @@ export function UrlLifecycleManager({ rules }: { rules: UrlLifecycleRule[] }) {
         <div className="mb-5 space-y-2">
           <h2 className="text-xl font-semibold">現有規則</h2>
           <p className="text-sm text-muted-foreground">
-            Source Path 使用 exact match。請不要把已刪除頁面都重定向到首頁，除非首頁真的是最匹配的新目的地。
+            Source Path 使用 exact match。请不要把已删除页面都重定向到首页，除非首页确实是最匹配的新目的地。
           </p>
         </div>
         {sortedRules.length ? (
@@ -198,7 +198,7 @@ export function UrlLifecycleManager({ rules }: { rules: UrlLifecycleRule[] }) {
                   <tr key={rule.id} className={rule.enabled ? "" : "text-muted-foreground"}>
                     <td className="py-3 pr-4">
                       <span className={`rounded-full px-2 py-1 text-xs ${rule.enabled ? "bg-green-100 text-green-700" : "bg-slate-100 text-slate-600"}`}>
-                        {rule.enabled ? "啟用" : "停用"}
+                        {rule.enabled ? "启用" : "停用"}
                       </span>
                     </td>
                     <td className="py-3 pr-4">
@@ -221,7 +221,7 @@ export function UrlLifecycleManager({ rules }: { rules: UrlLifecycleRule[] }) {
                           onClick={() => setEditingRule(rule)}
                           className="rounded-md border px-3 py-1.5 hover:bg-muted"
                         >
-                          編輯
+                          编辑
                         </button>
                         <button
                           type="button"
@@ -231,30 +231,30 @@ export function UrlLifecycleManager({ rules }: { rules: UrlLifecycleRule[] }) {
                             startTransition(async () => {
                               const result = await toggleUrlLifecycleRule(rule.id);
                               setFeedback(result.ok
-                                ? { type: "success", message: rule.enabled ? "規則已停用。" : "規則已啟用。" }
+                                ? { type: "success", message: rule.enabled ? "规则已停用。" : "规则已启用。" }
                                 : { type: "error", message: messageFor(result.error) });
                             });
                           }}
                           className="rounded-md border px-3 py-1.5 hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
                         >
-                          {rule.enabled ? "停用" : "啟用"}
+                          {rule.enabled ? "停用" : "启用"}
                         </button>
                         <button
                           type="button"
                           disabled={pending}
                           onClick={() => {
-                            if (!window.confirm(`確定刪除規則 ${rule.sourcePath}？`)) return;
+                            if (!window.confirm(`确定删除规则 ${rule.sourcePath}？`)) return;
                             setFeedback(null);
                             startTransition(async () => {
                               const result = await deleteUrlLifecycleRule(rule.id);
                               setFeedback(result.ok
-                                ? { type: "success", message: "URL Lifecycle 規則已刪除。" }
+                                ? { type: "success", message: "URL Lifecycle 规则已删除。" }
                                 : { type: "error", message: messageFor(result.error) });
                             });
                           }}
                           className="rounded-md border border-red-200 px-3 py-1.5 text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
                         >
-                          刪除
+                          删除
                         </button>
                       </div>
                     </td>

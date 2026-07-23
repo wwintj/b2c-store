@@ -14,14 +14,14 @@ export function DeleteUserButton({
     <form
       action={deleteAdminUser}
       onSubmit={(event) => {
-        if (!confirm("確定要刪除此用戶嗎？此操作無法復原。")) {
+        if (!confirm("确定要删除此用户吗？此操作无法恢复。")) {
           event.preventDefault();
         }
       }}
     >
       <input type="hidden" name="id" value={id} />
       <Button type="submit" variant="destructive" size="sm" disabled={disabled}>
-        刪除
+        删除
       </Button>
     </form>
   );

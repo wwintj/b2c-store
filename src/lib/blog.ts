@@ -21,7 +21,7 @@ export const blogPostStatusLabels: Record<BlogPostStatus, string> = {
 };
 
 export const blogCategoryStatusLabels: Record<BlogCategoryStatus, string> = {
-  active: "啟用",
+  active: "启用",
   hidden: "隱藏"
 };
 

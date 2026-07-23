@@ -63,8 +63,8 @@ export default async function EditBlogPostPage({ params, searchParams }: { param
     paths: lifecyclePaths.map((item) => item.path),
     rules: lifecycleSettings.rules
   });
-  return <AdminShell title="編輯博客文章" description="管理發布狀態、多語言正文與 SEO。" callbackUrl={`/admin/blog/posts/${id}/edit`}>
-    {query.saved ? <div className="mb-5 rounded-md border border-emerald-300 bg-emerald-50 p-3 text-sm font-medium text-emerald-800">文章已成功儲存。</div> : null}
+  return <AdminShell title="编辑博客文章" description="管理发布状态、多语言正文与 SEO。" callbackUrl={`/admin/blog/posts/${id}/edit`}>
+    {query.saved ? <div className="mb-5 rounded-md border border-emerald-300 bg-emerald-50 p-3 text-sm font-medium text-emerald-800">文章已成功保存。</div> : null}
     {query.seoRedirectCount ? <div className="mb-5 rounded-md border border-sky-300 bg-sky-50 p-3 text-sm font-medium text-sky-800">检测到 {query.seoRedirectCount} 个语言的文章 URL 发生变化，已为旧 URL 创建 301 重定向{query.seoRedirectLocales ? `（${query.seoRedirectLocales}）` : ""}。</div> : null}
     {indexNow ? <div className={`mb-5 rounded-md border p-3 text-sm font-medium ${indexNow.className}`}>{indexNow.text}</div> : null}
     {query.error ? <div className="mb-5 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{query.error === "slug_exists" ? "同一語言的 slug 已存在。" : "請至少完整填寫一種語言的標題、slug 和正文。"}</div> : null}

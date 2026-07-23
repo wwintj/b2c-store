@@ -125,15 +125,15 @@ export function ShippingSettingsForm({
     >
       <AdminToast
         type={status === "error" ? "error" : "success"}
-        message={status === "saved" ? "配送設置已保存。" : message}
+        message={status === "saved" ? "配送设置已保存。" : message}
       />
       <input type="hidden" name="countryRatesJson" value={countryRatesJson} />
 
       <section className="space-y-4 rounded-md border bg-card p-5">
-        <h2 className="text-lg font-semibold">基礎配送設置</h2>
+        <h2 className="text-lg font-semibold">基础配送设置</h2>
         <Toggle
           name="enabled"
-          title="啟用配送 / 運費計算"
+          title="启用配送 / 运费计算"
           description="關閉時，Checkout 會將運費計為 0。"
           defaultChecked={settings.enabled}
         />
@@ -154,7 +154,7 @@ export function ShippingSettingsForm({
         <div className="grid gap-4 md:grid-cols-3">
           <Toggle
             name="freeShippingEnabled"
-            title="啟用全局滿額包郵"
+            title="启用全局满额包邮"
             defaultChecked={settings.freeShippingEnabled}
           />
           <Toggle
@@ -174,7 +174,7 @@ export function ShippingSettingsForm({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold">國家 / 地區運費規則</h2>
-            <p className="mt-1 text-sm text-muted-foreground">未命中規則時使用默認運費。國家自己的滿額包郵金額會優先於全局設置。</p>
+            <p className="mt-1 text-sm text-muted-foreground">未命中规则时使用默认运费。国家自己的满额包邮金额会优先于全局设置。</p>
           </div>
           <Button type="button" variant="outline" onClick={addRate}>
             新增國家規則
@@ -223,7 +223,7 @@ export function ShippingSettingsForm({
                   variant="destructive"
                   onClick={() => setRates((current) => current.filter((_, currentIndex) => currentIndex !== index))}
                 >
-                  刪除
+                  删除
                 </Button>
               </div>
             ))}
@@ -234,7 +234,7 @@ export function ShippingSettingsForm({
       </section>
 
       <Button type="submit" disabled={pending}>
-        {pending ? "保存中..." : "保存配送設置"}
+        {pending ? "保存中..." : "保存配送设置"}
       </Button>
     </form>
   );

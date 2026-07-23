@@ -159,7 +159,7 @@ export async function updateAboutMapSettings(formData: FormData) {
     action: "update_about_settings",
     entityType: "settings",
     entityId: "about_map_settings",
-    entityLabel: "關於我們地圖設定",
+    entityLabel: "关于我们地图设置",
     after: {
       enabled,
       provider,
@@ -221,7 +221,7 @@ export async function updateAboutPageSettings(formData: FormData) {
     action: "update_about_page_settings",
     entityType: "settings",
     entityId: "about_page_settings",
-    entityLabel: "關於我們頁面內容",
+    entityLabel: "关于我们页面内容",
     after: settings
   });
 
@@ -231,5 +231,5 @@ export async function updateAboutPageSettings(formData: FormData) {
   const localizedPaths = getAboutLocalizedPaths(settings);
   routing.locales.forEach((locale) => revalidatePath(localePathFor(localizedPaths[locale], locale)));
 
-  return { ok: true, message: "關於我們頁面設定已保存。" };
+  return { ok: true, message: "关于我们页面设置已保存。" };
 }

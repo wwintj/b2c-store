@@ -323,7 +323,7 @@ export async function saveSeoSettings(formData: FormData) {
     action: "update_seo_settings",
     entityType: "settings",
     entityId: "seo.settings",
-    entityLabel: "SEO 設置",
+    entityLabel: "SEO 设置",
     after: settings
   });
 

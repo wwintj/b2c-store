@@ -29,11 +29,13 @@ import { getEmailSubscriptionSettings, getLocalizedSubscriptionCopy } from "@/li
 import { buildStorefrontNavigation } from "@/lib/storefront-navigation";
 import {
   getSiteSettings,
+  resolveFooterCopyright,
   type FooterColumn,
   type FooterConfigLink,
   type FooterLink,
   type FooterLocalizedText
 } from "@/lib/settings/site-settings";
+import { resolveLocalizedLogoAlt } from "@/lib/site-url";
 import { getCurrencySettings, getCurrentCurrency } from "@/lib/settings/currency-settings";
 import { getAboutPageSettings, getAboutSlug } from "@/lib/settings/about-settings";
 import { getSiteLanguageSettings, resolveEnabledLocale } from "@/lib/settings/site-language-settings";
@@ -55,10 +57,6 @@ function localizedFooterText(text: FooterLocalizedText, locale: Locale) {
     Object.values(text).find(Boolean) ||
     ""
   );
-}
-
-function localizedBrandingText(text: FooterLocalizedText, locale: Locale, fallback: string) {
-  return text[locale] || text.en || text.zh || fallback;
 }
 
 function cookiePreferencesLabel(locale: Locale) {
@@ -169,8 +167,15 @@ export async function StorefrontShell({
   const footer = settings.footerSettings;
   const socialMediaLinks = getSocialMediaLinks(footer.socialLinks);
   const headerBranding = settings.headerBranding;
-  const logoAlt = localizedBrandingText(headerBranding.logoAlt, locale, settings.frontendSiteName);
-  const mobileBrandText = localizedBrandingText(headerBranding.mobileShortSiteName, locale, settings.frontendSiteName);
+  const logoAlt = resolveLocalizedLogoAlt(
+    headerBranding.logoAlt,
+    locale,
+    settings.frontendSiteName
+  );
+  const mobileBrandText =
+    headerBranding.mobileShortSiteName[locale] ||
+    headerBranding.mobileShortSiteName.en ||
+    settings.frontendSiteName;
   const mobileBrandLogo = headerBranding.mobileLogoUrl || headerBranding.desktopLogoUrl;
   const footerColumns = footer.footerConfig.columns
     .filter((column) => column.enabled)
@@ -270,7 +275,9 @@ export async function StorefrontShell({
         <div key={column.id} className="min-w-0 space-y-3">
           {title ? <h3 className="text-sm font-semibold">{title}</h3> : null}
           <div className="space-y-2">
-            <h2 className="text-lg font-semibold">{contactSettings.companyName || footer.companyName}</h2>
+            <h2 className="text-lg font-semibold">
+              {footer.companyName || settings.frontendSiteName}
+            </h2>
             {column.options.showDescription !== false && footer.description ? (
               <p className="max-w-xl text-sm text-muted-foreground">
                 {footer.description}
@@ -467,7 +474,14 @@ export async function StorefrontShell({
           </SiteContainer>
           <div className="border-t py-4">
             <SiteContainer className="flex flex-col gap-2 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-              <p>{footer.copyright}</p>
+              <p>
+                {resolveFooterCopyright({
+                  configuredCopyright: footer.copyright,
+                  siteName: settings.frontendSiteName,
+                  locale,
+                  year: new Date().getFullYear()
+                })}
+              </p>
               {cookieConsentSettings.enabled ? (
                 <nav className="flex flex-wrap gap-x-4 gap-y-2">
                   <CookiePreferencesLink label={cookiePreferencesLabel(locale)} />

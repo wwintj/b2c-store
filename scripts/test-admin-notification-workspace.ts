@@ -49,7 +49,7 @@ async function run() {
     emailEnabled: true,
     emailProvider: "smtp" as const,
     adminNotificationEmail: "admin@example.com",
-    emailFromName: "B2C Store",
+    emailFromName: "Example Store",
     emailFromAddress: "mailer@example.com",
     smtpHost: "smtp.example.com",
     smtpPort: "465",

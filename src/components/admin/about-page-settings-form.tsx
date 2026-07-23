@@ -34,7 +34,7 @@ function LocaleEditor({ locale, settings }: { locale: Locale; settings: AboutPag
   const gallery = Array.from({ length: 6 }, (_, index) => settings.gallery.items[index] ?? { imageUrl: "", imageAlt: "", title: "" });
 
   return <div className="space-y-4" dir={locale === "ar" ? "rtl" : "ltr"}>
-    <Section title="頁面 SEO" description="搜尋结果、社交分享与当前语言 URL 设置。" open>
+    <Section title="页面 SEO" description="搜索结果、社交分享与当前语言 URL 设置。" open>
       <Field label="Slug" name={name("seoSlug")} value={settings.seo.slug} placeholder="about-us" maxLength={120} />
       <p className="text-xs text-muted-foreground">只可使用小写字母、数字和短横线；默认 about-us。</p>
       <div className="grid gap-4 md:grid-cols-2"><Field label="SEO Title" name={name("seoTitle")} value={settings.seo.title} maxLength={180} /><Field label="Focus Keyword" name={name("seoFocusKeyword")} value={settings.seo.focusKeyword} maxLength={180} /></div>

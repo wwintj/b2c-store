@@ -19,6 +19,7 @@ import { getPaymentSettings } from "@/lib/settings/payment-settings";
 import { getCartSettings } from "@/lib/settings/cart-settings";
 import { getShippingSettings } from "@/lib/settings/shipping-settings";
 import { getTaxSettings } from "@/lib/settings/tax-settings";
+import { getSiteSettings } from "@/lib/settings/site-settings";
 import { calculateShipping } from "@/lib/shipping/calculate-shipping";
 import { calculateTax } from "@/lib/tax/calculate-tax";
 import {
@@ -404,7 +405,7 @@ export async function createCheckoutOrder(formData: FormData) {
       totalPrice: formatOrderAmount(item.totalPrice, currency, "en")
     }));
     const customerEmail = orderConfirmationEmail({
-      siteName: "B2C Store",
+      siteName: (await getSiteSettings()).frontendSiteName,
       orderNumber: order.orderNumber,
       customerName: order.name,
       createdAt: formatOrderDate(order.createdAt, "en"),
@@ -415,7 +416,7 @@ export async function createCheckoutOrder(formData: FormData) {
       orderUrl: orderAccountUrl
     });
     const adminEmail = adminNewOrderEmail({
-      siteName: "B2C Store",
+      siteName: (await getSiteSettings()).frontendSiteName,
       orderNumber: order.orderNumber,
       customerName: order.name,
       email: order.email,
@@ -431,13 +432,13 @@ export async function createCheckoutOrder(formData: FormData) {
     await notifyAdmin("new_order", {
       subject: adminEmail.subject,
       text: [
-        "🛒 收到新訂單",
+        "🛒 收到新订单",
         "",
-        `訂單號：${order.orderNumber}`,
+        `订单号：${order.orderNumber}`,
         `客戶：${order.name}`,
         `郵箱：${order.email}`,
         `金額：${formatOrderAmount(order.totalAmount, order.currency, "zh")}`,
-        `訂單狀態：${order.status}`,
+        `订单状态：${order.status}`,
         `支付狀態：${order.paymentStatus}`,
         "",
         `後台查看：${orderAdminUrl}`
@@ -608,7 +609,7 @@ export async function submitPaymentProof(formData: FormData) {
     text: [
       "💰 收到付款憑證",
       "",
-      `訂單號：${committedOrder.orderNumber}`,
+      `订单号：${committedOrder.orderNumber}`,
       `支付方式：${committedOrder.paymentProvider === "alipay" ? "支付寶" : "微信支付"}`,
       `客戶：${committedOrder.name} <${committedOrder.email}>`,
       `金額：${formatOrderAmount(committedOrder.totalAmount, committedOrder.currency, "zh")}`,

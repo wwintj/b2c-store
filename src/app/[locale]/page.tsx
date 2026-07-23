@@ -70,7 +70,7 @@ export default async function HomePage({
   const productCardLabels = { price: productsT("price"), addToCart: productsT("addToCart"), addedToCart: productsT("addedToCart"), addToCartFailed: productsT("addToCartFailed"), notEnoughStock: productsT("notEnoughStock"), viewCart: productsT("viewCart"), outOfStock: productsT("outOfStock"), lowStock: productsT("lowStock"), backorderAvailable: productsT("backorderAvailable") };
   const homeContent = resolveHomepageContentLocale(homepageContentSettings, locale, {
     heroEyebrow: t("eyebrow"),
-    heroTitle: t("title"),
+    heroTitle: siteSettings.frontendSiteName,
     heroDescription: t("description"),
     browseProductsButton: t("browseProducts"),
     contactButton: t("contactButton"),

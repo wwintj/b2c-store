@@ -31,12 +31,12 @@ function TaxonomyFields({
 }: {
   locale: Locale;
   value?: TaxonomyTranslation;
-  entityLabel: "分類" | "標籤";
+  entityLabel: "分类" | "标签";
   onCompletionChange: (locale: Locale, field: "name" | "slug", value: string) => void;
 }) {
   return (
     <div className="grid gap-4 md:grid-cols-2">
-      <label className="space-y-2 text-sm"><span className="font-medium">名稱</span><input name={`name_${locale}`} defaultValue={value?.name || ""} onChange={(event) => onCompletionChange(locale, "name", event.target.value)} placeholder={`${entityLabel}名稱`} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+      <label className="space-y-2 text-sm"><span className="font-medium">名称</span><input name={`name_${locale}`} defaultValue={value?.name || ""} onChange={(event) => onCompletionChange(locale, "name", event.target.value)} placeholder={`${entityLabel}名称`} className="h-10 w-full rounded-md border bg-background px-3" /></label>
       <label className="space-y-2 text-sm"><span className="font-medium">Slug</span><input name={`slug_${locale}`} defaultValue={value?.slug || ""} onChange={(event) => onCompletionChange(locale, "slug", event.target.value)} placeholder="lowercase-slug" className="h-10 w-full rounded-md border bg-background px-3 font-mono" /></label>
       <label className="space-y-2 text-sm md:col-span-2"><span className="font-medium">描述</span><textarea name={`description_${locale}`} defaultValue={value?.description || ""} rows={3} className="w-full rounded-md border bg-background px-3 py-2" /></label>
       <label className="space-y-2 text-sm"><span className="font-medium">SEO Title</span><input name={`seoTitle_${locale}`} defaultValue={value?.seoTitle || ""} className="h-10 w-full rounded-md border bg-background px-3" /></label>
@@ -52,7 +52,7 @@ export function TaxonomyTranslationFields({
   defaultEditorLocale = "zh"
 }: {
   translations: TaxonomyTranslation[];
-  entityLabel: "分類" | "標籤";
+  entityLabel: "分类" | "标签";
   defaultEditorLocale?: Locale;
 }) {
   const primaryLocale = normalizeBlogEditorLocale(defaultEditorLocale);

@@ -34,6 +34,7 @@ import {
 } from "@/lib/payments/order-payment-transition";
 import { resolvePaymentStatusWrite } from "@/lib/payments/order-state-write-policy";
 import { notifyRestoredOrderPayment } from "@/lib/payment-service";
+import { getSiteSettings } from "@/lib/settings/site-settings";
 
 function text(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -268,7 +269,7 @@ export async function updateAdminOrderStatus(formData: FormData) {
     });
 
     const customerEmail = orderStatusUpdatedEmail({
-      siteName: "B2C Store",
+      siteName: (await getSiteSettings()).frontendSiteName,
       orderNumber: previousOrder.orderNumber,
       status: orderStatusLabels[status as keyof typeof orderStatusLabels] ?? status,
       orderUrl: storefrontUrl(`/account/orders/${previousOrder.id}`)
@@ -278,11 +279,11 @@ export async function updateAdminOrderStatus(formData: FormData) {
       ...customerEmail
     });
     await notifyAdmin("order_status_changed", {
-      subject: `訂單狀態已更新：${previousOrder.orderNumber}`,
+      subject: `订单状态已更新：${previousOrder.orderNumber}`,
       text: [
-        "🔄 訂單狀態已更新",
+        "🔄 订单状态已更新",
         "",
-        `訂單號：${previousOrder.orderNumber}`,
+        `订单号：${previousOrder.orderNumber}`,
         `原狀態：${orderStatusLabels[previousOrder.status as keyof typeof orderStatusLabels] ?? previousOrder.status}`,
         `新狀態：${orderStatusLabels[status as keyof typeof orderStatusLabels] ?? status}`,
         `操作時間：${new Date().toISOString()}`,
@@ -312,7 +313,7 @@ export async function updateAdminOrderStatus(formData: FormData) {
     });
 
     const customerEmail = paymentStatusUpdatedEmail({
-      siteName: "B2C Store",
+      siteName: (await getSiteSettings()).frontendSiteName,
       orderNumber: previousOrder.orderNumber,
       paymentStatus: paymentStatusLabels[paymentStatus as keyof typeof paymentStatusLabels] ?? paymentStatus,
       orderUrl: storefrontUrl(`/account/orders/${previousOrder.id}`)
@@ -326,7 +327,7 @@ export async function updateAdminOrderStatus(formData: FormData) {
       text: [
         "💳 支付狀態已更新",
         "",
-        `訂單號：${previousOrder.orderNumber}`,
+        `订单号：${previousOrder.orderNumber}`,
         `原支付狀態：${paymentStatusLabels[previousOrder.paymentStatus as keyof typeof paymentStatusLabels] ?? previousOrder.paymentStatus}`,
         `新支付狀態：${paymentStatusLabels[paymentStatus as keyof typeof paymentStatusLabels] ?? paymentStatus}`,
         `操作時間：${new Date().toISOString()}`,
@@ -431,7 +432,7 @@ export async function updateAdminOrderManagement(formData: FormData) {
 
   if (shipmentChanged && (updatedOrder.trackingCarrier || updatedOrder.trackingNumber || updatedOrder.trackingUrl || updatedOrder.shippedAt)) {
     const customerEmail = shipmentUpdatedEmail({
-      siteName: "B2C Store",
+      siteName: (await getSiteSettings()).frontendSiteName,
       orderNumber: updatedOrder.orderNumber,
       carrier: updatedOrder.trackingCarrier || "",
       trackingNumber: updatedOrder.trackingNumber || "",
@@ -822,7 +823,7 @@ export async function reviewManualPaymentProof(formData: FormData) {
 
   if (!isApproved || reviewResult.paymentStatusChanged) {
     const customerEmail = paymentStatusUpdatedEmail({
-      siteName: "B2C Store",
+      siteName: (await getSiteSettings()).frontendSiteName,
       orderNumber: order.orderNumber,
       paymentStatus: isApproved ? "Paid" : "Payment proof rejected",
       orderUrl: storefrontUrl(`/account/orders/${order.id}`)
@@ -837,7 +838,7 @@ export async function reviewManualPaymentProof(formData: FormData) {
       text: [
         isApproved ? "✅ 付款已確認" : "❌ 付款憑證已拒絕",
         "",
-        `訂單號：${order.orderNumber}`,
+        `订单号：${order.orderNumber}`,
         `金額：${formatOrderAmount(order.totalAmount, order.currency, "zh")}`,
         `支付方式：${paymentProviderLabel(order.paymentProvider)}`,
         `客戶：${order.name} <${order.email}>`,
@@ -996,7 +997,7 @@ export async function markOrderPaidManually(formData: FormData) {
   });
 
   const customerEmail = paymentStatusUpdatedEmail({
-    siteName: "B2C Store",
+    siteName: (await getSiteSettings()).frontendSiteName,
     orderNumber: order.orderNumber,
     paymentStatus: paymentStatusLabels.paid,
     orderUrl: storefrontUrl(`/account/orders/${order.id}`)
@@ -1009,9 +1010,9 @@ export async function markOrderPaidManually(formData: FormData) {
   await notifyAdmin("payment_status_changed", {
     subject: `手動確認收款：${order.orderNumber}`,
     text: [
-      "✅ 管理員已手動標記訂單為已支付",
+      "✅ 管理员已手动标记订单为已支付",
       "",
-      `訂單號：${order.orderNumber}`,
+      `订单号：${order.orderNumber}`,
       `金額：${formatOrderAmount(order.totalAmount, order.currency, "zh")}`,
       `支付方式：${paymentProviderLabel(order.paymentProvider)}`,
       `客戶：${order.name} <${order.email}>`,

@@ -7,6 +7,7 @@ import { formatOrderAmount } from "@/lib/order-format";
 import { prisma } from "@/lib/prisma";
 import { getPublicSiteUrl } from "@/lib/site-url";
 import { getPaymentSettings } from "@/lib/settings/payment-settings";
+import { getSiteSettings } from "@/lib/settings/site-settings";
 import {
   assertOrderCouponReservationPayable,
 } from "@/lib/coupons/coupon-lifecycle";
@@ -40,7 +41,7 @@ async function notifyPaidOrder(orderId: string) {
   if (!order) return;
 
   const customerEmail = paymentStatusUpdatedEmail({
-    siteName: "B2C Store",
+    siteName: (await getSiteSettings()).frontendSiteName,
     orderNumber: order.orderNumber,
     paymentStatus: paymentStatusLabels.paid,
     orderUrl: storefrontUrl(`/account/orders/${order.id}`)
@@ -55,7 +56,7 @@ async function notifyPaidOrder(orderId: string) {
     text: [
       "💳 支付成功",
       "",
-      `訂單號：${order.orderNumber}`,
+      `订单号：${order.orderNumber}`,
       `金額：${formatOrderAmount(order.totalAmount, order.currency, "zh")}`,
       "",
       `後台查看：${adminUrl(`/admin/orders/${order.id}`)}`

@@ -26,7 +26,7 @@ const aiSettings: AiLocalizationSettings = {
     apiKeyPreview: "tes****cret",
     model: "deepseek-v4-flash",
     baseUrl: "https://provider.example",
-    glossary: "B2C Store = B2C Store; 独立站 = independent storefront",
+    glossary: "Example Store = Example Store; 独立站 = independent storefront",
     updatedAt: ""
   }
 };

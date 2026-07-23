@@ -27,7 +27,7 @@ export function AboutMapSettingsForm({
         startTransition(async () => {
           try {
             const result = await updateAboutMapSettings(formData);
-            setToast({ id: Date.now(), type: result.ok ? "success" : "error", message: result.ok ? "關於我們地圖設定已保存。" : "保存失敗，請稍後再試。" });
+            setToast({ id: Date.now(), type: result.ok ? "success" : "error", message: result.ok ? "关于我们地图设置已保存。" : "保存失败，请稍后再试。" });
           } catch {
             setToast({ id: Date.now(), type: "error", message: "保存失敗，請稍後再試。" });
           }
@@ -37,9 +37,9 @@ export function AboutMapSettingsForm({
       {toast ? <AdminToast key={toast.id} type={toast.type} message={toast.message} /> : null}
       <section className="space-y-4 rounded-md border bg-card p-4">
         <div>
-          <h2 className="text-lg font-semibold">關於我們地圖設定</h2>
+          <h2 className="text-lg font-semibold">关于我们地图设置</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            控制前端關於我們頁面是否顯示地圖模組，以及使用哪一種地圖服務商與連結。
+            控制前台关于我们页面是否显示地图模块，以及使用哪一种地图服务商与链接。
           </p>
         </div>
 
@@ -54,7 +54,7 @@ export function AboutMapSettingsForm({
           <span className="space-y-1">
             <span className="block font-medium">顯示地圖</span>
             <span className="block text-muted-foreground">
-              開啟後，前端關於我們頁面會根據下方設定顯示地圖模組與打開地圖按鈕。
+              开启后，前台关于我们页面会根据下方设置显示地图模块与打开地图按钮。
             </span>
           </span>
         </label>

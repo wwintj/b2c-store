@@ -4,6 +4,7 @@ import { unstable_noStore as noStore } from "next/cache";
 import zhMessages from "../../../messages/zh.json";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LoginForm } from "@/components/login-form";
+import { getSiteSettings } from "@/lib/settings/site-settings";
 
 export const metadata = noIndexMetadata;
 
@@ -17,7 +18,10 @@ export default async function LoginPage({
 }) {
   noStore();
 
-  const { callbackUrl, message } = await searchParams;
+  const [{ callbackUrl, message }, siteSettings] = await Promise.all([
+    searchParams,
+    getSiteSettings()
+  ]);
   const t = zhMessages.auth;
   const passwordChanged = message === "password_changed";
   const sessionExpired = message === "session_expired";
@@ -28,7 +32,7 @@ export default async function LoginPage({
       <header className="border-b">
         <div className="container flex h-16 items-center justify-between">
           <Link href="/" className="text-lg font-semibold">
-            B2C Store
+            {siteSettings.frontendSiteName}
           </Link>
           <Link href="/" className="text-sm text-muted-foreground">
             {zhMessages.common.home}

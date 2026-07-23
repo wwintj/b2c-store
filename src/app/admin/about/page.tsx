@@ -15,7 +15,7 @@ export default async function AdminAboutPage() {
 
   return (
     <AdminShell
-      title="關於我們"
+      title="关于我们"
       description="使用固定模板管理 About Us 的內容、圖片、SEO 與地圖設定。"
     >
       <div className="space-y-8">

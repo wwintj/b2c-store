@@ -149,18 +149,23 @@ function emailProviderSettings(
   };
 }
 
-function testNotificationText(channel: "telegram" | "smtp" | "gmail") {
+function testNotificationText(
+  channel: "telegram" | "smtp" | "gmail",
+  siteName: string
+) {
   const now = new Date().toISOString();
   const channelLabel = channel === "telegram" ? "Telegram" : channel === "smtp" ? "SMTP" : "Gmail API";
   return [
-    "B2C Store 测试通知",
+    `${siteName} 测试通知`,
     "",
     `这是一条来自网站通知设置的 ${channelLabel} 测试消息。`,
     `发送时间：${now}`
   ].join("\n");
 }
 
-const testEmailSubject = "B2C Store test notification";
+function testEmailSubject(siteName: string) {
+  return `${siteName} test notification`;
+}
 
 function escapeHtml(value: string) {
   return value
@@ -219,10 +224,10 @@ function diagnosticPayload(event: DiagnosticLeadEvent, formData: FormData) {
   const defaultDiagnosticMessage = "This is a simulated lead notification diagnostic message.";
   const productInquiryDiagnosticMessage = [
     "[Product Inquiry]",
-    "Product: B2C Store Standard Plan",
-    "Slug: b2c-store-standard-plan",
+    "Product: Sample Standard Plan",
+    "Slug: sample-standard-plan",
     "Locale: en",
-    "Source Path: /en/products/b2c-store-standard-plan",
+    "Source Path: /en/products/sample-standard-plan",
     "",
     "Customer message:",
     "I would like to know the setup time and payment options."
@@ -344,7 +349,7 @@ export async function saveSmtpNotificationSettings(formData: FormData) {
     ...current,
     ...provider,
     adminNotificationEmail,
-    emailFromName: readString(formData.get("emailFromName")) || "B2C Store",
+    emailFromName: readString(formData.get("emailFromName")) || current.emailFromName,
     emailFromAddress,
     smtpHost,
     smtpPort,
@@ -503,7 +508,9 @@ export async function sendTelegramTestNotification(formData: FormData) {
   await requireSuperAdmin("/admin/notifications/telegram");
 
   const settings = await getNotificationSettings();
-  const message = readString(formData.get("testMessage")) || testNotificationText("telegram");
+  const message =
+    readString(formData.get("testMessage")) ||
+    testNotificationText("telegram", settings.emailFromName);
 
   if (!settings.telegramBotToken || !settings.telegramChatId) {
     return { ok: false, error: telegramTestErrorMessage("missing_config") };
@@ -539,10 +546,12 @@ export async function sendSmtpTestNotification(formData: FormData) {
     return { ok: false, error: "测试收件邮箱格式不正确。" };
   }
 
-  const message = readString(formData.get("testMessage")) || testNotificationText("smtp");
+  const message =
+    readString(formData.get("testMessage")) ||
+    testNotificationText("smtp", settings.emailFromName);
   const result = await sendConfiguredEmail(emailProviderSettings(settings, "smtp"), {
     to: recipients,
-    subject: testEmailSubject,
+    subject: testEmailSubject(settings.emailFromName),
     text: message,
     html: testEmailHtml(message)
   });
@@ -573,10 +582,12 @@ export async function sendGmailTestNotification(formData: FormData) {
     return { ok: false, error: "测试收件邮箱格式不正确。" };
   }
 
-  const message = readString(formData.get("testMessage")) || testNotificationText("gmail");
+  const message =
+    readString(formData.get("testMessage")) ||
+    testNotificationText("gmail", settings.emailFromName);
   const result = await sendConfiguredEmail(emailProviderSettings(settings, "gmail_api"), {
     to: recipients,
-    subject: testEmailSubject,
+    subject: testEmailSubject(settings.emailFromName),
     text: message,
     html: testEmailHtml(message)
   });

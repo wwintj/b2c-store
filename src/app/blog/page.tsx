@@ -11,8 +11,8 @@ export async function generateMetadata() {
   return buildPageMetadata({
     locale: "zh",
     path: "/blog",
-    title: seo.title || "部落格",
-    description: seo.metaDescription || "閱讀我們最新的文章、產品筆記與更新內容。",
+    title: seo.title || "博客",
+    description: seo.metaDescription || "阅读我们的最新文章、产品笔记与更新内容。",
     image: seo.ogImage,
     keywords: seo.focusKeyword ? [seo.focusKeyword] : undefined,
     openGraphTitle: seo.ogTitle || undefined,

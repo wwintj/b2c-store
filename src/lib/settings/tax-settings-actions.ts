@@ -112,7 +112,7 @@ export async function updateTaxSettings(formData: FormData) {
     action: "update_tax_settings",
     entityType: "settings",
     entityId: "tax.settings",
-    entityLabel: "稅費設置",
+    entityLabel: "税费设置",
     after: settings
   });
 

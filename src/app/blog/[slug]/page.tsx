@@ -13,7 +13,7 @@ export async function generateMetadata({
   noStore();
 
   const { slug } = await params;
-  return buildBlogPostMetadata({ slug, locale: "zh", fallbackTitle: "部落格" });
+  return buildBlogPostMetadata({ slug, locale: "zh", fallbackTitle: "博客" });
 }
 
 export default async function BlogPostPage({

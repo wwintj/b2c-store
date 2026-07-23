@@ -11,7 +11,7 @@ const defaultSettings: Array<{
   {
     key: "store.profile",
     value: {
-      name: "B2C Store",
+      name: process.env.NEXT_PUBLIC_SITE_NAME?.trim() || "Online Store",
       defaultLocale: "en",
       supportedLocales: ["zh", "en", "es", "fr", "ru", "ar"]
     },

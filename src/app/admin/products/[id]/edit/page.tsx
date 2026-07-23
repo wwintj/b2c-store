@@ -8,20 +8,20 @@ import { getProductEditData, readProductAdminTranslation } from "@/lib/admin/pro
 
 const savedMessages: Record<string, string> = {
   product_created: "产品草稿已创建，可以继续完善。",
-  product_saved: "產品已保存。",
-  image_uploaded: "產品圖片上傳成功。",
-  image_deleted: "產品圖片已刪除。",
-  media_deleted: "媒體檔案已刪除。",
-  primary_image_saved: "主圖已更新。",
-  image_sort_saved: "圖片排序已保存。"
+  product_saved: "产品已保存。",
+  image_uploaded: "产品图片上传成功。",
+  image_deleted: "产品图片已删除。",
+  media_deleted: "媒体文件已删除。",
+  primary_image_saved: "主图已更新。",
+  image_sort_saved: "图片排序已保存。"
 };
 
 const errorMessages: Record<string, string> = {
-  missing_required_fields: "請填寫必填欄位。",
-  unsupported_file_type: "上傳檔案類型不支援。",
-  file_too_large: "上傳檔案超過大小限制。",
-  invalid_file_content: "圖片內容驗證失敗。",
-  media_not_found: "找不到指定圖片或媒體。",
+  missing_required_fields: "请填写必填字段。",
+  unsupported_file_type: "上传文件类型不支持。",
+  file_too_large: "上传文件超过大小限制。",
+  invalid_file_content: "图片内容验证失败。",
+  media_not_found: "找不到指定图片或媒体。",
   invalid_price_entry: "主价格的币种或金额无效。",
   invalid_price_override: "手动覆盖价必须是不小于 0 的有效金额。",
   publish_blocked: "该产品还有阻塞项。请先查看发布就绪检查并处理问题，或在编辑页确认强制上架。"
@@ -33,7 +33,7 @@ function productErrorMessage(error?: string) {
     const currency = error.replace("missing_exchange_rate_", "");
     return `缺少 ${currency} 汇率，无法反算 USD 基础价格。请先在货币与汇率设置中配置汇率。`;
   }
-  return errorMessages[error] ?? "操作失敗，請稍後再試。";
+  return errorMessages[error] ?? "操作失败，请稍后再试。";
 }
 
 export default async function EditProductPage({
@@ -53,7 +53,7 @@ export default async function EditProductPage({
   }
 
   return (
-    <AdminShell title="編輯產品" description="編輯產品基礎資訊、SEO 設定和媒體檔案。">
+    <AdminShell title="编辑产品" description="编辑产品基础信息、SEO 设置和媒体文件。">
       <AdminToast
         type={statusParams.error ? "error" : "success"}
         clearQueryParams={["saved", "error"]}

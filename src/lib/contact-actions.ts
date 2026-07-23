@@ -13,7 +13,7 @@ import { sendLeadNotificationIfEnabled } from "@/lib/notifications/lead-notifica
 import { writeAuditLog } from "@/lib/admin/audit-log";
 import { safeGuestInquiryReturnTo } from "@/lib/admin/contact-messages-ui";
 import { prisma } from "@/lib/prisma";
-import { getPublicSiteName } from "@/lib/site-url";
+import { getSiteSettings } from "@/lib/settings/site-settings";
 import {
   buildContactSourceMessage,
   buildProductInquiryMessage,
@@ -424,7 +424,7 @@ export async function submitContactMessage(formData: FormData) {
     });
 
     const autoReplyEmail = contactAutoReplyEmail({
-      siteName: "B2C Store",
+      siteName: (await getSiteSettings()).frontendSiteName,
       locale,
       name
     });
@@ -1081,7 +1081,7 @@ export async function replyContactMessage(formData: FormData) {
     customerName: message.name,
     body,
     messageId: message.id,
-    siteName: getPublicSiteName()
+    siteName: (await getSiteSettings()).frontendSiteName
   });
   const sendResult = await sendConfiguredEmail(settings, {
     to: message.email,

@@ -153,7 +153,7 @@ export function MarkdownEditor({ name, value, onChange, onFocus, placeholder, al
         {toolbarItems.map((item) => <button key={item.action} type="button" title={item.title} aria-label={item.title} onMouseDown={(event) => event.preventDefault()} onClick={() => runAction(item.action)} className="h-8 rounded border bg-background px-2 text-xs font-medium hover:bg-muted disabled:opacity-50" disabled={mode === "preview"}>{item.label}</button>)}
       </div>
       <div className="flex shrink-0 rounded-md border bg-background p-0.5">
-        <button type="button" onClick={() => setMode("edit")} className={mode === "edit" ? "rounded px-3 py-1.5 text-xs font-medium bg-primary text-primary-foreground" : "rounded px-3 py-1.5 text-xs text-muted-foreground"}>編輯</button>
+        <button type="button" onClick={() => setMode("edit")} className={mode === "edit" ? "rounded px-3 py-1.5 text-xs font-medium bg-primary text-primary-foreground" : "rounded px-3 py-1.5 text-xs text-muted-foreground"}>编辑</button>
         <button type="button" onClick={() => setMode("preview")} className={mode === "preview" ? "rounded px-3 py-1.5 text-xs font-medium bg-primary text-primary-foreground" : "rounded px-3 py-1.5 text-xs text-muted-foreground"}>預覽</button>
       </div>
     </div>

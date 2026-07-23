@@ -4,7 +4,12 @@ import { localePathFor } from "@/i18n/locale-detection";
 import { stripHtml } from "@/lib/html-sanitize";
 import { buildMetadataAlternates } from "@/lib/seo/alternate-languages";
 import { getSeoSettings, type SeoSettings } from "@/lib/seo/seo-settings";
-import { getPublicSiteDescription, getPublicSiteName, getPublicSiteUrl } from "@/lib/site-url";
+import {
+  getLocalizedPublicSiteDescription,
+  getPublicSiteDescription,
+  getPublicSiteName,
+  getPublicSiteUrl
+} from "@/lib/site-url";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 import { getSiteLanguageSettings } from "@/lib/settings/site-language-settings";
 
@@ -55,6 +60,7 @@ type SiteSettingsSnapshot = Awaited<ReturnType<typeof getSiteSettings>>;
 export type SeoSiteDefaults = {
   siteName: string;
   description: string;
+  hasConfiguredDescription: boolean;
   homeTitle: string;
   defaultOgImage: string;
   siteUrl: string;
@@ -66,15 +72,16 @@ export function resolveSeoSiteDefaults(
   seoSettings: SeoSettings
 ): SeoSiteDefaults {
   const siteName = settings.frontendSiteName || seoSettings.defaultTitle || getPublicSiteName();
-  const description =
+  const configuredDescription =
     seoSettings.defaultDescription ||
     settings.homeSeoSettings.description ||
-    settings.footerSettings.description ||
-    getPublicSiteDescription(siteName);
+    settings.footerSettings.description;
+  const description = configuredDescription || getPublicSiteDescription(siteName);
 
   return {
     siteName,
     description: truncateSeoDescription(description),
+    hasConfiguredDescription: Boolean(configuredDescription),
     homeTitle: settings.homeSeoSettings.title || seoSettings.defaultTitle || siteName,
     defaultOgImage: seoSettings.defaultOgImage,
     siteUrl: seoSettings.siteUrl || getSiteUrl(),
@@ -131,7 +138,12 @@ export async function buildPageMetadata({
   const alternates = buildMetadataAlternates(path, locale, defaults.siteUrl, localizedPaths, languageSettings, hrefLangByLocale);
   const canonical = alternates.canonical;
   const pageTitle = titleWithSite(title || defaults.siteName, defaults.siteName);
-  const pageDescription = truncateSeoDescription(description || defaults.description);
+  const pageDescription = truncateSeoDescription(
+    description ||
+      (defaults.hasConfiguredDescription
+        ? defaults.description
+        : getLocalizedPublicSiteDescription(locale, defaults.siteName))
+  );
   const imageUrl = absoluteUrl(image || defaults.defaultOgImage, defaults.siteUrl);
   const twitterImageUrl = absoluteUrl(twitterImage || image || defaults.defaultOgImage, defaults.siteUrl);
   const shouldNoIndex = noIndex || !defaults.indexingEnabled;

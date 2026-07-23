@@ -123,15 +123,15 @@ export function TaxSettingsForm({
     >
       <AdminToast
         type={status === "error" ? "error" : "success"}
-        message={status === "saved" ? "稅費設置已保存。" : message}
+        message={status === "saved" ? "税费设置已保存。" : message}
       />
       <input type="hidden" name="countryRatesJson" value={countryRatesJson} />
 
       <section className="space-y-4 rounded-md border bg-card p-5">
-        <h2 className="text-lg font-semibold">基礎稅費設置</h2>
+        <h2 className="text-lg font-semibold">基础税费设置</h2>
         <Toggle
           name="enabled"
-          title="啟用稅費計算"
+          title="启用税费计算"
           description="關閉時，Checkout 會將稅費計為 0。"
           defaultChecked={settings.enabled}
         />
@@ -207,7 +207,7 @@ export function TaxSettingsForm({
                   variant="destructive"
                   onClick={() => setRates((current) => current.filter((_, currentIndex) => currentIndex !== index))}
                 >
-                  刪除
+                  删除
                 </Button>
               </div>
             ))}
@@ -218,11 +218,11 @@ export function TaxSettingsForm({
       </section>
 
       <p className="rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-        稅率規則會因國家、地區、商品類型和企業註冊地不同而變化。本系統只提供基礎稅費計算配置，請根據當地法規或稅務顧問建議設置稅率。
+        税率规则会因国家、地区、商品类型和企业注册地不同而变化。本系统只提供基础税费计算配置，请根据当地法规或税务顾问建议设置税率。
       </p>
 
       <Button type="submit" disabled={pending}>
-        {pending ? "保存中..." : "保存稅費設置"}
+        {pending ? "保存中..." : "保存税费设置"}
       </Button>
     </form>
   );

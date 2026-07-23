@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
+import { getSiteSettings } from "@/lib/settings/site-settings";
 
-export const metadata: Metadata = {
-  title: "後台管理 - B2C Store",
-  robots: {
-    index: false,
-    follow: false
-  }
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getSiteSettings();
+
+  return {
+    title: settings.adminSiteName,
+    robots: {
+      index: false,
+      follow: false
+    }
+  };
+}
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;

@@ -45,16 +45,16 @@ export function ProductImageUploadForm({ productId }: { productId: string }) {
       if (request.status >= 200 && request.status < 300) {
         form.reset();
         setFileName("");
-        setToast({ type: "success", message: "產品圖片上傳成功。" });
+        setToast({ type: "success", message: "产品图片上传成功。" });
         router.refresh();
         return;
       }
 
-      setToast({ type: "error", message: "產品圖片上傳失敗，請檢查圖片格式和大小。" });
+      setToast({ type: "error", message: "产品图片上传失败，请检查图片格式和大小。" });
     };
     request.onerror = () => {
       setIsUploading(false);
-      setToast({ type: "error", message: "產品圖片上傳失敗，請稍後再試。" });
+      setToast({ type: "error", message: "产品图片上传失败，请稍后再试。" });
     };
     request.open("POST", `/admin/products/${productId}/images`);
     request.send(formData);

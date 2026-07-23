@@ -13,7 +13,7 @@
   },
   "home": {
     "eyebrow": "B2C-магазин одного бренда",
-    "title": "B2C Store",
+    "title": "Интернет-магазин",
     "description": "Основа независимого магазина для физических товаров, цифровых продуктов и услуг.",
     "browseProducts": "Смотреть товары",
     "launchStatus": "Текущий этап",
@@ -725,7 +725,7 @@
   "about": {
     "eyebrow": "About Us",
     "title": "Focused on clear, practical, and trustworthy B2C product experiences.",
-    "description": "B2C Store is a single-merchant storefront for physical products, digital goods, and services. We are gradually improving product content, media management, and admin operations.",
+    "description": "Ознакомьтесь с нашими товарами, услугами и информацией о компании.",
     "missionTitle": "Our mission",
     "missionDescription": "Present product information through a stable website experience so customers can clearly understand products and services.",
     "customersTitle": "Who we serve",

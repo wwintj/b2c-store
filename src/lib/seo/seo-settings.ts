@@ -2,7 +2,11 @@ import { unstable_noStore as noStore } from "next/cache";
 import type { Prisma } from "@prisma/client";
 import { routing, type Locale } from "@/i18n/routing";
 import { prisma } from "@/lib/prisma";
-import { getPublicSiteDescription, getPublicSiteName, getPublicSiteUrl } from "@/lib/site-url";
+import {
+  getPublicSiteName,
+  getPublicSiteUrl,
+  resolvePublicSiteName
+} from "@/lib/site-url";
 
 export type HomepageSeoLocaleSettings = {
   title: string;
@@ -90,8 +94,8 @@ function createDefaultFaqSeoSettings(): FaqSeoSettings {
 export const defaultSeoSettings: SeoSettings = {
   enabled: true,
   siteUrl: getPublicSiteUrl(),
-  defaultTitle: getPublicSiteName(),
-  defaultDescription: getPublicSiteDescription(),
+  defaultTitle: "",
+  defaultDescription: "",
   defaultOgImage: "",
   indexingEnabled: true,
   home: createDefaultHomepageSeoSettings(),
@@ -363,13 +367,31 @@ export async function getSeoSettings() {
   noStore();
 
   try {
-    const setting = await prisma.systemSetting.findUnique({
-      where: { key: "seo.settings" }
-    });
+    const [setting, frontendSiteNameSetting] = await Promise.all([
+      prisma.systemSetting.findUnique({
+        where: { key: "seo.settings" }
+      }),
+      prisma.systemSetting.findUnique({
+        where: { key: "frontend_site_name" },
+        select: { value: true }
+      })
+    ]);
+    const settings = normalizeSeoSettings(setting?.value);
+    const configuredSiteName =
+      typeof frontendSiteNameSetting?.value === "string"
+        ? frontendSiteNameSetting.value
+        : "";
 
-    return normalizeSeoSettings(setting?.value);
+    return {
+      ...settings,
+      defaultTitle:
+        settings.defaultTitle || resolvePublicSiteName(configuredSiteName)
+    };
   } catch {
-    return defaultSeoSettings;
+    return {
+      ...defaultSeoSettings,
+      defaultTitle: getPublicSiteName()
+    };
   }
 }
 

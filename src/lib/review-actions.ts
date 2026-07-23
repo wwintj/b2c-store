@@ -110,7 +110,7 @@ export async function submitProductReview(formData: FormData) {
         `商品：${item.productName}`,
         `評分：${rating}/5`,
         `用戶：${session.user.email || order.email}`,
-        `訂單號：${order.orderNumber}`,
+        `订单号：${order.orderNumber}`,
         "",
         `後台查看：${adminUrl(`/admin/reviews/${review.id}`)}`
       ].join("\n")
@@ -240,7 +240,7 @@ export async function submitProductReviewEditRequest(formData: FormData) {
       "",
       `商品：${review.product.translations[0]?.name || review.product.slug}`,
       `用戶：${session.user.email || review.email || "-"}`,
-      review.order?.orderNumber ? `訂單號：${review.order.orderNumber}` : "",
+      review.order?.orderNumber ? `订单号：${review.order.orderNumber}` : "",
       "",
       `後台查看：${adminUrl(`/admin/reviews/${review.id}`)}`
     ].filter(Boolean).join("\n")

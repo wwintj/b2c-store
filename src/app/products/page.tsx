@@ -36,8 +36,8 @@ export async function generateMetadata({
   return buildPageMetadata({
     locale: "zh",
     path: "/products",
-    title: "產品",
-    description: "瀏覽我們的產品目錄。"
+    title: "产品",
+    description: "浏览我们的产品目录。"
   });
 }
 

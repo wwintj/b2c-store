@@ -6,6 +6,7 @@ import { notifyAdmin, notifyCustomer, storefrontUrl } from "@/lib/notifications"
 import { welcomeEmail } from "@/lib/notifications/email-templates";
 import { prisma } from "@/lib/prisma";
 import { validatePasswordPolicy } from "@/lib/auth/password-policy";
+import { getSiteSettings } from "@/lib/settings/site-settings";
 
 export type RegisterCustomerErrorCode =
   | "invalid_email"
@@ -75,7 +76,7 @@ export async function registerCustomer(
     await notifyCustomer("new_user_registration", {
       to: user.email,
       ...welcomeEmail({
-        siteName: "B2C Store",
+        siteName: (await getSiteSettings()).frontendSiteName,
         name: user.name || "",
         loginUrl: storefrontUrl("/login"),
         accountUrl: storefrontUrl("/account")

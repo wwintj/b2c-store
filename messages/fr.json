@@ -13,7 +13,7 @@
   },
   "home": {
     "eyebrow": "Boutique B2C mono-marque",
-    "title": "B2C Store",
+    "title": "Boutique en ligne",
     "description": "Une base de boutique indépendante pour produits physiques, biens numériques et services.",
     "browseProducts": "Voir les produits",
     "launchStatus": "Phase actuelle",
@@ -725,7 +725,7 @@
   "about": {
     "eyebrow": "About Us",
     "title": "Focused on clear, practical, and trustworthy B2C product experiences.",
-    "description": "B2C Store is a single-merchant storefront for physical products, digital goods, and services. We are gradually improving product content, media management, and admin operations.",
+    "description": "Découvrez nos produits, nos services et les informations de l'entreprise.",
     "missionTitle": "Our mission",
     "missionDescription": "Present product information through a stable website experience so customers can clearly understand products and services.",
     "customersTitle": "Who we serve",

@@ -13,7 +13,7 @@
   },
   "home": {
     "eyebrow": "Single-merchant B2C storefront",
-    "title": "B2C Store",
+    "title": "Online Store",
     "description": "A standalone storefront foundation for physical products, digital goods, and services.",
     "browseProducts": "Browse products",
     "launchStatus": "Current phase",
@@ -725,7 +725,7 @@
   "about": {
     "eyebrow": "About Us",
     "title": "Focused on clear, practical, and trustworthy B2C product experiences.",
-    "description": "B2C Store is a single-merchant storefront for physical products, digital goods, and services. We are gradually improving product content, media management, and admin operations.",
+    "description": "Explore our products, services, and company information.",
     "missionTitle": "Our mission",
     "missionDescription": "Present product information through a stable website experience so customers can clearly understand products and services.",
     "customersTitle": "Who we serve",

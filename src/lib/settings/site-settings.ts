@@ -1,7 +1,11 @@
 import { unstable_noStore as noStore } from "next/cache";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getPublicSiteName } from "@/lib/site-url";
+import {
+  getPublicSiteName,
+  resolveAdminSiteName,
+  resolvePublicSiteName
+} from "@/lib/site-url";
 import {
   createDefaultSocialMediaLinks,
   normalizeSocialMediaLinks,
@@ -103,24 +107,50 @@ export type FooterSettings = {
   footerConfig: FooterConfig;
 };
 
+export function resolveFooterCopyright({
+  configuredCopyright,
+  siteName,
+  locale,
+  year
+}: {
+  configuredCopyright?: string | null;
+  siteName: string;
+  locale: FooterLocale;
+  year: number;
+}) {
+  const configured = configuredCopyright?.trim();
+  if (configured) return configured;
+
+  const fallbacks: Record<FooterLocale, string> = {
+    zh: `© ${year} ${siteName}。保留所有权利。`,
+    en: `© ${year} ${siteName}. All rights reserved.`,
+    es: `© ${year} ${siteName}. Todos los derechos reservados.`,
+    fr: `© ${year} ${siteName}. Tous droits réservés.`,
+    ru: `© ${year} ${siteName}. Все права защищены.`,
+    ar: `© ${year} ${siteName}. جميع الحقوق محفوظة.`
+  };
+
+  return fallbacks[locale] || fallbacks.en;
+}
+
 export const defaultHeaderNavigationItems: HeaderNavigationItem[] = [
   {
-    labelZh: "產品",
-    labelEn: "產品",
+    labelZh: "产品",
+    labelEn: "Products",
     href: "/products",
     enabled: true,
     sortOrder: 20
   },
   {
-    labelZh: "關於我們",
-    labelEn: "關於我們",
+    labelZh: "关于我们",
+    labelEn: "About Us",
     href: "/about-us",
     enabled: true,
     sortOrder: 30
   },
   {
-    labelZh: "部落格",
-    labelEn: "部落格",
+    labelZh: "博客",
+    labelEn: "Blog",
     href: "/blog",
     enabled: true,
     sortOrder: 40
@@ -133,8 +163,8 @@ export const defaultHeaderNavigationItems: HeaderNavigationItem[] = [
     sortOrder: 45
   },
   {
-    labelZh: "聯絡我們",
-    labelEn: "聯絡我們",
+    labelZh: "联系我们",
+    labelEn: "Contact Us",
     href: "/contact-us",
     enabled: true,
     sortOrder: 50
@@ -151,20 +181,20 @@ export const defaultHeaderBrandingSettings: HeaderBrandingSettings = {
 };
 
 export const defaultFooterSettings: FooterSettings = {
-  companyName: "B2C Store",
-  description: "提供實體產品、數位商品與服務型產品的單商戶商城。",
+  companyName: "",
+  description: "",
   contactEmail: "",
   phone: "",
   address: "",
-  copyright: `© ${new Date().getFullYear()} B2C Store. All rights reserved.`,
-  column1Title: "產品",
-  column1Links: [{ label: "產品", href: "/products" }],
+  copyright: "",
+  column1Title: "产品",
+  column1Links: [{ label: "产品", href: "/products" }],
   column2Title: "公司",
   column2Links: [
-    { label: "關於我們", href: "/about-us" },
-    { label: "部落格", href: "/blog" },
-    { label: "FAQ", href: "/faq" },
-    { label: "聯絡我們", href: "/contact-us" },
+    { label: "关于我们", href: "/about-us" },
+    { label: "博客", href: "/blog" },
+    { label: "常见问题", href: "/faq" },
+    { label: "联系我们", href: "/contact-us" },
     { label: "Privacy Policy", href: "/privacy-policy" },
     { label: "Terms of Service", href: "/terms-of-service" },
     { label: "Shipping Policy", href: "/shipping-policy" },
@@ -311,7 +341,7 @@ export const defaultFooterSettings: FooterSettings = {
 
 export const defaultSiteSettings = {
   frontendSiteName: getPublicSiteName(),
-  adminSiteName: `${getPublicSiteName()} Admin`,
+  adminSiteName: resolveAdminSiteName("", getPublicSiteName()),
   siteTimeZone: defaultSiteTimeZone,
   headerNavigationItems: defaultHeaderNavigationItems,
   headerBranding: defaultHeaderBrandingSettings,
@@ -635,12 +665,12 @@ function normalizeFooterSettings(value: Prisma.JsonValue | undefined): FooterSet
   const record = value as Record<string, unknown>;
 
   return {
-    companyName: String(record.companyName ?? "").trim() || defaultFooterSettings.companyName,
+    companyName: String(record.companyName ?? "").trim(),
     description: String(record.description ?? "").trim(),
     contactEmail: String(record.contactEmail ?? "").trim(),
     phone: String(record.phone ?? "").trim(),
     address: String(record.address ?? "").trim(),
-    copyright: String(record.copyright ?? "").trim() || defaultFooterSettings.copyright,
+    copyright: String(record.copyright ?? "").trim(),
     column1Title: String(record.column1Title ?? "").trim() || defaultFooterSettings.column1Title,
     column1Links: normalizeFooterLinks(record.column1Links, defaultFooterSettings.column1Links),
     column2Title: String(record.column2Title ?? "").trim() || defaultFooterSettings.column2Title,
@@ -710,9 +740,11 @@ export async function getSiteSettings() {
       })
     ]);
 
+    const resolvedFrontendSiteName = resolvePublicSiteName(frontendSiteName);
+
     return {
-      frontendSiteName: frontendSiteName ?? defaultSiteSettings.frontendSiteName,
-      adminSiteName: adminSiteName ?? defaultSiteSettings.adminSiteName,
+      frontendSiteName: resolvedFrontendSiteName,
+      adminSiteName: resolveAdminSiteName(adminSiteName, resolvedFrontendSiteName),
       siteTimeZone: normalizeSiteTimeZone(siteTimeZone),
       headerNavigationItems: normalizeNavigationItems(headerNavigation?.value),
       headerBranding: normalizeHeaderBranding(headerBranding?.value),

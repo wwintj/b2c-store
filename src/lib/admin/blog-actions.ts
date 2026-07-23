@@ -485,7 +485,7 @@ export async function createBlogTagInline(nameInput: string, localeInput: string
   if (existing) {
     return existing.tag.status === "active"
       ? { ok: true as const, tag: { id: existing.tag.id, name: existing.name }, message: "已選擇現有標籤。" }
-      : { ok: false as const, message: "同名標籤目前已隱藏，請先到標籤管理中啟用。" };
+      : { ok: false as const, message: "同名标签当前已隐藏，请先到标签管理中启用。" };
   }
 
   const baseSlug = normalizeBlogSlug(name) || "tag";

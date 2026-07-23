@@ -121,7 +121,7 @@ export async function updateShippingSettings(formData: FormData) {
     action: "update_shipping_settings",
     entityType: "settings",
     entityId: "shipping.settings",
-    entityLabel: "配送設置",
+    entityLabel: "配送设置",
     after: settings
   });
 

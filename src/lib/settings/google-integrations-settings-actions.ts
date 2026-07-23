@@ -173,7 +173,7 @@ export async function saveGoogleIntegrationsSettings(formData: FormData) {
     action: "update_seo_settings",
     entityType: "settings",
     entityId: googleIntegrationsSettingKey,
-    entityLabel: "Google 工具設置",
+    entityLabel: "Google 工具设置",
     after: {
       searchConsoleConfigured: Boolean(settings.searchConsole.verificationCode),
       ga4Enabled: settings.analytics.enabled,

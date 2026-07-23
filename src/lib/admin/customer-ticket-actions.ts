@@ -6,8 +6,8 @@ import { writeAuditLog } from "@/lib/admin/audit-log";
 import { requireSuperAdmin } from "@/lib/auth/guards";
 import { safeCustomerTicketReturnTo } from "@/lib/admin/customer-tickets-ui";
 import { sendConfiguredEmail } from "@/lib/notifications";
-import { getPublicSiteName } from "@/lib/site-url";
 import { getNotificationSettings } from "@/lib/settings/notification-settings";
+import { getSiteSettings } from "@/lib/settings/site-settings";
 import {
   contactMessageCategories,
   contactMessagePriorities,
@@ -479,7 +479,7 @@ export async function replyCustomerTicket(
     };
   }
 
-  const siteName = getPublicSiteName();
+  const siteName = (await getSiteSettings()).frontendSiteName;
   const customerName = ticket.user?.name || ticket.name || "Customer";
   const emailResult = await sendConfiguredEmail(notificationSettings, {
     to: recipientEmail,
