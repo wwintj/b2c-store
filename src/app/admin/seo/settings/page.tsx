@@ -10,12 +10,14 @@ import { SeoSubnav } from "@/components/admin/seo-subnav";
 import { requireSuperAdmin } from "@/lib/auth/guards";
 import { getSeoSettings } from "@/lib/seo/seo-settings";
 import { getGoogleIntegrationsSettings } from "@/lib/settings/google-integrations-settings";
+import { getAiLocalizationSettings } from "@/lib/settings/ai-localization-settings";
 
 export default async function AdminSeoSettingsPage() {
   await requireSuperAdmin("/admin/seo/settings");
-  const [settings, googleSettings] = await Promise.all([
+  const [settings, googleSettings, aiSettings] = await Promise.all([
     getSeoSettings(),
-    getGoogleIntegrationsSettings()
+    getGoogleIntegrationsSettings(),
+    getAiLocalizationSettings()
   ]);
 
   return (
@@ -27,7 +29,14 @@ export default async function AdminSeoSettingsPage() {
       <div className="space-y-6">
         <SeoSubnav active="settings" />
         <SeoCoreSettingsForm settings={settings} />
-        <HomepageSeoSettingsForm settings={settings} />
+        <HomepageSeoSettingsForm
+          settings={settings}
+          aiStatus={{
+            enabled: aiSettings.deepseek.enabled,
+            hasApiKey: Boolean(aiSettings.deepseek.apiKey),
+            model: aiSettings.deepseek.model
+          }}
+        />
         <ProductStructuredDataSettingsForm settings={googleSettings} />
         <SeoSitemapSettingsForm settings={settings} />
         <details className="rounded-xl border bg-card">

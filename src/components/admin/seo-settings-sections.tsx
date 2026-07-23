@@ -4,6 +4,10 @@
 import { useEffect, useState, useTransition } from "react";
 import { AdminToast } from "@/components/admin/admin-toast";
 import { HeaderBrandingMediaPicker } from "@/components/admin/header-branding-media-picker";
+import {
+  HomepageSeoAiAssistant,
+  type HomepageSeoAiStatus
+} from "@/components/admin/homepage-seo-ai-assistant";
 import { useAdminUnsavedChanges } from "@/components/admin/unsaved-changes-provider";
 import { Button } from "@/components/ui/button";
 import { routing, type Locale } from "@/i18n/routing";
@@ -13,6 +17,10 @@ import {
   saveSeoCrawlSettings,
   saveSeoSitemapSettings
 } from "@/lib/seo/seo-settings-actions";
+import {
+  applyHomepageSeoAiDraft,
+  type HomepageSeoAiDraft
+} from "@/lib/seo/homepage-seo-ai";
 import {
   joinPathList,
   type HomepageSeoLocaleSettings,
@@ -148,14 +156,22 @@ export function SeoCoreSettingsForm({ settings }: { settings: SeoSettings }) {
   );
 }
 
-export function HomepageSeoSettingsForm({ settings }: { settings: SeoSettings }) {
+export function HomepageSeoSettingsForm({
+  settings,
+  aiStatus
+}: {
+  settings: SeoSettings;
+  aiStatus: HomepageSeoAiStatus;
+}) {
   const dirtySource = "homepage-seo-settings";
   const { setUnsavedChangesSource } = useAdminUnsavedChanges();
   const [activeLocale, setActiveLocale] = useState<Locale>("zh");
   const [values, setValues] = useState(() => cloneHomepageSeoLocales(settings));
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [aiDraftApplied, setAiDraftApplied] = useState(false);
   const save = useSectionSave("首页 SEO 设置已保存。", () => {
     setUnsavedChangesSource(dirtySource, false);
+    setAiDraftApplied(false);
   });
 
   useEffect(() => () => setUnsavedChangesSource(dirtySource, false), [setUnsavedChangesSource]);
@@ -168,6 +184,12 @@ export function HomepageSeoSettingsForm({ settings }: { settings: SeoSettings })
         [field]: value
       }
     }));
+    setUnsavedChangesSource(dirtySource, true);
+  }
+
+  function applyAiDraft(draft: HomepageSeoAiDraft, selectedFields: ReadonlySet<string>) {
+    setValues((currentValues) => applyHomepageSeoAiDraft(currentValues, draft, selectedFields));
+    setAiDraftApplied(true);
     setUnsavedChangesSource(dirtySource, true);
   }
 
@@ -210,6 +232,20 @@ export function HomepageSeoSettingsForm({ settings }: { settings: SeoSettings })
             </button>
           ))}
         </div>
+
+        <HomepageSeoAiAssistant
+          aiStatus={aiStatus}
+          values={values}
+          activeLocale={activeLocale}
+          onApply={applyAiDraft}
+        />
+
+        {aiDraftApplied ? (
+          <div className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100" role="status">
+            <p className="font-medium">AI 草稿尚未保存</p>
+            <p className="mt-1">草稿只应用到了当前表单。请检查六语言内容并点击“保存首页 SEO”；刷新页面会丢失这些修改。</p>
+          </div>
+        ) : null}
 
         {routing.locales.flatMap((locale) => (
           (Object.keys(values[locale]) as Array<keyof HomepageSeoLocaleSettings>).map((field) => (
