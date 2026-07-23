@@ -15,6 +15,7 @@ import {
   homepageSeoAiSelectionKey,
   type HomepageSeoAiLocaleDraft
 } from "../src/lib/seo/homepage-seo-ai";
+import { createEmptyHomepageContentLocale } from "../src/lib/homepage-content";
 import type { HomepageSeoLocaleSettings } from "../src/lib/seo/seo-settings";
 import type { AiLocalizationSettings } from "../src/lib/settings/ai-localization-settings";
 
@@ -66,13 +67,14 @@ const context: HomepageSeoAiContext = {
     permalink: "/"
   },
   homeContent: {
-    eyebrow: "Global commerce",
-    title: "Grow across markets",
-    description: "A multilingual storefront for international business.",
-    browseProducts: "Browse products",
+    ...createEmptyHomepageContentLocale(),
+    heroEyebrow: "Global commerce",
+    heroTitle: "Grow across markets",
+    heroDescription: "A multilingual storefront for international business.",
+    browseProductsButton: "Browse products",
     contactButton: "Contact us",
-    contactTitle: "Talk to our team",
-    contactDescription: "Tell us about your requirements.",
+    contactCtaTitle: "Talk to our team",
+    contactCtaDescription: "Tell us about your requirements.",
     servicesEyebrow: "Services",
     servicesTitle: "Built for global growth",
     servicesDescription: "SEO, multilingual content, and global payments."
@@ -244,16 +246,7 @@ await expectCode(
         permalink: ""
       },
       homeContent: {
-        eyebrow: "",
-        title: "",
-        description: "",
-        browseProducts: "",
-        contactButton: "",
-        contactTitle: "",
-        contactDescription: "",
-        servicesEyebrow: "",
-        servicesTitle: "",
-        servicesDescription: ""
+        ...createEmptyHomepageContentLocale()
       },
       additionalInstructions: ""
     },

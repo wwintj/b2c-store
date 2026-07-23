@@ -14,6 +14,11 @@ import { getContactSettings } from "@/lib/settings/contact-settings";
 import { getCookieConsentSettings } from "@/lib/settings/cookie-consent-settings";
 import { getCurrencySettings } from "@/lib/settings/currency-settings";
 import { getGoogleIntegrationsSettings } from "@/lib/settings/google-integrations-settings";
+import { createEmptyHomepageContentLocale } from "@/lib/homepage-content";
+import {
+  getHomepageContentSettings,
+  resolveHomepageContentLocale
+} from "@/lib/settings/homepage-content-settings";
 import { getNotificationSettings, toPublicNotificationSettings } from "@/lib/settings/notification-settings";
 import { getPaymentSettings, toPublicPaymentSettings } from "@/lib/settings/payment-settings";
 import { getSiteLanguageSettings } from "@/lib/settings/site-language-settings";
@@ -587,6 +592,7 @@ export async function getSiteLaunchChecklist({
 } = {}): Promise<SiteLaunchChecklist> {
   const [
     siteSettings,
+    homepageContentSettings,
     languageSettings,
     seoSettings,
     searchSettings,
@@ -610,6 +616,7 @@ export async function getSiteLaunchChecklist({
     urlLifecycleSettings
   ] = await Promise.all([
     getSiteSettings(),
+    getHomepageContentSettings(),
     getSiteLanguageSettings(),
     getSeoSettings(),
     getSearchEngineSubmissionSettings(),
@@ -636,6 +643,11 @@ export async function getSiteLaunchChecklist({
   const publicPayment = toPublicPaymentSettings(paymentSettings);
   const publicNotifications = toPublicNotificationSettings(notificationSettings);
   const enabledLocales = languageSettings.enabledLocales;
+  const resolvedHomepageContent = resolveHomepageContentLocale(
+    homepageContentSettings,
+    languageSettings.defaultLocale,
+    createEmptyHomepageContentLocale()
+  );
   const resolvedHomepageSeo = resolveHomepageSeo(
     seoSettings,
     siteSettings.homeSeoSettings,
@@ -819,9 +831,9 @@ export async function getSiteLaunchChecklist({
             ? item("faq-published", "已有已发布 FAQ", "passed", "info", `${faqCounts.published} published`, undefined, "/admin/faqs")
             : item("faq-published", "没有已发布 FAQ", "warning", "warning", undefined, "建议发布客户常见问题，降低询盘前疑虑。", "/admin/faqs")
           : item("faq-published", "FAQ 内容检查不可用", "skipped", "info", "本地数据库不可用时会跳过。", undefined, "/admin/faqs"),
-        hasText(siteSettings.homeContentSettings.title) && hasText(siteSettings.homeContentSettings.description)
-          ? item("home-content", "首页核心文案已配置", "passed", "info", siteSettings.homeContentSettings.title)
-          : item("home-content", "首页核心文案使用内置内容", "skipped", "info", undefined, "当前没有首页内容编辑入口，前台继续使用内置多语言文案。")
+        hasText(resolvedHomepageContent.heroTitle) && hasText(resolvedHomepageContent.heroDescription)
+          ? item("home-content", "首页核心文案已配置", "passed", "info", resolvedHomepageContent.heroTitle, undefined, "/admin/content/home")
+          : item("home-content", "首页核心文案使用内置内容", "skipped", "info", undefined, "建议在首页内容管理中配置主要文案。", "/admin/content/home")
       ]
     },
     {

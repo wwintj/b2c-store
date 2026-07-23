@@ -6,6 +6,7 @@ async function run() {
   const content = adminNav.find((section) => section.id === "content");
   assert.equal(content?.label, "页面管理");
   assert.deepEqual(content?.items.map((item) => [item.href, item.label]), [
+    ["/admin/content/home", "首页"],
     ["/admin/about", "关于我们"],
     ["/admin/content/contact-us", "联系我们"],
     ["/admin/faqs", "FAQ 管理"],

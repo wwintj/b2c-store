@@ -73,6 +73,7 @@ export const adminNav: AdminNavSection[] = [
     id: "content",
     label: "页面管理",
     items: [
+      { href: "/admin/content/home", label: "首页" },
       { href: "/admin/about", label: "关于我们" },
       { href: "/admin/content/contact-us", label: "联系我们" },
       { href: "/admin/faqs", label: "FAQ 管理" },

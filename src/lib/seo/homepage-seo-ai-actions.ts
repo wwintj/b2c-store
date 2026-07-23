@@ -12,6 +12,7 @@ import {
   type ProductLocalizationErrorCode
 } from "@/lib/ai/product-localization-result";
 import { checkSuperAdminAccess } from "@/lib/auth/guards";
+import { createEmptyHomepageContentLocale } from "@/lib/homepage-content";
 import {
   homepageSeoAiFieldLimits,
   homepageSeoAiFields,
@@ -25,6 +26,10 @@ import {
 } from "@/lib/settings/ai-localization-settings";
 import { getSiteLanguageSettings } from "@/lib/settings/site-language-settings";
 import { getSiteSettings } from "@/lib/settings/site-settings";
+import {
+  getHomepageContentSettings,
+  resolveHomepageContentLocale
+} from "@/lib/settings/homepage-content-settings";
 
 export type HomepageSeoAiGenerationResult =
   | {
@@ -148,9 +153,10 @@ export async function generateHomepageSeoDraft(formData: FormData): Promise<Home
       throw error;
     }
 
-    const [seoSettings, siteSettings, languageSettings] = await Promise.all([
+    const [seoSettings, siteSettings, homepageContentSettings, languageSettings] = await Promise.all([
       getSeoSettings(),
       getSiteSettings(),
+      getHomepageContentSettings(),
       getSiteLanguageSettings()
     ]);
     const targetLocales = mode === "all_locales" ? [...routing.locales] : [targetLocale!];
@@ -170,7 +176,11 @@ export async function generateHomepageSeoDraft(formData: FormData): Promise<Home
         defaultDescription: seoSettings.defaultDescription,
         currentLocales,
         legacyHomepageSeo: siteSettings.homeSeoSettings,
-        homeContent: siteSettings.homeContentSettings,
+        homeContent: resolveHomepageContentLocale(
+          homepageContentSettings,
+          sourceLocale,
+          createEmptyHomepageContentLocale()
+        ),
         enabledLocales: languageSettings.enabledLocales,
         sourceLocale,
         additionalInstructions

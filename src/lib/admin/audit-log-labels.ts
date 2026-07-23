@@ -44,6 +44,7 @@ const labels: Record<string, string> = {
   update_contact_page_settings: "修改联系我们页面", update_contact_channels_settings: "修改全站联系方式", update_floating_contact_settings: "修改浮动联系按钮",
   update_cookie_consent_settings: "修改 Cookie Consent 设置", update_currency_settings: "修改货币设置",
   generate_email_subscription_localization_draft: "生成邮件订阅多语言草稿", generate_homepage_seo_draft: "生成首页 SEO AI 草稿",
+  generate_homepage_content_draft: "生成首页内容 AI 草稿", update_homepage_content_settings: "修改首页内容",
   reset_email_subscription_copy: "重置邮件订阅文案",
   update_email_subscription_settings: "修改邮件订阅设置", update_analytics_settings: "修改数据统计设置",
   update_product_structured_data_settings: "修改产品结构化数据设置", update_search_console_settings: "修改 Search Console 设置",

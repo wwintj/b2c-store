@@ -7,8 +7,12 @@ import {
   type HomepageSeoAiDraft,
   type HomepageSeoAiLocaleDraft
 } from "@/lib/seo/homepage-seo-ai";
+import {
+  homepageContentFields,
+  type HomepageContentLocale
+} from "@/lib/homepage-content";
 import type { AiLocalizationSettings } from "@/lib/settings/ai-localization-settings";
-import type { HomeContentSettings, HomeSeoSettings } from "@/lib/settings/site-settings";
+import type { HomeSeoSettings } from "@/lib/settings/site-settings";
 
 const localeNames: Record<Locale, string> = {
   zh: "Simplified Chinese",
@@ -25,7 +29,7 @@ export type HomepageSeoAiContext = {
   defaultDescription: string;
   currentLocales: Record<Locale, HomepageSeoAiLocaleDraft>;
   legacyHomepageSeo: HomeSeoSettings;
-  homeContent: HomeContentSettings;
+  homeContent: HomepageContentLocale;
   enabledLocales: Locale[];
   sourceLocale: Locale;
   additionalInstructions: string;
@@ -202,10 +206,7 @@ export async function generateDeepSeekHomepageSeoDraft(
     ...homepageSeoAiFields.map((field) => source[field]),
     context.legacyHomepageSeo.title,
     context.legacyHomepageSeo.description,
-    context.homeContent.title,
-    context.homeContent.description,
-    context.homeContent.servicesTitle,
-    context.homeContent.servicesDescription,
+    ...homepageContentFields.map((field) => context.homeContent[field]),
     context.additionalInstructions
   ].map(safeString).join("");
   if (!groundingText) {

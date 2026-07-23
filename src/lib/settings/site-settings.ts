@@ -12,6 +12,11 @@ import {
   normalizeSiteTimeZone,
   siteTimeZoneSettingKey
 } from "@/lib/site-time-zone";
+import {
+  defaultHomepageContentSettings,
+  type HomepageContentSettings
+} from "@/lib/homepage-content";
+import { normalizeHomepageContentSettings } from "@/lib/settings/homepage-content-settings";
 
 export type HeaderNavigationItem = {
   labelZh: string;
@@ -37,18 +42,7 @@ export type HomeSeoSettings = {
   description: string;
 };
 
-export type HomeContentSettings = {
-  eyebrow: string;
-  title: string;
-  description: string;
-  browseProducts: string;
-  contactButton: string;
-  contactTitle: string;
-  contactDescription: string;
-  servicesEyebrow: string;
-  servicesTitle: string;
-  servicesDescription: string;
-};
+export type HomeContentSettings = HomepageContentSettings;
 
 export type FooterLink = {
   label: string;
@@ -306,18 +300,7 @@ export const defaultSiteSettings = {
     permalink: "/",
     description: ""
   } satisfies HomeSeoSettings,
-  homeContentSettings: {
-    eyebrow: "",
-    title: "",
-    description: "",
-    browseProducts: "",
-    contactButton: "",
-    contactTitle: "",
-    contactDescription: "",
-    servicesEyebrow: "",
-    servicesTitle: "",
-    servicesDescription: ""
-  } satisfies HomeContentSettings,
+  homeContentSettings: defaultHomepageContentSettings,
   footerSettings: defaultFooterSettings
 };
 
@@ -442,20 +425,6 @@ function normalizeHomeSeoSettings(value: Prisma.JsonValue | undefined): HomeSeoS
     permalink: permalink.startsWith("/") ? permalink : defaultSiteSettings.homeSeoSettings.permalink,
     description: String(record.description ?? "").trim()
   };
-}
-
-function normalizeHomeContentSettings(value: Prisma.JsonValue | undefined): HomeContentSettings {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return defaultSiteSettings.homeContentSettings;
-  }
-
-  const record = value as Record<string, unknown>;
-  return Object.fromEntries(
-    Object.keys(defaultSiteSettings.homeContentSettings).map((key) => [
-      key,
-      String(record[key] ?? "").trim().slice(0, 1000)
-    ])
-  ) as unknown as HomeContentSettings;
 }
 
 function normalizeFooterLinks(value: unknown, fallback: FooterLink[]) {
@@ -691,7 +660,7 @@ export async function getSiteSettings() {
       headerBranding: normalizeHeaderBranding(headerBranding?.value),
       productsPerPage: normalizeProductsPerPage(productsPerPage?.value),
       homeSeoSettings: normalizeHomeSeoSettings(homeSeoSettings?.value),
-      homeContentSettings: normalizeHomeContentSettings(homeContentSettings?.value),
+      homeContentSettings: normalizeHomepageContentSettings(homeContentSettings?.value),
       footerSettings: normalizeFooterSettings(footerSettings?.value)
     };
   } catch {
