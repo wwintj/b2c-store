@@ -69,7 +69,7 @@ export async function AdminShell({
         </Link>
         <AdminSidebarScroll
           data-admin-sidebar-scroll-container="true"
-          className="min-h-0 flex-1 overflow-y-auto pr-1 text-sm [scrollbar-gutter:stable]"
+          className="min-h-0 flex-1 overflow-y-auto text-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           <AdminSidebarNav
             sections={adminNav}
