@@ -680,9 +680,9 @@ export async function getSiteLaunchChecklist({
         hasText(siteSettings.frontendSiteName)
           ? item("site-name", "站点名称已设置", "passed", "info", siteSettings.frontendSiteName, undefined, "/admin/settings/site")
           : item("site-name", "站点名称缺失", "failed", "blocker", undefined, "请先填写前台站点名称。", "/admin/settings/site"),
-        hasText(siteSettings.footerSettings.companyName)
-          ? item("brand-name", "品牌 / 公司名称已设置", "passed", "info", siteSettings.footerSettings.companyName, undefined, "/admin/settings/site")
-          : item("brand-name", "品牌 / 公司名称缺失", "warning", "warning", undefined, "建议填写 Footer company name，增强可信度。", "/admin/settings/site"),
+        hasText(contactSettings.companyName) || hasText(siteSettings.footerSettings.companyName)
+          ? item("brand-name", "品牌 / 公司名称已设置", "passed", "info", contactSettings.companyName || siteSettings.footerSettings.companyName, undefined, "/admin/settings/contact-channels")
+          : item("brand-name", "品牌 / 公司名称缺失", "warning", "warning", undefined, "建议填写公司或品牌显示名称，增强可信度。", "/admin/settings/contact-channels"),
         siteSettings.headerBranding.desktopLogoUrl || siteSettings.headerBranding.mobileLogoUrl
           ? item("logo", "Logo 已上传", "passed", "info", undefined, undefined, "/admin/settings/header")
           : item("logo", "Logo 未上传", "warning", "warning", undefined, "建议上传桌面端和移动端 Logo。", "/admin/settings/header"),
@@ -873,17 +873,17 @@ export async function getSiteLaunchChecklist({
       description: "访客咨询入口、留言处理和管理员触达能力。",
       items: [
         hasText(contactSettings.contactEmail) || hasText(siteSettings.footerSettings.contactEmail)
-          ? item("contact-email", "联系邮箱已设置", "passed", "info", contactSettings.contactEmail || siteSettings.footerSettings.contactEmail, undefined, "/admin/content/contact-us")
-          : item("contact-email", "联系邮箱缺失", "failed", "blocker", undefined, "请填写 Contact email，方便访客联系。", "/admin/content/contact-us"),
+          ? item("contact-email", "联系邮箱已设置", "passed", "info", contactSettings.contactEmail || siteSettings.footerSettings.contactEmail, undefined, "/admin/settings/contact-channels")
+          : item("contact-email", "联系邮箱缺失", "failed", "blocker", undefined, "请填写 Contact email，方便访客联系。", "/admin/settings/contact-channels"),
         hasText(contactSettings.phoneNumber) || hasText(contactSettings.phone) || hasText(siteSettings.footerSettings.phone)
-          ? item("phone", "联系电话已设置", "passed", "info", undefined, undefined, "/admin/content/contact-us")
-          : item("phone", "联系电话缺失", "warning", "warning", undefined, "建议填写电话，提升可信度。", "/admin/content/contact-us"),
+          ? item("phone", "联系电话已设置", "passed", "info", undefined, undefined, "/admin/settings/contact-channels")
+          : item("phone", "联系电话缺失", "warning", "warning", undefined, "建议填写电话，提升可信度。", "/admin/settings/contact-channels"),
         hasText(contactSettings.whatsappNumber) || hasText(contactSettings.whatsapp)
-          ? item("whatsapp", "WhatsApp 已设置", "passed", "info", undefined, undefined, "/admin/content/contact-us")
-          : item("whatsapp", "WhatsApp 未设置", "warning", "warning", undefined, "外贸站建议配置 WhatsApp。", "/admin/content/contact-us"),
+          ? item("whatsapp", "WhatsApp 已设置", "passed", "info", undefined, undefined, "/admin/settings/contact-channels")
+          : item("whatsapp", "WhatsApp 未设置", "warning", "warning", undefined, "外贸站建议配置 WhatsApp。", "/admin/settings/contact-channels"),
         hasText(contactSettings.wechatQrUrl) || hasText(contactSettings.wechatId)
-          ? item("wechat", "微信联系方式已设置", "passed", "info", undefined, undefined, "/admin/content/contact-us")
-          : item("wechat", "微信联系方式未设置", "skipped", "info", "如面向中文客户可补充。", undefined, "/admin/content/contact-us"),
+          ? item("wechat", "微信联系方式已设置", "passed", "info", undefined, undefined, "/admin/settings/contact-channels")
+          : item("wechat", "微信联系方式未设置", "skipped", "info", "如面向中文客户可补充。", undefined, "/admin/settings/contact-channels"),
         contactSettings.formEnabled
           ? item("contact-form", "Contact form 已启用", "passed", "info", undefined, undefined, "/admin/content/contact-us")
           : item("contact-form", "Contact form 已关闭", "warning", "warning", undefined, "建议启用联系表单。", "/admin/content/contact-us"),

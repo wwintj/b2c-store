@@ -197,28 +197,12 @@ export function SiteBasicsSettingsForm({
 
       <section className="space-y-4 rounded-md border bg-card p-4">
         <div>
-          <h2 className="text-lg font-semibold">公司与联系方式</h2>
+          <h2 className="text-lg font-semibold">Footer 基础文案</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            这些信息供 Footer 的公司信息栏目复用。
+            联系邮箱、电话、地址和品牌显示名称已统一移至“站点配置 → 联系方式”。
           </p>
         </div>
         <div className="grid gap-4 md:grid-cols-2">
-          <label className="block space-y-2 text-sm">
-            <span className="font-medium">页脚公司名称</span>
-            <input name="footerCompanyName" defaultValue={footerSettings.companyName} className="h-10 w-full rounded-md border bg-background px-3" />
-          </label>
-          <label className="block space-y-2 text-sm">
-            <span className="font-medium">联系邮箱</span>
-            <input name="footerContactEmail" defaultValue={footerSettings.contactEmail} className="h-10 w-full rounded-md border bg-background px-3" />
-          </label>
-          <label className="block space-y-2 text-sm">
-            <span className="font-medium">联系电话</span>
-            <input name="footerPhone" defaultValue={footerSettings.phone} className="h-10 w-full rounded-md border bg-background px-3" />
-          </label>
-          <label className="block space-y-2 text-sm">
-            <span className="font-medium">联系地址</span>
-            <input name="footerAddress" defaultValue={footerSettings.address} className="h-10 w-full rounded-md border bg-background px-3" />
-          </label>
           <label className="block space-y-2 text-sm md:col-span-2">
             <span className="font-medium">页脚简介</span>
             <textarea name="footerDescription" defaultValue={footerSettings.description} className="min-h-20 w-full rounded-md border bg-background px-3 py-2" />

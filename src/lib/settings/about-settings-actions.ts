@@ -8,6 +8,7 @@ import { localePathFor } from "@/i18n/locale-detection";
 import { prisma } from "@/lib/prisma";
 import {
   defaultAboutMapSettings,
+  getAboutMapSettings,
   getAboutLocalizedPaths,
   type AboutPageLocaleSettings,
   type AboutPageSettings,
@@ -113,11 +114,13 @@ function normalizeProvider(value: string): AboutMapProvider {
 export async function updateAboutMapSettings(formData: FormData) {
   await requireSuperAdmin("/admin/about");
 
+  const current = await getAboutMapSettings();
+
   const enabled = readString(formData.get("enabled")) === "true";
   const provider = normalizeProvider(readString(formData.get("provider")));
   const title = readString(formData.get("title")) || defaultAboutMapSettings.title;
   const description = readString(formData.get("description"));
-  const address = readString(formData.get("address"));
+  const address = current.address;
   const embedUrl = readString(formData.get("embedUrl"));
   const navigationUrl = readString(formData.get("navigationUrl"));
 

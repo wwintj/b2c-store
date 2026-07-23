@@ -30,7 +30,7 @@ import {
   normalizeContactStatus
 } from "@/lib/contact";
 import { validateContactPhone } from "@/lib/contact-phone-validation";
-import { getContactSettings } from "@/lib/settings/contact-settings";
+import { getContactSettings, getLocalizedContactPageSettings } from "@/lib/settings/contact-settings";
 import { getNotificationSettings } from "@/lib/settings/notification-settings";
 import type { Locale } from "@/i18n/routing";
 import { localePathFor } from "@/i18n/locale-detection";
@@ -311,8 +311,9 @@ export async function submitContactMessage(formData: FormData) {
   const settings = await getContactSettings();
   const locale = readLocale(formData);
   const copy = await getContactActionCopy(locale);
+  const pageCopy = getLocalizedContactPageSettings(settings, locale);
 
-  if (!settings.formEnabled) {
+  if (!settings.page.enabled || !settings.page.formEnabled) {
     return {
       ok: false,
       message: copy.formDisabled
@@ -323,7 +324,7 @@ export async function submitContactMessage(formData: FormData) {
   if (honeypot) {
     return {
       ok: true,
-      message: getSuccessMessage(settings.successMessage, copy)
+      message: getSuccessMessage(pageCopy.successMessage, copy)
     };
   }
 
@@ -348,7 +349,14 @@ export async function submitContactMessage(formData: FormData) {
     ? buildProductInquiryMessage(message, productContext)
     : buildContactSourceMessage(message, sourceContext);
 
-  if (!name || !email || !phoneCountryCode || !phoneNumber || !message) {
+  if (
+    !name ||
+    !email ||
+    !message ||
+    (settings.page.fields.requireCompanyName && !companyName) ||
+    (settings.page.fields.requirePhone && (!phoneCountryCode || !phoneNumber)) ||
+    (settings.page.fields.requireSubject && !subject)
+  ) {
     return {
       ok: false,
       message: copy.required
@@ -363,6 +371,8 @@ export async function submitContactMessage(formData: FormData) {
   }
 
   if (
+    settings.page.fields.showPhone &&
+    phoneNumber &&
     !validateContactPhone({
       countryCode: phoneCountryCode,
       countryName: phoneCountryName,
@@ -430,7 +440,7 @@ export async function submitContactMessage(formData: FormData) {
 
     return {
       ok: true,
-      message: getSuccessMessage(settings.successMessage, copy)
+      message: getSuccessMessage(pageCopy.successMessage, copy)
     };
   } catch (error) {
     console.error("Failed to save contact message", error);

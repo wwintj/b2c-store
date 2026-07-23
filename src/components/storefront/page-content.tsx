@@ -39,7 +39,7 @@ import { handleUrlLifecycleMiss } from "@/lib/seo/url-lifecycle-navigation";
 import { buildLocalizedBlogLifecyclePath } from "@/lib/seo/blog-url-lifecycle";
 import { getSeoSiteDefaults } from "@/lib/seo/metadata";
 import { buildMapUrls, getAboutMapSettings, getAboutPageSettings, getAboutSlug, getLocalizedAboutPageSettings } from "@/lib/settings/about-settings";
-import { getContactSettings } from "@/lib/settings/contact-settings";
+import { getContactSettings, getLocalizedContactPageSettings } from "@/lib/settings/contact-settings";
 import { getEmailSubscriptionSettings, getLocalizedSubscriptionCopy } from "@/lib/settings/email-subscription-settings";
 
 export async function AboutUsContent({ locale = "zh" }: { locale?: Locale }) {
@@ -52,7 +52,8 @@ export async function AboutUsContent({ locale = "zh" }: { locale?: Locale }) {
     getTranslations({ locale, namespace: "common" }),
     getTranslations({ locale, namespace: "nav" })
   ]);
-  const mapUrls = buildMapUrls(aboutMapSettings);
+  const aboutMapAddress = contactSettings.address || aboutMapSettings.address;
+  const mapUrls = buildMapUrls({ ...aboutMapSettings, address: aboutMapAddress });
   const localizedAboutPageSettings = aboutPageSettings
     ? getLocalizedAboutPageSettings(aboutPageSettings, locale)
     : null;
@@ -60,7 +61,7 @@ export async function AboutUsContent({ locale = "zh" }: { locale?: Locale }) {
   const shouldShowMap =
     aboutMapSettings.enabled &&
     Boolean(
-      aboutMapSettings.address ||
+      aboutMapAddress ||
       mapUrls.embedUrl ||
       mapUrls.navigationUrl
     );
@@ -88,7 +89,7 @@ export async function AboutUsContent({ locale = "zh" }: { locale?: Locale }) {
       phone: contactSettings.phoneNumber
         ? `${contactSettings.phoneCountryCode} ${contactSettings.phoneNumber}`
         : contactSettings.phone,
-      address: aboutMapSettings.address || contactSettings.address
+      address: aboutMapAddress
     })
   ];
 
@@ -140,8 +141,8 @@ export async function AboutUsContent({ locale = "zh" }: { locale?: Locale }) {
               {aboutMapSettings.description ? (
                 <p className="text-muted-foreground">{aboutMapSettings.description}</p>
               ) : null}
-              {aboutMapSettings.address ? (
-                <p className="text-sm text-muted-foreground">{aboutMapSettings.address}</p>
+              {aboutMapAddress ? (
+                <p className="text-sm text-muted-foreground">{aboutMapAddress}</p>
               ) : null}
             </div>
             {mapUrls.embedUrl ? (
@@ -191,13 +192,20 @@ export async function ContactUsContent({
   locale?: Locale;
   productContext?: ContactProductContext | null;
 }) {
-  const [settings, seoDefaults, t, commonT, navT] = await Promise.all([
+  const [settings, aboutMapSettings, seoDefaults, t, aboutT, commonT, navT] = await Promise.all([
     getContactSettings(),
+    getAboutMapSettings(),
     getSeoSiteDefaults(),
     getTranslations({ locale, namespace: "contact" }),
+    getTranslations({ locale, namespace: "about" }),
     getTranslations({ locale, namespace: "common" }),
     getTranslations({ locale, namespace: "nav" })
   ]);
+  if (!settings.page.enabled) notFound();
+  const pageCopy = getLocalizedContactPageSettings(settings, locale);
+  const mapAddress = settings.address || aboutMapSettings.address;
+  const mapUrls = buildMapUrls({ ...aboutMapSettings, address: mapAddress });
+  const shouldShowMap = settings.page.mapEnabled && Boolean(mapAddress || mapUrls.embedUrl || mapUrls.navigationUrl);
   const contactItems = [
     { label: t("companyName"), value: settings.companyName },
     { label: t("email"), value: settings.contactEmail },
@@ -242,16 +250,15 @@ export async function ContactUsContent({
   return (
     <StorefrontShell locale={locale}>
       <JsonLd data={jsonLd} />
-      <main className="grid gap-8 py-12 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
-        <section className="space-y-5">
+      <main className="space-y-8 py-12">
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+        <section className="min-w-0 space-y-5">
           <div className="space-y-3">
             <p className="text-sm uppercase tracking-wide text-muted-foreground">
-              {t("title")}
+              {pageCopy.subtitle || t("title")}
             </p>
-            <h1 className="text-4xl font-semibold">{t("heading")}</h1>
-            <p className="text-muted-foreground">
-              {t("description")}
-            </p>
+            <h1 className="text-4xl font-semibold">{pageCopy.title || t("heading")}</h1>
+            {pageCopy.body ? <MarkdownRenderer content={pageCopy.body} className="text-muted-foreground" /> : <p className="text-muted-foreground">{t("description")}</p>}
           </div>
           <div className="space-y-3 rounded-md border bg-card p-5 text-sm">
             {contactItems.length > 0 ? (
@@ -270,15 +277,22 @@ export async function ContactUsContent({
         </section>
 
         <section className="rounded-md border bg-card p-5">
-          <h2 className="text-xl font-semibold">{t("sendMessage")}</h2>
-          {settings.formEnabled ? (
-            <ContactForm locale={locale} productContext={productContext} sourcePath={sourcePath} />
+          <h2 className="text-xl font-semibold">{pageCopy.formTitle || t("sendMessage")}</h2>
+          {pageCopy.formDescription ? <p className="mt-2 text-sm text-muted-foreground">{pageCopy.formDescription}</p> : null}
+          {settings.page.formEnabled ? (
+            <ContactForm locale={locale} productContext={productContext} sourcePath={sourcePath} fields={settings.page.fields} />
           ) : (
             <p className="mt-5 text-sm text-muted-foreground">
               {t("formDisabled")}
             </p>
           )}
         </section>
+        </div>
+        {shouldShowMap ? <section className="space-y-4 rounded-md border bg-card p-6">
+          <div className="space-y-2"><h2 className="text-2xl font-semibold">{pageCopy.mapTitle}</h2>{pageCopy.mapDescription ? <p className="text-muted-foreground">{pageCopy.mapDescription}</p> : null}{mapAddress ? <p className="text-sm text-muted-foreground">{mapAddress}</p> : null}</div>
+          {mapUrls.embedUrl ? <div className="overflow-hidden rounded-md border"><iframe src={mapUrls.embedUrl} title={pageCopy.mapTitle} className="h-[320px] w-full md:h-[380px]" loading="lazy" referrerPolicy="no-referrer-when-downgrade" /></div> : null}
+          {mapUrls.navigationUrl ? <Button asChild><a href={mapUrls.navigationUrl} target="_blank" rel="noopener noreferrer">{aboutT("openMap")}</a></Button> : null}
+        </section> : null}
       </main>
     </StorefrontShell>
   );

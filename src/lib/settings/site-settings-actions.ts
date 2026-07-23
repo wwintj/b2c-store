@@ -326,13 +326,7 @@ function mergeFooterBasics(
 ) {
   return {
     ...current,
-    companyName:
-      String(formData.get("footerCompanyName") ?? "").trim() ||
-      defaultFooterSettings.companyName,
     description: String(formData.get("footerDescription") ?? "").trim(),
-    contactEmail: String(formData.get("footerContactEmail") ?? "").trim(),
-    phone: String(formData.get("footerPhone") ?? "").trim(),
-    address: String(formData.get("footerAddress") ?? "").trim(),
     copyright:
       String(formData.get("footerCopyright") ?? "").trim() ||
       defaultFooterSettings.copyright,
@@ -400,7 +394,6 @@ export async function updateSiteBasicsSettings(formData: FormData) {
       adminSiteName,
       siteTimeZone,
       productsPerPage,
-      footerCompanyName: footerSettings.companyName,
       socialPlatforms: socialMediaPlatforms
         .filter((platform) => footerSettings.socialLinks[platform.key].enabled)
         .map((platform) => platform.label)

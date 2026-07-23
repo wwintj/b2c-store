@@ -41,6 +41,7 @@ const labels: Record<string, string> = {
   delete_url_lifecycle_rule: "删除 URL 生命周期规则", toggle_url_lifecycle_rule: "切换 URL 生命周期规则",
   update_about_page_settings: "修改关于我们页面", update_about_settings: "修改关于我们设置",
   update_ai_localization_settings: "修改 AI 多语言设置", update_cart_settings: "修改销售设置", update_contact_settings: "修改 Contact 设置",
+  update_contact_page_settings: "修改联系我们页面", update_contact_channels_settings: "修改全站联系方式", update_floating_contact_settings: "修改浮动联系按钮",
   update_cookie_consent_settings: "修改 Cookie Consent 设置", update_currency_settings: "修改货币设置",
   generate_email_subscription_localization_draft: "生成邮件订阅多语言草稿", reset_email_subscription_copy: "重置邮件订阅文案",
   update_email_subscription_settings: "修改邮件订阅设置", update_analytics_settings: "修改数据统计设置",

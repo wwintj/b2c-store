@@ -12,6 +12,8 @@ async function run() {
   assert.deepEqual(siteConfig?.items.map((item) => [item.href, item.label]), [
     ["/admin/settings", "站点配置概览"],
     ["/admin/settings/site", "基础设置"],
+    ["/admin/settings/contact-channels", "联系方式"],
+    ["/admin/settings/floating-contact", "浮动联系按钮"],
     ["/admin/settings/languages", "语言设置"],
     ["/admin/settings/ai-content", "AI 内容生成"],
     ["/admin/settings/analytics", "数据统计与集成"],

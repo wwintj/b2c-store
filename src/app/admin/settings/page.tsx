@@ -16,7 +16,17 @@ const baseSettingsCards: SettingsCard[] = [
   {
     href: "/admin/settings/site",
     title: "站点基础设置",
-    description: "管理站点名称、后台标题、公司信息、联系信息与产品列表基础参数。"
+    description: "管理站点名称、后台标题、时区、社媒链接与产品列表基础参数。"
+  },
+  {
+    href: "/admin/settings/contact-channels",
+    title: "联系方式",
+    description: "统一管理电话、邮箱、地址、WhatsApp 和微信信息。"
+  },
+  {
+    href: "/admin/settings/floating-contact",
+    title: "浮动联系按钮",
+    description: "控制电话、WhatsApp 和微信浮动按钮的设备范围与位置。"
   },
   {
     href: "/admin/settings/languages",
@@ -57,7 +67,7 @@ export default async function AdminSettingsPage() {
   ];
 
   return (
-    <AdminShell title="站点配置" description="集中管理站点基础信息、语言、AI 内容生成、数据统计、Header 与 Footer。">
+    <AdminShell title="站点配置" description="集中管理站点基础信息、联系方式、语言、数据统计、Header 与 Footer。">
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {settingsCards.map((card) => (
           <Link

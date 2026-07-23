@@ -41,23 +41,29 @@ export function FloatingContactButtons({
   phoneHref,
   whatsappHref,
   wechatId,
-  wechatQrUrl
+  wechatQrUrl,
+  desktopEnabled,
+  mobileEnabled,
+  position
 }: {
   phoneHref: string;
   whatsappHref: string;
   wechatId: string;
   wechatQrUrl: string;
+  desktopEnabled: boolean;
+  mobileEnabled: boolean;
+  position: "left" | "right";
 }) {
   const t = useTranslations("floatingContact");
   const [wechatOpen, setWechatOpen] = useState(false);
 
-  if (!phoneHref && !whatsappHref && !wechatId && !wechatQrUrl) {
+  if ((!desktopEnabled && !mobileEnabled) || (!phoneHref && !whatsappHref && !wechatId && !wechatQrUrl)) {
     return null;
   }
 
   return (
     <>
-      <div className="fixed bottom-4 right-4 z-40 flex flex-col gap-3 md:bottom-6 md:right-6">
+      <div className={`fixed bottom-4 z-40 flex-col gap-3 md:bottom-6 ${position === "left" ? "left-4 md:left-6" : "right-4 md:right-6"} ${desktopEnabled && mobileEnabled ? "flex" : desktopEnabled ? "hidden md:flex" : "flex md:hidden"}`}>
         {phoneHref ? (
           <FloatingActionButton
             href={phoneHref}

@@ -97,16 +97,9 @@ export function AboutMapSettingsForm({
         </div>
 
         <div className="space-y-4 rounded-md border bg-card p-4">
-          <label className="block space-y-2 text-sm">
-            <span className="font-medium">詳細地址</span>
-            <textarea
-              name="address"
-              defaultValue={settings.address}
-              rows={4}
-              placeholder="例如：上海市浦東新區某某路 100 號"
-              className="w-full rounded-md border bg-background px-3 py-2"
-            />
-          </label>
+          <div className="rounded-md border border-blue-200 bg-blue-50/70 p-3 text-sm text-blue-900 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-100">
+            地图定位地址统一读取“站点配置 → 联系方式”。此处只管理地图提供商和链接。
+          </div>
 
           <label className="block space-y-2 text-sm">
             <span className="font-medium">導航連結</span>

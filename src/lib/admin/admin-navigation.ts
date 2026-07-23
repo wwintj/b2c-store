@@ -75,7 +75,7 @@ export const adminNav: AdminNavSection[] = [
     items: [
       { href: "/admin/settings/home", label: "首页内容" },
       { href: "/admin/about", label: "关于我们" },
-      { href: "/admin/content/contact-us", label: "Contact Us 页面" },
+      { href: "/admin/content/contact-us", label: "联系我们" },
       { href: "/admin/faqs", label: "FAQ 管理" },
       {
         href: "/admin/content/legal",
@@ -132,6 +132,8 @@ export const adminNav: AdminNavSection[] = [
     items: [
       { href: "/admin/settings", label: "站点配置概览" },
       { href: "/admin/settings/site", label: "基础设置" },
+      { href: "/admin/settings/contact-channels", label: "联系方式" },
+      { href: "/admin/settings/floating-contact", label: "浮动联系按钮" },
       { href: "/admin/settings/languages", label: "语言设置" },
       {
         href: "/admin/settings/ai-content",

@@ -11,6 +11,7 @@ import type { Locale } from "@/i18n/routing";
 import { submitContactMessage } from "@/lib/contact-actions";
 import type { ContactProductContext } from "@/lib/contact-product-context";
 import { validateContactPhone } from "@/lib/contact-phone-validation";
+import type { ContactFormFieldSettings } from "@/lib/settings/contact-settings";
 
 function initialFormState(productContext?: ContactProductContext | null) {
   return {
@@ -29,11 +30,13 @@ function initialFormState(productContext?: ContactProductContext | null) {
 export function ContactForm({
   locale = "zh",
   productContext = null,
-  sourcePath = "/contact-us"
+  sourcePath = "/contact-us",
+  fields
 }: {
   locale?: Locale;
   productContext?: ContactProductContext | null;
   sourcePath?: string;
+  fields: ContactFormFieldSettings;
 }) {
   const t = useTranslations("contact");
   const [formState, setFormState] = useState(() => initialFormState(productContext));
@@ -185,8 +188,8 @@ export function ContactForm({
             />
           </label>
 
-          <label className="block space-y-1 text-sm">
-            <span>{t("companyName")}</span>
+          {fields.showCompanyName ? <label className="block space-y-1 text-sm">
+            <span>{t("companyName")}{fields.requireCompanyName ? <span className="ml-1 text-destructive">*</span> : null}</span>
             <input
               value={formState.companyName}
               onChange={(event) => {
@@ -197,15 +200,16 @@ export function ContactForm({
               }}
               className="h-10 w-full rounded-md border bg-background px-3"
               placeholder={t("optional")}
+              required={fields.requireCompanyName}
             />
-          </label>
+          </label> : null}
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-[minmax(220px,0.9fr)_minmax(140px,180px)_minmax(260px,1.2fr)]">
-          <label className="block space-y-1 text-sm">
+        <div className={`grid gap-4 ${fields.showPhone ? "lg:grid-cols-[minmax(220px,0.9fr)_minmax(140px,180px)_minmax(260px,1.2fr)]" : ""}`}>
+          {fields.showPhone ? <label className="block space-y-1 text-sm">
             <span>
               {t("email")}
-              <span className="ml-1 text-destructive">*</span>
+              {fields.requirePhone ? <span className="ml-1 text-destructive">*</span> : null}
             </span>
             <input
               type="email"
@@ -218,14 +222,14 @@ export function ContactForm({
               }}
               className="h-10 w-full rounded-md border bg-background px-3"
               placeholder="you@example.com"
-              required
+              required={fields.requirePhone}
             />
-          </label>
+          </label> : null}
 
-          <label className="block space-y-1 text-sm">
+          {fields.showPhone ? <label className="block space-y-1 text-sm">
             <span>
               {t("countryCode")}
-              <span className="ml-1 text-destructive">*</span>
+              {fields.requirePhone ? <span className="ml-1 text-destructive">*</span> : null}
             </span>
             <select
               value={formState.phoneCountryCode}
@@ -243,7 +247,7 @@ export function ContactForm({
                 );
               }}
               className="h-10 w-full rounded-md border bg-background px-3"
-              required
+              required={fields.requirePhone}
             >
               {countryOptions.map((option) => (
                 <option key={`${option.iso2}-${option.callingCode}`} value={option.callingCode}>
@@ -251,12 +255,12 @@ export function ContactForm({
                 </option>
               ))}
             </select>
-          </label>
+          </label> : null}
 
-          <label className="block space-y-1 text-sm">
+          {fields.showPhone ? <label className="block space-y-1 text-sm">
             <span>
               {t("phoneNumber")}
-              <span className="ml-1 text-destructive">*</span>
+              {fields.requirePhone ? <span className="ml-1 text-destructive">*</span> : null}
             </span>
             <input
               value={formState.phoneNumber}
@@ -276,12 +280,12 @@ export function ContactForm({
               className="h-10 w-full rounded-md border bg-background px-3"
               placeholder={t("phonePlaceholder")}
               aria-invalid={Boolean(phoneError)}
-              required
+              required={fields.requirePhone}
             />
             {phoneError ? (
               <p className="text-xs text-destructive">{phoneError}</p>
             ) : null}
-          </label>
+          </label> : null}
         </div>
 
         <label className="block space-y-1 text-sm">
@@ -313,8 +317,8 @@ export function ContactForm({
           </select>
         </label>
 
-        <label className="block space-y-1 text-sm">
-          <span>{t("subject")}</span>
+        {fields.showSubject ? <label className="block space-y-1 text-sm">
+          <span>{t("subject")}{fields.requireSubject ? <span className="ml-1 text-destructive">*</span> : null}</span>
           <input
             value={formState.subject}
             onChange={(event) => {
@@ -325,8 +329,9 @@ export function ContactForm({
             }}
             className="h-10 w-full rounded-md border bg-background px-3"
             placeholder={t("optional")}
+            required={fields.requireSubject}
           />
-        </label>
+        </label> : null}
 
         <label className="block space-y-1 text-sm">
           <span>

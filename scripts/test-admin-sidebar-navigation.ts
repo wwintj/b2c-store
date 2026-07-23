@@ -98,7 +98,7 @@ assert.equal(byId.get("content")?.items.some((item) => item.label === "AI 多语
 assert.deepEqual(byId.get("content")?.items.map((item) => [item.href, item.label]), [
   ["/admin/settings/home", "首页内容"],
   ["/admin/about", "关于我们"],
-  ["/admin/content/contact-us", "Contact Us 页面"],
+  ["/admin/content/contact-us", "联系我们"],
   ["/admin/faqs", "FAQ 管理"],
   ["/admin/content/legal", "法律与合规"]
 ]);
@@ -111,6 +111,8 @@ assert.equal(byId.get("seo")?.items.some((item) => item.href === "/admin/seo/ai-
 assert.deepEqual(byId.get("site-config")?.items.map((item) => [item.href, item.label]), [
   ["/admin/settings", "站点配置概览"],
   ["/admin/settings/site", "基础设置"],
+  ["/admin/settings/contact-channels", "联系方式"],
+  ["/admin/settings/floating-contact", "浮动联系按钮"],
   ["/admin/settings/languages", "语言设置"],
   ["/admin/settings/ai-content", "AI 内容生成"],
   ["/admin/settings/analytics", "数据统计与集成"],

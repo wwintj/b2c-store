@@ -8,7 +8,7 @@ async function run() {
   assert.deepEqual(content?.items.map((item) => [item.href, item.label]), [
     ["/admin/settings/home", "首页内容"],
     ["/admin/about", "关于我们"],
-    ["/admin/content/contact-us", "Contact Us 页面"],
+    ["/admin/content/contact-us", "联系我们"],
     ["/admin/faqs", "FAQ 管理"],
     ["/admin/content/legal", "法律与合规"]
   ]);

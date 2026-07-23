@@ -6,7 +6,7 @@ export default async function AdminSiteSettingsPage() {
   const settings = await getSiteSettings();
 
   return (
-    <AdminShell title="基础设置" description="管理全站通用名称、联系信息和基础展示参数。">
+    <AdminShell title="基础设置" description="管理全站通用名称、时区、社媒链接和基础展示参数。">
       <SiteBasicsSettingsForm
         frontendSiteName={settings.frontendSiteName}
         adminSiteName={settings.adminSiteName}

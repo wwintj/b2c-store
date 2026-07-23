@@ -189,31 +189,23 @@ export async function StorefrontShell({
       contact: navT("contact")
     }
   });
-  const configuredPhone = contactSettings.phoneNumber || contactSettings.phone;
-  const phoneSource = configuredPhone
-    ? `${contactSettings.phoneCountryCode}${configuredPhone}`
-    : "";
-  const phoneDigits = sanitizePhoneDigits(
-    phoneSource
-  );
-  const configuredWhatsapp = contactSettings.whatsappNumber || contactSettings.whatsapp;
-  const whatsappSource = configuredWhatsapp
-    ? `${contactSettings.whatsappCountryCode}${configuredWhatsapp}`
-    : "";
-  const whatsappDigits = sanitizePhoneDigits(
-    whatsappSource
-  );
+  const phoneDigits = contactSettings.phoneNumber
+    ? sanitizePhoneDigits(`${contactSettings.phoneCountryCode}${contactSettings.phoneNumber}`)
+    : sanitizePhoneDigits(contactSettings.phone);
+  const whatsappDigits = contactSettings.whatsappNumber
+    ? sanitizePhoneDigits(`${contactSettings.whatsappCountryCode}${contactSettings.whatsappNumber}`)
+    : sanitizePhoneDigits(contactSettings.whatsapp);
   const phoneHref = phoneDigits ? `tel:+${phoneDigits}` : "";
   const whatsappHref = whatsappDigits
     ? `https://wa.me/${whatsappDigits}${contactSettings.whatsappMessage ? `?text=${encodeURIComponent(contactSettings.whatsappMessage)}` : ""}`
     : "";
   const shouldShowPhoneButton =
-    contactSettings.showFloatingPhone && Boolean(phoneHref);
+    contactSettings.floating.enabled && contactSettings.floating.phoneEnabled && Boolean(phoneHref);
   const shouldShowWhatsappButton =
-    contactSettings.showFloatingWhatsapp &&
+    contactSettings.floating.enabled && contactSettings.floating.whatsappEnabled &&
     Boolean(whatsappHref);
   const shouldShowWechatButton =
-    contactSettings.showFloatingWechat &&
+    contactSettings.floating.enabled && contactSettings.floating.wechatEnabled &&
     Boolean(contactSettings.wechatId || contactSettings.wechatQrUrl);
   const isActiveAdmin =
     session?.user?.role === "super_admin" && session.user.status === "active";
@@ -277,7 +269,7 @@ export async function StorefrontShell({
         <div key={column.id} className="min-w-0 space-y-3">
           {title ? <h3 className="text-sm font-semibold">{title}</h3> : null}
           <div className="space-y-2">
-            <h2 className="text-lg font-semibold">{footer.companyName}</h2>
+            <h2 className="text-lg font-semibold">{contactSettings.companyName || footer.companyName}</h2>
             {column.options.showDescription !== false && footer.description ? (
               <p className="max-w-xl text-sm text-muted-foreground">
                 {footer.description}
@@ -286,9 +278,9 @@ export async function StorefrontShell({
           </div>
           {column.options.showContact !== false ? (
             <div className="space-y-1 break-words text-sm text-muted-foreground">
-              {footer.contactEmail ? <p>{footer.contactEmail}</p> : null}
-              {footer.phone ? <p>{footer.phone}</p> : null}
-              {footer.address ? <p>{footer.address}</p> : null}
+              {(contactSettings.contactEmail || footer.contactEmail) ? <p>{contactSettings.contactEmail || footer.contactEmail}</p> : null}
+              {(contactSettings.phoneNumber || contactSettings.phone || footer.phone) ? <p>{contactSettings.phoneNumber ? `${contactSettings.phoneCountryCode} ${contactSettings.phoneNumber}` : contactSettings.phone || footer.phone}</p> : null}
+              {(contactSettings.address || footer.address) ? <p>{contactSettings.address || footer.address}</p> : null}
             </div>
           ) : null}
           {column.options.showSocial !== false && socialMediaLinks.length ? (
@@ -489,6 +481,9 @@ export async function StorefrontShell({
           whatsappHref={shouldShowWhatsappButton ? whatsappHref : ""}
           wechatId={shouldShowWechatButton ? contactSettings.wechatId : ""}
           wechatQrUrl={shouldShowWechatButton ? contactSettings.wechatQrUrl : ""}
+          desktopEnabled={contactSettings.floating.desktopEnabled}
+          mobileEnabled={contactSettings.floating.mobileEnabled}
+          position={contactSettings.floating.position}
         />
       </div>
       </SiteCartProvider>
