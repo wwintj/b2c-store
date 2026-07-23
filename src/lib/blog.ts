@@ -15,14 +15,14 @@ export type BlogTagStatus = (typeof blogTagStatuses)[number];
 
 export const blogPostStatusLabels: Record<BlogPostStatus, string> = {
   draft: "草稿",
-  published: "已發布",
+  published: "已发布",
   archived: "回收站",
   noindex_archived: "Noindex 归档"
 };
 
 export const blogCategoryStatusLabels: Record<BlogCategoryStatus, string> = {
   active: "启用",
-  hidden: "隱藏"
+  hidden: "隐藏"
 };
 
 export function isBlogPostStatus(value: string): value is BlogPostStatus {
@@ -46,7 +46,7 @@ export function createBlogSlugFallback() {
 }
 
 export function formatBlogDate(date: Date | null, locale = "zh") {
-  if (!date) return "未發布";
+  if (!date) return "未发布";
   const localeMap: Record<string, string> = { zh: "zh-CN", en: "en-US", es: "es-ES", fr: "fr-FR", ru: "ru-RU", ar: "ar-SA" };
   return date.toLocaleDateString(localeMap[locale] ?? "zh-CN", { year: "numeric", month: "long", day: "numeric" });
 }
@@ -72,7 +72,7 @@ function createBlogHeadingId(value: string, fallback: string) {
     .replace(/[\s_-]+/g, "-") || fallback;
 }
 
-export function renderBlogContentBlocks(content: string, fallbackImageAlt = "文章圖片"): BlogContentBlock[] {
+export function renderBlogContentBlocks(content: string, fallbackImageAlt = "文章图片"): BlogContentBlock[] {
   const headingCounts = new Map<string, number>();
   const normalizedContent = content.replace(/\r\n/g, "\n").replace(/^(#{2,3}\s+.+?)\s*#*\s*$/gm, "\n\n$1\n\n");
   return normalizedContent.split(/\n{2,}/).map((part) => part.trim()).filter(Boolean).map((part) => {

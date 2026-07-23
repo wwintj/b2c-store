@@ -720,7 +720,7 @@ export default async function AdminOrderDetailPage({
                 <p><span className="font-medium">州 / 省：</span>{order.shippingState || "-"}</p>
                 <p><span className="font-medium">城市：</span>{order.shippingCity || "-"}</p>
                 <p><span className="font-medium">詳細地址：</span>{order.shippingAddress || "-"}</p>
-                <p><span className="font-medium">郵政編碼：</span>{order.shippingZip || "-"}</p>
+                <p><span className="font-medium">邮政编码：</span>{order.shippingZip || "-"}</p>
                 <p><span className="font-medium">订单备注：</span>{order.customerNote || "-"}</p>
               </CardContent>
             </Card>

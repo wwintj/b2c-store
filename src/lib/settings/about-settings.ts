@@ -474,9 +474,9 @@ export function buildMapUrls({
 }
 
 function providerLabel(provider: AboutMapProvider) {
-  if (provider === "amap") return "高德地圖";
-  if (provider === "baidu") return "百度地圖";
-  if (provider === "custom") return "自定義地圖";
+  if (provider === "amap") return "高德地图";
+  if (provider === "baidu") return "百度地图";
+  if (provider === "custom") return "自定义地图";
   return "Google Maps";
 }
 

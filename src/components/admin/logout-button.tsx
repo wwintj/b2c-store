@@ -13,7 +13,7 @@ export function LogoutButton() {
         void signOut({ callbackUrl: "/" });
       }}
     >
-      退出登入
+      退出登录
     </Button>
   );
 }

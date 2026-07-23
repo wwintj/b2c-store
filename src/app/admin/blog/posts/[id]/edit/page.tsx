@@ -67,7 +67,7 @@ export default async function EditBlogPostPage({ params, searchParams }: { param
     {query.saved ? <div className="mb-5 rounded-md border border-emerald-300 bg-emerald-50 p-3 text-sm font-medium text-emerald-800">文章已成功保存。</div> : null}
     {query.seoRedirectCount ? <div className="mb-5 rounded-md border border-sky-300 bg-sky-50 p-3 text-sm font-medium text-sky-800">检测到 {query.seoRedirectCount} 个语言的文章 URL 发生变化，已为旧 URL 创建 301 重定向{query.seoRedirectLocales ? `（${query.seoRedirectLocales}）` : ""}。</div> : null}
     {indexNow ? <div className={`mb-5 rounded-md border p-3 text-sm font-medium ${indexNow.className}`}>{indexNow.text}</div> : null}
-    {query.error ? <div className="mb-5 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{query.error === "slug_exists" ? "同一語言的 slug 已存在。" : "請至少完整填寫一種語言的標題、slug 和正文。"}</div> : null}
+    {query.error ? <div className="mb-5 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{query.error === "slug_exists" ? "同一语言的 slug 已存在。" : "请至少完整填写一种语言的标题、slug 和正文。"}</div> : null}
     <BlogPostForm post={post} seoLifecycleStatus={seoLifecycleStatus} initialDirty={Boolean(query.error)} initialSaveStatus={query.saved ? "saved" : query.error ? "error" : "idle"} defaultEditorLocale={editorLocale} enabledLocales={languageSettings.enabledLocales} defaultOgImage={seoDefaults.defaultOgImage} indexNow={{ enabled: searchSettings.indexNow.enabled, keyConfigured: Boolean(searchSettings.indexNow.key) }} categories={categories.map((item) => ({ id: item.id, name: item.translation?.name || "未命名" }))} tags={tags.map((item) => ({ id: item.id, name: item.translation?.name || "未命名" }))} />
   </AdminShell>;
 }

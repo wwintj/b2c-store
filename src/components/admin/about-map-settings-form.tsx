@@ -29,7 +29,7 @@ export function AboutMapSettingsForm({
             const result = await updateAboutMapSettings(formData);
             setToast({ id: Date.now(), type: result.ok ? "success" : "error", message: result.ok ? "关于我们地图设置已保存。" : "保存失败，请稍后再试。" });
           } catch {
-            setToast({ id: Date.now(), type: "error", message: "保存失敗，請稍後再試。" });
+            setToast({ id: Date.now(), type: "error", message: "保存失败，请稍后再试。" });
           }
         });
       }}
@@ -52,7 +52,7 @@ export function AboutMapSettingsForm({
             className="mt-1 h-4 w-4"
           />
           <span className="space-y-1">
-            <span className="block font-medium">顯示地圖</span>
+            <span className="block font-medium">显示地图</span>
             <span className="block text-muted-foreground">
               开启后，前台关于我们页面会根据下方设置显示地图模块与打开地图按钮。
             </span>
@@ -63,21 +63,21 @@ export function AboutMapSettingsForm({
       <section className="grid gap-5 xl:grid-cols-2">
         <div className="space-y-4 rounded-md border bg-card p-4">
           <label className="block space-y-2 text-sm">
-            <span className="font-medium">地圖服務商</span>
+            <span className="font-medium">地图服务商</span>
             <select
               name="provider"
               defaultValue={settings.provider}
               className="h-10 w-full rounded-md border bg-background px-3"
             >
               <option value="google">Google Maps</option>
-              <option value="amap">高德地圖</option>
-              <option value="baidu">百度地圖</option>
-              <option value="custom">自定義地圖連結 / 嵌入地址</option>
+              <option value="amap">高德地图</option>
+              <option value="baidu">百度地图</option>
+              <option value="custom">自定义地图链接 / 嵌入地址</option>
             </select>
           </label>
 
           <label className="block space-y-2 text-sm">
-            <span className="font-medium">地圖標題</span>
+            <span className="font-medium">地图标题</span>
             <input
               name="title"
               defaultValue={settings.title}
@@ -86,7 +86,7 @@ export function AboutMapSettingsForm({
           </label>
 
           <label className="block space-y-2 text-sm">
-            <span className="font-medium">地圖說明</span>
+            <span className="font-medium">地图说明</span>
             <textarea
               name="description"
               defaultValue={settings.description}
@@ -102,21 +102,21 @@ export function AboutMapSettingsForm({
           </div>
 
           <label className="block space-y-2 text-sm">
-            <span className="font-medium">導航連結</span>
+            <span className="font-medium">导航链接</span>
             <input
               name="navigationUrl"
               defaultValue={settings.navigationUrl}
-              placeholder="可選，自定義打開地圖 / 導航用 URL"
+              placeholder="可选，自定义打开地图 / 导航用 URL"
               className="h-10 w-full rounded-md border bg-background px-3"
             />
           </label>
 
           <label className="block space-y-2 text-sm">
-            <span className="font-medium">地圖嵌入連結</span>
+            <span className="font-medium">地图嵌入链接</span>
             <input
               name="embedUrl"
               defaultValue={settings.embedUrl}
-              placeholder="可選，自定義 iframe src"
+              placeholder="可选，自定义 iframe src"
               className="h-10 w-full rounded-md border bg-background px-3"
             />
           </label>
@@ -124,7 +124,7 @@ export function AboutMapSettingsForm({
       </section>
 
       <Button type="submit" disabled={pending}>
-        {pending ? "保存中..." : "保存地圖設定"}
+        {pending ? "保存中..." : "保存地图设置"}
       </Button>
     </form>
   );

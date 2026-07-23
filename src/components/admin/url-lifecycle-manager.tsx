@@ -22,12 +22,12 @@ const inputClass = "h-10 w-full rounded-md border bg-background px-3 text-sm";
 const textareaClass = "min-h-20 w-full rounded-md border bg-background px-3 py-2 text-sm";
 
 const errorMessages: Record<string, string> = {
-  action_invalid: "請選擇有效的 URL 處理方式。",
-  source_path_invalid: "Source Path 無效，不能使用 /admin、/api、/_next、/uploads、sitemap、robots 等系統路徑。",
+  action_invalid: "请选择有效的 URL 处理方式。",
+  source_path_invalid: "Source Path 无效，不能使用 /admin、/api、/_next、/uploads、sitemap、robots 等系统路径。",
   source_path_duplicate: "Source Path 已存在规则，请编辑原规则或更换路径。",
-  target_path_invalid: "Target Path 無效，重定向目標必須是站內相對路徑，且不能是系統路徑。",
+  target_path_invalid: "Target Path 无效，重定向目标必须是站内相对路径，且不能是系统路径。",
   source_target_same: "Source Path 不能和 Target Path 相同。",
-  redirect_loop: "檢測到簡單循環重定向，請調整目標路徑。",
+  redirect_loop: "检测到简单循环重定向，请调整目标路径。",
   not_found: "规则不存在或已被删除。"
 };
 
@@ -42,11 +42,11 @@ function formatDate(value: string) {
   if (!value) return "-";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "-";
-  return date.toLocaleString("zh-Hant", { hour12: false });
+  return date.toLocaleString("zh-CN", { hour12: false });
 }
 
 function messageFor(error?: string) {
-  return error ? errorMessages[error] || "操作失敗，請檢查表單後再試。" : "操作失敗，請稍後再試。";
+  return error ? errorMessages[error] || "操作失败，请检查表单后再试。" : "操作失败，请稍后再试。";
 }
 
 function blogCanonicalWarning(path: string) {
@@ -91,7 +91,7 @@ export function UrlLifecycleManager({ rules }: { rules: UrlLifecycleRule[] }) {
                 return;
               }
               setEditingRule(null);
-              setFeedback({ type: "success", message: "URL Lifecycle 規則已保存。" });
+              setFeedback({ type: "success", message: "URL Lifecycle 规则已保存。" });
             });
           }}
         >
@@ -106,7 +106,7 @@ export function UrlLifecycleManager({ rules }: { rules: UrlLifecycleRule[] }) {
             />
             <span>
               <span className="block font-medium">启用规则</span>
-              <span className="mt-1 block text-muted-foreground">禁用後前台不再匹配此 URL 規則。</span>
+              <span className="mt-1 block text-muted-foreground">禁用后前台不再匹配此 URL 规则。</span>
             </span>
           </label>
           <label className="space-y-2 text-sm">
@@ -118,7 +118,7 @@ export function UrlLifecycleManager({ rules }: { rules: UrlLifecycleRule[] }) {
               className={inputClass}
               placeholder="/old-url"
             />
-            <span className="block text-xs text-muted-foreground">只保存 pathname，query/hash 會被移除。</span>
+            <span className="block text-xs text-muted-foreground">只保存 pathname，query/hash 会被移除。</span>
           </label>
           <label className="space-y-2 text-sm">
             <span className="font-medium">Action</span>
@@ -137,7 +137,7 @@ export function UrlLifecycleManager({ rules }: { rules: UrlLifecycleRule[] }) {
               className={inputClass}
               placeholder="/new-url"
             />
-            <span className="block text-xs text-muted-foreground">Redirect 必填；Gone / Not Found 可留空。第一版只支持站內相對路徑。</span>
+            <span className="block text-xs text-muted-foreground">Redirect 必填；Gone / Not Found 可留空。第一版只支持站内相对路径。</span>
           </label>
           <label className="space-y-2 text-sm">
             <span className="font-medium">Note</span>
@@ -154,7 +154,7 @@ export function UrlLifecycleManager({ rules }: { rules: UrlLifecycleRule[] }) {
               disabled={pending}
               className="inline-flex h-10 items-center rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {pending ? "保存中..." : editingRule ? "保存修改" : "新增規則"}
+              {pending ? "保存中..." : editingRule ? "保存修改" : "新增规则"}
             </button>
             {editingRule ? (
               <button
@@ -171,7 +171,7 @@ export function UrlLifecycleManager({ rules }: { rules: UrlLifecycleRule[] }) {
 
       <section className="rounded-xl border bg-card p-5">
         <div className="mb-5 space-y-2">
-          <h2 className="text-xl font-semibold">現有規則</h2>
+          <h2 className="text-xl font-semibold">现有规则</h2>
           <p className="text-sm text-muted-foreground">
             Source Path 使用 exact match。请不要把已删除页面都重定向到首页，除非首页确实是最匹配的新目的地。
           </p>
@@ -181,7 +181,7 @@ export function UrlLifecycleManager({ rules }: { rules: UrlLifecycleRule[] }) {
             <table className="w-full min-w-[960px] text-sm">
               <thead className="border-b text-left text-muted-foreground">
                 <tr>
-                  <th className="py-3 pr-4">狀態</th>
+                  <th className="py-3 pr-4">状态</th>
                   <th className="py-3 pr-4">Source</th>
                   <th className="py-3 pr-4">Action</th>
                   <th className="py-3 pr-4">Target</th>
@@ -265,7 +265,7 @@ export function UrlLifecycleManager({ rules }: { rules: UrlLifecycleRule[] }) {
             </table>
           </div>
         ) : (
-          <p className="rounded-md border bg-muted/20 p-5 text-sm text-muted-foreground">暫無 URL Lifecycle 規則。</p>
+          <p className="rounded-md border bg-muted/20 p-5 text-sm text-muted-foreground">暂无 URL Lifecycle 规则。</p>
         )}
       </section>
     </div>

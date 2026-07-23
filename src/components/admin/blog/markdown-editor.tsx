@@ -29,16 +29,16 @@ type ToolbarAction =
 
 const toolbarItems: Array<{ action: ToolbarAction; label: string; title: string }> = [
   { action: "bold", label: "B", title: "加粗" },
-  { action: "italic", label: "I", title: "斜體" },
-  { action: "h2", label: "H2", title: "二級標題" },
-  { action: "h3", label: "H3", title: "三級標題" },
+  { action: "italic", label: "I", title: "斜体" },
+  { action: "h2", label: "H2", title: "二级标题" },
+  { action: "h3", label: "H3", title: "三级标题" },
   { action: "quote", label: "引用", title: "引用" },
-  { action: "unordered", label: "• 列表", title: "無序列表" },
+  { action: "unordered", label: "• 列表", title: "无序列表" },
   { action: "ordered", label: "1. 列表", title: "有序列表" },
   { action: "table", label: "表格", title: "插入表格" },
-  { action: "link", label: "連結", title: "插入連結" },
-  { action: "image", label: "圖片", title: "插入圖片" },
-  { action: "code", label: "代碼", title: "代碼塊" },
+  { action: "link", label: "链接", title: "插入链接" },
+  { action: "image", label: "图片", title: "插入图片" },
+  { action: "code", label: "代码", title: "代码块" },
   { action: "divider", label: "分割線", title: "插入分割線" }
 ];
 
@@ -102,29 +102,29 @@ export function MarkdownEditor({ name, value, onChange, onFocus, placeholder, al
 
   function runAction(action: ToolbarAction) {
     if (action === "bold") return replaceSelection("**", "**", "加粗文字");
-    if (action === "italic") return replaceSelection("*", "*", "斜體文字");
-    if (action === "h2") return prefixLines("## ", "二級標題");
-    if (action === "h3") return prefixLines("### ", "三級標題");
-    if (action === "quote") return prefixLines("> ", "引用內容");
-    if (action === "unordered") return prefixLines("- ", "列表項");
-    if (action === "ordered") return prefixLines("1. ", "列表項");
-    if (action === "table") return insertTemplate("\n| 項目 | 說明 |\n|---|---|\n| 內容 | 請填寫 |\n");
-    if (action === "code") return replaceSelection("\n```\n", "\n```\n", "代碼內容");
+    if (action === "italic") return replaceSelection("*", "*", "斜体文字");
+    if (action === "h2") return prefixLines("## ", "二级标题");
+    if (action === "h3") return prefixLines("### ", "三级标题");
+    if (action === "quote") return prefixLines("> ", "引用内容");
+    if (action === "unordered") return prefixLines("- ", "列表项");
+    if (action === "ordered") return prefixLines("1. ", "列表项");
+    if (action === "table") return insertTemplate("\n| 项目 | 说明 |\n|---|---|\n| 内容 | 请填写 |\n");
+    if (action === "code") return replaceSelection("\n```\n", "\n```\n", "代码内容");
     if (action === "divider") return replaceSelection("\n\n---\n\n", "", "");
     if (action === "link") {
       const selected = textareaRef.current ? value.slice(textareaRef.current.selectionStart, textareaRef.current.selectionEnd) : "";
-      const label = window.prompt("連結文字", selected || "連結文字");
+      const label = window.prompt("链接文字", selected || "链接文字");
       if (label === null) return;
-      const url = window.prompt("URL（https:// 或站內路徑）", "https://");
+      const url = window.prompt("URL（https:// 或站内路径）", "https://");
       if (!url?.trim()) return;
-      return insertTemplate(`[${label || "連結"}](${url.trim()})`);
+      return insertTemplate(`[${label || "链接"}](${url.trim()})`);
     }
     setImageMenuOpen(true);
   }
 
   function insertImageUrl() {
     setImageMenuOpen(false);
-    const imageUrl = window.prompt("圖片 URL", "https://");
+    const imageUrl = window.prompt("图片 URL", "https://");
     if (!imageUrl?.trim()) return;
     const url = safeUrl(imageUrl, true);
     if (!url) {
@@ -154,12 +154,12 @@ export function MarkdownEditor({ name, value, onChange, onFocus, placeholder, al
       </div>
       <div className="flex shrink-0 rounded-md border bg-background p-0.5">
         <button type="button" onClick={() => setMode("edit")} className={mode === "edit" ? "rounded px-3 py-1.5 text-xs font-medium bg-primary text-primary-foreground" : "rounded px-3 py-1.5 text-xs text-muted-foreground"}>编辑</button>
-        <button type="button" onClick={() => setMode("preview")} className={mode === "preview" ? "rounded px-3 py-1.5 text-xs font-medium bg-primary text-primary-foreground" : "rounded px-3 py-1.5 text-xs text-muted-foreground"}>預覽</button>
+        <button type="button" onClick={() => setMode("preview")} className={mode === "preview" ? "rounded px-3 py-1.5 text-xs font-medium bg-primary text-primary-foreground" : "rounded px-3 py-1.5 text-xs text-muted-foreground"}>预览</button>
       </div>
     </div>
     {imageMenuOpen && mode === "edit" ? <div className="flex flex-wrap items-center gap-2 border-b bg-muted/20 px-3 py-2 text-sm"><span className="text-muted-foreground">插入图片：</span><button type="button" onClick={insertImageUrl} className="rounded-md border bg-background px-3 py-1.5 hover:bg-muted">输入 URL</button><button type="button" onClick={() => setMediaPickerOpen(true)} className="rounded-md border bg-background px-3 py-1.5 hover:bg-muted">从媒体库选择</button><button type="button" onClick={() => setImageMenuOpen(false)} className="ms-auto px-2 py-1 text-muted-foreground hover:text-foreground">取消</button></div> : null}
     {imageFeedback ? <p className="border-b bg-emerald-50 px-3 py-2 text-xs text-emerald-700">{imageFeedback}</p> : null}
-    {mode === "edit" ? <textarea ref={textareaRef} name={name} value={value} onChange={(event) => onChange(event.target.value)} onFocus={onFocus} placeholder={placeholder} rows={18} className="min-h-[28rem] w-full resize-y border-0 bg-background px-3 py-3 font-mono text-sm leading-7 outline-none focus:ring-2 focus:ring-inset focus:ring-ring" /> : <div className="min-h-[28rem] px-5 py-5"><input type="hidden" name={name} value={value} />{value.trim() ? <MarkdownRenderer content={value} allowLegacyHtml={allowLegacyHtmlPreview} /> : <p className="text-sm text-muted-foreground">尚無可預覽的正文。</p>}</div>}
+    {mode === "edit" ? <textarea ref={textareaRef} name={name} value={value} onChange={(event) => onChange(event.target.value)} onFocus={onFocus} placeholder={placeholder} rows={18} className="min-h-[28rem] w-full resize-y border-0 bg-background px-3 py-3 font-mono text-sm leading-7 outline-none focus:ring-2 focus:ring-inset focus:ring-ring" /> : <div className="min-h-[28rem] px-5 py-5"><input type="hidden" name={name} value={value} />{value.trim() ? <MarkdownRenderer content={value} allowLegacyHtml={allowLegacyHtmlPreview} /> : <p className="text-sm text-muted-foreground">尚无可预览的正文。</p>}</div>}
     <BlogMediaPicker open={mediaPickerOpen} onClose={() => setMediaPickerOpen(false)} onSelect={insertMediaImage} />
   </div>;
 }

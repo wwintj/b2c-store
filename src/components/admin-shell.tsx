@@ -58,7 +58,7 @@ export async function AdminShell({
     getSiteSettings(),
     getAdminMenuCounts()
   ]);
-  const displayName = session?.user?.name || session?.user?.email || "管理員";
+  const displayName = session?.user?.name || session?.user?.email || "管理员";
 
   return (
     <AdminUnsavedChangesProvider>

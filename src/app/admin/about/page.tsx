@@ -16,7 +16,7 @@ export default async function AdminAboutPage() {
   return (
     <AdminShell
       title="关于我们"
-      description="使用固定模板管理 About Us 的內容、圖片、SEO 與地圖設定。"
+      description="使用固定模板管理 About Us 的内容、图片、SEO 与地图设置。"
     >
       <div className="space-y-8">
         <AboutPageSettingsForm settings={pageSettings ?? defaultAboutPageSettings} />

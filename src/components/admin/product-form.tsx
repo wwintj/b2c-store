@@ -707,9 +707,9 @@ export function ProductForm({
               </span>
             </label>
             <label className="space-y-2 text-sm">
-              <span className="font-medium">分類</span>
+              <span className="font-medium">分类</span>
               <select name="categoryId" defaultValue={product?.categoryId ?? ""} aria-invalid={Boolean(fieldErrors.categoryId)} aria-describedby={fieldErrors.categoryId ? "product-category-error" : undefined} className={`h-10 w-full rounded-md border bg-background px-3 ${fieldErrors.categoryId ? "border-destructive ring-1 ring-destructive" : ""}`}>
-                <option value="">未分類</option>
+                <option value="">未分类</option>
                 {categories.map((category) => (
                   <option key={category.id} value={category.id}>
                     {category.name || category.slug}
@@ -771,8 +771,8 @@ export function ProductForm({
                 className="h-4 w-4"
               />
               <span>
-                <span className="block font-medium">追蹤庫存</span>
-                <span className="text-xs text-muted-foreground">虛擬商品和服務商品可按需要關閉。</span>
+                <span className="block font-medium">追踪库存</span>
+                <span className="text-xs text-muted-foreground">虚拟商品和服务商品可按需要关闭。</span>
               </span>
             </label>
             <label className="flex items-center gap-3 rounded-md border bg-background p-3 text-sm">
@@ -795,12 +795,12 @@ export function ProductForm({
                 className="h-4 w-4"
               />
               <span>
-                <span className="block font-medium">允許缺貨下單</span>
-                <span className="text-xs text-muted-foreground">開啟後庫存不足仍可購買。</span>
+                <span className="block font-medium">允许缺货下单</span>
+                <span className="text-xs text-muted-foreground">开启后库存不足仍可购买。</span>
               </span>
             </label>
             <label className="space-y-2 text-sm">
-              <span className="font-medium">庫存數量</span>
+              <span className="font-medium">库存数量</span>
               <input
                 name="stockQuantity"
                 type="number"
@@ -813,7 +813,7 @@ export function ProductForm({
               {fieldErrors.stockQuantity ? <span id="product-stock-error" className="block text-xs text-destructive">{fieldErrors.stockQuantity}</span> : null}
             </label>
             <label className="space-y-2 text-sm">
-              <span className="font-medium">低庫存閾值</span>
+              <span className="font-medium">低库存阈值</span>
               <input
                 name="lowStockThreshold"
                 type="number"
@@ -1270,7 +1270,7 @@ function MediaDeleteRow({
           <span className="flex flex-wrap items-center gap-2 break-all">
             {label}
             {isPrimary ? (
-              <span className="rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700">主圖</span>
+              <span className="rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700">主图</span>
             ) : null}
           </span>
           {previewUrl ? (
@@ -1292,15 +1292,15 @@ function MediaDeleteRow({
       <div className="flex flex-wrap items-center gap-2">
         {previewUrl ? (
           <>
-            <CopyMediaSnippetButton text={previewUrl} label="複製 URL" />
+            <CopyMediaSnippetButton text={previewUrl} label="复制 URL" />
             {kind === "image" ? <><CopyMediaSnippetButton text={markdownSnippet} label="复制 Markdown" /><CopyMediaSnippetButton text={htmlSnippet} label="复制 HTML（旧内容）" /></> : null}
             {!isPrimary ? (
               <InlineProductMediaActionForm
                 action={setPrimaryProductImage}
                 fields={{ productId, imageId: mediaId }}
-                pendingLabel="設定中..."
+                pendingLabel="设置中..."
               >
-                設為主圖
+                设为主图
               </InlineProductMediaActionForm>
             ) : null}
             {imageCount > 3 ? (
@@ -1308,7 +1308,7 @@ function MediaDeleteRow({
                 <InlineProductMediaActionForm
                   action={moveProductImage}
                   fields={{ productId, imageId: mediaId, direction: "up" }}
-                  pendingLabel="移動中..."
+                  pendingLabel="移动中..."
                   disabled={imageIndex === 0}
                 >
                   上移
@@ -1316,7 +1316,7 @@ function MediaDeleteRow({
                 <InlineProductMediaActionForm
                   action={moveProductImage}
                   fields={{ productId, imageId: mediaId, direction: "down" }}
-                  pendingLabel="移動中..."
+                  pendingLabel="移动中..."
                   disabled={imageIndex >= imageCount - 1}
                 >
                   下移

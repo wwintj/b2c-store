@@ -65,7 +65,7 @@ export function SeoSettingsForm({ settings }: { settings: SeoSettings }) {
           status === "success"
             ? "SEO 设置已保存。"
             : status === "error"
-              ? message || "保存失敗，請稍後再試。"
+              ? message || "保存失败，请稍后再试。"
               : ""
         }
       />
@@ -78,7 +78,7 @@ export function SeoSettingsForm({ settings }: { settings: SeoSettings }) {
           startTransition(async () => {
             const result = await saveSeoSettings(formData);
             if (!result.ok) {
-              setMessage(result.error === "invalid_site_url" ? "請輸入有效的站點 URL，例如 https://example.com" : "保存失敗，請稍後再試。");
+              setMessage(result.error === "invalid_site_url" ? "请输入有效的站点 URL，例如 https://example.com" : "保存失败，请稍后再试。");
               setStatus("error");
               return;
             }
@@ -90,17 +90,17 @@ export function SeoSettingsForm({ settings }: { settings: SeoSettings }) {
           <h2 className="text-xl font-semibold">基础 SEO 设置</h2>
           <div className="grid gap-4 md:grid-cols-2">
             <CheckboxField name="enabled" title="启用 SEO 设置" defaultChecked={settings.enabled} />
-            <CheckboxField name="indexingEnabled" title="允許搜索引擎收錄" defaultChecked={settings.indexingEnabled} />
-            <Field label="站點主域名 / Site URL" hint="保存時會自動移除末尾斜線。">
+            <CheckboxField name="indexingEnabled" title="允许搜索引擎收录" defaultChecked={settings.indexingEnabled} />
+            <Field label="站点主域名 / Site URL" hint="保存时会自动移除末尾斜线。">
               <input name="siteUrl" required defaultValue={settings.siteUrl} className={inputClass} placeholder="https://example.com" />
             </Field>
-            <Field label="默認 Open Graph 圖片 URL">
+            <Field label="默认 Open Graph 图片 URL">
               <input name="defaultOgImage" defaultValue={settings.defaultOgImage} className={inputClass} placeholder="/uploads/..." />
             </Field>
-            <Field label="默認 SEO Title">
+            <Field label="默认 SEO Title">
               <input name="defaultTitle" defaultValue={settings.defaultTitle} className={inputClass} />
             </Field>
-            <Field label="默認 SEO Description">
+            <Field label="默认 SEO Description">
               <input name="defaultDescription" defaultValue={settings.defaultDescription} className={inputClass} />
             </Field>
           </div>
@@ -108,38 +108,38 @@ export function SeoSettingsForm({ settings }: { settings: SeoSettings }) {
 
         <section className="space-y-4 rounded-xl border bg-card p-5">
           <h2 className="text-xl font-semibold">Sitemap 设置</h2>
-          <p className="text-sm text-muted-foreground">當前 sitemap 地址：{sitemapUrl}</p>
+          <p className="text-sm text-muted-foreground">当前 sitemap 地址：{sitemapUrl}</p>
           <p className="text-sm text-muted-foreground">
             多语言 SEO 会根据当前启用语言自动生成 hreflang 和多语言 sitemap。更换域名时，只需要修改 Site URL。
           </p>
           <p className="text-sm text-muted-foreground">多語言 sitemap 地址：{sitemapUrl}</p>
           <div className="grid gap-3 md:grid-cols-2">
             <CheckboxField name="sitemapEnabled" title="启用 sitemap" defaultChecked={settings.sitemap.enabled} />
-            <CheckboxField name="includeHome" title="包含首頁" defaultChecked={settings.sitemap.includeHome} />
+            <CheckboxField name="includeHome" title="包含首页" defaultChecked={settings.sitemap.includeHome} />
             <CheckboxField name="includeProducts" title="包含产品列表页" defaultChecked={settings.sitemap.includeProducts} />
             <CheckboxField name="includeProductDetails" title="包含产品详情页" defaultChecked={settings.sitemap.includeProductDetails} />
-            <CheckboxField name="includeBlog" title="包含 Blog 列表頁" defaultChecked={settings.sitemap.includeBlog} />
-            <CheckboxField name="includeBlogPosts" title="包含 Blog 詳情頁" defaultChecked={settings.sitemap.includeBlogPosts} />
+            <CheckboxField name="includeBlog" title="包含 Blog 列表页" defaultChecked={settings.sitemap.includeBlog} />
+            <CheckboxField name="includeBlogPosts" title="包含 Blog 详情页" defaultChecked={settings.sitemap.includeBlogPosts} />
             <CheckboxField name="includeAbout" title="包含关于我们" defaultChecked={settings.sitemap.includeAbout} />
             <CheckboxField name="includeContact" title="包含联系我们" defaultChecked={settings.sitemap.includeContact} />
           </div>
-          <Field label="sitemap 刷新間隔（秒）" hint="Next.js 動態 sitemap 會按請求生成；此值作為配置保留，便於後續緩存策略。">
+          <Field label="sitemap 刷新间隔（秒）" hint="Next.js 动态 sitemap 会按请求生成；此值作为配置保留，便于后续缓存策略。">
             <input name="revalidateSeconds" type="number" min="60" defaultValue={settings.sitemap.revalidateSeconds} className={inputClass} />
           </Field>
         </section>
 
         <section className="space-y-4 rounded-xl border bg-card p-5">
           <h2 className="text-xl font-semibold">Robots 设置</h2>
-          <p className="text-sm text-muted-foreground">當前 robots 地址：{robotsUrl}</p>
+          <p className="text-sm text-muted-foreground">当前 robots 地址：{robotsUrl}</p>
           <div className="grid gap-3 md:grid-cols-2">
             <CheckboxField name="robotsEnabled" title="启用 robots.txt 自动生成" defaultChecked={settings.robots.enabled} />
-            <CheckboxField name="includeSitemap" title="在 robots 中聲明 sitemap" defaultChecked={settings.robots.includeSitemap} />
+            <CheckboxField name="includeSitemap" title="在 robots 中声明 sitemap" defaultChecked={settings.robots.includeSitemap} />
           </div>
           <div className="grid gap-4 md:grid-cols-2">
-            <Field label="禁止抓取路徑（每行一個）">
+            <Field label="禁止抓取路径（每行一个）">
               <textarea name="disallowPaths" defaultValue={joinPathList(settings.robots.disallowPaths)} className={textareaClass} />
             </Field>
-            <Field label="允許抓取路徑（每行一個）">
+            <Field label="允许抓取路径（每行一个）">
               <textarea name="allowPaths" defaultValue={joinPathList(settings.robots.allowPaths)} className={textareaClass} />
             </Field>
           </div>
@@ -148,10 +148,10 @@ export function SeoSettingsForm({ settings }: { settings: SeoSettings }) {
         <section className="space-y-4 rounded-xl border bg-card p-5">
           <h2 className="text-xl font-semibold">Noindex 设置</h2>
           <div className="grid gap-4 md:grid-cols-2">
-            <Field label="默認 noindex 路徑（每行一個）">
+            <Field label="默认 noindex 路径（每行一个）">
               <textarea name="noindexPaths" defaultValue={joinPathList(settings.noindex.paths)} className={textareaClass} />
             </Field>
-            <Field label="額外 noindex 路徑（每行一個）">
+            <Field label="额外 noindex 路径（每行一个）">
               <textarea name="extraNoindexPaths" defaultValue={joinPathList(settings.noindex.extraPaths)} className={textareaClass} />
             </Field>
           </div>

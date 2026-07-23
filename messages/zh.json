@@ -186,16 +186,16 @@
     "userManagement": "用户管理"
   },
   "auth": {
-    "loginTitle": "登入您的帳戶",
+    "loginTitle": "登录您的账户",
     "loginDescription": "使用电子邮件和密码登录，查看订单、购物车和账户信息。",
     "emailLabel": "电子邮件",
-    "passwordLabel": "密碼",
-    "loginSubmit": "登入",
-    "invalidCredentials": "帳號或密碼錯誤，請稍後再試。",
-    "tooManyLoginAttempts": "登入嘗試過於頻繁，請稍後再試。",
-    "forbidden": "您沒有權限存取後台。",
+    "passwordLabel": "密码",
+    "loginSubmit": "登录",
+    "invalidCredentials": "账号或密码错误，请稍后再试。",
+    "tooManyLoginAttempts": "登录尝试过于频繁，请稍后再试。",
+    "forbidden": "您没有权限访问后台。",
     "passwordChanged": "密码已修改，请使用新密码重新登录。其他设备上的旧会话已失效。",
-    "registerTitle": "註冊",
+    "registerTitle": "注册",
     "registerDescription": "创建普通客户账户，用于访问账户中心、订单和购物车。",
     "adminCallbackNotice": "管理员登录后将返回后台。",
     "register": "注册",
@@ -567,7 +567,7 @@
   },
   "cartFeatureDisabled": {
     "title": "购物车与会员功能暂未开启",
-    "description": "目前站點僅展示商品與內容，價格與購買相關功能已暫時隱藏。"
+    "description": "目前站点仅展示商品与内容，价格与购买相关功能已暂时隐藏。"
   },
   "common": {
     "home": "首页",

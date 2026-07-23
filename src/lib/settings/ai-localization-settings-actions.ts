@@ -99,7 +99,7 @@ export async function saveAiLocalizationSettings(formData: FormData) {
   const baseUrl = normalizeBaseUrl(readString(formData.get("baseUrl")));
 
   if (!baseUrl) {
-    return { ok: false, error: "Base URL 必須是 http:// 或 https:// 開頭的有效 URL。" };
+    return { ok: false, error: "Base URL 必须是 http:// 或 https:// 开头的有效 URL。" };
   }
 
   if (apiKey && !canEncryptSecrets()) {

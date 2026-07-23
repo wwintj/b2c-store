@@ -117,15 +117,15 @@ async function notifyLowStock(product: ProductInventory, currentStock: number, t
   if (currentStock > threshold) return;
 
   await notifyAdmin("payment_status_changed", {
-    subject: `商品低庫存：${product.slug}`,
+    subject: `商品低库存：${product.slug}`,
     text: [
-      "⚠️ 商品低庫存",
+      "⚠️ 商品低库存",
       "",
       `商品：${product.slug}`,
-      `當前庫存：${currentStock}`,
-      `低庫存閾值：${threshold}`,
+      `当前库存：${currentStock}`,
+      `低库存阈值：${threshold}`,
       "",
-      `後台查看：${adminUrl(`/admin/products/${product.id}/edit`)}`
+      `后台查看：${adminUrl(`/admin/products/${product.id}/edit`)}`
     ].join("\n")
   });
 }

@@ -12,10 +12,10 @@ function inputClass() {
 }
 
 function errorText(error?: string) {
-  if (error === "invalid_currency") return "默認幣種必須是 3 位 ISO 代碼，例如 USD。";
-  if (error === "duplicate_country_rate") return "同一個國家 / 地區不能重複添加。";
-  if (error === "invalid_country_rates") return "國家 / 地區稅率規則格式不正確，請檢查稅率不能為負數。";
-  return "保存失敗，請稍後再試。";
+  if (error === "invalid_currency") return "默认币种必须是 3 位 ISO 代码，例如 USD。";
+  if (error === "duplicate_country_rate") return "同一个国家 / 地区不能重复添加。";
+  if (error === "invalid_country_rates") return "国家 / 地区税率规则格式不正确，请检查税率不能为负数。";
+  return "保存失败，请稍后再试。";
 }
 
 function Toggle({
@@ -58,7 +58,7 @@ export function TaxSettingsForm({
     const nextCountry = countries.find((country) => !rates.some((rate) => rate.countryCode === country.iso2));
     if (!nextCountry) {
       setStatus("error");
-      setMessage("所有國家 / 地區都已添加。");
+      setMessage("所有国家 / 地区都已添加。");
       return;
     }
 
@@ -132,48 +132,48 @@ export function TaxSettingsForm({
         <Toggle
           name="enabled"
           title="启用税费计算"
-          description="關閉時，Checkout 會將稅費計為 0。"
+          description="关闭时，Checkout 会将税费计为 0。"
           defaultChecked={settings.enabled}
         />
         <div className="grid gap-4 md:grid-cols-2">
           <label className="space-y-2 text-sm">
-            <span className="font-medium">默認幣種</span>
+            <span className="font-medium">默认币种</span>
             <input name="currency" defaultValue={settings.currency} className={inputClass()} />
           </label>
           <label className="space-y-2 text-sm">
-            <span className="font-medium">默認稅率（%）</span>
+            <span className="font-medium">默认税率（%）</span>
             <input name="defaultTaxRate" type="number" min="0" step="0.01" defaultValue={settings.defaultTaxRate} className={inputClass()} />
           </label>
         </div>
         <div className="grid gap-4 md:grid-cols-2">
           <Toggle
             name="pricesIncludeTax"
-            title="商品價格已含稅"
-            description="開啟後，稅費只作拆分顯示，不會額外加到總計。"
+            title="商品价格已含税"
+            description="开启后，税费只作拆分显示，不会额外加到总计。"
             defaultChecked={settings.pricesIncludeTax}
           />
           <Toggle
             name="taxShipping"
-            title="對運費計稅"
-            description="開啟後，運費會加入稅基計算。"
+            title="对运费计税"
+            description="开启后，运费会加入税基计算。"
             defaultChecked={settings.taxShipping}
           />
         </div>
         <div className="grid gap-4 md:grid-cols-3">
-          <Toggle name="taxPhysicalProducts" title="實物商品計稅" defaultChecked={settings.taxPhysicalProducts} />
-          <Toggle name="taxDigitalProducts" title="虛擬商品計稅" defaultChecked={settings.taxDigitalProducts} />
-          <Toggle name="taxServiceProducts" title="服務商品計稅" defaultChecked={settings.taxServiceProducts} />
+          <Toggle name="taxPhysicalProducts" title="实物商品计税" defaultChecked={settings.taxPhysicalProducts} />
+          <Toggle name="taxDigitalProducts" title="虚拟商品计税" defaultChecked={settings.taxDigitalProducts} />
+          <Toggle name="taxServiceProducts" title="服务商品计税" defaultChecked={settings.taxServiceProducts} />
         </div>
       </section>
 
       <section className="space-y-4 rounded-md border bg-card p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold">國家 / 地區稅率規則</h2>
-            <p className="mt-1 text-sm text-muted-foreground">未命中規則時使用默認稅率。</p>
+            <h2 className="text-lg font-semibold">国家 / 地区税率规则</h2>
+            <p className="mt-1 text-sm text-muted-foreground">未命中规则时使用默认税率。</p>
           </div>
           <Button type="button" variant="outline" onClick={addRate}>
-            新增國家規則
+            新增国家规则
           </Button>
         </div>
 
@@ -182,7 +182,7 @@ export function TaxSettingsForm({
             {rates.map((rate, index) => (
               <div key={`${rate.countryCode}-${index}`} className="grid gap-3 rounded-md border bg-muted/20 p-3 md:grid-cols-[minmax(180px,1fr)_160px_auto] md:items-end">
                 <label className="space-y-2 text-sm">
-                  <span className="font-medium">國家 / 地區</span>
+                  <span className="font-medium">国家 / 地区</span>
                   <select value={rate.countryCode} onChange={(event) => updateCountry(index, event.target.value)} className={inputClass()}>
                     {countries.map((country) => (
                       <option key={country.iso2} value={country.iso2}>
@@ -192,7 +192,7 @@ export function TaxSettingsForm({
                   </select>
                 </label>
                 <label className="space-y-2 text-sm">
-                  <span className="font-medium">稅率（%）</span>
+                  <span className="font-medium">税率（%）</span>
                   <input
                     type="number"
                     min="0"
@@ -213,7 +213,7 @@ export function TaxSettingsForm({
             ))}
           </div>
         ) : (
-          <p className="rounded-md border bg-muted/30 p-4 text-sm text-muted-foreground">尚未添加國家 / 地區稅率規則。</p>
+          <p className="rounded-md border bg-muted/30 p-4 text-sm text-muted-foreground">尚未添加国家 / 地区税率规则。</p>
         )}
       </section>
 

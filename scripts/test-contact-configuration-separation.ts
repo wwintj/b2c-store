@@ -75,7 +75,7 @@ async function run() {
   assert(contactPage.includes("getLocalizedContactPageSettings"));
   assert(contactForm.includes("successModalOpen"), "successful submissions must retain the confirmation modal");
   assert(contactPage.includes("settings.address || aboutMapSettings.address"));
-  assert(shell.includes("contactSettings.companyName || footer.companyName"));
+  assert(shell.includes("footer.companyName || settings.frontendSiteName"));
   assert(shell.includes("contactSettings.floating.enabled"));
   assert(shell.includes("Boolean(phoneHref)"));
   assert(shell.includes("Boolean(whatsappHref)"));

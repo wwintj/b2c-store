@@ -79,7 +79,7 @@ export function TaxonomyTranslationFields({
         <TaxonomyFields locale={primaryLocale} value={values.get(primaryLocale)} entityLabel={entityLabel} onCompletionChange={updateCompletion} />
       </section>
       <details className="rounded-md border bg-muted/10">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 font-medium"><span>多語言內容</span><span className="text-sm text-muted-foreground">{completedLocales.length}/6 已完成</span></summary>
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 font-medium"><span>多语言内容</span><span className="text-sm text-muted-foreground">{completedLocales.length}/6 已完成</span></summary>
         <div className="border-t p-4">
           <div className="mb-4 flex gap-1 overflow-x-auto pb-1">
             {secondaryLocales.map((locale) => <button key={locale} type="button" onClick={() => setActiveLocale(locale)} className={activeLocale === locale ? "whitespace-nowrap rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground" : "whitespace-nowrap rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted"}>{localeLabels[locale]} {completion[locale]?.name && completion[locale]?.slug ? "✓" : "-"}</button>)}

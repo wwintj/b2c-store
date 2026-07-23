@@ -189,10 +189,10 @@ export async function updateAboutPageSettings(formData: FormData) {
   for (const locale of routing.locales) {
     const slug = settings.locales[locale].seo.slug;
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
-      return { ok: false, message: `${locale.toUpperCase()} slug 無效：只能使用小寫字母、數字與中間短橫線。` };
+      return { ok: false, message: `${locale.toUpperCase()} slug 无效：只能使用小写字母、数字与中间短横线。` };
     }
     if (slug !== "about-us" && (reservedAboutSlugs.has(slug) || routing.locales.includes(slug as Locale))) {
-      return { ok: false, message: `${locale.toUpperCase()} slug「${slug}」是系統保留路徑，請更換。` };
+      return { ok: false, message: `${locale.toUpperCase()} slug「${slug}」是系统保留路径，请更换。` };
     }
   }
 
@@ -201,7 +201,7 @@ export async function updateAboutPageSettings(formData: FormData) {
     return [value.hero.imageUrl, value.intro.imageUrl, value.cta.buttonUrl, value.seo.ogImageUrl, value.seo.twitterImageUrl, ...value.gallery.items.map((item) => item.imageUrl)];
   });
   if (urls.some((value) => !isSafeUrl(value))) {
-    return { ok: false, message: "圖片或按鈕 URL 無效，請使用 http(s) 或站內 / 路徑。" };
+    return { ok: false, message: "图片或按钮 URL 无效，请使用 http(s) 或站内 / 路径。" };
   }
 
   await prisma.systemSetting.upsert({

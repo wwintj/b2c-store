@@ -84,14 +84,14 @@ export async function registerCustomer(
     });
 
     await notifyAdmin("new_user_registration", {
-      subject: `新用戶註冊：${user.email}`,
+      subject: `新用户注册：${user.email}`,
       text: [
-        "👤 新用戶註冊",
+        "👤 新用户注册",
         "",
         `姓名：${user.name || "-"}`,
-        `郵箱：${user.email}`,
+        `邮箱：${user.email}`,
         `角色：${user.role}`,
-        `註冊時間：${user.createdAt.toISOString()}`
+        `注册时间：${user.createdAt.toISOString()}`
       ].join("\n")
     });
 

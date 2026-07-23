@@ -12,10 +12,10 @@ function inputClass() {
 }
 
 function errorText(error?: string) {
-  if (error === "invalid_currency") return "默認幣種必須是 3 位 ISO 代碼，例如 USD。";
-  if (error === "duplicate_country_rate") return "同一個國家 / 地區不能重複添加。";
-  if (error === "invalid_country_rates") return "國家 / 地區運費規則格式不正確，請檢查金額不能為負數。";
-  return "保存失敗，請稍後再試。";
+  if (error === "invalid_currency") return "默认币种必须是 3 位 ISO 代码，例如 USD。";
+  if (error === "duplicate_country_rate") return "同一个国家 / 地区不能重复添加。";
+  if (error === "invalid_country_rates") return "国家 / 地区运费规则格式不正确，请检查金额不能为负数。";
+  return "保存失败，请稍后再试。";
 }
 
 function Toggle({
@@ -58,7 +58,7 @@ export function ShippingSettingsForm({
     const nextCountry = countries.find((country) => !rates.some((rate) => rate.countryCode === country.iso2));
     if (!nextCountry) {
       setStatus("error");
-      setMessage("所有國家 / 地區都已添加。");
+      setMessage("所有国家 / 地区都已添加。");
       return;
     }
 
@@ -134,20 +134,20 @@ export function ShippingSettingsForm({
         <Toggle
           name="enabled"
           title="启用配送 / 运费计算"
-          description="關閉時，Checkout 會將運費計為 0。"
+          description="关闭时，Checkout 会将运费计为 0。"
           defaultChecked={settings.enabled}
         />
         <div className="grid gap-4 md:grid-cols-3">
           <label className="space-y-2 text-sm">
-            <span className="font-medium">默認幣種</span>
+            <span className="font-medium">默认币种</span>
             <input name="currency" defaultValue={settings.currency} className={inputClass()} />
           </label>
           <label className="space-y-2 text-sm">
-            <span className="font-medium">默認運費</span>
+            <span className="font-medium">默认运费</span>
             <input name="defaultShippingAmount" type="number" min="0" step="0.01" defaultValue={settings.defaultShippingAmount} className={inputClass()} />
           </label>
           <label className="space-y-2 text-sm">
-            <span className="font-medium">滿額包郵金額</span>
+            <span className="font-medium">满额包邮金额</span>
             <input name="freeShippingThreshold" type="number" min="0" step="0.01" defaultValue={settings.freeShippingThreshold} className={inputClass()} />
           </label>
         </div>
@@ -159,12 +159,12 @@ export function ShippingSettingsForm({
           />
           <Toggle
             name="digitalProductsFreeShipping"
-            title="虛擬商品免運費"
+            title="虚拟商品免运费"
             defaultChecked={settings.digitalProductsFreeShipping}
           />
           <Toggle
             name="serviceProductsFreeShipping"
-            title="服務商品免運費"
+            title="服务商品免运费"
             defaultChecked={settings.serviceProductsFreeShipping}
           />
         </div>
@@ -173,11 +173,11 @@ export function ShippingSettingsForm({
       <section className="space-y-4 rounded-md border bg-card p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold">國家 / 地區運費規則</h2>
+            <h2 className="text-lg font-semibold">国家 / 地区运费规则</h2>
             <p className="mt-1 text-sm text-muted-foreground">未命中规则时使用默认运费。国家自己的满额包邮金额会优先于全局设置。</p>
           </div>
           <Button type="button" variant="outline" onClick={addRate}>
-            新增國家規則
+            新增国家规则
           </Button>
         </div>
 
@@ -186,7 +186,7 @@ export function ShippingSettingsForm({
             {rates.map((rate, index) => (
               <div key={`${rate.countryCode}-${index}`} className="grid gap-3 rounded-md border bg-muted/20 p-3 md:grid-cols-[minmax(180px,1fr)_140px_160px_auto] md:items-end">
                 <label className="space-y-2 text-sm">
-                  <span className="font-medium">國家 / 地區</span>
+                  <span className="font-medium">国家 / 地区</span>
                   <select value={rate.countryCode} onChange={(event) => updateCountry(index, event.target.value)} className={inputClass()}>
                     {countries.map((country) => (
                       <option key={country.iso2} value={country.iso2}>
@@ -196,7 +196,7 @@ export function ShippingSettingsForm({
                   </select>
                 </label>
                 <label className="space-y-2 text-sm">
-                  <span className="font-medium">運費</span>
+                  <span className="font-medium">运费</span>
                   <input
                     type="number"
                     min="0"
@@ -207,7 +207,7 @@ export function ShippingSettingsForm({
                   />
                 </label>
                 <label className="space-y-2 text-sm">
-                  <span className="font-medium">滿額包郵</span>
+                  <span className="font-medium">满额包邮</span>
                   <input
                     type="number"
                     min="0"
@@ -229,7 +229,7 @@ export function ShippingSettingsForm({
             ))}
           </div>
         ) : (
-          <p className="rounded-md border bg-muted/30 p-4 text-sm text-muted-foreground">尚未添加國家 / 地區運費規則。</p>
+          <p className="rounded-md border bg-muted/30 p-4 text-sm text-muted-foreground">尚未添加国家 / 地区运费规则。</p>
         )}
       </section>
 

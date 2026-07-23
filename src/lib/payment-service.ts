@@ -57,9 +57,9 @@ async function notifyPaidOrder(orderId: string) {
       "💳 支付成功",
       "",
       `订单号：${order.orderNumber}`,
-      `金額：${formatOrderAmount(order.totalAmount, order.currency, "zh")}`,
+      `金额：${formatOrderAmount(order.totalAmount, order.currency, "zh")}`,
       "",
-      `後台查看：${adminUrl(`/admin/orders/${order.id}`)}`
+      `后台查看：${adminUrl(`/admin/orders/${order.id}`)}`
     ].join("\n")
   });
 }

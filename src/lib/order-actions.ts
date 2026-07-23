@@ -435,13 +435,13 @@ export async function createCheckoutOrder(formData: FormData) {
         "🛒 收到新订单",
         "",
         `订单号：${order.orderNumber}`,
-        `客戶：${order.name}`,
-        `郵箱：${order.email}`,
-        `金額：${formatOrderAmount(order.totalAmount, order.currency, "zh")}`,
+        `客户：${order.name}`,
+        `邮箱：${order.email}`,
+        `金额：${formatOrderAmount(order.totalAmount, order.currency, "zh")}`,
         `订单状态：${order.status}`,
-        `支付狀態：${order.paymentStatus}`,
+        `支付状态：${order.paymentStatus}`,
         "",
-        `後台查看：${orderAdminUrl}`
+        `后台查看：${orderAdminUrl}`
       ].join("\n"),
       html: adminEmail.html
     });
@@ -605,16 +605,16 @@ export async function submitPaymentProof(formData: FormData) {
 
   const adminOrderUrl = adminUrl(`/admin/orders/${committedOrder.id}`);
   await notifyAdmin("payment_status_changed", {
-    subject: `收到付款憑證：${committedOrder.orderNumber}`,
+    subject: `收到付款凭证：${committedOrder.orderNumber}`,
     text: [
-      "💰 收到付款憑證",
+      "💰 收到付款凭证",
       "",
       `订单号：${committedOrder.orderNumber}`,
-      `支付方式：${committedOrder.paymentProvider === "alipay" ? "支付寶" : "微信支付"}`,
-      `客戶：${committedOrder.name} <${committedOrder.email}>`,
-      `金額：${formatOrderAmount(committedOrder.totalAmount, committedOrder.currency, "zh")}`,
+      `支付方式：${committedOrder.paymentProvider === "alipay" ? "支付宝" : "微信支付"}`,
+      `客户：${committedOrder.name} <${committedOrder.email}>`,
+      `金额：${formatOrderAmount(committedOrder.totalAmount, committedOrder.currency, "zh")}`,
       "",
-      `後台查看：${adminOrderUrl}`
+      `后台查看：${adminOrderUrl}`
     ].join("\n")
   });
 

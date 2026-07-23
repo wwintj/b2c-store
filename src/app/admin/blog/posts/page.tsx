@@ -67,7 +67,7 @@ export default async function AdminBlogPostsPage({
       slug: translation?.slug || post.slug,
       status: post.status,
       statusLabel: blogPostStatusLabels[post.status as keyof typeof blogPostStatusLabels] || post.status,
-      categoryName: category?.name || "未分類",
+      categoryName: category?.name || "未分类",
       tagNames: post.tags.map(({ tag }) => fallbackTranslation(tag.translations, editorLocale)?.name).filter((name): name is string => Boolean(name)),
       completedLocales,
       seoStatus: seoComplete ? "SEO 完整" : !translation?.seoTitle ? "缺 SEO Title" : "缺 Meta Description",
@@ -79,25 +79,25 @@ export default async function AdminBlogPostsPage({
   const filters = { categoryId, tagId, q };
   const states = [
     { value: "", label: "全部", count: publishedCount + draftCount + noindexArchivedCount },
-    { value: "published", label: "已發布", count: publishedCount },
+    { value: "published", label: "已发布", count: publishedCount },
     { value: "draft", label: "草稿", count: draftCount },
     { value: "noindex_archived", label: "Noindex 归档", count: noindexArchivedCount },
     { value: "archived", label: "回收站", count: archivedCount }
   ];
 
   return (
-    <AdminShell title="所有文章" description="管理文章發布、草稿与回收站生命周期。" callbackUrl="/admin/blog/posts">
+    <AdminShell title="所有文章" description="管理文章发布、草稿与回收站生命周期。" callbackUrl="/admin/blog/posts">
       <div className="space-y-5">
-        <nav className="flex flex-wrap gap-2" aria-label="文章狀態">
+        <nav className="flex flex-wrap gap-2" aria-label="文章状态">
           {states.map((item) => <Button key={item.value || "all"} asChild size="sm" variant={status === item.value ? "default" : "outline"}><Link href={statusHref(item.value, filters)}>{item.label} {item.count}</Link></Button>)}
         </nav>
         <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
           <form action="/admin/blog/posts" className="grid flex-1 gap-3 md:grid-cols-2 xl:grid-cols-[130px_170px_170px_minmax(200px,1fr)_auto] xl:items-end">
-            <label className="space-y-1 text-sm"><span className="font-medium">狀態</span><select name="status" defaultValue={status} className="h-10 w-full rounded-md border bg-background px-3"><option value="">全部</option><option value="published">已發布</option><option value="draft">草稿</option><option value="noindex_archived">Noindex 归档</option><option value="archived">回收站</option></select></label>
-            <label className="space-y-1 text-sm"><span className="font-medium">分類</span><select name="category" defaultValue={categoryId} className="h-10 w-full rounded-md border bg-background px-3"><option value="">全部分類</option>{categories.map((category) => { const value = fallbackTranslation(category.translations, editorLocale); return <option key={category.id} value={category.id}>{value?.name || "未命名"}</option>; })}</select></label>
-            <label className="space-y-1 text-sm"><span className="font-medium">標籤</span><select name="tag" defaultValue={tagId} className="h-10 w-full rounded-md border bg-background px-3"><option value="">全部標籤</option>{tags.map((tag) => { const value = fallbackTranslation(tag.translations, editorLocale); return <option key={tag.id} value={tag.id}>{value?.name || "未命名"}</option>; })}</select></label>
-            <label className="space-y-1 text-sm"><span className="font-medium">搜尋</span><input name="q" defaultValue={q} placeholder="標題、摘要或 slug" className="h-10 w-full rounded-md border bg-background px-3" /></label>
-            <Button type="submit" variant="outline" className="md:col-span-2 xl:col-span-1">篩選</Button>
+            <label className="space-y-1 text-sm"><span className="font-medium">状态</span><select name="status" defaultValue={status} className="h-10 w-full rounded-md border bg-background px-3"><option value="">全部</option><option value="published">已发布</option><option value="draft">草稿</option><option value="noindex_archived">Noindex 归档</option><option value="archived">回收站</option></select></label>
+            <label className="space-y-1 text-sm"><span className="font-medium">分类</span><select name="category" defaultValue={categoryId} className="h-10 w-full rounded-md border bg-background px-3"><option value="">全部分类</option>{categories.map((category) => { const value = fallbackTranslation(category.translations, editorLocale); return <option key={category.id} value={category.id}>{value?.name || "未命名"}</option>; })}</select></label>
+            <label className="space-y-1 text-sm"><span className="font-medium">标签</span><select name="tag" defaultValue={tagId} className="h-10 w-full rounded-md border bg-background px-3"><option value="">全部标签</option>{tags.map((tag) => { const value = fallbackTranslation(tag.translations, editorLocale); return <option key={tag.id} value={tag.id}>{value?.name || "未命名"}</option>; })}</select></label>
+            <label className="space-y-1 text-sm"><span className="font-medium">搜索</span><input name="q" defaultValue={q} placeholder="标题、摘要或 slug" className="h-10 w-full rounded-md border bg-background px-3" /></label>
+            <Button type="submit" variant="outline" className="md:col-span-2 xl:col-span-1">筛选</Button>
           </form>
           <Button asChild className="w-full sm:w-auto"><Link href="/admin/blog/posts/new">新增文章</Link></Button>
         </div>

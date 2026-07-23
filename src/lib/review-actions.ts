@@ -103,16 +103,16 @@ export async function submitProductReview(formData: FormData) {
     });
 
     await notifyAdmin("new_product_review", {
-      subject: `收到新商品評價：${item.productName}`,
+      subject: `收到新商品评价：${item.productName}`,
       text: [
-        "⭐ 收到新商品評價",
+        "⭐ 收到新商品评价",
         "",
         `商品：${item.productName}`,
-        `評分：${rating}/5`,
-        `用戶：${session.user.email || order.email}`,
+        `评分：${rating}/5`,
+        `用户：${session.user.email || order.email}`,
         `订单号：${order.orderNumber}`,
         "",
-        `後台查看：${adminUrl(`/admin/reviews/${review.id}`)}`
+        `后台查看：${adminUrl(`/admin/reviews/${review.id}`)}`
       ].join("\n")
     });
 
@@ -234,15 +234,15 @@ export async function submitProductReviewEditRequest(formData: FormData) {
   });
 
   await notifyAdmin("new_product_review", {
-    subject: `收到商品追評申請：${review.product.translations[0]?.name || review.product.slug}`,
+    subject: `收到商品追评申请：${review.product.translations[0]?.name || review.product.slug}`,
     text: [
-      "✏️ 收到商品追評申請",
+      "✏️ 收到商品追评申请",
       "",
       `商品：${review.product.translations[0]?.name || review.product.slug}`,
-      `用戶：${session.user.email || review.email || "-"}`,
+      `用户：${session.user.email || review.email || "-"}`,
       review.order?.orderNumber ? `订单号：${review.order.orderNumber}` : "",
       "",
-      `後台查看：${adminUrl(`/admin/reviews/${review.id}`)}`
+      `后台查看：${adminUrl(`/admin/reviews/${review.id}`)}`
     ].filter(Boolean).join("\n")
   });
 

@@ -19,7 +19,7 @@ export async function updateBlogSettings(formData: FormData) {
   await requireSuperAdmin("/admin/blog/settings");
   const requestedPostsPerPage = Number.parseInt(text(formData, "postsPerPage"), 10);
   if (!Number.isInteger(requestedPostsPerPage) || requestedPostsPerPage < 1 || requestedPostsPerPage > 60) {
-    return { ok: false as const, message: "每頁文章數量必須介於 1–60。" };
+    return { ok: false as const, message: "每页文章数量必须介于 1–60。" };
   }
   const requestedRelatedPostsCount = Number.parseInt(text(formData, "relatedPostsCount"), 10);
   if (!Number.isInteger(requestedRelatedPostsCount) || requestedRelatedPostsCount < 1 || requestedRelatedPostsCount > 12) {

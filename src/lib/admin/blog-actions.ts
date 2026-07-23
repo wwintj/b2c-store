@@ -477,14 +477,14 @@ export async function createBlogTagInline(nameInput: string, localeInput: string
   await requireSuperAdmin("/admin/blog/posts/new");
   const locale = normalizeBlogEditorLocale(localeInput);
   const name = nameInput.trim().slice(0, 100);
-  if (!name) return { ok: false as const, message: "請輸入標籤名稱。" };
+  if (!name) return { ok: false as const, message: "请输入标签名称。" };
   const existing = await prisma.blogTagTranslation.findFirst({
     where: { locale, name },
     include: { tag: true }
   });
   if (existing) {
     return existing.tag.status === "active"
-      ? { ok: true as const, tag: { id: existing.tag.id, name: existing.name }, message: "已選擇現有標籤。" }
+      ? { ok: true as const, tag: { id: existing.tag.id, name: existing.name }, message: "已选择现有标签。" }
       : { ok: false as const, message: "同名标签当前已隐藏，请先到标签管理中启用。" };
   }
 
@@ -507,9 +507,9 @@ export async function createBlogTagInline(nameInput: string, localeInput: string
     await writeAuditLog({ action: "create_blog_tag_inline", entityType: "blog_tag", entityId: tag.id, entityLabel: name, after: { locale, slug, status: "active" } });
     revalidatePath("/admin/blog/tags");
     revalidatePath("/admin/blog/posts");
-    return { ok: true as const, tag: { id: tag.id, name }, message: `標籤「${name}」已建立並選取。` };
+    return { ok: true as const, tag: { id: tag.id, name }, message: `标签「${name}」已建立并选取。` };
   } catch {
-    return { ok: false as const, message: "建立標籤失敗，請稍後再試。" };
+    return { ok: false as const, message: "建立标签失败，请稍后再试。" };
   }
 }
 
@@ -654,7 +654,7 @@ export async function restoreBlogPost(formData: FormData) {
   await prisma.blogPost.update({ where: { id }, data: { status: "draft", publishedAt: null } });
   await writeAuditLog({ action: "restore_blog_post", entityType: "blog_post", entityId: id, entityLabel: post.title, before: { status: "archived" }, after: { status: "draft" } });
   revalidatePath("/admin/blog/posts");
-  return { ok: true as const, message: "文章已恢復為草稿。" };
+  return { ok: true as const, message: "文章已恢复为草稿。" };
 }
 
 export async function permanentlyDeleteBlogPost(formData: FormData) {
@@ -716,10 +716,10 @@ export async function bulkUpdateBlogPosts(formData: FormData) {
   await requireSuperAdmin("/admin/blog/posts");
   const ids = Array.from(new Set(formData.getAll("ids").map((value) => text(value)).filter(Boolean))).slice(0, 100);
   const action = text(formData.get("action"));
-  if (!ids.length) return { ok: false as const, message: "請先選擇文章。" };
-  if (action !== "publish" && action !== "draft" && action !== "archive") return { ok: false as const, message: "請選擇批量操作。" };
+  if (!ids.length) return { ok: false as const, message: "请先选择文章。" };
+  if (action !== "publish" && action !== "draft" && action !== "archive") return { ok: false as const, message: "请选择批量操作。" };
   const posts = await prisma.blogPost.findMany({ where: { id: { in: ids }, status: { not: "archived" } }, select: { id: true, status: true, publishedAt: true } });
-  if (!posts.length) return { ok: false as const, message: "沒有可處理的文章。" };
+  if (!posts.length) return { ok: false as const, message: "没有可处理的文章。" };
   if ((action === "draft" || action === "archive") && posts.some((post) => post.status === "published")) {
     return { ok: false as const, message: "已发布文章请逐篇使用 SEO 安全处理，避免批量操作产生旧 URL 风险。" };
   }
@@ -734,7 +734,7 @@ export async function bulkUpdateBlogPosts(formData: FormData) {
   await writeAuditLog({ action: `bulk_${action}_blog_posts`, entityType: "blog_post", after: { ids: posts.map((post) => post.id), status: action === "archive" ? "archived" : action === "publish" ? "published" : "draft" } });
   revalidatePath("/admin/blog/posts");
   revalidatePath("/blog");
-  return { ok: true as const, message: `批量操作完成，共處理 ${posts.length} 篇文章。` };
+  return { ok: true as const, message: `批量操作完成，共处理 ${posts.length} 篇文章。` };
 }
 
 export async function duplicateBlogPost(formData: FormData) {
@@ -782,7 +782,7 @@ export async function duplicateBlogPost(formData: FormData) {
 export async function uploadBlogImage(formData: FormData) {
   await requireSuperAdmin("/admin/blog/posts");
   const file = formData.get("image");
-  if (!(file instanceof File) || !file.name || file.size === 0) return { ok: false, message: "請選擇要上傳的圖片。" };
+  if (!(file instanceof File) || !file.name || file.size === 0) return { ok: false, message: "请选择要上传的图片。" };
   try {
     const metadata = await saveUploadedFile(file, "blogImage", "uploads/blog/images");
     try {
@@ -791,8 +791,8 @@ export async function uploadBlogImage(formData: FormData) {
     } catch (error) {
       console.warn("Blog image optimization failed; using original upload", error);
     }
-    return { ok: true, message: "圖片已上傳。", url: metadata.url };
+    return { ok: true, message: "图片已上传。", url: metadata.url };
   } catch {
-    return { ok: false, message: "圖片上傳失敗，請確認格式與大小。" };
+    return { ok: false, message: "图片上传失败，请确认格式与大小。" };
   }
 }

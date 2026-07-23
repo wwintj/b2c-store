@@ -33,7 +33,7 @@ function CheckboxField({
 
 function messageForError(error?: string) {
   if (error === "invalid_ga4_measurement_id") {
-    return "GA4 Measurement ID 必須以 G- 開頭，例如 G-XXXXXXXXXX。";
+    return "GA4 Measurement ID 必须以 G- 开头，例如 G-XXXXXXXXXX。";
   }
 
   if (error === "missing_ga4_measurement_id") {
@@ -94,7 +94,7 @@ export function GoogleIntegrationsSettingsForm({ settings }: { settings: GoogleI
               placeholder='abc123xyz，或完整 <meta name="google-site-verification" content="abc123xyz" />'
             />
             <span className="block text-xs text-muted-foreground">
-              可以粘貼完整 meta tag，保存時會自動提取 content 值；留空則前台不輸出驗證 meta。
+              可以粘贴完整 meta tag，保存时会自动提取 content 值；留空则前台不输出验证 meta。
             </span>
           </label>
 
@@ -109,7 +109,7 @@ export function GoogleIntegrationsSettingsForm({ settings }: { settings: GoogleI
               name="ga4TrackAdminVisits"
               title="Track Admin Visits"
               defaultChecked={settings.analytics.trackAdminVisits}
-              description="默認關閉，避免把後台管理訪問計入 GA4。"
+              description="默认关闭，避免把后台管理访问计入 GA4。"
             />
           </div>
 
@@ -117,7 +117,7 @@ export function GoogleIntegrationsSettingsForm({ settings }: { settings: GoogleI
             <span className="font-medium">GA4 Measurement ID</span>
             <input name="ga4MeasurementId" defaultValue={settings.analytics.measurementId} className={inputClass} placeholder="G-XXXXXXXXXX" />
             <span className="block text-xs text-muted-foreground">
-              只允許 G- 開頭的 GA4 Measurement ID。不要粘貼完整 Google tag script。
+              只允许 G- 开头的 GA4 Measurement ID。不要粘贴完整 Google tag script。
             </span>
           </label>
         </section>

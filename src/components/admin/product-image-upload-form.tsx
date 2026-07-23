@@ -19,7 +19,7 @@ export function ProductImageUploadForm({ productId }: { productId: string }) {
     const fileInput = form.elements.namedItem("imageFile") as HTMLInputElement | null;
     const file = fileInput?.files?.[0];
     if (!file) {
-      setToast({ type: "error", message: "請先選擇圖片。" });
+      setToast({ type: "error", message: "请先选择图片。" });
       return;
     }
 
@@ -65,7 +65,7 @@ export function ProductImageUploadForm({ productId }: { productId: string }) {
       {toast ? <AdminToast type={toast.type} message={toast.message} /> : null}
       <input type="hidden" name="productId" value={productId} />
       <label className="block space-y-2 text-sm">
-        <span className="font-medium">上傳圖片（單張，最大 10MB）</span>
+        <span className="font-medium">上传图片（单张，最大 10MB）</span>
         <input
           name="imageFile"
           type="file"
@@ -88,13 +88,13 @@ export function ProductImageUploadForm({ productId }: { productId: string }) {
       ) : null}
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" size="sm" disabled={isUploading}>
-          {isUploading ? "上傳中..." : "上傳圖片"}
+          {isUploading ? "上传中..." : "上传图片"}
         </Button>
         {fileName ? (
-          <span className="text-sm text-muted-foreground">已選擇：{fileName}</span>
+          <span className="text-sm text-muted-foreground">已选择：{fileName}</span>
         ) : (
           <span className="text-sm text-muted-foreground">
-            選擇檔案後點擊上傳圖片；需要多張圖片時請重複上傳。
+            选择文件后点击上传图片；需要多张图片时请重复上传。
           </span>
         )}
       </div>

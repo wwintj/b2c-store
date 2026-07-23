@@ -220,8 +220,8 @@
     "pleaseSignIn": "Please sign in"
   },
   "cartFeatureDisabled": {
-    "title": "購物車與會員功能暫未開啟",
-    "description": "目前站點僅展示商品與內容，價格與購買相關功能已暫時隱藏。"
+    "title": "Cart and account features are currently disabled",
+    "description": "The storefront is currently display-only, so prices and purchase-related features are hidden."
   },
   "cart": {
     "title": "Cart",

@@ -284,11 +284,11 @@ export async function updateAdminOrderStatus(formData: FormData) {
         "🔄 订单状态已更新",
         "",
         `订单号：${previousOrder.orderNumber}`,
-        `原狀態：${orderStatusLabels[previousOrder.status as keyof typeof orderStatusLabels] ?? previousOrder.status}`,
-        `新狀態：${orderStatusLabels[status as keyof typeof orderStatusLabels] ?? status}`,
-        `操作時間：${new Date().toISOString()}`,
+        `原状态：${orderStatusLabels[previousOrder.status as keyof typeof orderStatusLabels] ?? previousOrder.status}`,
+        `新状态：${orderStatusLabels[status as keyof typeof orderStatusLabels] ?? status}`,
+        `操作时间：${new Date().toISOString()}`,
         "",
-        `後台查看：${adminUrl(`/admin/orders/${previousOrder.id}`)}`
+        `后台查看：${adminUrl(`/admin/orders/${previousOrder.id}`)}`
       ].join("\n")
     });
   }
@@ -323,16 +323,16 @@ export async function updateAdminOrderStatus(formData: FormData) {
       ...customerEmail
     });
     await notifyAdmin("payment_status_changed", {
-      subject: `支付狀態已更新：${previousOrder.orderNumber}`,
+      subject: `支付状态已更新：${previousOrder.orderNumber}`,
       text: [
-        "💳 支付狀態已更新",
+        "💳 支付状态已更新",
         "",
         `订单号：${previousOrder.orderNumber}`,
-        `原支付狀態：${paymentStatusLabels[previousOrder.paymentStatus as keyof typeof paymentStatusLabels] ?? previousOrder.paymentStatus}`,
-        `新支付狀態：${paymentStatusLabels[paymentStatus as keyof typeof paymentStatusLabels] ?? paymentStatus}`,
-        `操作時間：${new Date().toISOString()}`,
+        `原支付状态：${paymentStatusLabels[previousOrder.paymentStatus as keyof typeof paymentStatusLabels] ?? previousOrder.paymentStatus}`,
+        `新支付状态：${paymentStatusLabels[paymentStatus as keyof typeof paymentStatusLabels] ?? paymentStatus}`,
+        `操作时间：${new Date().toISOString()}`,
         "",
-        `後台查看：${adminUrl(`/admin/orders/${previousOrder.id}`)}`
+        `后台查看：${adminUrl(`/admin/orders/${previousOrder.id}`)}`
       ].join("\n")
     });
   }
@@ -834,17 +834,17 @@ export async function reviewManualPaymentProof(formData: FormData) {
     });
 
     await notifyAdmin("payment_status_changed", {
-      subject: isApproved ? `付款已確認：${order.orderNumber}` : `付款憑證已拒絕：${order.orderNumber}`,
+      subject: isApproved ? `付款已确认：${order.orderNumber}` : `付款凭证已拒绝：${order.orderNumber}`,
       text: [
-        isApproved ? "✅ 付款已確認" : "❌ 付款憑證已拒絕",
+        isApproved ? "✅ 付款已确认" : "❌ 付款凭证已拒绝",
         "",
         `订单号：${order.orderNumber}`,
-        `金額：${formatOrderAmount(order.totalAmount, order.currency, "zh")}`,
+        `金额：${formatOrderAmount(order.totalAmount, order.currency, "zh")}`,
         `支付方式：${paymentProviderLabel(order.paymentProvider)}`,
-        `客戶：${order.name} <${order.email}>`,
-        paymentReviewNote ? `審核備註：${paymentReviewNote}` : "",
+        `客户：${order.name} <${order.email}>`,
+        paymentReviewNote ? `审核备注：${paymentReviewNote}` : "",
         "",
-        `後台查看：${adminUrl(`/admin/orders/${order.id}`)}`
+        `后台查看：${adminUrl(`/admin/orders/${order.id}`)}`
       ].filter(Boolean).join("\n")
     });
   }
@@ -935,7 +935,7 @@ export async function markOrderPaidManually(formData: FormData) {
   const now = new Date();
   const nextStatus = order.status === "pending" ? "confirmed" : order.status;
   const nextAdminNote = adminNote
-    ? [order.adminNote, `手動確認收款：${adminNote}`].filter(Boolean).join("\n\n")
+    ? [order.adminNote, `手动确认收款：${adminNote}`].filter(Boolean).join("\n\n")
     : order.adminNote;
 
   const paidResult = await prisma.$transaction((tx) => transitionOrderToPaidInTransaction({
@@ -1008,17 +1008,17 @@ export async function markOrderPaidManually(formData: FormData) {
   });
 
   await notifyAdmin("payment_status_changed", {
-    subject: `手動確認收款：${order.orderNumber}`,
+    subject: `手动确认收款：${order.orderNumber}`,
     text: [
       "✅ 管理员已手动标记订单为已支付",
       "",
       `订单号：${order.orderNumber}`,
-      `金額：${formatOrderAmount(order.totalAmount, order.currency, "zh")}`,
+      `金额：${formatOrderAmount(order.totalAmount, order.currency, "zh")}`,
       `支付方式：${paymentProviderLabel(order.paymentProvider)}`,
-      `客戶：${order.name} <${order.email}>`,
-      adminNote ? `管理員備註：${adminNote}` : "",
+      `客户：${order.name} <${order.email}>`,
+      adminNote ? `管理员备注：${adminNote}` : "",
       "",
-      `後台查看：${adminUrl(`/admin/orders/${order.id}`)}`
+      `后台查看：${adminUrl(`/admin/orders/${order.id}`)}`
     ].filter(Boolean).join("\n")
   });
 

@@ -17,7 +17,7 @@ export default async function AdminBlogTagsPage({ searchParams }: { searchParams
   const status = query.status === "active" || query.status === "hidden" ? query.status : "all";
   const tags = allTags.filter((tag) => (status === "all" || tag.status === status) && (!keyword || tag.translations.some((item) => item.name.toLowerCase().includes(keyword) || item.slug.toLowerCase().includes(keyword))));
   const editing = allTags.find((item) => item.id === query.edit);
-  return <AdminShell title="標籤" description="管理博客文章的多語言標籤與 SEO。" callbackUrl="/admin/blog/tags"><div className="grid gap-6 xl:grid-cols-[minmax(340px,440px)_minmax(0,1fr)] xl:items-start">
+  return <AdminShell title="标签" description="管理博客文章的多语言标签与 SEO。" callbackUrl="/admin/blog/tags"><div className="grid gap-6 xl:grid-cols-[minmax(340px,440px)_minmax(0,1fr)] xl:items-start">
     <section className="order-2 space-y-4">
       {query.saved ? <div className="rounded-md border border-emerald-300 bg-emerald-50 p-3 text-sm font-medium text-emerald-800">标签已成功保存。</div> : null}
       {query.notice ? <div className="rounded-md border border-emerald-300 bg-emerald-50 p-3 text-sm font-medium text-emerald-800">{query.notice === "reordered" ? "标签排序已更新。" : query.notice === "active" ? "标签已启用。" : "标签已隐藏。"}</div> : null}

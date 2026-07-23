@@ -6,8 +6,16 @@ const roots = ["src", "messages"] as const;
 const extensions = new Set([".ts", ".tsx", ".json", ".js", ".mjs"]);
 const prohibited = [
   { type: "legacy brand", pattern: /B2C Store(?: Admin)?/g },
-  { type: "traditional default", pattern: /產品|關於我們|部落格|聯絡我們|設置|儲存|發佈|實體|數位|單商戶/g }
+  {
+    type: "traditional default",
+    pattern:
+      /[與為時會個這還從後於關聯絡產頁圖顯標題說導連選義務開啟設儲發佈實數據購車訂顧資訊預郵帳號碼錯誤請嘗過頻權註冊點僅暫內結敗許貨單庫複製狀態額戶審備員當閾評價認幣種國區規則確檢負稅虛擬籤篩輸記錄動緩徑運費滿對總計讀寫長張條項載檔網鏈類別轉應無將來處刪輯視達體萬異漢聲稱隱屬續現驗證]/g
+  }
 ];
+const allowedFiles = new Set([
+  // This module is the converter table itself, not runtime copy.
+  "src/lib/admin/seo-admin-ui.ts"
+]);
 
 async function filesUnder(root: string): Promise<string[]> {
   const entries = await readdir(root, { withFileTypes: true });
@@ -29,6 +37,7 @@ async function run() {
   const violations: string[] = [];
 
   for (const file of files) {
+    if (allowedFiles.has(file)) continue;
     const lines = (await readFile(file, "utf8")).split(/\r?\n/);
     lines.forEach((line, index) => {
       for (const rule of prohibited) {

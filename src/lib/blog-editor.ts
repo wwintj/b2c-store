@@ -31,7 +31,7 @@ export function getContentStats(content: string, locale: string) {
 
   return {
     count,
-    countLabel: locale === "zh" ? "字數" : "Words",
+    countLabel: locale === "zh" ? "字数" : "Words",
     minutes
   };
 }
@@ -71,14 +71,14 @@ export function buildSeoChecklist({
   const opening = stripMarkdown(content).slice(0, 200);
 
   return [
-    { label: "已填寫 Focus Keyword", passed: hasKeyword },
-    { label: hasKeyword ? "關鍵詞出現在標題" : "填寫關鍵詞後檢查標題", passed: containsKeyword(title) },
-    { label: hasKeyword ? "關鍵詞出現在 Slug" : "填寫關鍵詞後檢查 Slug", passed: containsKeyword(slug) },
-    { label: hasKeyword ? "關鍵詞出現在 Meta Description" : "填寫關鍵詞後檢查 Meta Description", passed: containsKeyword(metaDescription) },
-    { label: hasKeyword ? "關鍵詞出現在正文前 200 字" : "填寫關鍵詞後檢查正文開頭", passed: containsKeyword(opening) },
-    { label: "已填寫 SEO Title", passed: Boolean(seoTitle.trim()) },
+    { label: "已填写 Focus Keyword", passed: hasKeyword },
+    { label: hasKeyword ? "关键词出现在标题" : "填写关键词后检查标题", passed: containsKeyword(title) },
+    { label: hasKeyword ? "关键词出现在 Slug" : "填写关键词后检查 Slug", passed: containsKeyword(slug) },
+    { label: hasKeyword ? "关键词出现在 Meta Description" : "填写关键词后检查 Meta Description", passed: containsKeyword(metaDescription) },
+    { label: hasKeyword ? "关键词出现在正文前 200 字" : "填写关键词后检查正文开头", passed: containsKeyword(opening) },
+    { label: "已填写 SEO Title", passed: Boolean(seoTitle.trim()) },
     { label: "SEO Title 建議 50–60 字符", passed: seoTitleLength ? seoTitleLength >= 50 && seoTitleLength <= 60 : false },
-    { label: "已填寫 Meta Description", passed: Boolean(metaDescription.trim()) },
+    { label: "已填写 Meta Description", passed: Boolean(metaDescription.trim()) },
     { label: "Meta Description 建議 120–160 字符", passed: descriptionLength ? descriptionLength >= 120 && descriptionLength <= 160 : false }
   ];
 }

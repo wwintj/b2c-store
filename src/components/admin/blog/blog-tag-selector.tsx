@@ -99,12 +99,12 @@ export function BlogTagSelector({
           {selectedOptions.map((tag) => (
             <span key={tag.id} className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1.5 text-sm text-primary">
               {tag.name}
-              <button type="button" onClick={() => updateSelectedIds((current) => current.filter((id) => id !== tag.id))} className="rounded-full px-1 hover:bg-primary/10" aria-label={`移除標籤 ${tag.name}`}>×</button>
+              <button type="button" onClick={() => updateSelectedIds((current) => current.filter((id) => id !== tag.id))} className="rounded-full px-1 hover:bg-primary/10" aria-label={`移除标签 ${tag.name}`}>×</button>
             </span>
           ))}
-          {hiddenSelectedIds.length ? <span className="rounded-full bg-muted px-3 py-1.5 text-xs text-muted-foreground">另有 {hiddenSelectedIds.length} 個已隱藏標籤</span> : null}
+          {hiddenSelectedIds.length ? <span className="rounded-full bg-muted px-3 py-1.5 text-xs text-muted-foreground">另有 {hiddenSelectedIds.length} 个已隐藏标签</span> : null}
         </div>
-      ) : <p className="text-sm text-muted-foreground">尚未選擇標籤。</p>}
+      ) : <p className="text-sm text-muted-foreground">尚未选择标签。</p>}
 
       <div className="relative">
         <input
