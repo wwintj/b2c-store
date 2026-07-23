@@ -21,10 +21,13 @@ async function main() {
   }
 
   assert.ok(homepage.includes("space-y-16 py-8 sm:space-y-20 sm:py-12 lg:py-16"));
-  assert.ok(homepage.includes("from-primary/[0.08] via-background to-muted/40"));
-  assert.ok(homepage.includes('aria-hidden="true"'));
-  assert.ok(homepage.includes("bg-foreground"));
-  assert.ok(homepage.includes("text-background/70"));
+  assert.equal(homepage.includes("bg-gradient-to-"), false);
+  assert.ok(homepage.includes("border-border/70 bg-card"));
+  assert.equal(homepage.includes("bg-foreground"), false);
+  assert.equal(homepage.includes("bg-black"), false);
+  assert.ok(homepage.includes("text-foreground"));
+  assert.ok(homepage.includes("text-muted-foreground"));
+  assert.equal(homepage.includes('variant="secondary" size="lg"'), false);
   assert.ok(homepage.includes("border border-border/70 bg-muted/20"));
   assert.ok(homepage.includes('<HomepageSectionHeader eyebrow={homeContent.featuredProductsEyebrow}'));
   assert.ok(homepage.includes('<HomepageSectionHeader eyebrow={homeContent.blogEyebrow}'));
@@ -61,8 +64,9 @@ async function main() {
   assert.ok(blogGrid.includes('"flex h-full flex-col overflow-hidden rounded-lg border bg-card'), "default blog cards must remain unchanged");
 
   assert.equal(subscription.includes("from-slate-50 to-amber-50"), false);
+  assert.equal(subscription.includes("bg-gradient-to-"), false);
   assert.ok(subscription.includes('variant === "blogPost" ? "bg-muted/25"'));
-  assert.ok(subscription.includes("from-primary/[0.06] via-background to-muted/30"));
+  assert.ok(subscription.includes('"border-border/70 bg-card"'));
   for (const footerVariant of ["footerBanner", "footerCompact", "footerColumn"]) {
     assert.ok(subscription.includes(footerVariant));
   }

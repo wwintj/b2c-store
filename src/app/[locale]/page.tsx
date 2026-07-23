@@ -119,9 +119,7 @@ export default async function HomePage({
     <StorefrontShell locale={locale}>
       <JsonLd data={jsonLd} />
       <div className="space-y-16 py-8 sm:space-y-20 sm:py-12 lg:py-16">
-      <section className="relative isolate overflow-hidden rounded-2xl border border-primary/10 bg-gradient-to-br from-primary/[0.08] via-background to-muted/40 px-5 py-12 sm:px-10 sm:py-16 lg:rounded-3xl lg:px-14 lg:py-20">
-        <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-28 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
-        <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 left-1/3 h-64 w-64 rounded-full bg-muted blur-3xl" />
+      <section className="relative isolate overflow-hidden rounded-2xl border border-border/70 bg-card px-5 py-12 sm:px-10 sm:py-16 lg:rounded-3xl lg:px-14 lg:py-20">
         <div className="relative z-10 max-w-4xl space-y-6">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary sm:text-sm">
             {homeContent.heroEyebrow}
@@ -144,7 +142,7 @@ export default async function HomePage({
 
       {emailSubscriptionSettings.enabled && emailSubscriptionSettings.showOnHome ? <EmailSubscriptionForm locale={locale} source="home" sourcePath={localePathFor("/", locale)} copy={getLocalizedSubscriptionCopy(emailSubscriptionSettings, locale, "home")} variant="home" /> : null}
 
-      {homepageContentSettings.sections.contactCtaEnabled ? <section className="rounded-2xl border border-foreground/10 bg-foreground px-5 py-10 text-background sm:px-8 lg:px-10"><div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between"><div className="max-w-2xl"><h2 className="break-words text-2xl font-semibold tracking-tight sm:text-3xl">{homeContent.contactCtaTitle}</h2><p className="mt-3 break-words text-sm leading-7 text-background/70 sm:text-base">{homeContent.contactCtaDescription}</p></div><Button asChild variant="secondary" size="lg" className="w-full md:w-auto"><a href={localePathFor("/contact-us", locale)}>{homeContent.contactCtaButton}</a></Button></div></section> : null}
+      {homepageContentSettings.sections.contactCtaEnabled ? <section className="rounded-2xl border border-border/70 bg-card px-5 py-10 sm:px-8 lg:px-10"><div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between"><div className="max-w-2xl"><h2 className="break-words text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">{homeContent.contactCtaTitle}</h2><p className="mt-3 break-words text-sm leading-7 text-muted-foreground sm:text-base">{homeContent.contactCtaDescription}</p></div><Button asChild size="lg" className="w-full md:w-auto"><a href={localePathFor("/contact-us", locale)}>{homeContent.contactCtaButton}</a></Button></div></section> : null}
       </div>
     </StorefrontShell>
   );
