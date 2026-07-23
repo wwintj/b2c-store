@@ -1,422 +1,336 @@
-# Client Site Lifecycle Scripts
+# 客户站生命周期脚本
 
-These scripts manage independent B2C instances on one VPS. They do not create a
-multi-tenant application and never share a database, `.env`, uploads, or private files.
+本目录管理同一 VPS 上彼此隔离的 B2C Store 实例。它不是多租户系统，不会让多个站点共享数据库、`.env`、uploads 或 private files。
 
-## Start here
+第一次部署请先阅读：
 
-Most operators only need two entry points:
+- [全新 VPS 安装空白站](../../docs/zh/install-new-vps.md)
+- [中文文档首页](../../docs/zh/README.md)
+
+本文只说明脚本职责、参数边界和运维入口。
+
+## 术语
+
+- `<site>`：1–23 位小写字母、数字和内部短横线组成的站点代号，不是域名；
+- app：某个站点的独立代码目录；
+- data：uploads、private、backups、logs、temp 和 PM2 配置目录；
+- Registry：供生命周期脚本定位站点的非敏感元数据；
+- role：`test`、`production` 或 `client`。
+
+## 推荐入口
 
 ```bash
-# Create a new isolated customer site
+# 安装一个新站
 scripts/client-sites/install.sh
 
-# Operate existing sites
-scripts/client-sites/sitectl.sh --help
+# 查看所有站点状态
+scripts/client-sites/sitectl.sh status
+
+# 更新一个站点
+scripts/client-sites/sitectl.sh update <site>
+
+# 审计一个站点
+scripts/client-sites/sitectl.sh audit <site>
+
+# 查看更新和审计日志
+scripts/client-sites/sitectl.sh logs <site>
 ```
 
-Do not manually chain Git checkout, dependency installation, migration, build, and PM2
-commands for routine updates. `sitectl.sh update <site>` delegates to the guarded updater,
-which performs backup and reports the exact failed step if anything stops.
+日常运维不要手工拼接 checkout、依赖安装、Migration、Build 和 PM2 重启。
 
-Terminology:
+## Registry
 
-- **site**: the short registry name, such as `coldshrink`; it is not the domain.
-- **app directory**: the checked-out application code for one site.
-- **data directory**: uploads, private files, backups, logs, and PM2 config for one site.
-- **registry**: non-secret metadata that lets lifecycle commands find the correct instance.
-
-## Site registry
-
-Non-secret metadata is stored in:
+成功安装后写入：
 
 ```text
 $HOME/b2c-client-envs/sites/<site>.site.env
 ```
 
-The directory is mode `0700` and files are mode `0600`. Registry files contain only the
-site slug, role, domain, app/data paths, PM2 name, port, and ref. They must never contain
-`DATABASE_URL`, passwords, tokens, administrator credentials, or encryption keys.
+目录权限为 0700，文件权限为 0600。Registry 只包含：
 
-Built-in fallback defaults:
+- site、role 和 domain；
+- app/data 路径；
+- PM2 名称和端口；
+- Git ref。
 
-| Site | Role | Domain | App | Data | PM2 | Port |
-|---|---|---|---|---|---|---|
-| `ssrchina` | `test` | `ssrchina.com` | `/opt/b2c-store` | `/var/lib/b2c-store` | `b2c-store` | `3000` |
-| `coldshrink` | `production` | `coldshrink.xyz` | `/opt/b2c-sites/coldshrink/app` | `/var/lib/b2c-sites/coldshrink` | `b2c-coldshrink` | `3001` |
+不得包含 `DATABASE_URL`、密码、Token、管理员凭据或加密密钥。Registry 不是应用 `.env`。
 
-Register these known defaults on an existing VPS:
+标准客户站：
 
-```bash
-scripts/client-sites/list-sites.sh --register-known
+```text
+App:      /opt/b2c-sites/<site>/app
+Data:     /var/lib/b2c-sites/<site>
+PM2:      b2c-<site>
+Env:      $HOME/b2c-client-envs/<site>.env
+Registry: $HOME/b2c-client-envs/sites/<site>.site.env
 ```
 
-Future sites default to role `client`, `/opt/b2c-sites/<site>/app`,
-`/var/lib/b2c-sites/<site>`, and PM2 name `b2c-<site>`. A successful wizard install writes
-the registry automatically.
-
-## Install
+## `install.sh`：稳定安装入口
 
 ```bash
 cd /opt/b2c-store
-git pull origin main
 scripts/client-sites/install.sh
 ```
 
-`install.sh` delegates to the existing validated wizard and accepts all of its options:
+它把参数交给 `client-site-wizard.sh`，不重复实现安装逻辑。
+
+查看真实参数：
 
 ```bash
-scripts/client-sites/install.sh --site demo --domain demo.example --role client
+scripts/client-sites/install.sh --help
+scripts/client-sites/client-site-wizard.sh --help
 ```
 
-The wizard installs one isolated instance, optionally creates its first administrator,
-initializes missing site-name/home-SEO/SEO settings from the customer domain and site slug,
-and only then writes the registry. Existing settings are never overwritten. DNS,
-aaPanel/Nginx reverse proxy, and SSL remain manual.
+安装向导：
 
-Before starting, prepare the customer domain and an isolated MySQL database/user. During an
-interactive install, pressing Enter accepts displayed defaults; optional contact fields may
-be left empty. The final report prints the public/admin URL, PM2 name, port, data directory,
-brand summary, audit command, update command, and log command.
+1. 检查 Git、Node、pnpm、PM2、MySQL Client、OpenSSL 和 `ss`；
+2. 收集 site、role、domain、www、品牌和联系方式；
+3. 从 3001 开始选择空闲端口；
+4. 收集 Git ref/repo 与 app/data roots；
+5. 使用三种数据库模式之一；
+6. 选择是否创建初始管理员；
+7. 显示完整非敏感计划；
+8. 隐藏读取数据库与管理员密码；
+9. 生成独立 Secret 和 `.env`；
+10. 调用 `install-client-site.sh`；
+11. 初始化品牌、首页与 SEO 默认设置；
+12. 创建可选 `super_admin`；
+13. 写 Registry。
 
-After Nginx, DNS, and SSL are configured, verify the result:
+### Dry Run
+
+```bash
+scripts/client-sites/client-site-wizard.sh \
+  --site demo-store \
+  --domain shop.example.com \
+  --role client \
+  --manual-db \
+  --db-host 127.0.0.1 \
+  --db-port 3306 \
+  --db-name b2c_demo_store \
+  --db-user b2c_demo_store_user \
+  --dry-run
+```
+
+Dry-run 不连接数据库，不写 env/Registry，不创建目录，不 Clone、Install、Migrate、Build、启动 PM2 或创建管理员。
+
+### 数据库模式
+
+```text
+--manual-db
+--auto-create-db
+--database-url URL
+```
+
+- `--manual-db`：默认，适合 aaPanel 或已经人工创建数据库的场景；
+- `--auto-create-db`：需要 MySQL 管理员权限，隐藏读取管理员密码；
+- `--database-url`：支持但可能泄漏 shell history，生产环境优先使用交互式隐藏输入。
+
+数据库和管理员密码没有普通 CLI 参数。`--admin-password` 会被拒绝。
+
+### 购物车与价格
+
+```text
+--enable-cart
+--show-prices
+```
+
+只有两个开关同时启用时才打开完整购买路径。默认空白站关闭购物车与价格。
+
+### 底层安装脚本
+
+`install-client-site.sh` 是高级底层入口，真实安装必须提供预先创建的安全 env：
+
+```text
+--site
+--domain
+--port
+--env-file
+```
+
+它会拒绝覆盖已有 app/data/`.env` 或同名 PM2，验证 env 的数据库、域名和数据路径隔离，然后 Clone、安装依赖、生成 Prisma Client、执行 Migration、Build 并启动：
+
+```text
+node_modules/next/dist/bin/next start -H 127.0.0.1 -p <port>
+```
+
+客户站不能依赖仓库默认 `pnpm start`，因为该命令固定使用 3000。
+
+## `sitectl.sh`：统一生命周期入口
+
+```bash
+scripts/client-sites/sitectl.sh --help
+```
+
+支持：
+
+```text
+status
+list
+update SITE
+audit SITE
+init-brand SITE
+logs SITE
+```
+
+### Status
 
 ```bash
 scripts/client-sites/sitectl.sh status
-scripts/client-sites/sitectl.sh audit <site>
 ```
 
-Every customer env must define its own `APP_URL`, `NEXT_PUBLIC_SITE_URL`, `NEXTAUTH_URL`,
-`SITE_NAME`, and `NEXT_PUBLIC_SITE_NAME`. Runtime source must never use `ssrchina.com` as a
-fallback; that domain is only the registered test site and may appear in operational docs.
+显示 role、domain、Commit、PM2、port 和 localhost health，不读取或打印 Secret。
 
-Interactive installs also collect a friendly site/brand name, SEO and homepage copy,
-Footer company name, optional email/phone/WhatsApp, and the initial commerce state. Phone,
-WhatsApp, and WeChat floating actions are not rendered when their corresponding contact
-value is empty. The default onboarding state keeps cart/account purchasing and prices hidden.
-
-### Initialize or repair an existing site's brand
-
-The initializer is idempotent: it creates missing settings and skips existing administrator
-configuration. Use `CLIENT_SITE_INIT_FORCE=true` or `--force` only when deliberately replacing
-the listed brand/content settings. It never touches products, orders, users, administrators,
-or payment settings.
-
-```bash
-cd /opt/b2c-sites/coldshrink/app
-
-CLIENT_SITE_SLUG=coldshrink \
-CLIENT_SITE_DOMAIN=coldshrink.xyz \
-CLIENT_SITE_URL=https://coldshrink.xyz \
-CLIENT_SITE_NAME=Coldshrink \
-CLIENT_BRAND_NAME=Coldshrink \
-CLIENT_SEO_TITLE='Coldshrink | Official Store' \
-CLIENT_SEO_DESCRIPTION='Official online store for Coldshrink.' \
-CLIENT_HOME_TITLE=Coldshrink \
-CLIENT_HOME_DESCRIPTION='Official online store for Coldshrink.' \
-CLIENT_FOOTER_COMPANY_NAME=Coldshrink \
-CLIENT_ENABLE_CART=false \
-CLIENT_SHOW_PRICES=false \
-CLIENT_SITE_INIT_FORCE=true \
-pnpm exec tsx scripts/client-sites/initialize-site-settings.ts
-```
-
-Preview the same operation without a database connection by adding `--dry-run`. Contact
-email, phone, and WhatsApp are optional `CLIENT_CONTACT_*` values and should be omitted or
-left empty until real customer details are available.
-
-## One-command lifecycle control
-
-```bash
-scripts/client-sites/sitectl.sh status
-scripts/client-sites/sitectl.sh update coldshrink
-scripts/client-sites/sitectl.sh audit coldshrink
-scripts/client-sites/sitectl.sh init-brand coldshrink
-scripts/client-sites/sitectl.sh logs coldshrink
-```
-
-`status` combines registry entries, built-in sites, and discoverable app directories and
-shows role, domain, commit, PM2 name, port, and localhost health. `update` runs the safe
-updater plus strict brand/domain audit. The audit already infers every other registered
-domain as forbidden, so customer-specific domains are not hard-coded in the wrapper.
-
-`init-brand` is idempotent by default. Add `--force` only when intentionally replacing the
-listed brand/content settings. `logs` prints `update-current.record` and tails the newest
-update and audit logs without reading or printing secrets.
-
-### `status`: find the right instance first
-
-```bash
-scripts/client-sites/sitectl.sh status
-```
-
-Use this before maintenance to confirm the site name, role, domain, deployed commit, PM2
-name, local port, and health. `health=failed` means the registered localhost endpoint did
-not answer; it does not reveal any environment values.
-
-### `update`: routine safe release
+### Update
 
 ```bash
 scripts/client-sites/sitectl.sh update <site>
 ```
 
-The default wrapper enables strict audit and automatically treats other registered site
-domains as forbidden. Production/client updates require typing `UPDATE <site>`. The flow is:
+默认启用严格品牌审计，默认目标为 `origin/main`。production/client 要求输入 `UPDATE <site>`。
 
-1. validate registry, env, PM2, port, Git worktree, and commands;
-2. create database/uploads/private/env backup;
-3. fetch and resolve the target ref;
-4. checkout, install, generate Prisma Client, and deploy migrations;
-5. build successfully before touching PM2;
-6. restart/save PM2 and run localhost health check;
-7. write registry state and run strict audit.
-
-For routine work, call `sitectl.sh`; `update-site.sh` is the lower-level command used for
-advanced flags and diagnostics. Preview an advanced update without changes:
+指定 ref：
 
 ```bash
-scripts/client-sites/update-site.sh --site <site> --audit --strict-brand --dry-run
+scripts/client-sites/sitectl.sh update <site> --ref origin/main
+scripts/client-sites/sitectl.sh update <site> --ref <commit>
 ```
 
-### `audit`: release gate
+`--yes` 会跳过文字确认，只用于已经由可信上层流程确认过的操作。
+
+底层流程见[更新文档](../../docs/zh/update-site.md)。`update-site.sh` 支持：
+
+```text
+--ref
+--skip-backup
+--audit
+--strict-brand
+--forbidden-domain
+--init-brand
+--force-init-brand
+--yes
+--dry-run
+```
+
+`--skip-backup` 不推荐。Migration 不自动回滚，Build 成功前不重启 PM2。
+
+### Audit
 
 ```bash
 scripts/client-sites/sitectl.sh audit <site>
 ```
 
-Production/client roles automatically use strict brand checks. Audit verifies public URL
-settings, cross-site domain isolation, database text/JSON, robots, sitemap, canonical,
-Open Graph, visible generic branding, invalid empty contact links, PM2, and localhost health.
-`FAIL` returns exit code 1; `WARN` is reported for review but does not fail by itself.
+审计 Registry、公开 env、跨站域名、数据库文本/JSON、Robots、Sitemap、Canonical、Open Graph、可见品牌、空联系方式、PM2 和本机健康。
 
-### `logs`: first response to update failure
+`FAIL` 返回 1；只有 WARN 时返回 0，但仍需人工阅读。
+
+### Logs
 
 ```bash
 scripts/client-sites/sitectl.sh logs <site>
 scripts/client-sites/sitectl.sh logs <site> --lines 250
 ```
 
-The command prints the latest paths and tails the update/audit output. Check these fields in
-`update-current.record`: `failed_step`, `failed_command`, `exit_code`,
-`migrations_started`, and `pm2_restarted`. If migrations started, do not automatically roll
-back the database; inspect the validated backup first.
+输出最新 update/audit 日志及 `update-current.record`。重点看：
 
-## Interactive test deploy with optional client update
-
-For frequent small releases, the repository includes a wrapper that deploys the test site
-first and only updates the `coldshrink` client site after an explicit confirmation:
-
-```bash
-cd /opt/b2c-store
-bash scripts/deploy/deploy-with-client-prompt.sh
+```text
+failed_step
+failed_command
+exit_code
+migrations_started
+pm2_restarted
 ```
 
-The wrapper runs `git pull origin main`, prints the current commit, calls the existing
-`deploy-b2c-store` command, and then asks `Update client site coldshrink now? [y/N]:`.
-Pressing Enter or typing `n` skips the client site. Typing `y` or `yes` runs:
+标准路径：
 
-```bash
-scripts/client-sites/sitectl.sh update coldshrink
-scripts/client-sites/sitectl.sh audit coldshrink
-```
-
-The default is always No. If `git pull` or `deploy-b2c-store` fails, the wrapper exits
-before asking about the client site. If the client update fails, audit is not run.
-
-Optional VPS shortcut:
-
-```bash
-chmod +x /opt/b2c-store/scripts/deploy/deploy-with-client-prompt.sh
-sudo ln -sf /opt/b2c-store/scripts/deploy/deploy-with-client-prompt.sh /usr/local/bin/deploy-b2c-store-interactive
-```
-
-After that, use:
-
-```bash
-deploy-b2c-store-interactive
-```
-
-## Interactive client site updates
-
-Recommended daily workflow keeps the test site and client sites separate:
-
-```bash
-# Test site only
-deploy-b2c-store
-
-# Client sites only, selected interactively
-client-sites-update
-```
-
-Install the client-site update shortcut on the VPS. A direct symlink is supported; the
-script resolves its real repository path before calling `sitectl.sh`:
-
-```bash
-cd /opt/b2c-store
-git pull origin main
-chmod +x scripts/client-sites/update-client-sites-interactive.sh
-sudo ln -sf /opt/b2c-store/scripts/client-sites/update-client-sites-interactive.sh /usr/local/bin/client-sites-update
-```
-
-If you prefer an explicit wrapper, use this instead:
-
-```bash
-sudo tee /usr/local/bin/client-sites-update >/dev/null <<'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
-
-cd /opt/b2c-store
-exec bash scripts/client-sites/update-client-sites-interactive.sh "$@"
-EOF
-sudo chmod +x /usr/local/bin/client-sites-update
-```
-
-Then run:
-
-```bash
-client-sites-update
-```
-
-The command discovers registered production/client sites through `sitectl.sh list`, shows a
-menu, and lets you update one site or all sites. After you confirm in this wrapper, a
-single-site update runs:
-
-```bash
-scripts/client-sites/sitectl.sh update <site> --yes
-scripts/client-sites/sitectl.sh audit <site>
-```
-
-Updating all sites requires typing the full word `yes`. Pressing Enter or choosing Quit
-does nothing. `deploy-with-client-prompt.sh` remains available, but the cleaner routine flow
-is `deploy-b2c-store` first and `client-sites-update` only when client sites should be
-synchronized.
-
-Direct manual production updates keep the stronger typed confirmation:
-
-```bash
-scripts/client-sites/sitectl.sh update coldshrink
-# Production site. Type 'UPDATE coldshrink' to continue:
-```
-
-`--yes` can be used explicitly when another trusted wrapper has already confirmed intent,
-but it should be used carefully:
-
-```bash
-scripts/client-sites/sitectl.sh update coldshrink --yes
-```
-
-## Update: test first, production second
-
-Always update one site at a time:
-
-```bash
-cd /opt/b2c-store
-git pull origin main
-
-scripts/client-sites/sitectl.sh update ssrchina
-
-# Verify storefront, admin, checkout, uploads, and logs. Only then continue:
-scripts/client-sites/sitectl.sh update coldshrink
-```
-
-Use `--ref main`, a tag, or a commit when needed. The default is `origin/main`.
-
-```bash
-scripts/client-sites/update-site.sh --site coldshrink --ref v1.2.0 --dry-run
-```
-
-The updater prints and logs every named step: backup, fetch, target resolution, checkout,
-locked install, Prisma generate/migrate, build, PM2 restart/save, health, registry, optional
-brand initialization, and audit. A build failure never restarts PM2. Failures print the exact
-step, sanitized command, exit code, previous commit, migration/restart state, and log path.
-`logs/<update timestamp>.log` and `logs/update-current.record` retain the same details; if
-migrations began, database rollback must be reviewed and restored manually from backup.
-
-Production and client-site updates require typing `UPDATE <site>`. `--yes` can bypass
-confirmations for controlled automation, but is not recommended for interactive production maintenance.
-Logs are stored under the registered data directory without secrets. Use
-`scripts/client-sites/sitectl.sh logs <site>` instead of manually searching paths.
-
-Standard locations for site `<site>`:
-
-| Item | Location |
+| 内容 | 路径 |
 |---|---|
-| Update logs | `/var/lib/b2c-sites/<site>/logs/update-*.log` |
-| Current update record | `/var/lib/b2c-sites/<site>/logs/update-current.record` |
-| Audit logs created by sitectl | `/var/lib/b2c-sites/<site>/logs/audit-*.log` |
-| Backups | `/var/lib/b2c-sites/<site>/backups/<UTC timestamp>/` |
+| 更新日志 | `/var/lib/b2c-sites/<site>/logs/update-*.log` |
+| 当前记录 | `/var/lib/b2c-sites/<site>/logs/update-current.record` |
+| 审计日志 | `/var/lib/b2c-sites/<site>/logs/audit-*.log` |
+| 备份 | `/var/lib/b2c-sites/<site>/backups/<UTC timestamp>/` |
 
-Each backup contains the validated database dump, uploads, private files, protected site
-env copy, and a non-secret manifest. Backup contents must never be committed to Git.
-
-After the update and browser checks, run the brand/domain audit before releasing production:
+### Init Brand
 
 ```bash
-scripts/client-sites/audit-site.sh --site coldshrink --forbidden-domain ssrchina.com
-scripts/client-sites/audit-site.sh --site coldshrink --forbidden-domain ssrchina.com --strict-brand
-scripts/client-sites/update-site.sh --site coldshrink --audit --strict-brand --forbidden-domain ssrchina.com
+scripts/client-sites/sitectl.sh init-brand <site>
+scripts/client-sites/sitectl.sh init-brand <site> --dry-run
 ```
 
-Any audit `FAIL` blocks release. The audit validates public env keys, runtime source,
-database text/JSON columns, robots, sitemap, homepage canonical/Open Graph metadata,
-generic Header/Footer/structured-data branding, invalid empty contact links, PM2,
-and localhost health. It never prints `DATABASE_URL`, passwords, tokens, secrets, or matched
-database values. Documentation is deliberately excluded from runtime source scanning.
-
-`deploy-client-site.sh` remains as a compatibility wrapper and delegates to
-`update-site.sh`.
-
-## Safe uninstall
-
-Always inspect first:
+默认只补齐缺失设置。只有明确需要覆盖所列品牌内容时使用：
 
 ```bash
-scripts/client-sites/uninstall-client-site.sh --site demo --dry-run
-scripts/client-sites/uninstall-client-site.sh --site demo
+scripts/client-sites/sitectl.sh init-brand <site> --force
 ```
 
-The safe default stops/deletes only the named PM2 process, saves PM2 state, and moves the
-app directory to `/opt/b2c-sites/.trash/<site>-<UTC timestamp>`. It preserves data,
-uploads, private files, backups, database, external env, and administrator credentials.
-The registry is archived rather than destroyed.
+它不修改产品、订单、用户、管理员或支付设置。
 
-Production requires `--allow-production` plus typed confirmation. Dangerous
-`--remove-data`, `--remove-env`, and `--drop-database` options require the stronger typed
-confirmation. `--drop-database` deliberately prints a manual review checklist and never
-executes `DROP DATABASE` or `DROP USER`.
+## 安全卸载
 
-`ssrchina` has a hard safety rule: the script may stop its PM2 process after confirmation,
-but never moves or deletes `/opt/b2c-store` and refuses removal of its data/env.
+始终先预览：
 
-After uninstalling, manually remove the matching aaPanel/Nginx site only after reviewing
-the archived app and retained data. Cloudflare DNS records are also removed manually.
+```bash
+scripts/client-sites/uninstall-client-site.sh --site <site> --dry-run
+```
 
-## aaPanel checklist
+默认正式卸载：
 
-Installation scripts do not automate aaPanel, DNS, or certificates. For each new site:
+```bash
+scripts/client-sites/uninstall-client-site.sh --site <site>
+```
 
-1. Create an aaPanel website for the domain and optional `www` hostname.
-2. Reverse proxy to `http://127.0.0.1:<registered-port>`.
-3. Issue and verify the site's SSL certificate.
-4. Add the intended Cloudflare/DNS records.
-5. Verify localhost, public HTTPS, PM2 logs, admin login, uploads, and backups.
+默认停止并删除指定 PM2，将 app 移到：
 
-Uninstalling a site does not remove any of those external settings automatically.
+```text
+/opt/b2c-sites/.trash/<site>-<UTC timestamp>
+```
 
-## Validation
+并归档 Registry。数据库、data、uploads、private、backups、logs、外部 env 和管理员凭据全部保留。
+
+危险参数：
+
+```text
+--allow-production
+--remove-data
+--remove-env
+--drop-database
+```
+
+`--drop-database` 只打印人工删除指南，永不执行 `DROP DATABASE` 或 `DROP USER`。完整边界见[安全卸载](../../docs/zh/uninstall-site.md)。
+
+## Nginx、DNS 和 SSL
+
+生命周期脚本不会创建 aaPanel 网站、Nginx server block、DNS、Cloudflare 或证书。反向代理必须指向安装报告中的：
+
+```text
+http://127.0.0.1:<port>
+```
+
+不要向公网开放该端口，不要直接公开 private 目录。配置步骤见[全新 VPS 安装](../../docs/zh/install-new-vps.md)。
+
+## 交互式多站更新工具
+
+仓库还保留：
+
+```text
+scripts/deploy/deploy-with-client-prompt.sh
+scripts/client-sites/update-client-sites-interactive.sh
+```
+
+它们适用于已经建立测试站/客户站运维约定的 VPS。全新单客户站首次部署不需要安装这些快捷命令。
+
+## 只读与语法检查
 
 ```bash
 bash -n scripts/client-sites/*.sh
 scripts/client-sites/install.sh --help
+scripts/client-sites/client-site-wizard.sh --help
+scripts/client-sites/install-client-site.sh --help
 scripts/client-sites/sitectl.sh --help
-scripts/client-sites/sitectl.sh status
 scripts/client-sites/update-site.sh --help
 scripts/client-sites/uninstall-client-site.sh --help
-scripts/client-sites/list-sites.sh --help
 scripts/client-sites/audit-site.sh --help
-scripts/client-sites/update-site.sh --site ssrchina --dry-run
-scripts/client-sites/update-site.sh --site coldshrink --dry-run
-scripts/client-sites/uninstall-client-site.sh --site coldshrink --dry-run
-scripts/client-sites/list-sites.sh
-scripts/client-sites/audit-site.sh --site coldshrink --forbidden-domain ssrchina.com
+scripts/client-sites/list-sites.sh --help
 ```
+
+不要在文档验证时运行真实 install、update、uninstall 或 audit。
