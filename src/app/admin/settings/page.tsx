@@ -33,6 +33,11 @@ const baseSettingsCards: SettingsCard[] = [
     title: "语言设置",
     description: "选择前台启用语言和默认语言；禁用语言不会删除已有内容。"
   },
+  {
+    href: "/admin/settings/authentication",
+    title: "登录与注册",
+    description: "只读检查客户 Google 登录的启用状态、凭据状态和 OAuth 回调地址。"
+  },
 ];
 
 export default async function AdminSettingsPage() {

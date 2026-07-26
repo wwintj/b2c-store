@@ -111,14 +111,70 @@ scripts/client-sites/sitectl.sh update <site> --yes
 6. `pnpm exec prisma generate`；
 7. `pnpm exec prisma migrate deploy`；
 8. `pnpm build`；
-9. Build 成功后才重启或创建指定 PM2；
+9. Build 成功后先验证 Next.js 启动文件，再删除并干净重建指定 PM2；
 10. `pm2 save`；
 11. 检查 `http://127.0.0.1:<port>`；
 12. 写回 Registry 并执行严格品牌/域名审计。
 
 更新不会自动回滚数据库，也不承诺零停机。
 
-## 6. Build 或 Migration 失败
+更新流程不会继续使用：
+
+```bash
+pm2 restart <name> --update-env
+```
+
+已有 PM2 进程可能保存早期注入的业务环境变量；如果新 Shell 没有显式清除这些变量，`--update-env` 不能保证它们从进程定义中消失，旧值可能覆盖 Next.js 从站点 `.env` 读取的新值。当前流程只删除 Registry 指定的 PM2 名称，并在最小化进程环境中使用当前站点的 Next.js、cwd、`127.0.0.1` 和 Registry 端口重新创建。它不会删除、重启或更改其它客户站进程。
+
+如果创建新进程失败，更新日志会记录：
+
+```text
+failed_step=pm2 clean rebuild
+pm2_restarted=false
+```
+
+此时不会自动回滚数据库。先读取日志并检查 Next.js 构建产物、PM2 用户、站点 `.env` 和端口，不要手工启动一个名称或端口不同的进程掩盖问题。
+
+## 6. 配置 Google OAuth
+
+已注册站点使用：
+
+```bash
+scripts/client-sites/sitectl.sh configure-google <site>
+```
+
+命令会根据 Registry 域名显示：
+
+```text
+https://<domain>
+https://<domain>/api/auth/callback/google
+```
+
+把第一行配置为 Google Cloud 的 Authorized JavaScript origin，把第二行配置为 Authorized redirect URI。每个站点必须使用自己的 OAuth Client，不要在客户站之间共用 Client Secret。
+
+启用时输入：
+
+- Google Client ID；
+- 隐藏输入的 Google Client Secret。
+
+禁用时选择 `n`，命令只将 `ENABLE_GOOGLE_LOGIN` 设为 `false`，默认保留现有凭据。配置不执行依赖安装、Build 或 Prisma Migration，只备份并原子更新 `.env`，然后干净重建目标 PM2，执行本机、公开首页和 Audit 检查。
+
+回退规则：
+
+- PM2 创建失败或本机端口健康失败：恢复本次 `.env` 备份，以最小环境重新创建旧配置的目标进程，执行 `pm2 save` 和本机健康检查；
+- 公开首页或 Audit 失败：新配置已经通过本机健康，不自动回退；命令返回非零并保留日志，避免 DNS、TLS 或既有 Audit FAIL 导致错误回退；
+- 任何情况都不回滚代码、数据库或 Migration。
+
+以该站点实际 PM2 用户运行命令。干净创建会显式保留 `HOME`、`USER`、`LOGNAME`、`SHELL`、`PATH`、`PM2_HOME` 和 `NODE_ENV=production`，支持 NVM 中的 Node/PM2，同时不继承旧业务环境变量。
+
+不要：
+
+- 把 Secret 写进命令参数或 Shell history；
+- `source .env`；
+- 把完整 `.env` 或配置日志粘贴到公开渠道；
+- 在后台页面寻找 Secret，后台只提供只读状态。
+
+## 7. Build 或 Migration 失败
 
 第一步：
 
@@ -169,7 +225,7 @@ migrations_started=true
 
 数据库回滚永不自动执行。恢复前必须再次备份当前状态，详见[备份与恢复](../backup-and-restore.md)。
 
-## 7. 状态和日志
+## 8. 状态和日志
 
 ```bash
 scripts/client-sites/sitectl.sh status
@@ -184,7 +240,7 @@ scripts/client-sites/sitectl.sh logs <site> --lines 250
 
 不要把完整日志粘贴到公开渠道；先确认其中没有域名以外的客户信息。
 
-## 8. 站点审计
+## 9. 站点审计
 
 ```bash
 scripts/client-sites/sitectl.sh audit <site>
@@ -201,7 +257,7 @@ production/client 会自动使用 strict-brand。审计检查：
 
 `FAIL` 返回非零退出码，不能上线。`WARN` 不一定阻塞，但必须理解原因。
 
-## 9. 更新后人工验证
+## 10. 更新后人工验证
 
 至少检查：
 

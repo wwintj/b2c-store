@@ -15,6 +15,7 @@ async function run() {
     ["/admin/settings/contact-channels", "联系方式"],
     ["/admin/settings/floating-contact", "浮动联系按钮"],
     ["/admin/settings/languages", "语言设置"],
+    ["/admin/settings/authentication", "登录与注册"],
     ["/admin/settings/ai-content", "AI 内容生成"],
     ["/admin/settings/analytics", "数据统计与集成"],
     ["/admin/settings/header", "Header 导航"],

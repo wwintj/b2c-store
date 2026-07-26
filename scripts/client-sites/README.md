@@ -194,6 +194,7 @@ scripts/client-sites/sitectl.sh --help
 status
 list
 update SITE
+configure-google SITE
 audit SITE
 init-brand SITE
 logs SITE
@@ -238,7 +239,42 @@ scripts/client-sites/sitectl.sh update <site> --ref <commit>
 --dry-run
 ```
 
-`--skip-backup` 不推荐。Migration 不自动回滚，Build 成功前不重启 PM2。
+`--skip-backup` 不推荐。Migration 不自动回滚，Build 成功前不操作 PM2。Build 成功后，更新流程会验证 Next.js 启动文件，删除并重新创建**当前站点 Registry 指定的 PM2 进程**，而不是使用可能保留旧业务环境变量的 `pm2 restart --update-env`。新进程在最小化环境中启动，由 Next.js 从当前站点目录的 `.env` 重新加载配置；其它站点 PM2 不受影响。
+
+### Configure Google OAuth
+
+```bash
+scripts/client-sites/sitectl.sh configure-google <site>
+```
+
+每个客户站必须使用独立的 Google OAuth Client。命令会显示 Registry 域名和以下 Google Cloud 配置：
+
+```text
+Authorized JavaScript origin:
+https://<domain>
+
+Authorized redirect URI:
+https://<domain>/api/auth/callback/google
+```
+
+启用时，Client Secret 通过隐藏终端输入读取，不作为命令行参数，也不打印到配置日志。命令会：
+
+1. 在 `/var/lib/b2c-sites/<site>/backups/<UTC timestamp>-google-oauth.<random>/site.env` 创建 0600 的 `.env` 备份；
+2. 原子更新目标站点 `.env`，保留其它变量、owner/group，并确保三个 Google Key 各只有一条；
+3. 干净重建且只重建该站点的 PM2 进程；
+4. 执行 `pm2 save`、本机端口检查、公开首页检查和站点 Audit；
+5. PM2 创建或本机健康失败时恢复刚创建的 `.env` 备份，再干净重建旧配置的目标进程；
+6. 公开首页或 Audit 失败时保留本机已验证的新配置、返回非零并要求人工处理，避免因无关 DNS、TLS 或既有审计问题错误回退 OAuth。
+
+应以该站点实际 PM2 用户运行 `sitectl`。干净启动会保留该用户的 `HOME`、`USER`、`LOGNAME`、`SHELL`、`PATH` 和 `PM2_HOME`，因此兼容 NVM 安装的 Node/PM2，但不会继承 Google、支付、SMTP 等业务变量。
+
+选择禁用时只写入：
+
+```text
+ENABLE_GOOGLE_LOGIN=false
+```
+
+已有 Client ID 和 Client Secret 默认保留，方便以后重新启用。凭据只存在站点服务器 `.env`，不存数据库；后台“登录与注册”页面只显示掩码和配置状态。
 
 ### Audit
 
@@ -275,6 +311,8 @@ pm2_restarted
 | 当前记录 | `/var/lib/b2c-sites/<site>/logs/update-current.record` |
 | 审计日志 | `/var/lib/b2c-sites/<site>/logs/audit-*.log` |
 | 备份 | `/var/lib/b2c-sites/<site>/backups/<UTC timestamp>/` |
+| Google 配置备份 | `/var/lib/b2c-sites/<site>/backups/<UTC timestamp>-google-oauth.<random>/site.env` |
+| Google 配置日志 | `/var/lib/b2c-sites/<site>/logs/google-oauth-config-*.log` |
 
 ### Init Brand
 

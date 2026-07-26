@@ -220,7 +220,45 @@ nginx -t
 
 本机成功但公网 502：检查 Nginx `proxy_pass` 是否指向实际端口。
 
-## 14. 本机健康但 HTTPS 失败
+## 14. Google OAuth 已启用但仍提示 Client ID 是占位值
+
+典型错误：
+
+```text
+Google OAuth is enabled but GOOGLE_CLIENT_ID is missing or still a placeholder.
+```
+
+先不要把 Client ID、Client Secret 或完整 `.env` 粘贴到日志或聊天。检查：
+
+1. 当前操作的是不是正确的 Registry site；
+2. 目标站点 `.env` 中 `ENABLE_GOOGLE_LOGIN` 是否为 `true`；
+3. Client ID 是否以 `.apps.googleusercontent.com` 结尾；
+4. 凭据是否仍为 `replace_`、`changeme` 或 `your_` 占位值；
+5. 该 PM2 进程是否由旧流程创建并保留了历史业务环境变量。
+
+推荐通过受保护命令重新应用：
+
+```bash
+scripts/client-sites/sitectl.sh configure-google <site>
+```
+
+该命令会备份并原子更新 `.env`，随后删除并干净重建**目标站点**的 PM2 进程，让 Next.js 重新读取当前站点配置。不要用 `pm2 restart --update-env` 继续叠加旧环境，也不要手工 `source .env`。
+
+完成后检查：
+
+```bash
+scripts/client-sites/sitectl.sh status
+scripts/client-sites/sitectl.sh audit <site>
+```
+
+并在 Google Cloud 确认：
+
+```text
+Authorized JavaScript origin: https://<domain>
+Authorized redirect URI: https://<domain>/api/auth/callback/google
+```
+
+## 15. 本机健康但 HTTPS 失败
 
 检查：
 
@@ -233,7 +271,7 @@ nginx -t
 
 常见原因是 DNS 未生效、证书域名不匹配、80/443 未开放或 Cloudflare SSL 模式不正确。不要修改正常运行的 PM2 来处理证书问题。
 
-## 15. Nginx 端口错误
+## 16. Nginx 端口错误
 
 对照：
 
@@ -244,7 +282,7 @@ grep -R "proxy_pass" /etc/nginx/sites-enabled
 
 aaPanel 用户应在面板反向代理中检查。不要把 Next.js 改为监听公网来绕过 Nginx。
 
-## 16. SSL 申请失败
+## 17. SSL 申请失败
 
 先确认：
 
@@ -255,7 +293,7 @@ curl -I http://<domain>
 
 域名必须指向当前 VPS，80 端口可达。若由 Cloudflare 代理，按证书工具要求临时调整代理状态。不要同时让 aaPanel 和 Certbot管理同一个证书。
 
-## 17. DNS 未生效
+## 18. DNS 未生效
 
 检查不同解析器：
 
@@ -267,7 +305,7 @@ dig @8.8.8.8 +short <domain>
 
 DNS 未生效不代表应用安装失败。先用本机端口确认应用。
 
-## 18. Admin 登录失败
+## 19. Admin 登录失败
 
 确认地址为：
 
@@ -277,7 +315,7 @@ https://<domain>/admin
 
 检查 PM2 日志、管理员邮箱大小写、安装报告和 0600 凭据文件。不要把管理员密码贴到日志或聊天。连续失败后先检查登录锁，不要不断重试。
 
-## 19. Sitemap 域名错误
+## 20. Sitemap 域名错误
 
 检查：
 
@@ -289,7 +327,7 @@ scripts/client-sites/sitectl.sh audit <site>
 
 通常是 `.env` 的 `APP_URL`、`NEXT_PUBLIC_SITE_URL` 或 `NEXTAUTH_URL` 不一致。不要复制其它站 `.env`。
 
-## 20. Audit `FAIL`
+## 21. Audit `FAIL`
 
 `FAIL` 会返回非零退出码并阻塞上线。阅读具体项和最新 audit log：
 
@@ -299,11 +337,11 @@ scripts/client-sites/sitectl.sh logs <site>
 
 先修复域名、品牌、PM2、健康或公开链接问题，再重新审计。
 
-## 21. Audit `WARN`
+## 22. Audit `WARN`
 
 WARN 不一定阻塞，但必须理解。它可能表示可选 metadata、外部访问条件或暂未配置功能。不要通过删除检查或关闭 strict-brand 来隐藏真实问题。
 
-## 22. 上传权限错误
+## 23. 上传权限错误
 
 检查：
 
@@ -315,7 +353,7 @@ pm2 describe b2c-<site>
 
 数据目录必须由实际 PM2 用户可写。不要设置 777，也不要公开 private 目录。
 
-## 23. 磁盘空间不足
+## 24. 磁盘空间不足
 
 ```bash
 df -h
@@ -325,7 +363,7 @@ du -sh /opt/b2c-sites/<site>/app/.next
 
 先确认备份保留策略和日志轮转。不要在未核对时删除最新备份、uploads 或数据库文件。
 
-## 24. 更新失败
+## 25. 更新失败
 
 ```bash
 scripts/client-sites/sitectl.sh logs <site>
@@ -333,7 +371,7 @@ scripts/client-sites/sitectl.sh logs <site>
 
 根据 `failed_step` 处理。Build 失败通常不会重启 PM2；Migration 已开始时必须先核对数据库。不要盲目连续运行 update。
 
-## 25. 卸载 Dry Run 与预期不同
+## 26. 卸载 Dry Run 与预期不同
 
 不要继续正式卸载。检查：
 
@@ -344,7 +382,7 @@ ls -l "$HOME/b2c-client-envs/sites"
 
 确认 Registry 的 site、app、data、PM2 和 role。不要用 `rm -rf` 代替受保护卸载脚本。
 
-## 26. 什么时候必须停止
+## 27. 什么时候必须停止
 
 出现以下任一情况应停止：
 

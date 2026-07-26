@@ -135,6 +135,7 @@ export const adminNav: AdminNavSection[] = [
       { href: "/admin/settings/contact-channels", label: "联系方式" },
       { href: "/admin/settings/floating-contact", label: "浮动联系按钮" },
       { href: "/admin/settings/languages", label: "语言设置" },
+      { href: "/admin/settings/authentication", label: "登录与注册" },
       {
         href: "/admin/settings/ai-content",
         label: "AI 内容生成",

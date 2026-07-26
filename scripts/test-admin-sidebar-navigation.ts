@@ -114,6 +114,7 @@ assert.deepEqual(byId.get("site-config")?.items.map((item) => [item.href, item.l
   ["/admin/settings/contact-channels", "联系方式"],
   ["/admin/settings/floating-contact", "浮动联系按钮"],
   ["/admin/settings/languages", "语言设置"],
+  ["/admin/settings/authentication", "登录与注册"],
   ["/admin/settings/ai-content", "AI 内容生成"],
   ["/admin/settings/analytics", "数据统计与集成"],
   ["/admin/settings/header", "Header 导航"],
@@ -173,6 +174,8 @@ assert.equal(findActiveAdminSectionId("/admin/seo/ai-localization"), "site-confi
 assert.equal(findActiveAdminItemHref("/admin/settings/ai-content"), "/admin/settings/ai-content");
 assert.equal(findActiveAdminSectionId("/admin/settings/ai-content"), "site-config");
 assert.equal(findActiveAdminSectionId("/admin/settings/analytics"), "site-config");
+assert.equal(findActiveAdminItemHref("/admin/settings/authentication"), "/admin/settings/authentication");
+assert.equal(findActiveAdminSectionId("/admin/settings/authentication"), "site-config");
 for (const path of ["/admin/checkout-settings", "/admin/settings/currency", "/admin/shipping", "/admin/tax"]) {
   assert.equal(findActiveAdminItemHref(path), "/admin/checkout-settings", `${path} must activate the checkout workspace`);
   assert.equal(findActiveAdminSectionId(path), "store-settings", `${path} must activate store settings`);

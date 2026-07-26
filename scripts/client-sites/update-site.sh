@@ -4,6 +4,8 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=site-registry.sh
 source "$SCRIPT_DIR/site-registry.sh"
+# shellcheck source=pm2-site-runtime.sh
+source "$SCRIPT_DIR/pm2-site-runtime.sh"
 
 SITE=""
 REF=""
@@ -180,13 +182,7 @@ build_site() {
 }
 
 restart_site() {
-  local next_bin="$SITE_APP_DIR/node_modules/next/dist/bin/next"
-  [[ -f "$next_bin" ]] || { echo "Next.js executable not found after build: $next_bin" >&2; return 1; }
-  if pm2 describe "$SITE_PM2_NAME" >/dev/null 2>&1; then
-    pm2 restart "$SITE_PM2_NAME" --update-env || return $?
-  else
-    pm2 start "$next_bin" --name "$SITE_PM2_NAME" --cwd "$SITE_APP_DIR" -- start -H 127.0.0.1 -p "$SITE_PORT" || return $?
-  fi
+  rebuild_site_pm2_clean "$SITE_APP_DIR" "$SITE_PM2_NAME" "$SITE_PORT" || return 1
   PM2_RESTARTED=true
   append_record "pm2_restarted=true"
 }
@@ -397,7 +393,7 @@ run_step_display "pnpm install" "cd $SITE_APP_DIR && pnpm install --frozen-lockf
 run_step_display "prisma generate" "cd $SITE_APP_DIR && pnpm exec prisma generate" run_in_app pnpm exec prisma generate
 run_step_display "prisma migrate deploy" "cd $SITE_APP_DIR && pnpm exec prisma migrate deploy" deploy_migrations
 run_step_display "build" "cd $SITE_APP_DIR && pnpm build" build_site
-run_step_display "pm2 restart" "restart or start PM2 process $SITE_PM2_NAME on 127.0.0.1:$SITE_PORT" restart_site
+run_step_display "pm2 clean rebuild" "delete and cleanly recreate only PM2 process $SITE_PM2_NAME on 127.0.0.1:$SITE_PORT" restart_site
 run_step "pm2 save" pm2 save
 run_step_display "health check" "wait for http://127.0.0.1:$SITE_PORT" health_check
 run_step_display "write registry" "write registry metadata for $SITE" write_updated_registry

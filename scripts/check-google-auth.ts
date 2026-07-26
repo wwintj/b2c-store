@@ -7,7 +7,9 @@ import {
   toStoredGoogleAccountData
 } from "../src/lib/auth/b2c-auth-adapter";
 import {
+  getGoogleOAuthConfigurationStatus,
   isGoogleLoginEnabledValue,
+  maskGoogleClientId,
   readGoogleOAuthCredentials
 } from "../src/lib/auth/google-config-values";
 import { evaluateGoogleAuthPolicy } from "../src/lib/auth/google-auth-policy";
@@ -45,11 +47,72 @@ function testGoogleConfiguration() {
       clientSecret: "safe-test-secret"
     }
   );
+  assert.equal(
+    maskGoogleClientId("1234567890-abcd.apps.googleusercontent.com"),
+    "123456…abcd.apps.googleusercontent.com"
+  );
+  assert.equal(
+    getGoogleOAuthConfigurationStatus({
+      ENABLE_GOOGLE_LOGIN: "true",
+      GOOGLE_CLIENT_ID: "replace_google_client_id",
+      GOOGLE_CLIENT_SECRET: "replace_google_client_secret"
+    }).status,
+    "placeholder"
+  );
+  assert.equal(
+    getGoogleOAuthConfigurationStatus({
+      ENABLE_GOOGLE_LOGIN: "true",
+      GOOGLE_CLIENT_ID: "client-id.apps.googleusercontent.com",
+      GOOGLE_CLIENT_SECRET: "safe-test-secret"
+    }).status,
+    "ready"
+  );
+  assert.equal(
+    getGoogleOAuthConfigurationStatus({
+      ENABLE_GOOGLE_LOGIN: "true",
+      GOOGLE_CLIENT_ID: "client-id.apps.googleusercontent.com",
+      GOOGLE_CLIENT_SECRET: "safe #= \"quoted\" \\ $value"
+    }).status,
+    "ready"
+  );
+  assert.equal(
+    getGoogleOAuthConfigurationStatus({
+      ENABLE_GOOGLE_LOGIN: "true",
+      GOOGLE_CLIENT_ID: "client-id.apps.googleusercontent.com",
+      GOOGLE_CLIENT_SECRET: "safe 'single' `tick` $value"
+    }).status,
+    "ready"
+  );
+  assert.equal(
+    getGoogleOAuthConfigurationStatus({
+      ENABLE_GOOGLE_LOGIN: "true",
+      GOOGLE_CLIENT_ID: "client-id.apps.googleusercontent.com",
+      GOOGLE_CLIENT_SECRET: "unsafe 'single' \"double\" `tick`"
+    }).status,
+    "invalid_client_secret"
+  );
+  assert.equal(
+    getGoogleOAuthConfigurationStatus({
+      ENABLE_GOOGLE_LOGIN: "true",
+      GOOGLE_CLIENT_ID: "client-id.apps.googleusercontent.com",
+      GOOGLE_CLIENT_SECRET: String.raw`unsafe 'single' \n ` + "`tick` value"
+    }).status,
+    "invalid_client_secret"
+  );
 
   expectThrow(
     () =>
       readGoogleOAuthCredentials({
         ENABLE_GOOGLE_LOGIN: "true",
+        GOOGLE_CLIENT_SECRET: "safe-test-secret"
+      }),
+    /GOOGLE_CLIENT_ID/
+  );
+  expectThrow(
+    () =>
+      readGoogleOAuthCredentials({
+        ENABLE_GOOGLE_LOGIN: "true",
+        GOOGLE_CLIENT_ID: "not-a-google-client-id",
         GOOGLE_CLIENT_SECRET: "safe-test-secret"
       }),
     /GOOGLE_CLIENT_ID/
