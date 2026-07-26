@@ -1,5 +1,15 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
+import Google from "next-auth/providers/google";
+import { B2cAuthAdapter } from "@/lib/auth/b2c-auth-adapter";
+import { assertGoogleOAuthConfiguration } from "@/lib/auth/google-config";
+import { checkGoogleSignInPolicy } from "@/lib/auth/google-auth-policy";
+import {
+  auditGoogleAccountCreated,
+  auditGoogleAccountLinked,
+  auditGoogleLoginRejected,
+  auditGoogleLoginSuccess
+} from "@/lib/auth/google-auth-audit";
 import { verifyEmailPasswordLogin } from "@/lib/auth/users";
 import {
   assertLoginAllowed,
@@ -8,10 +18,26 @@ import {
   recordLoginSuccess
 } from "@/lib/auth/login-rate-limit";
 import { getClientIp, getUserAgent } from "@/lib/auth/request-info";
+import { sendCustomerRegistrationNotifications } from "@/lib/auth/customer-registration-notifications";
 import { prisma } from "@/lib/prisma";
 
 type AuthRole = "customer" | "super_admin";
 type AuthStatus = "active" | "disabled";
+
+function safeAuthSideEffectError(error: unknown) {
+  const candidate =
+    error && typeof error === "object"
+      ? (error as { name?: unknown; code?: unknown })
+      : null;
+  return {
+    name:
+      typeof candidate?.name === "string" ? candidate.name : "UnknownError",
+    code:
+      typeof candidate?.code === "string"
+        ? candidate.code
+        : "unknown_error"
+  };
+}
 
 function isAuthRole(value: unknown): value is AuthRole {
   return value === "customer" || value === "super_admin";
@@ -21,7 +47,10 @@ function isAuthStatus(value: unknown): value is AuthStatus {
   return value === "active" || value === "disabled";
 }
 
+const googleCredentials = assertGoogleOAuthConfiguration();
+
 const nextAuth = NextAuth({
+  adapter: B2cAuthAdapter(),
   session: {
     strategy: "jwt"
   },
@@ -103,17 +132,71 @@ const nextAuth = NextAuth({
           authVersion: user.authVersion
         };
       }
-    })
+    }),
+    ...(googleCredentials
+      ? [
+          Google({
+            clientId: googleCredentials.clientId,
+            clientSecret: googleCredentials.clientSecret,
+            authorization: {
+              params: {
+                scope: "openid profile email"
+              }
+            },
+            checks: ["pkce", "state", "nonce"],
+            allowDangerousEmailAccountLinking: true,
+            account() {
+              return {};
+            }
+          })
+        ]
+      : [])
   ],
   pages: {
-    signIn: "/login"
+    signIn: "/login",
+    error: "/login"
   },
   callbacks: {
-    jwt({ token, user }) {
+    async signIn({ account, profile }) {
+      if (account?.provider !== "google") return true;
+
+      const decision = await checkGoogleSignInPolicy(account, profile);
+      if (decision.allowed) return true;
+
+      await auditGoogleLoginRejected(
+        typeof profile?.email === "string" ? profile.email : null,
+        decision.reason
+      );
+      return false;
+    },
+    async jwt({ token, user, account }) {
       if (user) {
-        token.role = user.role;
-        token.status = user.status;
-        token.authVersion = user.authVersion;
+        if (account?.provider === "google") {
+          const currentUser = await prisma.user.findUnique({
+            where: { id: user.id },
+            select: {
+              email: true,
+              name: true,
+              image: true,
+              role: true,
+              status: true,
+              authVersion: true
+            }
+          });
+
+          if (currentUser) {
+            token.email = currentUser.email;
+            token.name = currentUser.name;
+            token.picture = currentUser.image;
+            token.role = currentUser.role;
+            token.status = currentUser.status;
+            token.authVersion = currentUser.authVersion;
+          }
+        } else {
+          token.role = user.role;
+          token.status = user.status;
+          token.authVersion = user.authVersion;
+        }
       }
 
       return token;
@@ -127,6 +210,50 @@ const nextAuth = NextAuth({
       }
 
       return session;
+    }
+  },
+  events: {
+    async signIn({ user, account, isNewUser }) {
+      if (account?.provider !== "google") return;
+
+      try {
+        await auditGoogleLoginSuccess(user);
+
+        if (!isNewUser) return;
+
+        const createdUser = await prisma.user.findUnique({
+          where: { id: user.id },
+          select: {
+            id: true,
+            email: true,
+            name: true,
+            role: true,
+            createdAt: true
+          }
+        });
+        if (!createdUser) return;
+
+        await Promise.all([
+          auditGoogleAccountCreated(createdUser),
+          sendCustomerRegistrationNotifications(createdUser)
+        ]);
+      } catch (error) {
+        console.warn(
+          "Google sign-in side effects failed",
+          safeAuthSideEffectError(error)
+        );
+      }
+    },
+    async linkAccount({ user, account }) {
+      if (account.provider !== "google") return;
+      try {
+        await auditGoogleAccountLinked(user);
+      } catch (error) {
+        console.warn(
+          "Google account link audit failed",
+          safeAuthSideEffectError(error)
+        );
+      }
     }
   }
 });
@@ -160,5 +287,3 @@ export async function auth() {
     }
   };
 }
-
-// TODO: Add Google OAuth and production email verification delivery later.

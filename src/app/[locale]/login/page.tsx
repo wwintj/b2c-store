@@ -7,6 +7,11 @@ import { LoginForm } from "@/components/login-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
+import { getGoogleOAuthCredentials } from "@/lib/auth/google-config";
+import {
+  getSafeInternalCallbackUrl,
+  isAdminCallbackUrl
+} from "@/lib/auth/safe-callback-url";
 
 export const metadata = noIndexMetadata;
 
@@ -24,11 +29,19 @@ export default async function LocalizedLoginPage({
 
   const [{ locale }, { callbackUrl, message }] = await Promise.all([params, searchParams]);
   const t = await getTranslations({ locale, namespace: "auth" });
+  const currentLocale = locale as Locale;
   const passwordChanged = message === "password_changed";
-  const isAdminCallback = callbackUrl?.startsWith("/admin") ?? false;
+  const defaultRedirectUrl = localePathFor("/account", currentLocale);
+  const safeCallbackUrl = getSafeInternalCallbackUrl(callbackUrl, {
+    allowAdmin: true,
+    fallbackUrl: defaultRedirectUrl
+  });
+  const isAdminCallback = isAdminCallbackUrl(safeCallbackUrl);
+  const googleLoginEnabled =
+    Boolean(getGoogleOAuthCredentials()) && !isAdminCallback;
 
   return (
-    <StorefrontShell locale={locale as Locale}>
+    <StorefrontShell locale={currentLocale}>
       <section className="mx-auto max-w-md py-10">
         <Card>
           <CardHeader>
@@ -52,12 +65,25 @@ export default async function LocalizedLoginPage({
               submitLabel={t("loginSubmit")}
               invalidCredentialsLabel={t("invalidCredentials")}
               forbiddenLabel={t("forbidden")}
-              defaultRedirectUrl={localePathFor("/account", locale as Locale)}
+              defaultRedirectUrl={defaultRedirectUrl}
+              locale={currentLocale}
+              googleLoginEnabled={googleLoginEnabled}
+              googleLabels={{
+                continueWithGoogle: t("continueWithGoogle"),
+                orContinueWithEmail: t("orContinueWithEmail"),
+                googleSignInPending: t("googleSignInPending"),
+                googleSignInFailed: t("googleSignInFailed")
+              }}
+              googleErrorLabels={{
+                googleSignInFailed: t("googleSignInFailed"),
+                googleAccountNotLinked: t("googleAccountNotLinked"),
+                googleSignInUnavailable: t("googleSignInUnavailable")
+              }}
             />
             <p className="text-center text-sm text-muted-foreground">
               {t("noAccount")}{" "}
               <Link
-                href={localePathFor("/register", locale as Locale)}
+                href={localePathFor("/register", currentLocale)}
                 className="font-medium text-foreground underline-offset-4 hover:underline"
               >
                 {t("createOne")}

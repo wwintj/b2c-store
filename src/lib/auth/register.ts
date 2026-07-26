@@ -2,11 +2,9 @@
 
 import { Prisma } from "@prisma/client";
 import { hashPassword } from "@/lib/auth/password";
-import { notifyAdmin, notifyCustomer, storefrontUrl } from "@/lib/notifications";
-import { welcomeEmail } from "@/lib/notifications/email-templates";
 import { prisma } from "@/lib/prisma";
 import { validatePasswordPolicy } from "@/lib/auth/password-policy";
-import { getSiteSettings } from "@/lib/settings/site-settings";
+import { sendCustomerRegistrationNotifications } from "@/lib/auth/customer-registration-notifications";
 
 export type RegisterCustomerErrorCode =
   | "invalid_email"
@@ -73,27 +71,7 @@ export async function registerCustomer(
       }
     });
 
-    await notifyCustomer("new_user_registration", {
-      to: user.email,
-      ...welcomeEmail({
-        siteName: (await getSiteSettings()).frontendSiteName,
-        name: user.name || "",
-        loginUrl: storefrontUrl("/login"),
-        accountUrl: storefrontUrl("/account")
-      })
-    });
-
-    await notifyAdmin("new_user_registration", {
-      subject: `新用户注册：${user.email}`,
-      text: [
-        "👤 新用户注册",
-        "",
-        `姓名：${user.name || "-"}`,
-        `邮箱：${user.email}`,
-        `角色：${user.role}`,
-        `注册时间：${user.createdAt.toISOString()}`
-      ].join("\n")
-    });
+    await sendCustomerRegistrationNotifications(user);
 
     return { ok: true, email };
   } catch (error) {

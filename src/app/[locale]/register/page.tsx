@@ -5,6 +5,7 @@ import { RegisterForm } from "@/components/register-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
+import { getGoogleOAuthCredentials } from "@/lib/auth/google-config";
 
 export const metadata = noIndexMetadata;
 
@@ -34,6 +35,8 @@ export default async function RegisterPage({
             <RegisterForm
               defaultRedirectUrl={localePathFor("/account", currentLocale)}
               loginHref={localePathFor("/login", currentLocale)}
+              locale={currentLocale}
+              googleLoginEnabled={Boolean(getGoogleOAuthCredentials())}
             />
           </CardContent>
         </Card>

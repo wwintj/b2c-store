@@ -4,6 +4,11 @@ import { unstable_noStore as noStore } from "next/cache";
 import zhMessages from "../../../messages/zh.json";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LoginForm } from "@/components/login-form";
+import { getGoogleOAuthCredentials } from "@/lib/auth/google-config";
+import {
+  getSafeInternalCallbackUrl,
+  isAdminCallbackUrl
+} from "@/lib/auth/safe-callback-url";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 
 export const metadata = noIndexMetadata;
@@ -25,7 +30,13 @@ export default async function LoginPage({
   const t = zhMessages.auth;
   const passwordChanged = message === "password_changed";
   const sessionExpired = message === "session_expired";
-  const isAdminCallback = callbackUrl?.startsWith("/admin") ?? false;
+  const safeCallbackUrl = getSafeInternalCallbackUrl(callbackUrl, {
+    allowAdmin: true,
+    fallbackUrl: "/account"
+  });
+  const isAdminCallback = isAdminCallbackUrl(safeCallbackUrl);
+  const googleLoginEnabled =
+    Boolean(getGoogleOAuthCredentials()) && !isAdminCallback;
 
   return (
     <div className="min-h-screen bg-background">
@@ -70,6 +81,19 @@ export default async function LoginPage({
                 submitLabel={t.loginSubmit}
                 invalidCredentialsLabel={t.invalidCredentials}
                 forbiddenLabel={t.forbidden}
+                locale="zh"
+                googleLoginEnabled={googleLoginEnabled}
+                googleLabels={{
+                  continueWithGoogle: t.continueWithGoogle,
+                  orContinueWithEmail: t.orContinueWithEmail,
+                  googleSignInPending: t.googleSignInPending,
+                  googleSignInFailed: t.googleSignInFailed
+                }}
+                googleErrorLabels={{
+                  googleSignInFailed: t.googleSignInFailed,
+                  googleAccountNotLinked: t.googleAccountNotLinked,
+                  googleSignInUnavailable: t.googleSignInUnavailable
+                }}
               />
               <p className="text-center text-sm text-muted-foreground">
                 {t.noAccount}{" "}
