@@ -1,6 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 
+import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { AdminToast } from "@/components/admin/admin-toast";
 import { HeaderBrandingMediaPicker } from "@/components/admin/header-branding-media-picker";
@@ -21,6 +22,7 @@ import type {
   HeaderNavigationItem
 } from "@/lib/settings/site-settings";
 import { siteTimeZoneOptions } from "@/lib/site-time-zone";
+import type { FooterContactSummary } from "@/lib/settings/footer-contact-info";
 
 const footerLocales = [
   ["zh", "中文"],
@@ -412,7 +414,13 @@ export function HeaderNavigationSettingsForm({
   );
 }
 
-export function FooterSettingsForm({ footerSettings }: { footerSettings: FooterSettings }) {
+export function FooterSettingsForm({
+  footerSettings,
+  contactSummary
+}: {
+  footerSettings: FooterSettings;
+  contactSummary: FooterContactSummary;
+}) {
   const [footerColumns, setFooterColumns] = useState(footerSettings.footerConfig.columns);
   const [status, setStatus] = useState<"idle" | "saved" | "error">("idle");
   const [pending, startTransition] = useTransition();
@@ -496,7 +504,7 @@ export function FooterSettingsForm({ footerSettings }: { footerSettings: FooterS
         <div>
           <h2 className="text-lg font-semibold">Footer 页脚栏目</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            管理前台 Footer 栏目、链接与排序；公司信息内容在“基础设置”中维护。
+            管理前台 Footer 栏目、链接与排序；公司名称和公开联系方式由“联系方式”统一管理。
           </p>
         </div>
         <input type="hidden" name="footerConfig" value={serializedFooterConfig} />
@@ -549,6 +557,37 @@ export function FooterSettingsForm({ footerSettings }: { footerSettings: FooterS
                   </Button>
                 </div>
               </div>
+
+              {column.type === "companyInfo" ? (
+                <div className="space-y-3 rounded-md border bg-muted/20 p-3">
+                  <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                    <div>
+                      <p className="text-sm font-semibold">统一公开联系方式</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        公司名称、邮箱、电话和地址由“联系方式”统一管理，此处只控制 Footer 的显示方式。
+                      </p>
+                    </div>
+                    <Button asChild variant="outline" size="sm">
+                      <Link href="/admin/settings/contact-channels">
+                        前往联系方式设置
+                      </Link>
+                    </Button>
+                  </div>
+                  <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+                    {[
+                      ["当前公司名称", contactSummary.companyName],
+                      ["当前邮箱", contactSummary.contactEmail],
+                      ["当前电话", contactSummary.phone],
+                      ["当前地址", contactSummary.address]
+                    ].map(([label, value]) => (
+                      <div key={label} className="min-w-0 rounded-md border bg-background p-3">
+                        <dt className="text-xs text-muted-foreground">{label}</dt>
+                        <dd className="mt-1 break-words font-medium">{value || "未配置"}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              ) : null}
 
               <div className="grid gap-4 md:grid-cols-3">
                 <label className="block space-y-2 text-sm">

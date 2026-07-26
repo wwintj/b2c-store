@@ -26,6 +26,7 @@ import { getCartSettings } from "@/lib/settings/cart-settings";
 import { getContactSettings } from "@/lib/settings/contact-settings";
 import { getCookieConsentSettings } from "@/lib/settings/cookie-consent-settings";
 import { getEmailSubscriptionSettings, getLocalizedSubscriptionCopy } from "@/lib/settings/email-subscription-settings";
+import { resolveFooterContactInfo } from "@/lib/settings/footer-contact-info";
 import { buildStorefrontNavigation } from "@/lib/storefront-navigation";
 import {
   getSiteSettings,
@@ -165,6 +166,11 @@ export async function StorefrontShell({
     ariaLabel: regionT("ariaLabel")
   };
   const footer = settings.footerSettings;
+  const footerContactInfo = resolveFooterContactInfo({
+    contactSettings,
+    frontendSiteName: settings.frontendSiteName,
+    footerSettings: footer
+  });
   const socialMediaLinks = getSocialMediaLinks(footer.socialLinks);
   const headerBranding = settings.headerBranding;
   const logoAlt = resolveLocalizedLogoAlt(
@@ -276,7 +282,7 @@ export async function StorefrontShell({
           {title ? <h3 className="text-sm font-semibold">{title}</h3> : null}
           <div className="space-y-2">
             <h2 className="text-lg font-semibold">
-              {footer.companyName || settings.frontendSiteName}
+              {footerContactInfo.companyName}
             </h2>
             {column.options.showDescription !== false && footer.description ? (
               <p className="max-w-xl text-sm text-muted-foreground">
@@ -286,9 +292,9 @@ export async function StorefrontShell({
           </div>
           {column.options.showContact !== false ? (
             <div className="space-y-1 break-words text-sm text-muted-foreground">
-              {(contactSettings.contactEmail || footer.contactEmail) ? <p>{contactSettings.contactEmail || footer.contactEmail}</p> : null}
-              {(contactSettings.phoneNumber || contactSettings.phone || footer.phone) ? <p>{contactSettings.phoneNumber ? `${contactSettings.phoneCountryCode} ${contactSettings.phoneNumber}` : contactSettings.phone || footer.phone}</p> : null}
-              {(contactSettings.address || footer.address) ? <p>{contactSettings.address || footer.address}</p> : null}
+              {footerContactInfo.contactEmail ? <p>{footerContactInfo.contactEmail}</p> : null}
+              {footerContactInfo.phone ? <p>{footerContactInfo.phone}</p> : null}
+              {footerContactInfo.address ? <p>{footerContactInfo.address}</p> : null}
             </div>
           ) : null}
           {column.options.showSocial !== false && socialMediaLinks.length ? (

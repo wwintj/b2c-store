@@ -91,6 +91,7 @@ async function persistContactSettings(settings: ContactSettings) {
     "/products",
     "/about-us"
   ]) revalidatePath(path);
+  revalidatePath("/", "layout");
 }
 
 export async function updateContactPageSettings(formData: FormData): Promise<ContactSettingsResult> {

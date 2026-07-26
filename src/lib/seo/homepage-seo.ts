@@ -25,6 +25,7 @@ export async function buildHomepageMetadata(locale: Locale): Promise<Metadata> {
     image: homepage.ogImageUrl,
     openGraphTitle: homepage.ogTitle,
     openGraphDescription: homepage.ogDescription,
+    includeTwitterUrl: true,
     siteDefaults
   });
 }

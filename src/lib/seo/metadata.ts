@@ -114,6 +114,7 @@ export async function buildPageMetadata({
   hrefLangByLocale,
   type = "website",
   noIndex = false,
+  includeTwitterUrl = false,
   siteDefaults
 }: {
   locale?: Locale;
@@ -132,6 +133,7 @@ export async function buildPageMetadata({
   hrefLangByLocale?: Partial<Record<Locale, string>>;
   type?: "website" | "article";
   noIndex?: boolean;
+  includeTwitterUrl?: boolean;
   siteDefaults?: SeoSiteDefaults;
 }): Promise<Metadata> {
   const [defaults, languageSettings] = await Promise.all([
@@ -174,7 +176,8 @@ export async function buildPageMetadata({
       title: twitterTitle || openGraphTitle || pageTitle,
       description: truncateSeoDescription(twitterDescription || openGraphDescription || pageDescription),
       images: twitterImageUrl ? [twitterImageUrl] : undefined
-    }
+    },
+    other: includeTwitterUrl ? { "twitter:url": canonical } : undefined
   };
 }
 

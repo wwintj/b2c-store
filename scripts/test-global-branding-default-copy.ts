@@ -144,7 +144,9 @@ async function run() {
     readFile("src/lib/seo/metadata.ts", "utf8")
   ]);
   assert.ok(siteSettings.includes("resolveAdminSiteName(adminSiteName, resolvedFrontendSiteName)"));
-  assert.ok(storefront.includes("{footer.companyName || settings.frontendSiteName}"));
+  assert.ok(storefront.includes("resolveFooterContactInfo"));
+  assert.ok(storefront.includes("{footerContactInfo.companyName}"));
+  assert.equal(storefront.includes("{footer.companyName || settings.frontendSiteName}"), false);
   assert.ok(storefront.includes("resolveLocalizedLogoAlt("));
   assert.ok(storefront.includes("resolveFooterCopyright({"));
   assert.ok(homepage.includes("heroTitle: siteSettings.frontendSiteName"));
