@@ -329,6 +329,17 @@ scripts/client-sites/sitectl.sh init-brand <site> --force
 
 它不修改产品、订单、用户、管理员或支付设置。
 
+## 迁移到另一台服务器
+
+```bash
+# 旧服务器
+scripts/client-sites/sitectl.sh export --site <site> [--stop-site]
+# 新服务器
+scripts/client-sites/sitectl.sh import --package ~/<site>-migration-<时间>.tar [--replace]
+```
+
+`export-site.sh` 复用 `backup-client-site.sh`，再加上站点元数据（代号、域名、端口、目录、commit）打成一个带 `.sha256` 的迁移包。`import-site.sh` 先完成全部检查（命令、端口、PM2、目录权限、空数据库），确认后检出相同 commit、恢复文件、写 `.env`、导入数据库、构建、用 `pm2-site-runtime.sh` 启动并做本机健康检查。`--replace` 用于最终同步，覆盖前把现有内容导出到 `$HOME/b2c-replaced-sites/`。完整流程见[迁移文档](../../docs/zh/migrate-site.md)。
+
 ## 安全卸载
 
 不记得站点代号、或想一次清理多个站点时，用扫描删除入口：

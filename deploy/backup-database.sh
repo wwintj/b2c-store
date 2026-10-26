@@ -81,12 +81,15 @@ process.stdout.write(values.join("\t"));
 IFS=$'\t' read -r DB_HOST DB_PORT DB_USER DB_PASSWORD DB_NAME <<< "$DB_FIELDS"
 [[ -n "$DB_HOST" && -n "$DB_USER" && -n "$DB_NAME" ]] || fail "DATABASE_URL is missing host, user, or database"
 
+# Quote the password: an unquoted "#" starts a comment in MySQL option files.
+ESCAPED_DB_PASSWORD="${DB_PASSWORD//\\/\\\\}"
+ESCAPED_DB_PASSWORD="${ESCAPED_DB_PASSWORD//\"/\\\"}"
 MYSQL_DEFAULTS_FILE="$(mktemp)"
 chmod 600 "$MYSQL_DEFAULTS_FILE"
 cat > "$MYSQL_DEFAULTS_FILE" <<EOF
 [client]
 user=$DB_USER
-password=$DB_PASSWORD
+password="$ESCAPED_DB_PASSWORD"
 host=$DB_HOST
 port=$DB_PORT
 default-character-set=utf8mb4

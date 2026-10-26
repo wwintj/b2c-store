@@ -52,6 +52,8 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+ensure_pm2_on_path || true
+
 CANDIDATES=()
 UNMANAGED_PM2=()
 
