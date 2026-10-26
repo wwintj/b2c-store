@@ -213,15 +213,28 @@ export async function createStripeCheckoutSession(orderId: string, locale = "zh"
   return { ok: true, url: payload.url };
 }
 
-export function verifyStripeSignature(rawBody: string, signature: string, secret: string) {
-  const timestamp = signature.split(",").find((part) => part.startsWith("t="))?.slice(2);
-  const expected = signature.split(",").find((part) => part.startsWith("v1="))?.slice(3);
-  if (!timestamp || !expected) return false;
+const STRIPE_SIGNATURE_TOLERANCE_SECONDS = 300;
 
-  const digest = createHmac("sha256", secret).update(`${timestamp}.${rawBody}`).digest("hex");
-  const left = Buffer.from(digest);
-  const right = Buffer.from(expected);
-  return left.length === right.length && timingSafeEqual(left, right);
+export function verifyStripeSignature(
+  rawBody: string,
+  signature: string,
+  secret: string,
+  nowSeconds = Math.floor(Date.now() / 1000)
+) {
+  const parts = signature.split(",").map((part) => part.trim());
+  const timestamp = parts.find((part) => part.startsWith("t="))?.slice(2);
+  // Stripe sends one v1 entry per active secret while a secret is being rolled.
+  const candidates = parts.filter((part) => part.startsWith("v1=")).map((part) => part.slice(3));
+  if (!timestamp || !/^\d+$/.test(timestamp) || !candidates.length) return false;
+
+  // Reject replays of an old, validly signed event.
+  if (Math.abs(nowSeconds - Number(timestamp)) > STRIPE_SIGNATURE_TOLERANCE_SECONDS) return false;
+
+  const digest = Buffer.from(createHmac("sha256", secret).update(`${timestamp}.${rawBody}`).digest("hex"));
+  return candidates.some((expected) => {
+    const candidate = Buffer.from(expected);
+    return candidate.length === digest.length && timingSafeEqual(digest, candidate);
+  });
 }
 
 async function paypalAccessToken() {

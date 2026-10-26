@@ -167,14 +167,32 @@ export async function deductInventoryForOrder(tx: Tx, orderId: string) {
     });
     if (!product || !product.trackInventory) continue;
 
-    const nextStock = product.stockQuantity - item.quantity;
-    await tx.product.update({
-      where: { id: product.id },
-      data: {
-        stockQuantity: product.allowBackorder ? nextStock : Math.max(0, nextStock)
-      }
+    // Decrement atomically so concurrent payments for the same product cannot overwrite each other.
+    const decremented = await tx.product.updateMany({
+      where: product.allowBackorder
+        ? { id: product.id }
+        : { id: product.id, stockQuantity: { gte: item.quantity } },
+      data: { stockQuantity: { decrement: item.quantity } }
     });
-    lowStockChecks.push(notifyLowStock(product, product.allowBackorder ? nextStock : Math.max(0, nextStock), product.lowStockThreshold));
+
+    if (decremented.count === 0) {
+      // Payment is already captured, so record the oversell instead of failing the payment.
+      await tx.product.updateMany({
+        where: { id: product.id, stockQuantity: { gt: 0 } },
+        data: { stockQuantity: 0 }
+      });
+      console.warn("Inventory oversold after payment", {
+        orderId: order.id,
+        productId: product.id,
+        quantity: item.quantity
+      });
+    }
+
+    const updated = await tx.product.findUnique({
+      where: { id: product.id },
+      select: { stockQuantity: true }
+    });
+    lowStockChecks.push(notifyLowStock(product, updated?.stockQuantity ?? 0, product.lowStockThreshold));
   }
 
   await tx.order.update({
