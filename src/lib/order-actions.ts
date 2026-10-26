@@ -4,6 +4,7 @@ import { randomInt } from "crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
+import { getSafeInternalCallbackUrl } from "@/lib/auth/safe-callback-url";
 import { getCurrentCartId } from "@/lib/cart";
 import { localePathFor } from "@/i18n/locale-detection";
 import type { Locale } from "@/i18n/routing";
@@ -95,12 +96,11 @@ function checkoutPath(locale: Locale, error: string) {
 }
 
 function safeReturnPath(value: string, locale: Locale, orderId: string) {
-  const fallback = localePathFor(`/account/orders/${orderId}`, locale);
-  if (!value || !value.startsWith("/") || value.startsWith("//")) {
-    return fallback;
-  }
-
-  return value;
+  // Rejects "/\evil.com", encoded slashes and protocols, which browsers can turn into off-site redirects.
+  return getSafeInternalCallbackUrl(value, {
+    allowAdmin: false,
+    fallbackUrl: localePathFor(`/account/orders/${encodeURIComponent(orderId)}`, locale)
+  });
 }
 
 function revalidateOrderPaths(locale: Locale, orderId?: string) {
