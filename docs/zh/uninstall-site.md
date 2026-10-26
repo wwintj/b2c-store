@@ -2,6 +2,14 @@
 
 卸载是高风险操作。必须先确认 `<site>` 是站点代号，不是域名，并检查 Registry 指向的 app、data、PM2 和端口。
 
+## 0. 不知道有哪些站点？先扫描
+
+```bash
+scripts/client-sites/sitectl.sh remove --scan
+```
+
+会列出本机真实存在的所有站点（代号、角色、域名、端口、PM2 状态、数据大小、数据库名）。直接运行 `sitectl.sh remove` 可以按编号选择删除，内部仍走下面的安全卸载流程。
+
 ## 1. 必须先 Dry Run
 
 在 `/opt/b2c-store` 执行：
