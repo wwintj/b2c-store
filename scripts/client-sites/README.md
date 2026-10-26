@@ -331,7 +331,17 @@ scripts/client-sites/sitectl.sh init-brand <site> --force
 
 ## 安全卸载
 
-始终先预览：
+不记得站点代号、或想一次清理多个站点时，用扫描删除入口：
+
+```bash
+scripts/client-sites/sitectl.sh remove --scan     # 只列出本机真实存在的站点
+scripts/client-sites/sitectl.sh remove --dry-run  # 走完选择流程，只打印计划
+scripts/client-sites/sitectl.sh remove            # 按编号选择并删除
+```
+
+它扫描 Registry、`/opt/b2c-sites/*/app`、旧版 `/opt/b2c-store` 和 `b2c-*` PM2 进程，按编号选择站点和删除级别（1 停用归档 / 2 彻底删除），再逐个调用 `uninstall-client-site.sh`，每个站点仍需输入确认文字。彻底删除前可先做最终备份，备份移到 `$HOME/b2c-removed-site-backups`，不会随数据目录一起删除。数据库永不自动删除，脚本只打印库名和 `DROP DATABASE` 指南。
+
+已知站点代号时，也可以直接调用单站卸载脚本。始终先预览：
 
 ```bash
 scripts/client-sites/uninstall-client-site.sh --site <site> --dry-run

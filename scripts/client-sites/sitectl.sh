@@ -17,6 +17,7 @@ Usage:
   sitectl.sh audit SITE [audit-site options]
   sitectl.sh init-brand SITE [--force] [--dry-run]
   sitectl.sh logs SITE [--lines NUMBER]
+  sitectl.sh remove [--scan] [--dry-run]
   sitectl.sh --help
 
 Defaults:
@@ -26,6 +27,8 @@ Defaults:
   update --yes skips the typed production confirmation only when explicitly passed.
   configure-google reads the Client Secret through hidden terminal input, backs up
   the site env, and cleanly rebuilds only the target PM2 process.
+  remove scans the sites that really exist on this server, lets you pick them
+  by number, and hands each one to uninstall-client-site.sh.
 EOF
 }
 
@@ -238,6 +241,10 @@ case "$COMMAND" in
     validate_registry_site "$SITE_ARG" || fail "Usage: sitectl.sh logs SITE [--lines NUMBER]"
     shift 2
     logs_command "$SITE_ARG" "$@"
+    ;;
+  remove)
+    shift
+    exec "$SCRIPT_DIR/remove-sites.sh" "$@"
     ;;
   *) usage; [[ -z "$COMMAND" ]] || echo "ERROR: Unknown command: $COMMAND" >&2; exit 1 ;;
 esac
