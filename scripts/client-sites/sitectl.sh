@@ -18,6 +18,8 @@ Usage:
   sitectl.sh init-brand SITE [--force] [--dry-run]
   sitectl.sh logs SITE [--lines NUMBER]
   sitectl.sh remove [--scan] [--dry-run]
+  sitectl.sh export --site SITE [--stop-site] [--dry-run]
+  sitectl.sh import --package FILE [import-site options]
   sitectl.sh --help
 
 Defaults:
@@ -29,6 +31,8 @@ Defaults:
   the site env, and cleanly rebuilds only the target PM2 process.
   remove scans the sites that really exist on this server, lets you pick them
   by number, and hands each one to uninstall-client-site.sh.
+  export packs one site (database, uploads, private, env, metadata) into a
+  migration package; import restores it on a new server, builds, and starts it.
 EOF
 }
 
@@ -245,6 +249,14 @@ case "$COMMAND" in
   remove)
     shift
     exec "$SCRIPT_DIR/remove-sites.sh" "$@"
+    ;;
+  export)
+    shift
+    exec "$SCRIPT_DIR/export-site.sh" "$@"
+    ;;
+  import)
+    shift
+    exec "$SCRIPT_DIR/import-site.sh" "$@"
     ;;
   *) usage; [[ -z "$COMMAND" ]] || echo "ERROR: Unknown command: $COMMAND" >&2; exit 1 ;;
 esac

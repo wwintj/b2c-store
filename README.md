@@ -76,7 +76,7 @@ scripts/client-sites/install.sh
 
 ### 迁移已有站
 
-迁移必须保留原数据库、uploads、private files、`.env` 和加密密钥，不能用空白安装流程代替。见 [客户独立部署标准](docs/independent-client-deployment.md) 和 [备份与恢复](docs/backup-and-restore.md)。
+迁移必须保留原数据库、uploads、private files、`.env` 和加密密钥，不能用空白安装流程代替。用一键迁移脚本：旧服务器 `sitectl.sh export` 导出迁移包，新服务器 `sitectl.sh import` 导入、构建并启动。完整流程（试运行导入、最终同步、切换 DNS）见 [把站点迁移到另一台服务器](docs/zh/migrate-site.md)。
 
 ## 运维命令速查
 
@@ -90,6 +90,8 @@ scripts/client-sites/install.sh
 | 扫描本机有哪些站点 | `scripts/client-sites/sitectl.sh remove --scan` |
 | 按编号选择并删除站点 | `scripts/client-sites/sitectl.sh remove` |
 | 预览删除计划（不改动） | `scripts/client-sites/sitectl.sh remove --dry-run` |
+| 旧服务器导出迁移包 | `scripts/client-sites/sitectl.sh export --site <site>` |
+| 新服务器导入并启动 | `scripts/client-sites/sitectl.sh import --package <file>.tar` |
 
 日常发布不要手工拼接 Git、Prisma、Build 和 PM2 命令。
 
@@ -190,6 +192,7 @@ docs/             部署、安全与运维文档（docs/zh 为中文文档）
 - [中文文档首页](docs/zh/README.md)
 - [全新 Ubuntu VPS 安装空白站](docs/zh/install-new-vps.md)
 - [日常更新、状态、日志与审计](docs/zh/update-site.md)
+- [把站点迁移到另一台服务器](docs/zh/migrate-site.md)
 - [安全卸载](docs/zh/uninstall-site.md)
 - [常见故障排查](docs/zh/troubleshooting.md)
 - [新站上线检查](docs/zh/launch-checklist.md)

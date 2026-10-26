@@ -10,13 +10,17 @@
 
 安装文档会先让你在 aaPanel 与 Ubuntu 原生 Nginx 之间选择一条路线，再继续数据库和站点安装；不要在同一台服务器运行两套争抢 80/443 的 Nginx。
 
-空白安装会创建全新的站点，不复制任何旧站数据库、管理员、Secret 或文件。已有网站迁移不能使用空白流程替代，迁移边界请看[高级独立部署说明](../independent-client-deployment.md)。
+空白安装会创建全新的站点，不复制任何旧站数据库、管理员、Secret 或文件。已有网站迁移不能使用空白流程替代，迁移请看[把站点迁移到另一台服务器](migrate-site.md)。
 
 ## 日常维护
 
 - [站点更新、状态、日志与审计](update-site.md)
 - [备份与恢复](../backup-and-restore.md)
 - [客户站脚本参考](../../scripts/client-sites/README.md)
+
+## 迁移到其他服务器
+
+- [把站点迁移到另一台服务器](migrate-site.md)
 
 ## 下线与卸载
 

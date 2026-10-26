@@ -9,6 +9,20 @@ registry_fail() {
   return 1
 }
 
+# PM2 is usually installed through NVM, which `su - user` and non-interactive shells do not load.
+ensure_pm2_on_path() {
+  local candidate
+  command -v pm2 >/dev/null 2>&1 && return 0
+  while IFS= read -r candidate; do
+    if [[ -x "$candidate/pm2" ]]; then
+      PATH="$candidate:$PATH"
+      export PATH
+      return 0
+    fi
+  done < <(ls -1d "$HOME"/.nvm/versions/node/*/bin 2>/dev/null | sort -V -r)
+  return 1
+}
+
 validate_registry_site() {
   [[ "$1" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]]
 }

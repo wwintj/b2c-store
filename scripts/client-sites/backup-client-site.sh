@@ -97,12 +97,15 @@ for command in mysqldump gzip tar git; do need_command "$command"; done
 
 mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR"
+# Quote the password: an unquoted "#" starts a comment in MySQL option files.
+ESCAPED_DB_PASSWORD="${DB_PASSWORD//\\/\\\\}"
+ESCAPED_DB_PASSWORD="${ESCAPED_DB_PASSWORD//\"/\\\"}"
 MYSQL_DEFAULTS_FILE="$(mktemp)"
 chmod 600 "$MYSQL_DEFAULTS_FILE"
 cat > "$MYSQL_DEFAULTS_FILE" <<EOF
 [client]
 user=$DB_USER
-password=$DB_PASSWORD
+password="$ESCAPED_DB_PASSWORD"
 host=$DB_HOST
 port=$DB_PORT
 default-character-set=utf8mb4
